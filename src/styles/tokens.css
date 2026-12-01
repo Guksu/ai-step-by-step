@@ -1,0 +1,159 @@
+/* 디자인 토큰. 색은 역할 이름으로 고르고, 어두운 테마는 같은 이름의 값만 바꾼다.
+ * 강조색은 거의 검정 하나(주 버튼·지금 단계). 유채색은 그림의 역할 색 5가지와 좋음·나쁨뿐이다.
+ * 역할 색은 채도가 낮은 옅은 면 + 같은 계열의 짙은 잉크(테두리·글자)이고, 옅은 면 위 잉크는 4.5:1 이상이다. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --text-caption: 12px;
+  --text-small: 13px;
+  --text-ui: 14px;
+  --text-panel: 15px;
+  --text-body: 16px;
+  --text-heading: 20px;
+  --text-title: 24px;
+  --text-display: 28px;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-full: 999px;
+  --tap-min: 44px;
+
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo',
+    'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  /* 고정폭은 라틴만 있다. 한글은 바로 본문 글꼴로 내려가게 둘째에 둔다 */
+  --font-mono: 'JetBrains Mono Variable', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+  --motion-enter: 420ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --press-in: 60ms;
+  --press-out: 220ms;
+  --press-scale: 0.96;
+
+  --z-sticky: 30;
+  --z-overlay: 40;
+
+  /* 밝은 테마 */
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-canvas: #f3f3f3;
+  --color-stage: #f7f7f7;
+  --color-text: #1c1c1c;
+  --color-text-2: #525252;
+  --color-text-3: #686868;
+  --color-line: #e3e3e3;
+  --color-line-strong: #c4c4c4;
+  --color-accent: #1c1c1c;
+  --color-on-accent: #ffffff;
+  --color-good: #13795b;
+  --color-bad: #c0321d;
+  --color-disabled-bg: #f3f3f3;
+  --color-disabled-text: #686868;
+  --hover-mix: 5%;
+  --shadow-part: drop-shadow(0 1px 2px rgb(0 0 0 / 0.08));
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.12);
+  --scrim: rgb(0 0 0 / 0.45);
+
+  --role-user-bg: #e9f0fa;
+  --role-user-ink: #2d5c99;
+  --role-model-bg: #efebfa;
+  --role-model-ink: #5a44a6;
+  --role-system-bg: #f5eedf;
+  --role-system-ink: #75561b;
+  --role-data-bg: #e3f1ec;
+  --role-data-ink: #22694f;
+  --role-tool-bg: #faeae2;
+  --role-tool-ink: #974322;
+  --role-dead-bg: #ededed;
+  --role-dead-ink: #686868;
+
+  color-scheme: light;
+}
+
+/* 어두운 테마 값. 저장된 설정이 없고 시스템이 어두우면 JS가 붙기 전에도 이 값이 쓰인다 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --color-bg: #121212;
+    --color-surface: #1b1b1b;
+    --color-canvas: #222222;
+    --color-stage: #171717;
+    --color-text: #ececec;
+    --color-text-2: #b8b8b8;
+    --color-text-3: #a0a0a0;
+    --color-line: #2f2f2f;
+    --color-line-strong: #4a4a4a;
+    --color-accent: #ececec;
+    --color-on-accent: #121212;
+    --color-good: #5cc89a;
+    --color-bad: #ff8b76;
+    --color-disabled-bg: #222222;
+    --color-disabled-text: #a0a0a0;
+    --shadow-part: none;
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.5);
+    --scrim: rgb(0 0 0 / 0.6);
+    --role-user-bg: #1c2938;
+    --role-user-ink: #9fc1ec;
+    --role-model-bg: #29233d;
+    --role-model-ink: #c4b7f2;
+    --role-system-bg: #342b19;
+    --role-system-ink: #e2c68e;
+    --role-data-bg: #16302a;
+    --role-data-ink: #8dd3ba;
+    --role-tool-bg: #3a2219;
+    --role-tool-ink: #f1aa8c;
+    --role-dead-bg: #262626;
+    --role-dead-ink: #a0a0a0;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --color-bg: #121212;
+  --color-surface: #1b1b1b;
+  --color-canvas: #222222;
+  --color-stage: #171717;
+  --color-text: #ececec;
+  --color-text-2: #b8b8b8;
+  --color-text-3: #a0a0a0;
+  --color-line: #2f2f2f;
+  --color-line-strong: #4a4a4a;
+  --color-accent: #ececec;
+  --color-on-accent: #121212;
+  --color-good: #5cc89a;
+  --color-bad: #ff8b76;
+  --color-disabled-bg: #222222;
+  --color-disabled-text: #a0a0a0;
+  --shadow-part: none;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.5);
+  --scrim: rgb(0 0 0 / 0.6);
+  --role-user-bg: #1c2938;
+  --role-user-ink: #9fc1ec;
+  --role-model-bg: #29233d;
+  --role-model-ink: #c4b7f2;
+  --role-system-bg: #342b19;
+  --role-system-ink: #e2c68e;
+  --role-data-bg: #16302a;
+  --role-data-ink: #8dd3ba;
+  --role-tool-bg: #3a2219;
+  --role-tool-ink: #f1aa8c;
+  --role-dead-bg: #262626;
+  --role-dead-ink: #a0a0a0;
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 1ms;
+    --motion-base: 80ms;
+    --motion-enter: 150ms;
+  }
+}

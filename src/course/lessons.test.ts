@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest'
+import { boxesOverlap, layoutScene, type Box } from '../engine/layout'
+import type { Lang, Scene } from '../engine/types'
+import { ALL_LESSONS, MODULES } from './modules'
+import { LESSONS } from './lessons'
+import type { Lesson, Step } from './types'
+
+const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힣]/
+
+type Found = { path: string; ko: string; en: string }
+
+/** 객체를 돌며 { ko, en } 꼴의 글을 모두 모은다 */
+const collectTexts = (value: unknown, path = ''): Found[] => {
+  if (!value || typeof value !== 'object') return []
+  const obj = value as Record<string, unknown>
+  const keys = Object.keys(obj)
+  if (keys.length === 2 && keys.includes('ko') && keys.includes('en')) {
+    return [{ path, ko: String(obj.ko), en: String(obj.en) }]
+  }
+  return keys.flatMap((k) => collectTexts(obj[k], `${path}.${k}`))
+}
+
+/** 조작이 있는 단계는 모든 값의 장면을 펼친다 */
+const stepScenes = (step: Step): { label: string; scene: Scene; extra: unknown }[] => {
+  const base = [{ label: 'scene', scene: step.scene, extra: step.metrics }]
+  const c = step.control
+  if (!c || !step.view) return base
+  const values: (number | boolean | string)[] =
+    c.type === 'slider'
+      ? Array.from({ length: Math.floor((c.max - c.min) / c.step) + 1 }, (_, i) => c.min + i * c.step)
+      : c.type === 'toggle'
+        ? [true, false]
+        : c.options.map((o) => o.value)
+  return [
+    ...base,
+    ...values.map((v) => {
+      const view = step.view!(v)
+      const extra = c.type === 'slider' ? [view.metrics, c.format(v as number)] : view.metrics
+      return { label: `view(${String(v)})`, scene: view.scene, extra }
+    }),
+  ]
+}
+
+const lessons = Object.values(LESSONS)
+
+describe('모듈 목록', () => {
+  it('9모듈 · 40레슨, id가 겹치지 않는다', () => {
+    expect(MODULES).toHaveLength(9)
+    expect(ALL_LESSONS).toHaveLength(40)
+    expect(new Set(ALL_LESSONS.map((l) => l.id)).size).toBe(40)
+  })
+
+  it('"모두" 길은 18레슨이다', () => {
+    expect(ALL_LESSONS.filter((l) => l.track === 'everyone')).toHaveLength(18)
+  })
+
+  it('준비 표시와 레슨 데이터가 맞는다', () => {
+    const ready = ALL_LESSONS.filter((l) => l.ready).map((l) => l.id).sort()
+    expect(ready).toEqual(Object.keys(LESSONS).sort())
+  })
+
+  it('목록의 글도 두 벌이고 영어 칸에 한글이 없다', () => {
+    for (const t of collectTexts(MODULES)) {
+      expect(t.ko.trim(), t.path).not.toBe('')
+      expect(t.en.trim(), t.path).not.toBe('')
+      expect(HANGUL.test(t.en), `${t.path}: ${t.en}`).toBe(false)
+    }
+  })
+})
+
+describe.each(lessons.map((l) => [l.id, l] as const))('레슨 %s', (_id, lesson: Lesson) => {
+  const everyText = [
+    ...collectTexts(lesson),
+    ...lesson.steps.flatMap((s, i) => stepScenes(s).flatMap((v) => collectTexts([v.scene, v.extra], `steps[${i}].${v.label}`))),
+  ]
+
+  it('모든 글에 ko·en이 있다', () => {
+    expect(everyText.length).toBeGreaterThan(50)
+    for (const t of everyText) {
+      expect(t.ko.trim(), t.path).not.toBe('')
+      expect(t.en.trim(), t.path).not.toBe('')
+    }
+  })
+
+  it('영어 칸에 한글이 없다', () => {
+    for (const t of everyText) expect(HANGUL.test(t.en), `${t.path}: ${t.en}`).toBe(false)
+  })
+
+  it('"모두" 레슨의 한국어 본문에는 영어(코드·약어)가 없다 — 용어 뒤 괄호 한 번만 허용', () => {
+    if (lesson.track !== 'everyone') return
+    const strip = (s: string) =>
+      s
+        .replace(/<[^>]+>/g, '')
+        .replace(/\(([a-z ]+)\)/g, '') // 토큰(token)처럼 용어 뒤 괄호
+    const forBuilders = new Set(lesson.steps.map((s) => s.forBuilders?.ko))
+    for (const t of everyText) {
+      if (forBuilders.has(t.ko)) continue
+      expect(/[A-Za-z]/.test(strip(t.ko)), `${t.path}: ${t.ko}`).toBe(false)
+    }
+  })
+
+  it('목표의 단계가 범위 안이다', () => {
+    for (const g of lesson.goals) {
+      expect(g.step).toBeGreaterThanOrEqual(1)
+      expect(g.step).toBeLessThanOrEqual(lesson.steps.length)
+    }
+  })
+
+  it('지표는 레슨이 정한 칩만 쓴다', () => {
+    const ids = new Set(lesson.metrics.map((m) => m.id))
+    for (const step of lesson.steps) for (const v of stepScenes(step)) {
+      const m = Array.isArray(v.extra) ? v.extra[0] : v.extra
+      for (const k of Object.keys(m as object)) expect(ids.has(k), k).toBe(true)
+    }
+  })
+
+  it('선과 흐름은 있는 부품·선만 가리키고, 부품마다 wide·tall 자리가 있다', () => {
+    lesson.steps.forEach((step, i) => {
+      for (const { label, scene } of stepScenes(step)) {
+        const where = `steps[${i}].${label}`
+        for (const [id, e] of Object.entries(scene.entities)) {
+          expect(e.at.wide, `${where}.${id}`).toHaveLength(2)
+          expect(e.at.tall, `${where}.${id}`).toHaveLength(2)
+        }
+        for (const [id, link] of Object.entries(scene.links)) {
+          expect(scene.entities[link.from], `${where}.links.${id}.from`).toBeDefined()
+          expect(scene.entities[link.to], `${where}.links.${id}.to`).toBeDefined()
+        }
+        for (const flow of scene.flows) for (const r of flow.route) expect(scene.links[r], `${where} flow ${r}`).toBeDefined()
+      }
+    })
+  })
+
+  it('범례는 흐름에 나오는 패킷 종류를 모두 담는다', () => {
+    const kinds = new Set(lesson.steps.flatMap((s) => s.scene.flows.flatMap((f) => [f.kind, f.returnKind].filter(Boolean))))
+    for (const k of kinds) expect(lesson.legend).toContain(k)
+  })
+
+  // 무대 크기: 넓은 배치는 1200~1440 화면의 가운데 칸, 좁은 배치는 360~768 화면
+  const SIZES: [number, number][] = [
+    [950, 520],
+    [824, 468],
+    [700, 416],
+    [662, 374],
+    [654, 399],
+    [584, 468],
+    [582, 416],
+    [328, 520],
+    [358, 520],
+    [440, 520],
+  ]
+  const LANGS: Lang[] = ['ko', 'en']
+
+  it.each(SIZES)('%i×%i 무대에서 부품끼리·라벨끼리 겹치지 않고 무대 안에 있다', (width, height) => {
+    const problems: string[] = []
+    lesson.steps.forEach((step, i) => {
+      for (const { label, scene } of stepScenes(step)) for (const lang of LANGS) {
+        const where = `${lang} step ${i + 1} ${label}`
+        const l = layoutScene({ scene, lang, width, height })
+        const items: [string, Box][] = [
+          ...Object.entries(l.boxes).map(([id, b]) => [id, b] as [string, Box]),
+          ...Object.entries(l.links)
+            .filter(([, g]) => g.label)
+            .map(([id, g]) => [`label:${id}`, g.label!.box] as [string, Box]),
+        ]
+        for (const [id, b] of items) {
+          if (b.x < 0 || b.y < 0 || b.x + b.w > width + 0.5 || b.y + b.h > height + 0.5) {
+            problems.push(`${where}: ${id} 무대 밖 ${JSON.stringify(b)}`)
+          }
+        }
+        for (let a = 0; a < items.length; a += 1)
+          for (let b = a + 1; b < items.length; b += 1)
+            if (boxesOverlap(items[a][1], items[b][1])) problems.push(`${where}: ${items[a][0]} × ${items[b][0]}`)
+        for (const [id, g] of Object.entries(l.links)) {
+          if (g.length < 24) problems.push(`${where}: 선 ${id}가 너무 짧다 (${Math.round(g.length)})`)
+        }
+      }
+    })
+    expect(problems).toEqual([])
+  })
+})

@@ -1,0 +1,170 @@
+// 9모듈·40레슨 목록. 준비된 레슨만 lessons/에 데이터가 있고, 나머지는 목록에 "준비 중"으로 보인다.
+// 길: "모두"(everyone) 18레슨 = 01·02·03 전부 + 05의 앞 2개 + 08의 앞 2개. 나머지는 "만드는 사람"(builder).
+import type { CourseModule, LessonMeta, Level, Track } from './types'
+
+const L = (
+  id: string,
+  ko: string,
+  en: string,
+  { track, level, ready = false }: { track: Track; level: Level; ready?: boolean },
+): LessonMeta => ({ id, title: { ko, en }, track, level, ready })
+
+const everyone = { track: 'everyone', level: 'beginner' } as const
+const builder = { track: 'builder', level: 'intermediate' } as const
+const advanced = { track: 'builder', level: 'advanced' } as const
+
+export const MODULES: CourseModule[] = [
+  {
+    id: 'foundations',
+    number: '01',
+    title: { ko: '기초', en: 'Foundations' },
+    line: {
+      ko: '질문 하나가 답이 되기까지, 그리고 왜 가끔 틀리는가',
+      en: 'How one question becomes an answer, and why it is sometimes wrong',
+    },
+    lessons: [
+      L('question-journey', '질문 하나의 여행', "A question's journey", { ...everyone, ready: true }),
+      L('tokens-and-memory', '토큰과 기억의 한계', 'Tokens and the limits of memory', everyone),
+      L('why-answers-differ', '왜 매번 답이 다른가', 'Why the answer changes every time', everyone),
+      L('why-it-makes-things-up', '왜 지어내는가', 'Why it makes things up', everyone),
+    ],
+  },
+  {
+    id: 'inside-the-model',
+    number: '02',
+    title: { ko: '모델 안쪽', en: 'Inside the model' },
+    line: {
+      ko: '글자가 들어가서 다음 글자가 나오는 과정',
+      en: 'How text goes in and the next piece comes out',
+    },
+    lessons: [
+      L('words-as-numbers', '낱말이 숫자가 되는 법', 'How words become numbers', everyone),
+      L('looking-around', '앞뒤를 보는 법', 'How it looks at the words around', everyone),
+      L('stacking-layers', '층을 쌓으면', 'What stacking layers does', everyone),
+      L('where-it-learned', '어디서 배웠나', 'Where it learned', everyone),
+    ],
+  },
+  {
+    id: 'asking-well',
+    number: '03',
+    title: { ko: '잘 시키기', en: 'Asking well' },
+    line: {
+      ko: '모델이 보는 것은 내가 준 글뿐이다',
+      en: 'The model sees only the text you give it',
+    },
+    lessons: [
+      L('what-the-model-receives', '모델이 받는 글의 구조', 'The shape of what the model receives', everyone),
+      L('being-specific', '구체적으로 말하기', 'Being specific', everyone),
+      L('teaching-by-example', '예시로 가르치기', 'Teaching by example', everyone),
+      L('room-to-think', '생각할 자리 주기', 'Giving it room to think', everyone),
+      L('long-material', '긴 자료 다루기', 'Working with long material', everyone),
+      L('checking-answers', '답 확인하기', 'Checking the answer', everyone),
+    ],
+  },
+  {
+    id: 'search-and-knowledge',
+    number: '04',
+    title: { ko: '검색과 지식', en: 'Search and knowledge' },
+    line: {
+      ko: '모델이 모르는 것을 찾아서 넣어 주기',
+      en: "Finding what the model doesn't know and handing it over",
+    },
+    lessons: [
+      L('chunking', '문서 쪼개기', 'Splitting documents', builder),
+      L('vector-search', '벡터 검색', 'Vector search', builder),
+      L('hybrid-rerank', '섞어 찾고 다시 줄 세우기', 'Hybrid search and reranking', builder),
+      L('rag-end-to-end', 'RAG 한 바퀴', 'RAG end to end', builder),
+    ],
+  },
+  {
+    id: 'tools-and-agents',
+    number: '05',
+    title: { ko: '도구와 에이전트', en: 'Tools and agents' },
+    line: {
+      ko: '말만 하던 모델이 일을 하게 만들기',
+      en: 'Turning a model that only talks into one that does work',
+    },
+    lessons: [
+      L('tool-use', '도구 쓰기', 'Using tools', everyone),
+      L('what-is-an-agent', '에이전트란', 'What an agent is', everyone),
+      L('structured-output', '구조화 출력', 'Structured output', builder),
+      L('mcp', 'MCP', 'MCP', builder),
+      L('memory-compaction', '기억과 압축', 'Memory and compaction', builder),
+      L('delegation-and-pausing', '나눠 맡기기와 멈춤', 'Delegating and pausing', builder),
+    ],
+  },
+  {
+    id: 'evaluation',
+    number: '06',
+    title: { ko: '평가', en: 'Evaluation' },
+    line: {
+      ko: '좋아졌는지 느낌이 아니라 숫자로 알기',
+      en: 'Knowing it got better from numbers, not a hunch',
+    },
+    lessons: [
+      L('building-evals', '평가 세트 만들기', 'Building an eval set', builder),
+      L('grading', '채점 방법', 'How to grade', builder),
+      L('regressions', '회귀와 실패 읽기', 'Regressions and reading failures', builder),
+    ],
+  },
+  {
+    id: 'running-it',
+    number: '07',
+    title: { ko: '운영', en: 'Running it' },
+    line: {
+      ko: '느리고 비싸고 가끔 죽는 것을 다루기',
+      en: 'Handling something slow, costly and sometimes down',
+    },
+    lessons: [
+      L('napkin-math', '냅킨 계산', 'Napkin math', builder),
+      L('streaming', '스트리밍', 'Streaming', builder),
+      L('prompt-cache', '프롬프트 캐시', 'Prompt caching', builder),
+      L('choosing-models', '모델 고르기', 'Choosing a model', builder),
+      L('limits-retries-observability', '한도·재시도·관측', 'Limits, retries and observability', builder),
+    ],
+  },
+  {
+    id: 'safety',
+    number: '08',
+    title: { ko: '안전', en: 'Safety' },
+    line: {
+      ko: '속지 않고, 새지 않고, 멋대로 하지 않게',
+      en: 'Not fooled, not leaking, not acting on its own',
+    },
+    lessons: [
+      L('what-not-to-share', '무엇을 넣으면 안 되나', 'What not to put in', everyone),
+      L('how-much-to-trust', '어디까지 맡길 것인가', 'How much to hand over', everyone),
+      L('prompt-injection', '프롬프트 인젝션', 'Prompt injection', builder),
+      L('guardrails-permissions', '가드레일과 권한', 'Guardrails and permissions', builder),
+    ],
+  },
+  {
+    id: 'whole-systems',
+    number: '09',
+    title: { ko: '전체 시스템', en: 'Whole systems' },
+    line: {
+      ko: '앞의 부품으로 제품 하나를 설계하기',
+      en: 'Designing one product from the earlier parts',
+    },
+    lessons: [
+      L('requirements-to-design', '요구에서 설계로', 'From requirements to design', advanced),
+      L('support-bot', '고객 응대 챗봇 설계', 'Designing a support chatbot', advanced),
+      L('document-qa', '문서 질의응답 설계', 'Designing document Q&A', advanced),
+      L('coding-agent', '코딩 에이전트 설계', 'Designing a coding agent', advanced),
+    ],
+  },
+]
+
+export const ALL_LESSONS: LessonMeta[] = MODULES.flatMap((m) => m.lessons)
+
+export const findModuleOf = (lessonId: string) => {
+  const module = MODULES.find((m) => m.lessons.some((l) => l.id === lessonId))
+  if (!module) return null
+  return { module, index: module.lessons.findIndex((l) => l.id === lessonId) }
+}
+
+/** 전체 순서에서 다음 레슨(준비 여부와 상관없이) */
+export const nextLessonMeta = (lessonId: string) => {
+  const i = ALL_LESSONS.findIndex((l) => l.id === lessonId)
+  return i >= 0 ? (ALL_LESSONS[i + 1] ?? null) : null
+}

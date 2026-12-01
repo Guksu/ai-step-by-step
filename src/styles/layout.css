@@ -1,0 +1,205 @@
+/* 화면 틀: 위 줄 + 세 칸(1200 이상) · 두 칸(768~1199, 목록은 서랍) · 한 열(767 이하, 아래 고정 바) */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  height: 56px;
+  padding: 0 var(--space-4);
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  font-size: var(--text-panel);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  fill: var(--color-accent);
+}
+
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.menu-button {
+  display: none;
+}
+
+.lesson-layout {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) 320px;
+  align-items: start;
+}
+
+.sidebar {
+  position: sticky;
+  top: 56px;
+  height: calc(100dvh - 56px);
+  overflow-y: auto;
+  border-right: 1px solid var(--color-line);
+  padding: var(--space-4) var(--space-3);
+}
+
+.lesson-main {
+  min-width: 0;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.explain {
+  position: sticky;
+  top: 56px;
+  max-height: calc(100dvh - 56px);
+  overflow-y: auto;
+  border-left: 1px solid var(--color-line);
+  padding: var(--space-6) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.bottom-bar {
+  display: none;
+}
+
+/* 서랍 */
+.drawer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: min(320px, 88vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: var(--shadow-raised);
+}
+
+.drawer::backdrop {
+  background: var(--scrim);
+}
+
+.drawer[open] {
+  animation: drawer-in var(--motion-base) var(--ease-out);
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+
+.drawer-inner {
+  padding: var(--space-3);
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-1) var(--space-3) var(--space-2);
+}
+
+.drawer-title {
+  font-weight: 700;
+}
+
+@media (max-width: 1199px) {
+  .lesson-layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  .sidebar {
+    display: none;
+  }
+  .menu-button {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 767px) {
+  .lesson-layout {
+    display: block;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  .lesson-main {
+    padding: var(--space-4) var(--space-4) var(--space-2);
+  }
+  .explain {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    border-left: 0;
+    padding: var(--space-4) var(--space-4) var(--space-8);
+  }
+  .explain .step-nav,
+  .explain .keys {
+    display: none;
+  }
+  .bottom-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-sticky);
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: var(--color-bg);
+    border-top: 1px solid var(--color-line);
+  }
+  .bottom-bar .button {
+    min-height: 48px;
+  }
+  .bottom-bar .button-outline {
+    flex: 0 0 auto;
+  }
+  .bottom-bar .button-primary {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .topbar {
+    padding: 0 var(--space-2) 0 var(--space-4);
+  }
+  /* 좁은 화면에서는 아이콘만 보이고 이름은 낭독용으로 남긴다 */
+  .menu-button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer[open] {
+    animation: fade-in var(--motion-enter) linear;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

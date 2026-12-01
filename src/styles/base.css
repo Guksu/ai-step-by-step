@@ -1,0 +1,236 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--color-canvas);
+}
+
+.term {
+  font-weight: 700;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+main:focus {
+  outline: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-4);
+  top: -48px;
+  z-index: 100;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: var(--space-2);
+}
+
+/* 버튼 — 주 버튼은 강조색 면 하나, 나머지는 윤곽선·글자 버튼 */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  font-size: var(--text-panel);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform var(--press-out) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+
+.button:active {
+  transform: scale(var(--press-scale));
+  transition-duration: var(--press-in);
+}
+
+.button-primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button-outline {
+  background: var(--color-surface);
+  border-color: var(--color-line-strong);
+  color: var(--color-text);
+}
+
+.button.is-disabled {
+  background: var(--color-disabled-bg);
+  border-color: var(--color-line);
+  color: var(--color-disabled-text);
+  cursor: default;
+}
+
+.button.is-disabled:active {
+  transform: none;
+}
+
+.button-text {
+  display: inline-flex;
+  flex-direction: column;
+  text-align: left;
+  min-width: 0;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: transform var(--press-out) var(--ease-out);
+}
+
+.icon-button:active,
+.text-button:active {
+  transform: scale(var(--press-scale));
+  transition-duration: var(--press-in);
+}
+
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  background: none;
+  font-size: var(--text-ui);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--press-out) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button-outline:hover,
+  .icon-button:hover,
+  .text-button:hover {
+    background: color-mix(in srgb, var(--color-surface), var(--color-text) var(--hover-mix));
+  }
+  .button-primary:hover {
+    background: color-mix(in srgb, var(--color-accent), var(--color-on-accent) 12%);
+  }
+}
+
+@media (pointer: coarse) {
+  .icon-button {
+    width: var(--tap-min);
+    height: var(--tap-min);
+  }
+  .text-button {
+    min-height: var(--tap-min);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .icon-button,
+  .text-button {
+    transition: background-color var(--motion-fast) linear;
+  }
+  .button:active,
+  .icon-button:active,
+  .text-button:active {
+    transform: none;
+  }
+}

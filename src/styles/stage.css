@@ -1,0 +1,356 @@
+/* 무대 SVG. 부품 색은 역할(role-*)에서 오고, 움직이는 속성은 transform과 opacity뿐이다 */
+
+.stage-svg {
+  font-family: var(--font-sans);
+  overflow: visible;
+}
+
+.stage-svg text {
+  fill: var(--color-text);
+}
+
+.stage-svg .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 역할 색 */
+.role-user {
+  --part-bg: var(--role-user-bg);
+  --part-ink: var(--role-user-ink);
+}
+.role-model {
+  --part-bg: var(--role-model-bg);
+  --part-ink: var(--role-model-ink);
+}
+.role-system {
+  --part-bg: var(--role-system-bg);
+  --part-ink: var(--role-system-ink);
+}
+.role-data {
+  --part-bg: var(--role-data-bg);
+  --part-ink: var(--role-data-ink);
+}
+.role-tool {
+  --part-bg: var(--role-tool-bg);
+  --part-ink: var(--role-tool-ink);
+}
+.role-dead {
+  --part-bg: var(--role-dead-bg);
+  --part-ink: var(--role-dead-ink);
+}
+
+.part-face {
+  fill: var(--part-bg);
+  stroke: var(--part-ink);
+  stroke-width: 1.25;
+}
+
+.part-line {
+  fill: none;
+  stroke: var(--part-ink);
+  stroke-width: 1.25;
+}
+
+.stage-svg .part-ink {
+  fill: var(--part-ink);
+}
+
+.stage-svg .part-name {
+  font-weight: 700;
+}
+
+.stage-svg .part-label {
+  fill: var(--color-text-2);
+  font-weight: 600;
+}
+
+.has-shadow {
+  filter: var(--shadow-part);
+}
+
+.part-dead {
+  stroke: var(--color-bad);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.stage-icon path {
+  fill: none;
+  stroke: var(--part-ink);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 휴대폰 */
+.device-body {
+  fill: var(--color-surface);
+  stroke: var(--part-ink);
+  stroke-width: 1.5;
+}
+
+.device-detail {
+  stroke: var(--part-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* 말풍선 */
+.bubble-tail {
+  stroke-linejoin: round;
+}
+
+.stage-svg .bubble-text {
+  fill: var(--color-text);
+}
+
+/* 띠 */
+.stage-svg .strip-title {
+  font-weight: 700;
+}
+
+.strip-track {
+  fill: var(--color-surface);
+}
+
+.strip-seg {
+  fill: var(--part-bg);
+  transform-box: fill-box;
+  transform-origin: 0 0;
+  transition: transform var(--motion-enter) var(--ease-out);
+}
+
+.strip-divider {
+  stroke: var(--color-text-3);
+  stroke-width: 1;
+}
+
+.strip-outline {
+  fill: none;
+  stroke: var(--color-line-strong);
+  stroke-width: 1.25;
+}
+
+.strip-swatch {
+  stroke-width: 1;
+}
+
+/* 후보 막대·정산표 */
+.panel-face {
+  fill: var(--color-surface);
+  stroke: var(--color-line-strong);
+  stroke-width: 1;
+}
+
+.bar-track {
+  fill: var(--color-canvas);
+}
+
+.bar-fill {
+  fill: var(--part-bg);
+  stroke: var(--part-ink);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: 0 0;
+  transition: transform var(--motion-enter) var(--ease-out);
+}
+
+.bar.is-picked .bar-fill {
+  fill: var(--part-ink);
+}
+
+.stage-svg .bar.is-picked .bar-label {
+  font-weight: 700;
+}
+
+.stage-svg .bar-pct {
+  fill: var(--color-text-2);
+}
+
+.stage-svg .bar.is-picked .bar-pct {
+  fill: var(--color-text);
+  font-weight: 700;
+}
+
+.stage-svg .panel-title {
+  font-weight: 700;
+}
+
+.panel-line text {
+  fill: var(--color-text-2);
+}
+
+.stage-svg .panel-line.is-strong text {
+  fill: var(--color-text);
+  font-weight: 700;
+}
+
+.panel-rule {
+  stroke: var(--color-line);
+}
+
+/* 꼬리표 */
+.tag rect {
+  fill: var(--color-canvas);
+}
+.stage-svg .tag text {
+  fill: var(--color-text-2);
+  font-weight: 600;
+}
+.stage-svg .tag.tone-bad text {
+  fill: var(--color-bad);
+}
+.stage-svg .tag.tone-good text {
+  fill: var(--color-good);
+}
+
+/* 선 */
+.link-line {
+  stroke: var(--color-text-3);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.link-dashed .link-line {
+  stroke-dasharray: 5 4;
+}
+
+.link-off .link-line {
+  stroke: var(--color-line-strong);
+  stroke-dasharray: 2 4;
+}
+
+.link-head {
+  fill: var(--color-text-3);
+}
+
+.link-label rect {
+  fill: var(--color-stage);
+}
+
+.stage-svg .link-label text {
+  fill: var(--color-text-2);
+  font-weight: 600;
+}
+
+/* 패킷 — 색만이 아니라 모양이 다르다 */
+.pk-prompt {
+  fill: var(--role-user-ink);
+}
+.pk-token {
+  fill: var(--role-model-ink);
+}
+.pk-call {
+  fill: var(--color-stage);
+  stroke: var(--role-tool-ink);
+  stroke-width: 2;
+}
+.pk-result {
+  fill: var(--color-stage);
+  stroke: var(--role-tool-ink);
+  stroke-width: 2;
+}
+.pk-chunk {
+  fill: var(--role-data-ink);
+}
+.pk-bad {
+  fill: var(--color-bad);
+}
+
+.legend .pk-call,
+.legend .pk-result {
+  fill: var(--color-bg);
+}
+
+.burst {
+  fill: none;
+  stroke: var(--color-text-3);
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: burst 700ms var(--ease-out) forwards;
+}
+
+.burst-fail {
+  stroke: var(--color-bad);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+@keyframes burst {
+  from {
+    opacity: 0.8;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+/* 단계 사이: 들어옴 · 남음(자리 이동) · 나감 */
+.entity {
+  transition: transform var(--motion-enter) var(--ease-out);
+}
+
+.entity-motion {
+  animation: part-in var(--motion-enter) var(--ease-out) both;
+}
+
+.entity-motion.is-exiting,
+.link.is-exiting,
+.link-label.is-exiting {
+  animation: part-out var(--motion-base) var(--ease-out) forwards;
+}
+
+.link,
+.link-label {
+  animation: fade-in var(--motion-enter) var(--ease-out) both;
+}
+
+.tile-motion {
+  animation: part-in var(--motion-enter) var(--ease-out) both;
+}
+
+@keyframes part-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes part-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entity,
+  .strip-seg,
+  .bar-fill {
+    transition: none;
+  }
+  .entity-motion,
+  .tile-motion {
+    animation: fade-in 150ms linear both;
+  }
+  .entity-motion.is-exiting,
+  .link.is-exiting,
+  .link-label.is-exiting {
+    animation: part-out 150ms linear forwards;
+  }
+  .link,
+  .link-label {
+    animation: fade-in 150ms linear both;
+  }
+  .burst {
+    animation: none;
+    opacity: 0;
+  }
+}

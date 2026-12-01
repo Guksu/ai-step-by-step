@@ -1,0 +1,28 @@
+// 조각 줄: 글이 토큰으로 나뉜 모습. 타일이 줄바꿈된다
+import { FONT, FONT_SMALL, TILE, type TokensLayout } from '../measure'
+import type { TokensEntity } from '../types'
+
+export const Tokens = ({ entity, body }: { entity: TokensEntity; body: TokensLayout }) => (
+  <g className="tokens role-user">
+    {body.caption && (
+      <text className="part-label" y={12} fontSize={FONT_SMALL}>
+        {body.caption}
+      </text>
+    )}
+    {body.tiles.map((tile, i) => {
+      const hidden = entity.shown !== undefined && i >= entity.shown
+      const strong = entity.highlight === i
+      return (
+        // 자리(transform 속성)와 들어오는 움직임(CSS transform)을 다른 g에 둔다 — 한 요소에 두면 CSS가 자리를 덮는다
+        <g key={i} className={`tile${hidden ? ' is-ghost' : ''}${strong ? ' is-strong' : ''}`} transform={`translate(${tile.x} ${tile.y})`}>
+          <g className="tile-motion" style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
+            <rect className="part-face" width={tile.w} height={TILE.h} rx={6} />
+            <text className="part-ink" x={tile.w / 2} y={17.5} fontSize={FONT} textAnchor="middle">
+              {tile.text.trim()}
+            </text>
+          </g>
+        </g>
+      )
+    })}
+  </g>
+)

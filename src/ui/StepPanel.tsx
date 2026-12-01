@@ -1,0 +1,80 @@
+// 설명 칸: 단계 번호와 종류, 제목, 본문, 콜아웃, 만드는 사람에게(접힘), 바뀐 것, 이전·다음, 키 안내
+import type { ReactNode } from 'react'
+import type { Step } from '../course/types'
+import type { Lang } from '../engine/types'
+import { COPY } from '../i18n/ui'
+import { RichText } from './RichText'
+
+const CHANGE = /^([+~-])\s*(.*)$/
+
+export const StepPanel = ({
+  step,
+  index,
+  total,
+  lang,
+  nav,
+}: {
+  step: Step
+  index: number
+  total: number
+  lang: Lang
+  nav: ReactNode
+}) => {
+  const copy = COPY[lang]
+  return (
+    <article className="step-panel">
+      <div className="step-meta">
+        <span className="step-count mono">{copy.stepOf(index, total)}</span>
+        <span className={`chapter chapter-${step.chapter}`}>{copy.chapter[step.chapter]}</span>
+      </div>
+      <h2 className="step-title">{step.title[lang]}</h2>
+      <div className="step-body">
+        {step.body.map((p, i) => (
+          <p key={i}>
+            <RichText text={p[lang]} />
+          </p>
+        ))}
+      </div>
+      {step.callout && (
+        <aside className={`callout callout-${step.callout.kind}`}>
+          <p className="callout-kind">{copy.callout[step.callout.kind]}</p>
+          <p>
+            <RichText text={step.callout.text[lang]} />
+          </p>
+        </aside>
+      )}
+      {step.forBuilders && (
+        <details className="builders">
+          <summary>{copy.forBuilders}</summary>
+          <p>
+            <RichText text={step.forBuilders[lang]} />
+          </p>
+        </details>
+      )}
+      {step.changes && step.changes.length > 0 && (
+        <section className="changes" aria-labelledby="changes-title">
+          <h3 id="changes-title" className="panel-heading">
+            {copy.changes}
+          </h3>
+          <ul>
+            {step.changes.map((c, i) => {
+              const m = CHANGE.exec(c[lang])
+              const sign = m ? m[1] : '~'
+              const text = m ? m[2] : c[lang]
+              return (
+                <li key={i} className={`change change-${sign === '+' ? 'add' : sign === '-' ? 'remove' : 'edit'}`}>
+                  <span className="change-sign mono" aria-hidden="true">
+                    {sign === '-' ? '−' : sign}
+                  </span>
+                  <span>{text}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+      <div className="step-nav">{nav}</div>
+      <p className="keys">{copy.keys}</p>
+    </article>
+  )
+}
