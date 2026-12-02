@@ -109,6 +109,9 @@
   --iso-model-4: #a895ea;
   --iso-model-5: #7a63d2;
   --iso-model-ink: #4b3aa0;
+  /* 답 자리의 빗금: 선과 면이 3:1 이상 */
+  --iso-hatch-bg: #f3eeff;
+  --iso-hatch-line: #8f79dc;
   --iso-system-1: #fff6dc;
   --iso-system-2: #ffe6ac;
   --iso-system-3: #f6cf7c;
@@ -211,6 +214,8 @@
     --iso-model-4: #312859;
     --iso-model-5: #ad9bf2;
     --iso-model-ink: #ddd3ff;
+    --iso-hatch-bg: #4e4189;
+    --iso-hatch-line: #ad9bf2;
     --iso-system-1: #6e5524;
     --iso-system-2: #604a1f;
     --iso-system-3: #523f1a;
@@ -311,6 +316,8 @@
   --iso-model-4: #312859;
   --iso-model-5: #ad9bf2;
   --iso-model-ink: #ddd3ff;
+  --iso-hatch-bg: #4e4189;
+  --iso-hatch-line: #ad9bf2;
   --iso-system-1: #6e5524;
   --iso-system-2: #604a1f;
   --iso-system-3: #523f1a;

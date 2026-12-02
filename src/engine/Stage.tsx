@@ -9,10 +9,10 @@ import { Bars } from './entities/Bars'
 import { Bubble } from './entities/Bubble'
 import { StageDefs } from './entities/Defs'
 import { Legend } from './entities/Legend'
-import { Mark } from './entities/Mark'
+import { DropTag, Mark } from './entities/Mark'
 import { Panel } from './entities/Panel'
 import { Pill } from './entities/Pill'
-import { FloorShadow, ThingShape } from './entities/Thing'
+import { chunkMotions, FloorShadow, ThingShape, type ChunkMotion } from './entities/Thing'
 import { Tokens } from './entities/Tokens'
 import type { Fit } from './iso'
 import { fitScenes, isHiddenAt, layoutScene, pointAlong, type CardLayout, type LinkLayout, type SceneLayout, type ThingLayout } from './layout'
@@ -128,6 +128,16 @@ const ThingView = ({ t, fit, exiting, snap }: { t: ThingLayout; fit: Fit; exitin
   const key = shapeKey(t, fit)
   const last = useRef({ key, t, fit })
   const [old, setOld] = useState<{ key: string; t: ThingLayout; fit: Fit } | null>(null)
+  // 밀려난 구간의 움직임은 꼴이 바뀌는 그 순간의 앞 꼴과 견주어 한 번만 정한다(같은 꼴로 다시 그려도 바뀌지 않게).
+  // 크기·언어가 바뀐 순간이나 자리 표시 → 실제는 움직이지 않는다. 처음 그릴 때(다시 재생 포함)는 앞 꼴 없이 — 떠난 자리에서 들려 나온다
+  const motion = useRef<{ key: string; m: ReturnType<typeof chunkMotions> }>({ key: '', m: { dropped: {}, parts: {} } })
+  if (motion.current.key !== key) {
+    const prev = last.current
+    const fresh = prev.key === key
+    const still = snap || (!fresh && (prev.t.entity.ghost !== t.entity.ghost || prev.fit.k !== fit.k))
+    const m = still ? { dropped: {}, parts: {} } : chunkMotions({ t, prev: fresh ? null : prev.t, fit })
+    motion.current = { key, m }
+  }
   useEffect(
     function crossfadeOnShapeChange() {
       const prev = last.current
@@ -149,11 +159,12 @@ const ThingView = ({ t, fit, exiting, snap }: { t: ThingLayout; fit: Fit; exitin
   return (
     <g className={`thing kind-${t.entity.kind}${t.entity.ghost ? ' is-ghost' : ''}`} data-entity={exiting ? undefined : t.id} data-depth={t.depth}>
       <g key={t.entity.ghost ? 'ghost' : 'real'} className={exiting ? 'entity-motion is-exiting' : 'entity-motion'}>
-        <ThingShape t={t} fit={fit} />
+        <ThingShape t={t} fit={fit} motions={motion.current.m} />
       </g>
       {old && !exiting && (
+        // 옛 꼴에서는 밀려난 구간을 그리지 않는다(CSS) — 새 꼴의 구간이 움직이는 동안 같은 덩어리가 두 번 보이지 않게
         <g key={old.key} className="thing-crossfade" aria-hidden="true">
-          <ThingShape t={old.t} fit={old.fit} />
+          <ThingShape t={old.t} fit={old.fit} hide={(t.geom.strip?.dropped ?? []).map((p) => p.id ?? '')} />
         </g>
       )}
     </g>
@@ -412,6 +423,51 @@ const PacketLayer = ({
   )
 }
 
+// ── 표시 알약의 움직임 ────────────────────────────────────
+
+type TagMotion = { motion: ChunkMotion; fresh: boolean }
+
+const stillTags = (layout: SceneLayout) => {
+  const out: Record<string, TagMotion> = {}
+  for (const t of Object.values(layout.things)) {
+    for (const m of t.marks ?? []) out[`${t.id}:${m.seg}`] = { motion: null, fresh: false }
+    if (t.dropTag) out[`${t.id}:droptag`] = { motion: null, fresh: false }
+  }
+  return out
+}
+
+/**
+ * 앞 배치(before)와 견주어: 같은 표시가 옮겨졌으면 앞 자리에서 출발한다 — 띠 안 ↔ 밀려남이 바뀌었으면 들려 옮겨지고(lift),
+ * 더미 안에서만 옮겨졌으면 미끄러진다(slide). 앞 배치가 없으면(처음 그림·다시 재생) 밀려난 표시는 떠난 자리에서 들려 나온다.
+ * 더미의 양 알약은 새로 나오면 제자리에 내려놓이고(settle), 옮겨지면 미끄러진다
+ */
+const tagMotions = ({ layout, before }: { layout: SceneLayout; before: SceneLayout | null }) => {
+  const out: Record<string, TagMotion> = {}
+  for (const t of Object.values(layout.things)) {
+    const was = before?.things[t.id]
+    for (const m of t.marks ?? []) {
+      const pm = was?.marks?.find((x) => x.seg === m.seg)
+      const id = `${t.id}:${m.seg}`
+      if (pm) {
+        const dx = pm.box.x - m.box.x
+        const dy = pm.box.y - m.box.y
+        out[id] = { motion: Math.hypot(dx, dy) < 0.5 ? null : { kind: pm.dropped !== m.dropped ? 'lift' : 'slide', dx, dy }, fresh: false }
+      } else if (!before && m.dropped && m.from) out[id] = { motion: { kind: 'lift', ...m.from }, fresh: true }
+      else out[id] = { motion: null, fresh: true }
+    }
+    if (t.dropTag) {
+      const pt = was?.dropTag
+      const id = `${t.id}:droptag`
+      if (pt) {
+        const dx = pt.box.x - t.dropTag.box.x
+        const dy = pt.box.y - t.dropTag.box.y
+        out[id] = { motion: Math.hypot(dx, dy) < 0.5 ? null : { kind: 'slide', dx, dy }, fresh: false }
+      } else out[id] = { motion: { kind: 'settle', dx: 0, dy: 0 }, fresh: true }
+    }
+  }
+  return out
+}
+
 // ── 무대 ──────────────────────────────────────────────────
 
 /** 나가는 중인 부품·선. 잡은 순간의 배치(크기·언어)가 지금과 다르면 그리지 않는다 */
@@ -466,12 +522,23 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
 
   // 크기·언어가 바뀌면 모든 것을 한꺼번에 바꾼다(움직이지 않는다). 움직임은 단계가 바뀔 때만
   const seen = useRef({ layoutKey, sceneKey, snap: false })
-  if (seen.current.layoutKey !== layoutKey) seen.current = { layoutKey, sceneKey, snap: true }
+  // 처음 크기를 잰 순간('' → 크기)은 바뀜이 아니라 첫 그림이다 — 밀려난 구간처럼 처음 그릴 때 움직이는 것이 움직이게
+  if (seen.current.layoutKey !== layoutKey) seen.current = { layoutKey, sceneKey, snap: seen.current.layoutKey !== '' }
   else if (seen.current.sceneKey !== sceneKey) seen.current = { layoutKey, sceneKey, snap: false }
   const snap = seen.current.snap
 
   // 나가는 부품은 앞 장면의 자리에서 사라지는 동안만 남겨 둔다
   const prevRef = useRef<{ sceneKey: string; scene: Scene; layout: SceneLayout; layoutKey: string } | null>(null)
+
+  // 표시 알약·더미의 양 알약의 움직임: 장면이 바뀐 그 순간의 앞 배치와 견주어 한 번만 정한다(밀려난 구간과 같은 규칙)
+  const tagMotionRef = useRef<{ key: string; m: Record<string, TagMotion> }>({ key: '', m: {} })
+  const tagKey = `${sceneKey}|${layoutKey}|${replayKey}`
+  if (layout && tagMotionRef.current.key !== tagKey) {
+    const prev = prevRef.current
+    const before = prev && prev.layoutKey === layoutKey && prev.sceneKey !== sceneKey && !snap ? prev.layout : null
+    tagMotionRef.current = { key: tagKey, m: snap ? stillTags(layout) : tagMotions({ layout, before }) }
+  }
+  const tagMotion = tagMotionRef.current.m
   const [leaving, setLeaving] = useState<Leaving>(NOTHING_LEAVING)
   useEffect(
     function collectExits() {
@@ -586,13 +653,34 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                 ) : null,
               )}
               {things.flatMap((t) =>
-                (t.marks ?? []).map((m) => (
-                  // 띠 안 ↔ 밀려남이 바뀌면 다른 열쇠 — 새로 그려지며 떠난 자리에서 미끄러져 온다
-                  <g key={`mark-${t.id}-${m.seg}-${m.dropped ? 'd' : 'k'}`} className="entity-motion" data-mark={`${t.id}:${m.seg}`} data-dropped={m.dropped ? 'true' : undefined}>
-                    <Mark mark={m} />
-                  </g>
-                )),
+                (t.marks ?? []).map((m) => {
+                  // 움직이면 다른 열쇠 — 새로 그려지며 앞 자리에서 출발한다. 처음 나오는 표시만 들어오는 움직임(entity-motion)
+                  const tm = tagMotion[`${t.id}:${m.seg}`] ?? { motion: null, fresh: true }
+                  return (
+                    <g
+                      key={`mark-${t.id}-${m.seg}-${m.dropped ? 'd' : 'k'}-${tm.motion ? `${tm.motion.kind}${Math.round(m.box.x)},${Math.round(m.box.y)}` : 'still'}`}
+                      className={tm.fresh && !tm.motion ? 'entity-motion' : undefined}
+                      data-mark={`${t.id}:${m.seg}`}
+                      data-dropped={m.dropped ? 'true' : undefined}
+                    >
+                      <Mark mark={m} motion={tm.motion} />
+                    </g>
+                  )
+                }),
               )}
+              {things.map((t) => {
+                if (!t.dropTag) return null
+                const tm = tagMotion[`${t.id}:droptag`] ?? { motion: null, fresh: true }
+                return (
+                  <g
+                    key={`droptag-${t.id}-${tm.motion ? `${tm.motion.kind}${Math.round(t.dropTag.box.x)},${Math.round(t.dropTag.box.y)}` : 'still'}`}
+                    className={tm.fresh && !tm.motion ? 'entity-motion' : undefined}
+                    data-droptag={t.id}
+                  >
+                    <DropTag box={t.dropTag.box} text={t.dropTag.text} motion={tm.motion} />
+                  </g>
+                )
+              })}
               {goneLinks.map(([, geom]) =>
                 geom.label ? (
                   <g key={`leaving-${geom.id}`} className="entity-motion is-exiting">

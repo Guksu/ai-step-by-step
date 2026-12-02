@@ -101,7 +101,7 @@ describe('레슨 화면', () => {
   it('나쁜 값의 칩은 색만이 아니라 보이는 글자로도 알린다', async () => {
     await open('#/question-journey/8')
     const chips = screen.getByRole('list', { name: '지표' })
-    expect(within(chips).getAllByText('▲ 나빠짐')).toHaveLength(2)
+    expect(within(chips).getAllByText('나빠짐')).toHaveLength(2)
   })
 
   it('Space는 멈춤·재생을 바꾼다', async () => {
@@ -144,8 +144,8 @@ describe('레슨 화면', () => {
     const slider = screen.getByRole('slider', { name: /창 크기/ })
     fireEvent.change(slider, { target: { value: '1' } })
     expect(metric('창 크기')).toBe('2,000토큰')
-    expect(metric('밀려난 양')).toBe('2,032토큰')
-    expect(metric('남은 자리')).toBe('29토큰')
+    expect(metric('밀려난 양')).toBe('2,040토큰')
+    expect(metric('남은 자리')).toBe('28토큰')
     fireEvent.change(slider, { target: { value: '2' } })
     expect(metric('밀려난 양')).toBe('64토큰')
     expect(screen.getByText('모델이 읽는 토큰')).toBeInTheDocument()

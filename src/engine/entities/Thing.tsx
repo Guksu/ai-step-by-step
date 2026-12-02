@@ -12,16 +12,38 @@ const pts = (a: Point[]) => a.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).
 /** 부풀리는 선의 굵기. 그림이 작아지면(k) 함께 줄인다 */
 const inflate = (r: number, k: number) => Math.max(3, (r * k) / 0.74)
 
-export const IsoBox = ({ box, ramp, r, fit, className }: { box: Box3; ramp: Ramp; r: number; fit: Fit; className?: string }) => {
+/**
+ * 둥근 입체 상자. show는 그릴 부분: 'all'(보통), 'faces'(외곽선 없이 면만), 'outline'(외곽선만, 조금 더 굵게).
+ * 밀려난 구간은 외곽선을 또렷하게 따로 깔고 그 위에 면을 반투명 한 겹으로 얹는다(구간끼리 맞닿아도 면이 겹쳐 짙어지지 않게)
+ */
+export const IsoBox = ({
+  box,
+  ramp,
+  r,
+  fit,
+  className,
+  show = 'all',
+}: {
+  box: Box3
+  ramp: Ramp
+  r: number
+  fit: Fit
+  className?: string
+  show?: 'all' | 'faces' | 'outline'
+}) => {
   const p = boxPolygons(box, fit)
   const w = inflate(r, fit.k)
   return (
     <g className={`iso-box ramp-${ramp}${className ? ` ${className}` : ''}`}>
-      <polygon className="iso-sil" points={pts(p.silhouette)} strokeWidth={w + 3.2} />
-      <polygon className="iso-front" points={pts(p.front)} fill={`url(#iso-l-${ramp})`} strokeWidth={w} />
-      <polygon className="iso-side" points={pts(p.side)} strokeWidth={w} />
-      <polygon className="iso-top" points={pts(p.top)} fill={`url(#iso-t-${ramp})`} strokeWidth={w} />
-      <path className="iso-edge" d={`M${pts([p.edge[0]])}L${pts([p.edge[1]])}L${pts([p.edge[2]])}`} />
+      {show !== 'faces' && <polygon className="iso-sil" points={pts(p.silhouette)} strokeWidth={w + (show === 'outline' ? 4.4 : 3.2)} />}
+      {show !== 'outline' && (
+        <>
+          <polygon className="iso-front" points={pts(p.front)} fill={`url(#iso-l-${ramp})`} strokeWidth={w} />
+          <polygon className="iso-side" points={pts(p.side)} strokeWidth={w} />
+          <polygon className="iso-top" points={pts(p.top)} fill={`url(#iso-t-${ramp})`} strokeWidth={w} />
+          <path className="iso-edge" d={`M${pts([p.edge[0]])}L${pts([p.edge[1]])}L${pts([p.edge[2]])}`} />
+        </>
+      )}
     </g>
   )
 }
@@ -115,15 +137,53 @@ const StoreThing = ({ role, t, fit }: { role: Role; t: ThingLayout; fit: Fit }) 
 const bandPolygons = ({ x0, x1, t, fit }: { x0: number; x1: number; t: ThingLayout; fit: Fit }) =>
   boxPolygons({ x0, y0: t.geom.foot.y0, x1, y1: t.geom.foot.y1, z0: 0, z1: THING.strip.h }, fit)
 
+/** 밀려난 구간·돌아온 구간의 움직임: lift(띠에서 들려 나와 내려놓임), slide(바닥 위로 옮겨짐), settle(제자리에 내려놓임) */
+export type ChunkMotion = { kind: 'lift' | 'slide' | 'settle'; dx: number; dy: number } | null
+
+/** 바닥 x로 dist만큼 떨어진 곳의 화면 거리 */
+const floorShift = (dist: number, k: number) => ({ dx: dist * 0.866 * k, dy: dist * 0.5 * k })
+
+/**
+ * 구간의 움직임을 앞 꼴(prev)과 견주어 정한다. 같은 꼴이 이어지면 움직이지 않는다.
+ * - 밀려난 구간: 앞에서도 밀려나 있었으면 그 자리에서 미끄러지고(들지 않는다), 띠 안에 있었거나 앞 꼴이 없으면(처음 그림·다시 재생)
+ *   떠난 자리에서 들려 나온다. 더미의 상한 때문에 짧아진 구간은 길이가 달라 옮기면 엉뚱한 구간 위를 지나므로 제자리에 내려놓는다
+ * - 띠 안 구간: 앞에서 밀려나 있었으면 더미에서 들려 제자리로 돌아온다
+ */
+export const chunkMotions = ({ t, prev, fit }: { t: ThingLayout; prev: ThingLayout | null; fit: Fit }) => {
+  const now = t.geom.strip?.dropped ?? []
+  const before = prev?.geom.strip?.dropped ?? []
+  const dropped: Record<string, ChunkMotion> = {}
+  for (const p of now) {
+    const was = before.find((q) => q.id === p.id)
+    if (was) dropped[p.id ?? ''] = Math.abs(was.x0 - p.x0) < 0.5 ? null : { kind: 'slide', ...floorShift(was.x0 - p.x0, fit.k) }
+    else if (p.shrunk) dropped[p.id ?? ''] = { kind: 'settle', dx: 0, dy: 0 }
+    else dropped[p.id ?? ''] = { kind: 'lift', ...floorShift(p.home - p.x0, fit.k) }
+  }
+  const parts: Record<string, ChunkMotion> = {}
+  for (const p of t.geom.parts ?? []) {
+    const was = before.find((q) => q.id === p.id)
+    if (was) parts[p.id ?? ''] = { kind: 'lift', ...floorShift(was.x0 - p.x0, fit.k) }
+  }
+  return { dropped, parts }
+}
+
+const motionStyle = (m: ChunkMotion) =>
+  m ? ({ '--dx': `${m.dx.toFixed(1)}px`, '--dy': `${m.dy.toFixed(1)}px` } as React.CSSProperties) : undefined
+const motionClass = (m: ChunkMotion) => (m ? ` move-${m.kind}` : '')
+
 /**
  * 띠. 창이 있으면(2강) 구간 뒤의 남은 자리는 점선 윤곽만(면 없음), 답 자리는 빗금, 넘친 조각은 띠 끝 너머의 빨간 윤곽,
- * 밀려난 구간은 띠 시작점 앞 바닥에 옅게 놓인다. 밀려난 구간은 처음 그려질 때 떠난 자리(--dx, --dy)에서 들려 나와 미끄러진다
+ * 밀려난 구간은 띠 시작점 바깥 바닥에 놓인다(또렷한 외곽선 + 반투명 면). motions는 앞 꼴에서 이어지는 움직임(chunkMotions)
  */
-const StripThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
+const StripThing = ({ t, fit, motions, hide = [] }: { t: ThingLayout; fit: Fit; motions?: ReturnType<typeof chunkMotions>; hide?: string[] }) => {
   const f = t.geom.foot
   const extra = t.geom.strip
   const room = extra?.room ? bandPolygons({ x0: extra.room.x0, x1: extra.room.x1, t, fit }) : null
   const over = extra?.over ? bandPolygons({ x0: extra.over.x0, x1: extra.over.x1, t, fit }) : null
+  const dropped = extra?.dropped ?? []
+  const box = (p: { x0: number; x1: number }) => ({ x0: p.x0, y0: f.y0, x1: p.x1, y1: f.y1, z0: 0, z1: THING.strip.h })
+  // 움직임이 바뀌면 다시 그려 처음부터 움직이게 열쇠에 자리를 넣는다
+  const chunkKey = (p: { id?: string; x0: number }, m: ChunkMotion) => `${p.id}:${Math.round(p.x0)}:${m?.kind ?? 'still'}`
   return (
     <g>
       {room && (
@@ -132,35 +192,46 @@ const StripThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
           <path d={`M${pts([room.edge[0]])}L${pts([room.edge[1]])}L${pts([room.edge[2]])}`} />
         </g>
       )}
-      {(t.geom.parts ?? []).map((p, i) => (
-        <g key={i} data-segment={p.id ?? i}>
-          <IsoBox
-            box={{ x0: p.x0, y0: f.y0, x1: p.x1, y1: f.y1, z0: 0, z1: THING.strip.h }}
-            ramp={p.role}
-            r={5}
-            fit={fit}
-            className={p.reserved ? 'is-reserved' : undefined}
-          />
-        </g>
-      ))}
+      {(t.geom.parts ?? []).filter((p) => !hide.includes(p.id ?? '')).map((p, i) => {
+        const m = motions?.parts[p.id ?? ''] ?? null
+        const cls = [p.reserved ? 'is-reserved' : '', p.tone === 'light' ? 'is-light' : ''].filter(Boolean).join(' ')
+        return (
+          <g key={chunkKey({ id: p.id ?? String(i), x0: p.x0 }, m)} data-segment={p.id ?? i} className={`strip-part${motionClass(m)}`} style={motionStyle(m)}>
+            <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className={cls || undefined} />
+          </g>
+        )
+      })}
       {over && (
         <g className="strip-over" data-over={extra!.over!.size}>
           <polygon points={pts(over.silhouette)} />
           <path d={`M${pts([over.edge[0]])}L${pts([over.edge[1]])}L${pts([over.edge[2]])}`} />
         </g>
       )}
-      {(extra?.dropped ?? []).map((p) => {
-        // 떠난 자리까지의 화면 거리: 바닥 x로만 옮겨졌으므로 (0.866, 0.5)·k 방향
-        const dist = p.home - p.x0
-        const style = { '--dx': `${(dist * 0.866 * fit.k).toFixed(1)}px`, '--dy': `${(dist * 0.5 * fit.k).toFixed(1)}px` } as React.CSSProperties
-        return (
-          <g key={`dropped-${p.id}`} className="strip-dropped" data-dropped={p.id} style={style}>
-            <g className="strip-dropped-face">
-              <IsoBox box={{ x0: p.x0, y0: f.y0, x1: p.x1, y1: f.y1, z0: 0, z1: THING.strip.h }} ramp={p.role} r={5} fit={fit} />
-            </g>
+      {dropped.length > 0 && (
+        <g className="strip-dropped-pile" data-dropped-pile={dropped.map((p) => p.id).join(',')}>
+          {/* 외곽선은 또렷하게(불투명) 먼저, 면은 그 위에 한 겹으로 반투명 — 맞닿은 구간의 면이 겹쳐 짙어지지 않는다 */}
+          <g className="strip-dropped-lines">
+            {dropped.map((p) => {
+              const m = motions?.dropped[p.id ?? ''] ?? null
+              return (
+                <g key={chunkKey(p, m)} className={`strip-dropped${motionClass(m)}`} style={motionStyle(m)}>
+                  <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} show="outline" />
+                </g>
+              )
+            })}
           </g>
-        )
-      })}
+          <g className="strip-dropped-faces">
+            {dropped.map((p) => {
+              const m = motions?.dropped[p.id ?? ''] ?? null
+              return (
+                <g key={chunkKey(p, m)} className={`strip-dropped${motionClass(m)}`} data-dropped={p.id} style={motionStyle(m)}>
+                  <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} show="faces" className={p.tone === 'light' ? 'is-light' : undefined} />
+                </g>
+              )
+            })}
+          </g>
+        </g>
+      )}
     </g>
   )
 }
@@ -174,7 +245,8 @@ export const GhostThing = ({ t }: { t: ThingLayout }) => (
   </g>
 )
 
-export const ThingShape = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
+/** hide: 그리지 않을 띠 구간 id(겹쳐 바꾸는 옛 꼴에서 — 새 꼴에서 밀려나 움직이는 구간이 제자리에 한 번 더 보이지 않게) */
+export const ThingShape = ({ t, fit, motions, hide }: { t: ThingLayout; fit: Fit; motions?: ReturnType<typeof chunkMotions>; hide?: string[] }) => {
   const e = t.entity
   if (e.ghost) return <GhostThing t={t} />
   switch (e.kind) {
@@ -185,7 +257,7 @@ export const ThingShape = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
     case 'store':
       return <StoreThing role={e.role} t={t} fit={fit} />
     case 'strip':
-      return <StripThing t={t} fit={fit} />
+      return <StripThing t={t} fit={fit} motions={motions} hide={hide} />
   }
 }
 

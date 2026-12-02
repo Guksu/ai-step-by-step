@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAP, capacityLayout, legendEntries, stripTotals } from './strip'
+import { allocate, CAP, capacityLayout, legendEntries, minLength, stripTotals } from './strip'
 import type { StripEntity, StripSegment } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -23,8 +23,8 @@ const strip = (segments: StripSegment[], over: Partial<StripEntity> = {}): Strip
 
 // 2강의 숫자(docs/lessons/02-tokens-and-memory.md 3절)
 const notes = seg('notes', { ko: 820, en: 818 }, { role: 'system' })
-const first = seg('first', 64, { mark: T('사이즈 270', 'Size 270 mm') })
-const later = seg('later', 2607)
+const first = seg('first', 64, { mark: T('사이즈 270', 'Size 270'), tone: 'light' })
+const later = seg('later', 2616)
 const question = (n: StripSegment['size']) => seg('question', n, { role: 'user' })
 const reserved = seg('reserved', 500, { role: 'model', reserved: true })
 
@@ -38,11 +38,11 @@ describe('stripTotals — 띠의 수', () => {
   })
   it('창보다 많으면 넘침이 생기고 남은 자리는 0', () => {
     const t = stripTotals({ entity: strip([notes, first, later, question(12), reserved]), lang: 'ko' })
-    expect(t).toMatchObject({ used: 4003, room: 0, over: 3, dropped: 0 })
+    expect(t).toMatchObject({ used: 4012, room: 0, over: 12, dropped: 0 })
   })
   it('밀려난 구간은 쓴 양에 들지 않고 밀려난 양에 든다', () => {
     const t = stripTotals({ entity: strip([notes, { ...first, dropped: true }, later, question(12), reserved]), lang: 'ko' })
-    expect(t).toMatchObject({ used: 3939, room: 61, over: 0, dropped: 64 })
+    expect(t).toMatchObject({ used: 3948, room: 52, over: 0, dropped: 64 })
   })
   it('창이 없으면 남은 자리·넘침이 없다', () => {
     const t = stripTotals({ entity: strip([notes], { capacity: undefined }), lang: 'ko' })
@@ -76,7 +76,7 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
   })
 
   it('딱 차면 남은 자리가 없다', () => {
-    const g = capacityLayout({ entity: strip([notes, first, later, question({ ko: 9, en: 11 }), reserved]), lang: 'en', length: L })
+    const g = capacityLayout({ entity: strip([notes, first, seg('later', { ko: 2616, en: 2618 }), reserved]), lang: 'en', length: L })
     expect(g.room).toBeUndefined()
     expect(g.over).toBeUndefined()
     expect(g.parts[g.parts.length - 1].x1).toBeCloseTo(L)
@@ -86,7 +86,7 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     const g = capacityLayout({ entity: strip([notes, first, later, question(12), reserved]), lang: 'ko', length: L })
     expect(g.room).toBeUndefined()
     expect(g.over).toBeDefined()
-    expect(g.over!.size).toBe(3)
+    expect(g.over!.size).toBe(12)
     expect(g.over!.x0).toBeCloseTo(L)
     expect(width(g.over!)).toBeGreaterThanOrEqual(CAP.over)
     expect(g.parts[g.parts.length - 1].x1).toBeCloseTo(L)
@@ -99,22 +99,37 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     const d = g.dropped[0]
     expect(d.x1).toBeCloseTo(-CAP.dropGap)
     expect(d.x0).toBeLessThan(d.x1)
-    // 떠난 자리는 안내 구간의 끝(가장 오래된 대화는 안내 바로 뒤에 있었다)
-    expect(d.home).toBeCloseTo(g.parts[0].x1)
+    // 떠난 자리는 빼기 전 띠에서 안내 구간의 끝(가장 오래된 대화는 안내 바로 뒤에 있었다)
+    const before = capacityLayout({ entity: strip([notes, first, later, question(12), reserved]), lang: 'ko', length: L })
+    expect(d.home).toBeCloseTo(before.parts[0].x1)
     expect(d.mark).toBe('사이즈 270')
-    expect(g.room!.size).toBe(61)
+    expect(d.tone).toBe('light')
+    expect(g.room!.size).toBe(52)
+    expect(g.dropCapped).toBe(false)
   })
 
   it('밀려난 구간의 길이는 띠 안에 있을 때와 같다(빠져나오는 움직임이 옮기기만 하게)', () => {
     const inStrip = capacityLayout({ entity: strip([notes, first, later, question(12), reserved]), lang: 'ko', length: L })
     const out = capacityLayout({ entity: strip([notes, { ...first, dropped: true }, later, question(12), reserved]), lang: 'ko', length: L })
     const a = inStrip.parts.find((p) => p.id === 'first')!
-    expect(width(out.dropped[0])).toBeCloseTo(width(a), 0)
+    expect(width(out.dropped[0])).toBeCloseTo(width(a), 5)
+    expect(out.dropped[0].home).toBeCloseTo(a.x0, 5)
   })
 
-  it('밀려난 것이 많아도 띠 앞 자리는 띠 길이의 일부까지만 쓴다(수는 범례가 말한다)', () => {
+  it('밀려난 큰 구간도 상한 안이면 띠 안에 있을 때의 길이를 그대로 가진다', () => {
+    const big = seg('big', 600)
+    const inStrip = capacityLayout({ entity: strip([notes, big, seg('rest', 1000)], { capacity: 4000 }), lang: 'ko', length: L })
+    const out = capacityLayout({ entity: strip([notes, { ...big, dropped: true }, seg('rest', 1000)], { capacity: 4000 }), lang: 'ko', length: L })
+    const a = inStrip.parts.find((p) => p.id === 'big')!
+    expect(width(a)).toBeLessThan(L * CAP.dropMax)
+    expect(width(out.dropped[0])).toBeCloseTo(width(a), 5)
+    expect(out.dropped[0].shrunk).toBeUndefined()
+    expect(out.dropCapped).toBe(false)
+  })
+
+  it('밀려난 것이 많아도 띠 앞 자리는 띠 길이의 일부까지만 쓰고, 그때는 상한에 걸렸다고 알린다(양은 글로)', () => {
     const g = capacityLayout({
-      entity: strip([notes, { ...first, dropped: true }, seg('gone', 1968, { dropped: true }), seg('kept', 639), question(12), reserved], { capacity: 2000 }),
+      entity: strip([notes, { ...first, dropped: true }, seg('gone', 1976, { dropped: true }), seg('kept', 640), question(12), reserved], { capacity: 2000 }),
       lang: 'ko',
       length: L,
     })
@@ -122,7 +137,50 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     expect(g.dropped[1].x1).toBeCloseTo(-CAP.dropGap)
     expect(g.dropped[0].x1).toBeCloseTo(g.dropped[1].x0)
     expect(-g.dropped[0].x0).toBeLessThanOrEqual(CAP.dropGap + L * CAP.dropMax + 0.01)
-    expect(g.dropped[1].home).toBeCloseTo(g.dropped[0].home + width(g.dropped[0]))
+    expect(g.dropCapped).toBe(true)
+    // 작은 것(처음 주고받기)은 그대로, 큰 것만 줄었다
+    expect(g.dropped[0].shrunk).toBeUndefined()
+    expect(g.dropped[1].shrunk).toBe(true)
+  })
+
+  it('밀려난 것이 아주 많아 작은 것만으로 상한을 넘어도 상한은 넘지 않는다', () => {
+    const many = Array.from({ length: 12 }, (_, i) => seg(`t${i}`, 40, { dropped: true }))
+    const g = capacityLayout({ entity: strip([notes, ...many, seg('kept', 500)], { capacity: 2000 }), lang: 'ko', length: L })
+    const pile = g.dropped.reduce((a, p) => a + width(p), 0)
+    expect(pile).toBeLessThanOrEqual(L * CAP.dropMax + 1e-6)
+    expect(g.dropCapped).toBe(true)
+  })
+
+  it('넘친 조각의 길이는 상한(띠 길이의 몫)까지만 — 아주 많이 넘쳐도 띠 끝 너머로 끝없이 늘지 않는다', () => {
+    const g = capacityLayout({ entity: strip([notes, seg('huge', 9000)], { capacity: 2000 }), lang: 'ko', length: L })
+    expect(g.over!.size).toBe(7820)
+    expect(width(g.over!)).toBeLessThanOrEqual(L * CAP.overMax + 1e-6)
+  })
+
+  it('크기가 0인 구간은 길이도 0이다', () => {
+    const g = capacityLayout({ entity: strip([notes, seg('zero', 0), seg('past', 371)]), lang: 'ko', length: L })
+    expect(width(g.parts[1])).toBe(0)
+    expect(g.room!.x1).toBeCloseTo(L)
+  })
+
+  it('모두 작은 구간이고 넘치면 띠를 꼭 채운다(남거나 넘치지 않는다)', () => {
+    const w = allocate({ sizes: [10, 10, 10], total: 30, length: 1000, min: 400 })
+    expect(w.reduce((a, b) => a + b, 0)).toBeCloseTo(1000)
+    const v = allocate({ sizes: [10, 10, 10], total: 30, length: 60, min: 30 })
+    expect(v.reduce((a, b) => a + b, 0)).toBeCloseTo(60)
+    expect(v[0]).toBeCloseTo(20)
+    expect(allocate({ sizes: [0, 0], total: 1, length: 100, min: 30 })).toEqual([0, 0])
+  })
+
+  it('창이 baseCapacity보다 크면 작은 구간의 최소 길이가 줄어든다(바닥은 띠 길이의 3%)', () => {
+    const e = (capacity: number) => strip([notes], { capacity, baseCapacity: 4000 })
+    expect(minLength({ entity: e(4000), length: 400 })).toBe(CAP.min)
+    expect(minLength({ entity: e(2000), length: 400 })).toBe(CAP.min)
+    expect(minLength({ entity: e(8000), length: 400 })).toBeLessThan(CAP.min / 2)
+    expect(minLength({ entity: e(16000), length: 400 })).toBeCloseTo(12)
+    expect(minLength({ entity: e(16000), length: 280 })).toBeCloseTo(8.4)
+    // baseCapacity가 없으면 줄이지 않는다
+    expect(minLength({ entity: strip([notes], { capacity: 16000 }), length: 400 })).toBe(CAP.min)
   })
 
   it('답 자리 구간은 reserved를 그대로 가진다', () => {
@@ -161,8 +219,10 @@ describe('legendEntries — 범례 칸', () => {
     ])
   })
   it('딱 차면 남은 자리 0, 넘치면 넘침 N, 밀려나면 밀려남 N(합)', () => {
-    expect(labels(strip([notes, first, later, question(9), reserved]))).toContain('남은 자리 0 room')
-    expect(labels(strip([notes, first, later, question(12), reserved]))).toContain('넘침 3 over')
+    expect(labels(strip([notes, first, later, reserved]))).toContain('남은 자리 0 room')
+    expect(labels(strip([notes, first, later, question(12), reserved]))).toContain('넘침 12 over')
+    // 옅은 구간(처음 주고받기)은 옅은 칸
+    expect(labels(strip([notes, first, later, reserved]))).toContain('first 64 light')
     const dropped = labels(strip([notes, { ...first, dropped: true }, { ...later, size: 1200, dropped: true }, question(12), reserved]), 'en')
     expect(dropped).toContain('Dropped 1,264 dropped')
     expect(dropped.some((x) => x.startsWith('first'))).toBe(false)

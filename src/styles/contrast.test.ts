@@ -62,6 +62,15 @@ const pairs = () => {
   for (const c of canvas) graphic.push(['iso-line', c]) // 선과 화살촉
   graphic.push(['iso-bar', 'iso-card'], ['iso-bar', 'iso-track']) // 뽑힌 후보 막대
   graphic.push(['iso-user-5', 'iso-card'], ['iso-model-5', 'iso-card']) // 정산표의 나뉜 막대(읽기는 채움, 쓰기는 테두리)
+  // 창이 있는 띠(2강): 답 자리 빗금은 제 면과, 남은 자리 점선·밀려난 덩어리 외곽선·넘친 칸 빨강은 바탕과
+  graphic.push(['iso-hatch-line', 'iso-hatch-bg'])
+  for (const c of canvas) {
+    graphic.push(['iso-line', c]) // 남은 자리 점선(불투명)
+    graphic.push(['iso-data-5', c], ['iso-model-5', c]) // 밀려난 덩어리 외곽선(면만 반투명)
+    graphic.push(['pk-bad', c]) // 넘친 칸
+  }
+  // 더미의 양 알약 글자
+  text.push(['iso-ink', 'iso-pill'])
   return { text, graphic }
 }
 

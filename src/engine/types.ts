@@ -29,6 +29,8 @@ type EntityBase = {
   state?: EntityState
   /** 아직 나오지 않은 부품의 자리 — 점선 윤곽과 옅은 이름만 그린다 */
   ghost?: true
+  /** 이 배치에서만 그린다. 넓은 배치에만 자리가 있는 말풍선(2강 8단계의 "대화 맨 처음")처럼, 좁은 배치에 두면 그림 전체가 줄어들 때 */
+  only?: Mode
 }
 
 /** 넓은 배치와 좁은 배치에서 다를 수 있는 값 */
@@ -80,7 +82,17 @@ export type PerLang<T> = T | { ko: T; en: T }
  * - dropped: 챗봇이 덜어 낸 구간. 띠에서 빠져 시작점 앞(−x) 바닥에 옅게 놓이고, 쓴 양에 들지 않는다
  * - mark: 구간 위에 뜬 작은 알약과 그 구간을 가리키는 짧은 세로 선. 구간이 밀려나면 함께 움직인다
  */
-export type StripSegment = { id?: string; label: Text; size: PerLang<number>; role: Role; reserved?: true; dropped?: true; mark?: Text }
+export type StripSegment = {
+  id?: string
+  label: Text
+  size: PerLang<number>
+  role: Role
+  reserved?: true
+  dropped?: true
+  mark?: Text
+  /** 같은 역할의 이웃 구간과 갈리게 한 단계 옅은 면으로 그린다(범례 칸도 옅다). 2강의 "처음 주고받기" */
+  tone?: 'light'
+}
 
 export type StripEntity = EntityBase & {
   kind: 'strip'
@@ -94,6 +106,11 @@ export type StripEntity = EntityBase & {
   capacity?: number
   /** 창은 있지만 아직 보이지 않는다: 구간의 길이는 창 기준 그대로, 남은 자리와 그 범례 칸만 그리지 않는다(창이 나오기 전 단계) */
   hideRoom?: true
+  /**
+   * 창이 이보다 크면 작은 구간의 최소 길이를 창에 반비례해 줄인다(바닥 12까지). 조절 막대로 창을 키우는 단계에서
+   * 작은 구간들이 최소 길이를 그대로 받으면 내용이 실제 몫보다 길게 보인다. 없으면 줄이지 않는다
+   */
+  baseCapacity?: number
   /** 띠의 바닥 길이(x축). 기본 wide 380, tall 260 */
   width?: PerMode<number>
   /** 범례 카드(제목 + 구간 이름과 수)가 놓이는 격자 칸 */

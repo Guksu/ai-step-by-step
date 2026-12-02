@@ -299,9 +299,26 @@ export const panelDims = (compact: boolean) =>
     ? { ...PANEL, pad: 12, titleH: 16, titleGap: 6, legendH: 0, labelH: 18, detailH: 15, barH: 8, barGap: 0, caseGap: 6 }
     : PANEL
 
-const measurePanel = ({ entity, lang, mode, maxWidth, compact }: { entity: PanelEntity; lang: Lang; mode: Mode; maxWidth: number; compact: boolean }): PanelLayout => {
+const measurePanel = ({
+  entity,
+  lang,
+  mode,
+  maxWidth,
+  compact,
+  stretchTo = maxWidth,
+}: {
+  entity: PanelEntity
+  lang: Lang
+  mode: Mode
+  maxWidth: number
+  compact: boolean
+  /** 설명 줄이 잘리지 않게 늘릴 수 있는 폭의 끝(무대 폭 − 여백). 배치가 카드를 왼쪽으로 당겨 무대 안에 둔다 */
+  stretchTo?: number
+}): PanelLayout => {
   const d = panelDims(compact)
-  const w = Math.min(pickMode(entity.width, mode) ?? 300, maxWidth)
+  // 설명 줄(detail)은 한 줄이라 잘리지 않게 폭을 그만큼 늘린다(무대 폭까지). 굵기 600 — 잰 값에 여유 8%
+  const detailW = Math.max(0, ...entity.lines.map((l) => (l.detail ? textWidth({ text: pick({ text: l.detail, lang }), size: FONT_SMALL, bold: true }) * 1.08 + d.pad * 2 : 0)))
+  const w = Math.min(Math.max(Math.min(pickMode(entity.width, mode) ?? 300, maxWidth), detailW), Math.max(maxWidth, stretchTo))
   const noteLines = entity.note ? wrapText({ text: pick({ text: entity.note, lang }), size: FONT_SMALL, maxWidth: w - d.pad * 2 }) : []
   const hasSplit = entity.lines.some((l) => l.split)
   const hasDetail = entity.lines.some((l) => l.detail)
@@ -355,6 +372,6 @@ export const measureCard = ({
     case 'bars':
       return measureBars({ entity, lang, compact, tight })
     case 'panel':
-      return measurePanel({ entity, lang, mode, maxWidth: narrowWide ? Math.min(maxWidth, 270) : Math.min(maxWidth, limit), compact })
+      return measurePanel({ entity, lang, mode, maxWidth: narrowWide ? Math.min(maxWidth, 270) : Math.min(maxWidth, limit), compact, stretchTo: stageWidth ? stageWidth - 24 : undefined })
   }
 }

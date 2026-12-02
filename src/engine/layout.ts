@@ -23,7 +23,7 @@ import {
   type P3,
 } from './iso'
 import { COMPACT_BELOW, FONT, FONT_SMALL, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
-import { capacityLayout, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
+import { capacityLayout, LEGEND_TEXT, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
 import {
   isThing,
   type Anchor,
@@ -78,7 +78,7 @@ export type Foot = { x0: number; y0: number; x1: number; y1: number }
 export type { StripPart }
 
 /** 창이 있는 띠의 나머지 꼴(바닥 x, 절대 좌표). 바닥(foot)은 창 길이이고, 넘친 조각과 밀려난 구간은 그 밖에 놓인다 */
-export type StripExtras = { room?: Span; over?: Span; dropped: DroppedPart[]; contentEnd: number }
+export type StripExtras = { room?: Span; over?: Span; dropped: DroppedPart[]; dropCapped: boolean; contentEnd: number }
 
 export type ThingGeom = {
   foot: Foot
@@ -155,6 +155,7 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
         ...(c.room ? { room: shift(c.room) } : {}),
         ...(c.over ? { over: shift(c.over) } : {}),
         dropped: c.dropped.map((p) => ({ ...shift(p), home: p.home + x })),
+        dropCapped: c.dropCapped,
         contentEnd: c.contentEnd + x,
       }
       // 창을 아직 보이지 않는 단계는 바닥이 구간 끝까지다(빈 칸을 그리지 않는다)
@@ -223,6 +224,27 @@ const markSources = (g: ThingGeom): MarkSource[] => {
   const kept = (g.parts ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0 }))
   const gone = (g.strip?.dropped ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: true, home: p.home, x0: p.x0 }))
   return [...kept, ...gone]
+}
+
+/**
+ * 밀려난 더미의 양 알약("밀려남 2,040"). 더미가 상한에 걸려 실제 비율보다 짧을 때만 — 그때는 길이가 양을 말하지 못하므로
+ * 글로 붙인다. 표시 알약과 같은 줄, 그 오른쪽에 둔다(표시가 없으면 더미 가운데 위). 더미의 왼쪽·아래에 두면 좁은 배치에서
+ * 그림이 넓어지거나 띠 시작과 겹친다
+ */
+export const DROP_TAG = { gap: 6 } as const
+
+const dropTagSource = ({ g, lang }: { g: ThingGeom; lang: Lang }) => {
+  const d = g.strip?.dropped ?? []
+  if (!g.strip?.dropCapped || !d.length) return undefined
+  const total = d.reduce((a, p) => a + p.size, 0)
+  const text = `${LEGEND_TEXT.dropped[lang]} ${total.toLocaleString('en-US')}`
+  const cy = (g.foot.y0 + g.foot.y1) / 2
+  const marked = d.find((p) => p.mark)
+  const at = marked
+    ? { x: (marked.x0 + marked.x1) / 2, y: cy, z: g.h }
+    : { x: (d[0].x0 + d[d.length - 1].x1) / 2, y: cy, z: g.h }
+  const dx = marked ? -MARK.lead + markWidth(marked.mark!) + DROP_TAG.gap : -MARK.lead
+  return { text, at, dx, dy: -(MARK.rise + MARK.h), w: markWidth(text) }
 }
 
 const thingLabel = (e: ThingEntity, lang: Lang): string | undefined => (e.kind === 'strip' ? undefined : e.label[lang])
@@ -381,6 +403,8 @@ export type ThingLayout = {
   pill?: { box: Box; text: string }
   /** 띠 구간의 표시 알약 */
   marks?: MarkLayout[]
+  /** 밀려난 더미의 양 알약(더미가 상한에 걸렸을 때) */
+  dropTag?: { box: Box; text: string }
 }
 
 export type CardLayout = {
@@ -551,7 +575,8 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
   }
   const unit = { ox: 0, oy: 0, k: 1 }
   const groups = new Map<string, { shapes: number[]; cards: { name: string; box: Box }[] }>()
-  for (const scene of scenes) {
+  for (const whole of scenes) {
+    const scene = sceneFor(whole, mode)
     const mine = new Set<number>()
     const geoms: Record<string, ThingGeom> = {}
     for (const [id, e] of Object.entries(scene.entities)) {
@@ -569,6 +594,8 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
             const w = Math.max(...LANGS.map((l) => markWidth(markSources(thingGeom({ entity: e, mode, lang: l })).find((x) => x.seg === m.seg)?.text ?? m.text)))
             mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: -MARK.lead, dy: -(MARK.rise + MARK.h), w, h: MARK.rise + MARK.h }))
           }
+          const tag = dropTagSource({ g: gl, lang })
+          if (tag) mine.add(add(`droptag:${id}:${lang}`, { kind: 'rect', at: unitProject(tag.at), dx: tag.dx, dy: tag.dy, w: tag.w, h: MARK.h }))
         }
       }
     }
@@ -694,6 +721,13 @@ const layoutMarks = ({ geom, fit, width }: { geom: ThingGeom; fit: Fit; width: n
     }
   })
 
+const dropTagLayout = ({ g, lang, fit }: { g: ThingGeom; lang: Lang; fit: Fit }) => {
+  const tag = dropTagSource({ g, lang })
+  if (!tag) return {}
+  const p = project(tag.at, fit)
+  return { dropTag: { box: { x: p.x + tag.dx, y: p.y + tag.dy, w: tag.w, h: MARK.h }, text: tag.text } }
+}
+
 export const layoutScene = ({
   scene,
   lang,
@@ -711,6 +745,7 @@ export const layoutScene = ({
   shown?: Record<string, number | undefined>
 }): SceneLayout => {
   const mode = modeFor(width)
+  scene = sceneFor(scene, mode)
   const things: Record<string, ThingLayout> = {}
   for (const [id, e] of Object.entries(scene.entities)) {
     if (!isThing(e)) continue
@@ -726,6 +761,7 @@ export const layoutScene = ({
       depth: geom.foot.x1 + geom.foot.y1,
       pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + PILL.gap, w: pw, h: PILL.h }, text } : undefined,
       ...(e.kind === 'strip' && !e.ghost && geom.strip ? { marks: layoutMarks({ geom, fit, width }) } : {}),
+      ...(e.kind === 'strip' && !e.ghost ? dropTagLayout({ g: geom, lang, fit }) : {}),
     }
   }
   const order = Object.keys(things).sort((a, b) => things[a].depth - things[b].depth)
@@ -764,6 +800,7 @@ export const layoutScene = ({
     ...Object.values(cards).map((c) => c.box),
     ...Object.values(things).flatMap((t) => (t.pill ? [t.pill.box] : [])),
     ...Object.values(things).flatMap((t) => (t.marks ?? []).map((m) => m.box)),
+    ...Object.values(things).flatMap((t) => (t.dropTag ? [t.dropTag.box] : [])),
   ]
   for (const [id, link] of Object.entries(scene.links)) {
     const l = links[id]
@@ -778,6 +815,15 @@ export const layoutScene = ({
     l.label = { box, text }
   }
   return { mode, width, height, fit, things, cards, links, order }
+}
+
+/** 그 배치에서 그리는 장면: only가 다른 배치인 부품과 그 부품에 닿는 선·흐름을 뺀다 */
+export const sceneFor = (scene: Scene, mode: Mode): Scene => {
+  const hidden = Object.entries(scene.entities).filter(([, e]) => e.only && e.only !== mode).map(([id]) => id)
+  if (!hidden.length) return scene
+  const entities = Object.fromEntries(Object.entries(scene.entities).filter(([id]) => !hidden.includes(id)))
+  const links = Object.fromEntries(Object.entries(scene.links).filter(([, l]) => !hidden.includes(l.from) && !hidden.includes(l.to)))
+  return { ...scene, entities, links, flows: scene.flows.filter((f) => f.route.every((r) => r in links)) }
 }
 
 /** 장면의 모든 부품 id(물건·카드) */

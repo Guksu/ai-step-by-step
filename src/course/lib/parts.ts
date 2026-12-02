@@ -11,6 +11,7 @@ export const segment = ({
   reserved,
   dropped,
   mark,
+  tone,
 }: {
   id: string
   label: Text
@@ -19,6 +20,7 @@ export const segment = ({
   reserved?: true
   dropped?: true
   mark?: Text
+  tone?: 'light'
 }): StripSegment => ({
   id,
   label,
@@ -27,6 +29,7 @@ export const segment = ({
   ...(reserved ? { reserved } : {}),
   ...(dropped ? { dropped } : {}),
   ...(mark ? { mark } : {}),
+  ...(tone ? { tone } : {}),
 })
 
 const sizeIn = (s: StripSegment, lang: 'ko' | 'en') => (typeof s.size === 'number' ? s.size : s.size[lang])
@@ -46,6 +49,7 @@ export const strip = ({
   answerName,
   capacity,
   hideRoom = false,
+  baseCapacity,
 }: {
   name: Text
   segments: StripSegment[]
@@ -57,6 +61,7 @@ export const strip = ({
   answerName?: Text
   capacity?: number
   hideRoom?: boolean
+  baseCapacity?: number
 }): StripEntity => {
   const sum = (lang: 'ko' | 'en', pick: (s: StripSegment) => boolean) =>
     segments.filter(pick).reduce((a, s) => a + sizeIn(s, lang), 0)
@@ -80,6 +85,7 @@ export const strip = ({
     segments,
     ...(capacity ? { capacity } : {}),
     ...(capacity && hideRoom ? { hideRoom: true as const } : {}),
+    ...(capacity && baseCapacity ? { baseCapacity } : {}),
     at,
     legendAt,
     ...(width ? { width } : {}),

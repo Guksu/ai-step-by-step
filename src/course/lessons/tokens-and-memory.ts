@@ -1,7 +1,8 @@
 // 2강 — 토큰과 기억의 한계. 설계는 docs/lessons/02-tokens-and-memory.md(단계·숫자·장면), 글은 docs/writing.md.
 // 1강과 같은 쇼핑몰·같은 고객이다. 대화가 더 길어져 이번에는 챗봇이 앞에서 들은 말(발 사이즈 270)을 놓친다.
-// 숫자는 견본이다. 숫자끼리는 맞춘다: 채운 양 = 쇼핑몰 안내 + 지난 대화 + 질문 + 답 자리, 남은 자리 = 창 − 채운 양.
-// 그림은 "모델이 받는 글은 창 안에 들어가야 하고, 넘치면 챗봇이 오래된 대화를 덜어 내며, 덜어 낸 글은 모델에게 가지 않는다"를 말해야 한다.
+// 숫자는 견본이다. 숫자끼리는 맞춘다: 채운 양 = 쇼핑몰 안내 + 지난 대화 + 질문 + 답 자리, 남은 자리 = 창 − 채운 양,
+// 모델이 받는 글 = 채운 양 − 답 자리(답 자리는 비워 둔 칸이다).
+// 그림은 "모델이 받는 글은 창 안에 들어가야 하고, 넘치면 챗봇이 오래된 대화를 빼며, 뺀 글은 모델에게 가지 않는다"를 말해야 한다.
 import { stripTotals } from '../../engine/strip'
 import type { BubbleEntity, CardEntity, PanelEntity, Placement, Scene, StripEntity, StripSegment, Text } from '../../engine/types'
 import {
@@ -9,6 +10,7 @@ import {
   askBurst,
   askLink as shopAskLink,
   bubble,
+  dropOldest,
   fmt,
   metricsOf,
   model as shopModel,
@@ -25,6 +27,7 @@ import {
   strip,
   T,
   WINDOW_NAME,
+  windowSegments,
   writeLink as shopWriteLink,
 } from '../lib'
 import type { Lesson, Metrics, Step } from '../types'
@@ -34,44 +37,37 @@ import type { Lesson, Metrics, Step } from '../types'
 
 export const WINDOW = 4000
 export const ANSWER_ROOM = 500
-/** 다음 질문 "그럼 몇 사이즈로 주문하면 돼요?". 영어 문장이 두 토큰 길어 쇼핑몰 안내(818)와 합하면 두 언어 모두 같은 수가 된다 */
-export const NEXT_QUESTION = { ko: 12, en: 14 }
+/** 다음 질문 "그럼 몇 사이즈로 주문하면 돼요?". 두 언어 모두 12토큰 — 넘친 12토큰이 새 질문 하나만큼이다 */
+export const NEXT_QUESTION = 12
 
 /**
- * 지난 대화를 주고받기 단위로 적는다(챗봇은 주고받기를 통째로 뺀다). 합 2,671.
+ * 지난 대화를 주고받기 단위로 적는다(챗봇은 주고받기를 통째로 뺀다). 42번, 합 2,680(영어 2,682).
  * - 맨 처음 주고받기 64("발 사이즈 270이에요" + 답)
  * - 그 뒤 19번 = 1,200(10단계에서 처음 주고받기와 함께 요약된다)
- * - 그 뒤 22번 = 1,407(최근 대화)
+ * - 그 뒤 22번 = 1,416(최근 대화). 영어는 마지막 주고받기가 66이라 1,418 — 쇼핑몰 안내(818)와 합하면 두 언어의 합이 같다
  * 한 번의 주고받기는 대략 64(질문 10~20 + 답 40~60)
  */
-export const TURNS: number[] = [64, ...Array(16).fill(63), 64, 64, 64, ...Array(21).fill(64), 63]
-export const FIRST_TURN = TURNS[0]
-export const PAST_LONG = TURNS.reduce((a, b) => a + b, 0) // 2,671
-export const LATER = PAST_LONG - FIRST_TURN // 2,607
+const TURNS_KO: number[] = [64, ...Array(16).fill(63), 64, 64, 64, ...Array(8).fill(65), ...Array(14).fill(64)]
+export const TURNS = { ko: TURNS_KO, en: [...TURNS_KO.slice(0, -1), 66] }
+const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+export const FIRST_TURN = TURNS.ko[0]
+export const PAST_LONG = { ko: total(TURNS.ko), en: total(TURNS.en) } // 2,680 · 2,682
+export const LATER = { ko: PAST_LONG.ko - FIRST_TURN, en: PAST_LONG.en - FIRST_TURN } // 2,616 · 2,618
 /** 10단계에서 요약하는 앞쪽 대화: 처음 주고받기 + 그 뒤 19번 */
 export const SUMMARIZED_TURNS = 20
-export const SUMMARIZED = TURNS.slice(0, SUMMARIZED_TURNS).reduce((a, b) => a + b, 0) // 1,264
+export const SUMMARIZED = total(TURNS.ko.slice(0, SUMMARIZED_TURNS)) // 1,264
 export const SUMMARY = 80
-export const RECENT = PAST_LONG - SUMMARIZED // 1,407
+export const RECENT = { ko: PAST_LONG.ko - SUMMARIZED, en: PAST_LONG.en - SUMMARIZED } // 1,416 · 1,418
 
-/**
- * 창에 맞을 때까지 가장 오래된 주고받기부터 통째로 뺀다.
- * fixed: 빼지 않는 몫(쇼핑몰 안내 + 질문 + 답 자리). 돌려주는 값은 뺀 주고받기 수와 뺀 토큰 수
- */
-export const dropOldest = ({ window, fixed, turns }: { window: number; fixed: number; turns: number[] }) => {
-  let past = turns.reduce((a, b) => a + b, 0)
-  let count = 0
-  while (fixed + past > window && count < turns.length) {
-    past -= turns[count]
-    count += 1
-  }
-  const dropped = turns.slice(0, count).reduce((a, b) => a + b, 0)
-  return { count, dropped }
-}
+/** 빼지 않는 몫: 쇼핑몰 안내 + 질문 + 답 자리(1,332 · 1,330) */
+export const FIXED = { ko: SHOP_NOTES.ko + NEXT_QUESTION + ANSWER_ROOM, en: SHOP_NOTES.en + NEXT_QUESTION + ANSWER_ROOM }
 
 /** 9단계 조절 막대의 창 크기 */
 export const WINDOW_SIZES = [2000, 4000, 8000, 16000]
-const WINDOW_DEFAULT = 3 // 8,000 — 들어오자마자 "창이 크면 덜 빠진다"가 보이게
+const WINDOW_DEFAULT = 3 // 8,000 — 들어오자마자 이 단계의 요점("창이 크면 덜 빠진다")이 보이게. 2,000까지 내려 보면 반대쪽이 보인다
+
+/** 그 창에서 챗봇이 빼는 양(두 언어 같다) */
+export const droppedAt = (window: number) => dropOldest({ window, fixed: FIXED.ko, turns: TURNS.ko })
 
 // 읽기 묶음의 길이는 읽는 양에 비례한다(같은 속도로 지나가므로). 1강 4단계(1,200토큰 = 24)보다 짧게 — 2단계는 다시 보기라서
 const burstFor = (tokens: number) => Math.round((16 * tokens) / READ)
@@ -80,14 +76,16 @@ const burstFor = (tokens: number) => Math.round((16 * tokens) / READ)
 
 const tok = (n: number) => (n < 0 ? T(`−${fmt(-n)}토큰`, `−${fmt(-n)} tokens`) : T(`${fmt(n)}토큰`, `${fmt(n)} tokens`))
 
+type ChipId = 'window' | 'used' | 'room' | 'dropped'
+
 /**
  * 칩은 띠에서 센다 — 칩·범례·띠 제목이 어긋나지 않게. 두 언어의 수는 같다(쇼핑몰 안내가 질문 길이의 차이를 메운다).
- * 넘치면 남은 자리는 음수(−3)이고 나빠진 값. 밀려난 양이 0이 아니면 나빠진 값
+ * 넘치면 남은 자리는 음수(−12)이고 나빠진 값. 밀려난 양이 0이 아니면 나빠진 값
  */
-const chips = ({ w, show }: { w: StripEntity; show: ('window' | 'used' | 'room' | 'dropped')[] }): Metrics => {
+const chips = ({ w, show }: { w: StripEntity; show: ChipId[] }): Metrics => {
   const t = stripTotals({ entity: w, lang: 'ko' })
   const room = t.over > 0 ? -t.over : t.room
-  const on = (id: string) => show.includes(id as never)
+  const on = (id: ChipId) => show.includes(id)
   return metricsOf({
     values: {
       window: on('window') && t.capacity ? tok(t.capacity) : undefined,
@@ -98,7 +96,10 @@ const chips = ({ w, show }: { w: StripEntity; show: ('window' | 'used' | 'room' 
     bad: [...(room < 0 ? ['room'] : []), ...(t.dropped > 0 ? ['dropped'] : [])],
   })
 }
-const ALL_CHIPS: ('window' | 'used' | 'room' | 'dropped')[] = ['window', 'used', 'room', 'dropped']
+const ALL_CHIPS: ChipId[] = ['window', 'used', 'room', 'dropped']
+
+/** 모델이 받는 글 = 채운 양 − 답 자리(답 자리는 비워 둔 칸이라 모델에게 가는 글이 아니다) */
+const inputOf = (w: StripEntity, lang: 'ko' | 'en' = 'ko') => stripTotals({ entity: w, lang }).used - ANSWER_ROOM
 
 // ── 자리 ──────────────────────────────────────────────────
 // 물건(휴대폰·띠·모델)은 1강과 같은 자리다. 카드는 격자 칸 [열, 행]
@@ -110,12 +111,14 @@ const AT: Record<string, Placement> = {
   // 넓은 배치: 범례는 오른쪽 아래 — 띠 위에는 표시 알약과 밀려난 덩어리가 놓이므로 위를 비워 둔다
   legend: { wide: [8.0, 4.35], tall: [0.12, 0.12] },
   // 좁은 배치의 말풍선은 아래 한 줄에 둘: 왼쪽 질문, 오른쪽 그 답이나 지난 말(읽는 순서대로)
-  past: { wide: [0.2, 0.2], tall: [3.05, 7.75] },
-  /** 1단계: 띠·모델이 아직 자리 표시뿐이라 좁은 배치의 맨 위(범례 제목 옆)가 비어 있다 — 말풍선 셋을 아래에 다 두지 않는다 */
+  past: { wide: [0.2, 0.2], tall: [3.05, 9.9] },
+  /** 1·8단계: 좁은 배치의 맨 위 오른쪽(범례 옆) — 아래 한 줄은 질문과 답이 쓴다 */
   pastTop: { wide: [0.2, 0.2], tall: [2.95, 0.12] },
-  ask: { wide: [0.2, 3.4], tall: [0.12, 7.75] },
-  answer: { wide: [0.2, 4.72], tall: [3.05, 7.75] },
-  bill: { wide: [0.2, 3.6], tall: [0.12, 7.2] },
+  ask: { wide: [0.2, 3.4], tall: [0.12, 9.9] },
+  answer: { wide: [0.2, 4.72], tall: [3.05, 9.9] },
+  bill: { wide: [0.2, 5.0], tall: [0.12, 0.12] },
+  /** 11단계 좁은 배치: 정산표가 맨 위를 쓰므로 범례는 아래로(맨 위에 둘 다 두면 그림이 0.5배까지 줄어든다) */
+  legendLow: { wide: [8.0, 4.35], tall: [0.12, 9.9] },
 }
 
 /** 띠의 바닥 길이. 1강(340·260)보다 길다 — 창 안에 구간이 대여섯 개라 짧으면 큰 구간의 비율이 보이지 않는다 */
@@ -129,7 +132,7 @@ const modelGhost: CardEntity = { ...model, ghost: true }
 const CUSTOMER = T('고객', 'Customer')
 const CHATBOT = T('챗봇', 'Chatbot')
 const SAID_270 = T('발 사이즈 270이에요', 'My foot is 270 mm long')
-const SIZE_QUESTION = T('그럼 몇 사이즈로 주문하면 돼요?', 'Okay, so which size should I order for the sneakers?')
+const SIZE_QUESTION = T('그럼 몇 사이즈로 주문하면 돼요?', 'So which size should I order?')
 const ASK_SIZE_BACK = T('발 사이즈를 알려 주시겠어요?', 'Could you tell me your foot size?')
 const ANSWER_270 = T('270 사이즈로 주문하시면 돼요.', 'Size 270 should fit you.')
 
@@ -140,25 +143,55 @@ const past = pastAt(AT.past)
 const ask = (text: Text) => bubble({ from: 'user', name: CUSTOMER, text, maxWidth: { wide: 250, tall: 158 }, at: AT.ask })
 const answer = (text: Text, at: Placement = AT.answer) => bubble({ from: 'ai', name: CHATBOT, text, maxWidth: { wide: 250, tall: 158 }, at })
 
-const MARK_270 = T('사이즈 270', 'Size 270 mm')
+/** 구간 표시. 본문은 "표시", 영어는 "tag"라고 부른다. 영어 글자는 챗봇의 답 "Size 270 should fit you."와 같은 꼴 */
+const MARK_270 = T('사이즈 270', 'Size 270')
 
 const seg = {
   ...shopSeg,
+  // 처음 주고받기는 한 단계 옅은 면 — 같은 데이터 색의 "그 뒤 대화"와 띠·범례에서 갈리게
   first: ({ dropped = false }: { dropped?: boolean } = {}): StripSegment =>
-    segment({ id: 'first', label: T('처음 주고받기', 'First exchange'), size: FIRST_TURN, role: 'data', mark: MARK_270, ...(dropped ? { dropped: true as const } : {}) }),
-  later: (size = LATER): StripSegment => segment({ id: 'later', label: T('그 뒤 대화', 'Later chat'), size, role: 'data' }),
-  /** 9단계: 처음 주고받기와 함께 밀려난 그 뒤 대화의 앞부분 */
-  laterGone: (size: number): StripSegment => segment({ id: 'later-gone', label: T('그 뒤 대화', 'Later chat'), size, role: 'data', dropped: true }),
+    segment({ id: 'first', label: T('처음 주고받기', 'First exchange'), size: FIRST_TURN, role: 'data', mark: MARK_270, tone: 'light', ...(dropped ? { dropped: true as const } : {}) }),
+  later: (size: StripSegment['size'] = LATER): StripSegment => segment({ id: 'later', label: T('그 뒤 대화', 'Later chat'), size, role: 'data' }),
+  /** 9단계: 처음 주고받기와 함께 빠진 그 뒤 대화의 앞부분 */
+  laterGone: (size: StripSegment['size']): StripSegment => segment({ id: 'later-gone', label: T('그 뒤 대화', 'Later chat'), size, role: 'data', dropped: true }),
   reserved: (): StripSegment => segment({ id: 'reserved', label: T('답 자리', 'Answer room'), size: ANSWER_ROOM, role: 'model', reserved: true }),
   summary: (): StripSegment => segment({ id: 'summary', label: T('요약', 'Summary'), size: SUMMARY, role: 'model', mark: MARK_270 }),
   recent: (): StripSegment => segment({ id: 'recent', label: T('최근 대화', 'Recent chat'), size: RECENT, role: 'data' }),
 }
 
-const windowStrip = ({ segments, capacity = WINDOW, hideRoom = false, ghost = false }: { segments: StripSegment[]; capacity?: number; hideRoom?: boolean; ghost?: boolean }) =>
-  strip({ name: WINDOW_NAME, segments, capacity, hideRoom, ghost, at: AT.window, legendAt: AT.legend, width: STRIP_WIDTH })
+/** 창이 보이기 전(1·2단계)의 띠 이름은 "모델이 받는 글", 창이 나온 뒤(3단계부터)는 "창" — 제목의 수가 "채운 양 / 창"이라서 */
+const WINDOW_TITLE = T('창', 'Window')
+
+const windowStrip = ({
+  segments,
+  capacity = WINDOW,
+  hideRoom = false,
+  ghost = false,
+  legendAt = ghost ? SHOP_AT.legend : AT.legend,
+}: {
+  segments: StripSegment[]
+  capacity?: number
+  hideRoom?: boolean
+  ghost?: boolean
+  legendAt?: Placement
+}) =>
+  strip({
+    name: hideRoom || ghost ? WINDOW_NAME : WINDOW_TITLE,
+    segments,
+    capacity,
+    hideRoom,
+    ghost,
+    at: AT.window,
+    // 1단계의 자리 표시는 1강처럼 띠 옆(오른쪽 위)에 이름만 — 오른쪽 아래의 범례 자리는 띠에서 멀다
+    legendAt,
+    width: STRIP_WIDTH,
+    baseCapacity: WINDOW,
+  })
 
 const firstSegments = () => [seg.notes(), seg.past(), seg.question()]
-const fullSegments = (question: StripSegment['size']) => [seg.notes(), seg.first(), seg.later(), seg.question(question), seg.reserved()]
+/** 5단계: 다음 질문이 오기 전 — 질문 칸이 없다 */
+const fullSegments = () => [seg.notes(), seg.first(), seg.later(), seg.reserved()]
+const overSegments = () => [seg.notes(), seg.first(), seg.later(), seg.question(NEXT_QUESTION), seg.reserved()]
 const droppedSegments = () => [seg.notes(), seg.first({ dropped: true }), seg.later(), seg.question(NEXT_QUESTION), seg.reserved()]
 const summarySegments = () => [seg.notes(), seg.summary(), seg.recent(), seg.question(NEXT_QUESTION), seg.reserved()]
 
@@ -167,10 +200,11 @@ const W = {
   first: windowStrip({ segments: firstSegments(), hideRoom: true }),
   window: windowStrip({ segments: firstSegments() }),
   reserved: windowStrip({ segments: [...firstSegments(), seg.reserved()] }),
-  full: windowStrip({ segments: fullSegments(QUESTION) }),
-  over: windowStrip({ segments: fullSegments(NEXT_QUESTION) }),
+  full: windowStrip({ segments: fullSegments() }),
+  over: windowStrip({ segments: overSegments() }),
   dropped: windowStrip({ segments: droppedSegments() }),
   summary: windowStrip({ segments: summarySegments() }),
+  recap: windowStrip({ segments: summarySegments(), legendAt: AT.legendLow }),
 }
 
 // ── 선과 흐름 ─────────────────────────────────────────────
@@ -184,26 +218,26 @@ const writeLink = shopWriteLink(T('답', 'answer'))
 
 const windowAt = (v: number) => WINDOW_SIZES[Math.max(1, Math.min(WINDOW_SIZES.length, Math.round(v))) - 1]
 
-/** 그 창에 맞게 가장 오래된 주고받기부터 뺀 띠. 두 언어의 고정 몫이 같다(820 + 12 = 818 + 14) */
-export const windowSegments = (window: number) => {
-  const fixed = SHOP_NOTES.ko + NEXT_QUESTION.ko + ANSWER_ROOM
-  const { dropped } = dropOldest({ window, fixed, turns: TURNS })
-  const gone = Math.max(0, dropped - FIRST_TURN)
-  return [
-    seg.notes(),
-    seg.first({ dropped: dropped > 0 }),
-    ...(gone > 0 ? [seg.laterGone(gone)] : []),
-    seg.later(LATER - gone),
-    seg.question(NEXT_QUESTION),
-    seg.reserved(),
-  ]
-}
+/** 그 창에 맞게 가장 오래된 주고받기부터 뺀 띠 구간 */
+export const segmentsFor = (window: number) => [
+  seg.notes(),
+  ...windowSegments({
+    window,
+    fixed: FIXED,
+    turns: TURNS,
+    head: ({ dropped }) => seg.first({ dropped }),
+    gone: seg.laterGone,
+    rest: seg.later,
+  }),
+  seg.question(NEXT_QUESTION),
+  seg.reserved(),
+]
 
 const windowView = (value: number | boolean | string) => {
   const window = windowAt(typeof value === 'number' ? value : WINDOW_DEFAULT)
-  const w = windowStrip({ segments: windowSegments(window), capacity: window })
+  const w = windowStrip({ segments: segmentsFor(window), capacity: window })
   const scene: Scene = {
-    entities: { phone, ask: ask(SIZE_QUESTION), window: w, model },
+    entities: { phone, past, ask: ask(SIZE_QUESTION), window: w, model },
     // 읽기 선은 뺀다: 창이 크면 내용이 띠 앞쪽에 몰려 읽기 선이 "사이즈 270" 표시를 지나간다. 이 단계는 띠의 비율만 본다
     links: { ask: askLink },
     flows: [],
@@ -212,26 +246,35 @@ const windowView = (value: number | boolean | string) => {
 }
 
 // ── 11단계: 정산표 ────────────────────────────────────────
+// 줄마다 값은 빠지거나 바뀐 양이고, 창 크기는 설명 줄에 적는다
+
+const DROPPED_WORD = T('밀려남', 'Dropped')
+const droppedValue = (n: number) => T(`${DROPPED_WORD.ko} ${fmt(n)}`, `${DROPPED_WORD.en} ${fmt(n)}`)
 
 const bill: PanelEntity = {
   kind: 'panel',
   title: T('창이 넘칠 때', 'When the window overflows'),
   lines: [
-    { label: T('오래된 대화 빼기', 'Drop the oldest chat'), value: T(`−${FIRST_TURN}`, `−${FIRST_TURN}`), detail: T('사이즈 270도 함께 빠져요', 'Size 270 goes with it') },
-    { label: T('창 키우기', 'Use a bigger window'), value: T(fmt(8000), fmt(8000)), detail: T('덜 빠지지만 언젠가 또 넘쳐요', 'Less is dropped, until it fills again') },
+    { label: T('오래된 대화 빼기', 'Drop the oldest chat'), value: droppedValue(FIRST_TURN), detail: T('사이즈 270도 함께 빠져요', 'Size 270 goes with it') },
+    {
+      label: T('창 키우기', 'Use a bigger window'),
+      value: droppedValue(droppedAt(WINDOW_SIZES[2]).dropped),
+      detail: T(`창 ${fmt(WINDOW_SIZES[2])} · 덜 빠지지만 언젠가 또 넘쳐요`, `Window ${fmt(WINDOW_SIZES[2])} · fills up again later`),
+    },
     {
       label: T('요약해 넣기', 'Summarize it'),
       value: T(`${fmt(SUMMARIZED)} → ${SUMMARY}`, `${fmt(SUMMARIZED)} → ${SUMMARY}`),
       detail: T('사이즈 270이 남아요', 'Size 270 stays in'),
     },
   ],
-  width: { wide: 300, tall: 330 },
+  width: { wide: 268, tall: 330 },
   at: AT.bill,
 }
 
 // ── 단계 ──────────────────────────────────────────────────
 
 const t = (w: StripEntity, lang: 'ko' | 'en' = 'ko') => stripTotals({ entity: w, lang })
+const AT2000 = droppedAt(WINDOW_SIZES[0])
 
 const steps: Step[] = [
   {
@@ -245,7 +288,7 @@ const steps: Step[] = [
       ),
       T(
         '그런데 대화 끝에 고객이 <b>"그럼 몇 사이즈로 주문하면 돼요?"</b>라고 묻자, 챗봇은 <b>"발 사이즈를 알려 주시겠어요?"</b>라고 되물었어요. 처음에 들은 말을 잊은 것처럼요.',
-        'Much later, the customer asked, <b>"Okay, so which size should I order for the sneakers?"</b> The chatbot replied, <b>"Could you tell me your foot size?"</b> It was as if it had forgotten what it heard at the start.',
+        'Much later, the customer asked, <b>"So which size should I order?"</b> The chatbot replied, <b>"Could you tell me your foot size?"</b> It was as if it had forgotten what it heard at the start.',
       ),
       T(
         '이 레슨에서는 모델이 받는 글을 따라가며 챗봇이 왜 앞에서 들은 말을 놓치는지 알아봐요. 그림에서 점선으로 그린 부분은 뒤에서 차례로 나와요.',
@@ -255,13 +298,14 @@ const steps: Step[] = [
     changes: [
       T('+ 고객의 휴대폰', "+ The customer's phone"),
       T('+ 대화 맨 처음의 말 "발 사이즈 270이에요"', '+ What the customer said at the start: "My foot is 270 mm long"'),
-      T('+ 질문 "그럼 몇 사이즈로 주문하면 돼요?"', '+ The question "Okay, so which size should I order for the sneakers?"'),
+      T('+ 질문 "그럼 몇 사이즈로 주문하면 돼요?"', '+ The question "So which size should I order?"'),
       T('+ 챗봇의 답 "발 사이즈를 알려 주시겠어요?"', '+ The chatbot\'s reply "Could you tell me your foot size?"'),
       T('+ 앞으로 나올 자리(점선): 띠 · 모델', '+ Dotted outlines of what comes next: the strip · model'),
     ],
     metrics: chips({ w: W.over, show: [] }),
     scene: {
-      entities: { phone, past: pastAt(AT.pastTop), ask: ask(SIZE_QUESTION), answer: answer(ASK_SIZE_BACK), window: W.ghost, model: modelGhost },
+      // 자리 표시 띠는 다른 id다 — 범례(이름)가 1강처럼 띠 옆에 있다가, 2단계에서 실제 띠와 오른쪽 아래 범례로 바뀐다(미끄러지지 않고)
+      entities: { phone, past: pastAt(AT.pastTop), ask: ask(SIZE_QUESTION), answer: answer(ASK_SIZE_BACK), soon: W.ghost, model: modelGhost },
       links: {},
       flows: [],
     },
@@ -280,20 +324,13 @@ const steps: Step[] = [
         `Lesson 1 called those pieces of text <span class="term">tokens</span>, the units the model reads and writes in. That time, the model input was ${fmt(READ)} tokens: ${fmt(SHOP_NOTES.en)} of shop notes, ${PAST_CHAT} of past chat and ${QUESTION.en} for the question.`,
       ),
       T(
-        '모델은 이 글을 한꺼번에 읽고 답을 써요. 답을 쓴 뒤에는 읽은 글을 남겨 두지 않아서, 고객이 새로 물을 때마다 챗봇이 대화 전체를 처음부터 다시 보내요.',
-        "The model reads all of it at once and writes a reply. It keeps nothing afterward, so every time the customer asks something new, the chatbot sends the whole conversation again from the start.",
+        '모델은 이 글을 한꺼번에 읽고 답을 써요. 답을 쓴 뒤에는 읽은 글을 남겨 두지 않아서, 고객이 새로 물을 때마다 챗봇이 대화 전체를 처음부터 다시 보내요. 모델이 대화를 기억하는 듯 보이는 까닭이 여기 있어요.',
+        "The model reads all of it at once and writes a reply. It keeps nothing afterward, so every time the customer asks something new, the chatbot sends the whole conversation again from the start. That's why the model seems to remember the chat.",
       ),
     ],
-    callout: {
-      kind: 'insight',
-      text: T(
-        '모델이 대화를 기억하는 것처럼 보이는 까닭은 챗봇이 매번 지난 대화를 다시 보내기 때문이에요.',
-        'The model seems to remember the chat only because the chatbot sends the past conversation along every time.',
-      ),
-    },
     forBuilders: T(
-      '채팅 API는 요청 사이에 상태를 갖지 않아요. 앱이 요청마다 <code>system</code> 프롬프트와 메시지 기록 전체를 다시 보내고, 모델은 그 요청에 든 토큰만 봐요.',
-      'Chat APIs are stateless between requests. Your app resends the <code>system</code> prompt and the full message history every time, and the model sees only the tokens in that request.',
+      '대부분의 채팅 API는 요청 사이에 상태를 갖지 않아요. 앱이 요청마다 <code>system</code> 프롬프트와 메시지 기록 전체를 다시 보내고, 모델은 그 요청에 든 토큰만 봐요.',
+      'Most chat APIs are stateless between requests. Your app resends the <code>system</code> prompt and the full message history every time, and the model sees only the tokens in that request.',
     ),
     changes: [
       T('- 대화 맨 처음의 말, 챗봇의 답', "- The start-of-chat message and the chatbot's reply"),
@@ -319,8 +356,8 @@ const steps: Step[] = [
     title: T('모델이 받는 글에는 한도가 있어요', 'The model input has a limit'),
     body: [
       T(
-        '모델이 한 번에 받을 수 있는 글의 길이에는 한도가 있어요. 이 한도를 <span class="term">창</span>이라고 해요. 모델이 받는 글이 들어갈 칸의 크기라서, 그 칸보다 긴 글은 한 번에 보낼 수 없어요.',
-        'There is a limit to how much text a model can take in at once. That limit is called the <span class="term">window</span>. Think of it as a slot the model input has to fit into, so anything longer than the slot can\'t be sent in one go.',
+        '그런데 챗봇이 보낼 수 있는 글의 길이에는 한도가 있어요. 모델이 한 번에 받을 수 있는 글이 정해져 있거든요. 모델이 한 번에 볼 수 있는 범위라서 이 한도를 <span class="term">창</span>이라고 해요.',
+        'There is a limit, though, on how much text the chatbot can send. A model can only take in so much at once. That is the span the model can see in one go, so the limit is called its <span class="term">window</span>.',
       ),
       T(
         `이 그림의 창은 ${fmt(WINDOW)}토큰이에요. 띠가 창 길이만큼 늘었고, 모델이 받는 글 ${fmt(READ)}토큰은 그 앞쪽만 채워요. 뒤쪽에 비어 있는 칸이 남은 자리 ${fmt(t(W.window).room)}토큰이에요.`,
@@ -330,7 +367,7 @@ const steps: Step[] = [
     callout: {
       kind: 'tip',
       text: T(
-        '실제 모델의 창은 이 그림보다 훨씬 커서, 수십만 토큰인 것도 있어요. 그래도 아주 긴 문서를 넣거나 대화를 아주 오래 이어 가면 같은 일이 생겨요.',
+        '실제 모델의 창은 이 그림보다 훨씬 커서, 수십만 토큰인 것도 있어요. 그래도 아주 긴 문서를 넣거나 대화를 아주 오래 이어 가면 그 창도 찰 수 있어요.',
         'Real models have far bigger windows than this, some of them hundreds of thousands of tokens. A very long document or a very long conversation can still fill one.',
       ),
     },
@@ -341,6 +378,7 @@ const steps: Step[] = [
     changes: [
       T(`~ 띠가 창 길이(${fmt(WINDOW)}토큰)로 늘었어요`, `~ The strip stretches to the window (${fmt(WINDOW)} tokens)`),
       T(`+ 띠 뒤쪽의 빈 칸: 남은 자리 ${fmt(t(W.window).room)}`, `+ Empty slot at the back of the strip: room left ${fmt(t(W.window, 'en').room)}`),
+      T('~ 범례 제목: 창 · 채운 양 / 창 크기', '~ Legend title: Window · used / window size'),
       T(
         `~ 창 크기 ${fmt(WINDOW)}토큰 · 남은 자리 ${fmt(t(W.window).room)}토큰`,
         `~ Window size ${fmt(WINDOW)} tokens · room left ${fmt(t(W.window, 'en').room)} tokens`,
@@ -395,31 +433,33 @@ const steps: Step[] = [
     title: T('대화가 길어지면 남은 자리가 줄어요', 'A longer chat leaves less room'),
     body: [
       T(
-        '고객은 그 뒤로도 사이즈와 색상, 배송을 한참 물었어요. 챗봇은 물을 때마다 대화 전체를 다시 보내니, 모델이 받는 글에서 지난 대화가 점점 길어져요.',
-        'After that, the customer went on asking about sizes, colors and delivery. Since the chatbot sends the whole conversation every time, the past chat inside the model input keeps growing.',
+        '환불 이야기가 끝난 뒤 고객은 색상과 배송, 교환 방법을 차례로 물었어요. 챗봇은 물을 때마다 대화 전체를 다시 보내니, 모델이 받는 글에서 지난 대화가 점점 길어져요.',
+        'Once the returns question was settled, the customer went on to ask about colors, delivery and exchanges. Since the chatbot sends the whole conversation every time, the past chat inside the model input keeps growing.',
       ),
       T(
-        `이제 지난 대화는 ${fmt(PAST_LONG)}토큰이에요. 그림에서는 맨 처음 주고받은 ${FIRST_TURN}토큰과 그 뒤 대화 ${fmt(LATER)}토큰으로 나눠 그렸어요. 고객이 "발 사이즈 270이에요"라고 한 말은 처음 ${FIRST_TURN}토큰 안에 있고, 그림의 "사이즈 270" 표시가 그 자리를 가리켜요.`,
-        `The past chat is now ${fmt(PAST_LONG)} tokens. The picture splits it into the first exchange, ${FIRST_TURN} tokens, and the later chat, ${fmt(LATER)}. The customer's "My foot is 270 mm long" is inside those first ${FIRST_TURN} tokens, where the "Size 270 mm" tag points.`,
+        `이제 지난 대화는 ${fmt(PAST_LONG.ko)}토큰이에요. 그림에서는 맨 처음 주고받은 ${FIRST_TURN}토큰과 그 뒤 대화 ${fmt(LATER.ko)}토큰으로 나눠 그렸어요. 고객이 "발 사이즈 270이에요"라고 한 말은 처음 ${FIRST_TURN}토큰 안에 있고, 그림의 "사이즈 270" 표시가 그 자리를 가리켜요.`,
+        `The past chat is now ${fmt(PAST_LONG.en)} tokens. The picture splits it into the first exchange, ${FIRST_TURN} tokens, and the later chat, ${fmt(LATER.en)}. The customer's "My foot is 270 mm long" is inside those first ${FIRST_TURN} tokens, where the "Size 270" tag points.`,
       ),
       T(
-        `여기에 쇼핑몰 안내 ${fmt(SHOP_NOTES.ko)}토큰, 마지막 질문 ${QUESTION.ko}토큰, 답 자리 ${ANSWER_ROOM}토큰을 더하면 딱 ${fmt(WINDOW)}토큰이에요. 창이 꽉 차서 남은 자리는 0이에요.`,
-        `Add the shop notes (${fmt(SHOP_NOTES.en)}), the latest question (${QUESTION.en}) and the answer room (${ANSWER_ROOM}), and it comes to exactly ${fmt(WINDOW)} tokens. The window is full, with no room left.`,
+        `여기에 쇼핑몰 안내 ${fmt(SHOP_NOTES.ko)}토큰과 답 자리 ${ANSWER_ROOM}토큰을 더하면 딱 ${fmt(WINDOW)}토큰이에요. 다음 질문이 오기도 전에 창이 꽉 찼어요.`,
+        `Add the shop notes (${fmt(SHOP_NOTES.en)}) and the answer room (${ANSWER_ROOM}), and it comes to exactly ${fmt(WINDOW)} tokens. The window is full before the next question even arrives.`,
       ),
     ],
     changes: [
-      T('- 질문 "운동화 환불 며칠까지 돼요?", 휴대폰 → 띠 선', '- The question "How many days do I have to return sneakers?" and the phone → strip line'),
+      T('- 질문 "운동화 환불 며칠까지 돼요?", 휴대폰 → 띠 선, 띠 → 모델 선', '- The question "How many days do I have to return sneakers?", the phone → strip line and the strip → model line'),
+      T('- 띠의 질문 칸(다음 질문은 아직 오지 않았어요)', '- The question slot in the strip (the next question has not arrived yet)'),
       T('+ 대화 맨 처음의 말 "발 사이즈 270이에요"', '+ What the customer said at the start: "My foot is 270 mm long"'),
       T(
-        `~ 지난 대화 ${PAST_CHAT} → ${fmt(PAST_LONG)}: 처음 주고받기 ${FIRST_TURN}("사이즈 270" 표시) + 그 뒤 대화 ${fmt(LATER)}`,
-        `~ Past chat ${PAST_CHAT} → ${fmt(PAST_LONG)}: first exchange ${FIRST_TURN} (marked "Size 270 mm") + later chat ${fmt(LATER)}`,
+        `~ 지난 대화 ${PAST_CHAT} → ${fmt(PAST_LONG.ko)}: 처음 주고받기 ${FIRST_TURN}("사이즈 270" 표시) + 그 뒤 대화 ${fmt(LATER.ko)}`,
+        `~ Past chat ${PAST_CHAT} → ${fmt(PAST_LONG.en)}: first exchange ${FIRST_TURN} (tagged "Size 270") + later chat ${fmt(LATER.en)}`,
       ),
       T(`~ 채운 양 ${fmt(WINDOW)}토큰 · 남은 자리 0토큰`, `~ Used ${fmt(WINDOW)} tokens · room left 0 tokens`),
     ],
     metrics: chips({ w: W.full, show: ['window', 'used', 'room'] }),
     scene: {
+      // 띠 → 모델 선은 없다: 창이 꽉 차 보낼 수 없는 단계들(5~7)이다. 읽기는 8단계에서 묶음과 함께 나온다
       entities: { phone, past, window: W.full, model },
-      links: { read: readLink },
+      links: {},
       flows: [],
     },
   },
@@ -429,30 +469,30 @@ const steps: Step[] = [
     title: T('다음 질문이 들어갈 자리가 없어요', "There's no room for the next question"),
     body: [
       T(
-        `그다음 고객이 "그럼 몇 사이즈로 주문하면 돼요?"라고 물었어요. 챗봇은 이 ${NEXT_QUESTION.ko}토큰짜리 질문을 이번에도 맨 끝 질문 칸에 넣어요.`,
-        `Next the customer asked, "Okay, so which size should I order for the sneakers?" As always, the chatbot puts this ${NEXT_QUESTION.en}-token question in the question slot at the very end.`,
+        `그다음 고객이 "그럼 몇 사이즈로 주문하면 돼요?"라고 물었어요. 챗봇은 이 ${NEXT_QUESTION}토큰짜리 질문을 이번에도 맨 끝 질문 칸에 넣어요.`,
+        `Next the customer asked, "So which size should I order?" As always, the chatbot puts this ${NEXT_QUESTION}-token question in the question slot at the very end.`,
       ),
       T(
-        `그러면 쇼핑몰 안내 ${fmt(SHOP_NOTES.ko)}, 지난 대화 ${fmt(PAST_LONG)}, 질문 ${NEXT_QUESTION.ko}, 답 자리 ${ANSWER_ROOM}을 더해 ${fmt(t(W.over).used)}토큰이 돼요. 창보다 ${t(W.over).over}토큰 많아요. 그림에서 띠 끝 너머로 삐져나온 빨간 칸이 넘친 ${t(W.over).over}토큰이에요.`,
-        `Now the shop notes (${fmt(SHOP_NOTES.en)}), past chat (${fmt(PAST_LONG)}), question (${NEXT_QUESTION.en}) and answer room (${ANSWER_ROOM}) add up to ${fmt(t(W.over, 'en').used)} tokens, ${t(W.over, 'en').over} more than the window holds. The red piece sticking out past the end of the strip is those ${t(W.over, 'en').over} extra tokens.`,
+        `그러면 쇼핑몰 안내 ${fmt(SHOP_NOTES.ko)}, 지난 대화 ${fmt(PAST_LONG.ko)}, 질문 ${NEXT_QUESTION}, 답 자리 ${ANSWER_ROOM}을 더해 ${fmt(t(W.over).used)}토큰이 돼요. 창보다 ${t(W.over).over}토큰 많아서, 새 질문 하나만큼이 통째로 넘쳐요. 그림에서 띠 끝 너머로 삐져나온 빨간 칸이 넘친 ${t(W.over).over}토큰이에요.`,
+        `Now the shop notes (${fmt(SHOP_NOTES.en)}), past chat (${fmt(PAST_LONG.en)}), question (${NEXT_QUESTION}) and answer room (${ANSWER_ROOM}) add up to ${fmt(t(W.over, 'en').used)} tokens. That's ${t(W.over, 'en').over} more than the window holds, as much as the whole new question. The red piece sticking out past the end of the strip is those ${t(W.over, 'en').over} extra tokens.`,
       ),
       T(
-        '넘친 양은 작아도 창보다 긴 글은 모델이 한 번에 받지 못해요. 챗봇은 보내기 전에 무엇인가를 빼야 해요.',
-        "It's only a little over, but the model can't take in more than its window. Before sending, the chatbot has to take something out.",
+        '창보다 긴 글은 모델이 한 번에 받지 못해요. 그래서 챗봇은 보내기 전에 무엇인가를 빼야 해요.',
+        "The model can't take in more than its window at once, so the chatbot has to drop something before it sends.",
       ),
     ],
     callout: {
       kind: 'next',
-      text: T('챗봇이 무엇을 빼는지는 다음 단계에서 봐요.', 'The next step shows what the chatbot takes out.'),
+      text: T('챗봇이 무엇을 빼는지는 다음 단계에서 봐요.', 'The next step shows what the chatbot drops.'),
     },
     forBuilders: T(
       '입력 토큰과 <code>max_tokens</code>의 합이 컨텍스트 창을 넘으면 API가 요청을 거절하는 경우가 많아요. 그래서 앱이 보내기 전에 토큰 수를 세어 맞춰야 해요.',
-      'If input tokens plus <code>max_tokens</code> exceed the context window, many APIs reject the request. Your app has to count tokens and trim before it sends.',
+      'If input tokens plus <code>max_tokens</code> exceed the context window, many APIs reject the request. Your app has to count tokens and drop what does not fit before it sends.',
     ),
     changes: [
-      T('+ 질문 "그럼 몇 사이즈로 주문하면 돼요?"', '+ The question "Okay, so which size should I order for the sneakers?"'),
+      T('+ 질문 "그럼 몇 사이즈로 주문하면 돼요?"', '+ The question "So which size should I order?"'),
       T('+ 휴대폰 → 띠: 질문', '+ Phone → strip: question'),
-      T(`~ 질문 칸 ${QUESTION.ko} → ${NEXT_QUESTION.ko}토큰`, `~ Question slot ${QUESTION.en} → ${NEXT_QUESTION.en} tokens`),
+      T(`+ 띠의 질문 칸 ${NEXT_QUESTION}토큰`, `+ Question slot in the strip, ${NEXT_QUESTION} tokens`),
       T(`+ 띠 끝 너머: 넘침 ${t(W.over).over}(빨간 윤곽)`, `+ Past the end of the strip: overflow ${t(W.over, 'en').over} (red outline)`),
       T(
         `~ 채운 양 ${fmt(t(W.over).used)}토큰 · 남은 자리 −${t(W.over).over}토큰`,
@@ -462,33 +502,33 @@ const steps: Step[] = [
     metrics: chips({ w: W.over, show: ['window', 'used', 'room'] }),
     scene: {
       entities: { phone, past, ask: ask(SIZE_QUESTION), window: W.over, model },
-      links: { ask: askLink, read: readLink },
-      flows: [askBurst(NEXT_QUESTION.ko)],
+      links: { ask: askLink },
+      flows: [askBurst(NEXT_QUESTION)],
     },
   },
   {
-    short: T('덜어 내기', 'Trim'),
+    short: T('빼기', 'Drop'),
     chapter: 'technique',
     title: T('챗봇은 가장 오래된 대화부터 빼요', 'The chatbot drops the oldest chat first'),
     body: [
       T(
         '이 쇼핑몰의 챗봇은 넘치면 가장 오래된 대화부터 빼요. 쇼핑몰 안내는 빼지 않고 늘 맨 앞에 남겨요.',
-        'When things overflow, this shop\'s chatbot takes out the oldest part of the conversation first. The shop notes always stay at the front and are never dropped.',
+        "When the window overflows, this shop's chatbot drops the oldest part of the conversation first. The shop notes always stay at the front and are never dropped.",
       ),
       T(
-        `그래서 맨 처음 주고받은 ${FIRST_TURN}토큰이 띠에서 빠져나와 앞쪽 바닥에 놓였어요. "발 사이즈 270이에요"가 그 안에 있으니 "사이즈 270" 표시도 함께 따라 나갔어요.`,
-        `So the first exchange, ${FIRST_TURN} tokens, slides out of the strip and lands on the floor in front of it. "My foot is 270 mm long" was part of it, so the "Size 270 mm" tag goes along.`,
+        `그래서 맨 처음 주고받은 ${FIRST_TURN}토큰이 띠에서 빠져나와 띠 시작점 바깥 바닥에 놓였어요. "발 사이즈 270이에요"가 그 안에 있으니 "사이즈 270" 표시도 함께 따라 나갔어요.`,
+        `So the first exchange, ${FIRST_TURN} tokens, comes out of the strip and lands on the floor just off the start of the strip. "My foot is 270 mm long" was part of it, so the "Size 270" tag goes along.`,
       ),
       T(
-        `이제 모델이 받는 글은 ${fmt(t(W.dropped).used)}토큰이고 남은 자리는 ${t(W.dropped).room}토큰이에요. 질문과 답 자리가 창 안에 들어갔어요.`,
-        `The model input is now ${fmt(t(W.dropped, 'en').used)} tokens with ${t(W.dropped, 'en').room} to spare, and the question and the answer room both fit.`,
+        `이제 모델이 받는 글은 ${fmt(inputOf(W.dropped))}토큰이고, 답 자리까지 채운 양은 ${fmt(t(W.dropped).used)}토큰, 남은 자리는 ${t(W.dropped).room}토큰이에요. 질문과 답 자리가 모두 창 안에 들어갔어요.`,
+        `The model input is now ${fmt(inputOf(W.dropped, 'en'))} tokens. With the answer room, the used amount is ${fmt(t(W.dropped, 'en').used)} tokens, leaving ${t(W.dropped, 'en').room}, so the question and the answer room both fit.`,
       ),
     ],
     callout: {
       kind: 'tip',
       text: T(
         '모든 챗봇이 이렇게 하지는 않아요. 오래된 대화를 요약해 두는 챗봇도 있고, 새 대화를 열라고 알려 주는 챗봇도 있어요.',
-        "Not every chatbot works this way. Some summarize the older part of the chat, and some tell you to start a new conversation.",
+        'Not every chatbot works this way. Some summarize the older part of the chat, and some tell you to start a new conversation.',
       ),
     },
     forBuilders: T(
@@ -497,8 +537,8 @@ const steps: Step[] = [
     ),
     changes: [
       T(
-        `~ 처음 주고받기 ${FIRST_TURN}토큰이 띠 앞으로 밀려남("사이즈 270" 표시와 함께)`,
-        `~ The first exchange (${FIRST_TURN} tokens) is pushed out in front of the strip, with its "Size 270 mm" mark`,
+        `~ 처음 주고받기 ${FIRST_TURN}토큰이 띠 시작점 바깥 바닥으로 빠짐("사이즈 270" 표시와 함께)`,
+        `~ The first exchange (${FIRST_TURN} tokens) is dropped onto the floor just off the start of the strip, with its "Size 270" tag`,
       ),
       T('- 넘침', '- Overflow'),
       T(
@@ -509,50 +549,51 @@ const steps: Step[] = [
     metrics: chips({ w: W.dropped, show: ALL_CHIPS }),
     scene: {
       entities: { phone, past, ask: ask(SIZE_QUESTION), window: W.dropped, model },
-      links: { ask: askLink, read: readLink },
+      links: { ask: askLink },
       flows: [],
     },
   },
   {
     short: T('못 본 글', 'Never seen'),
     chapter: 'insight',
-    title: T('모델은 잊은 게 아니라 보지 못했어요', 'The model never saw it'),
+    title: T('모델은 잊은 게 아니라 보지 못했어요', "It wasn't in what the model got"),
     body: [
       T(
-        `챗봇이 덜어 낸 글을 모델에게 보냈어요. 그림에서 점들이 띠에서 모델로 몰려가지만, 띠 앞에 밀려난 덩어리에서는 하나도 가지 않아요. 모델은 이 ${fmt(t(W.dropped).used)}토큰만 읽어요.`,
-        `The chatbot sends the trimmed text to the model. In the picture the dots rush from the strip to the model, but none leave the chunk lying in front of it. The model reads only these ${fmt(t(W.dropped, 'en').used)} tokens.`,
+        `챗봇이 가장 오래된 대화를 뺀 나머지를 모델에게 보냈어요. 그림에서 점들이 띠에서 모델로 몰려가지만, 띠 시작점 바깥에 놓인 덩어리에서는 하나도 가지 않아요. 모델은 이 ${fmt(inputOf(W.dropped))}토큰만 읽어요.`,
+        `The chatbot sent the model everything except the oldest exchange. In the picture the dots rush from the strip to the model, but none leave the chunk lying off the start of the strip. The model reads only these ${fmt(inputOf(W.dropped, 'en'))} tokens.`,
       ),
       T(
         '"발 사이즈 270이에요"는 그 안에 없으니 모델은 고객의 사이즈를 알 길이 없어요. 그래서 "발 사이즈를 알려 주시겠어요?"라고 되물었어요.',
         '"My foot is 270 mm long" isn\'t in there, so the model has no way of knowing the size. That\'s why it asked, "Could you tell me your foot size?"',
       ),
       T(
-        '고객 눈에는 챗봇이 잊은 것처럼 보여요. 하지만 모델은 그 말을 이번에 받지 못했을 뿐이에요. 모델은 매번 받은 글만 보고 답하거든요.',
-        "To the customer, it looks like the chatbot forgot. The model simply never received those words this time, and it answers from nothing but the text it's given.",
+        '고객 눈에는 챗봇이 잊은 것처럼 보여요. 하지만 모델은 그 말을 이번에 받지 못했을 뿐이에요. 모델은 매번 받은 글만 보고 답하니, 챗봇이 뺀 말은 모델에게 처음부터 하지 않은 말과 같아요.',
+        "To the customer, it looks like the chatbot forgot. The model didn't receive those words this time. It answers only from the text it's given, so anything the chatbot dropped might as well never have been said.",
       ),
     ],
     callout: {
-      kind: 'insight',
+      kind: 'tip',
       text: T(
-        '모델이 아는 대화는 이번에 받은 글이 전부예요. 창에서 밀려난 말은 처음부터 하지 않은 말과 같아요.',
-        'All the model knows of the conversation is the text it receives this time. Anything pushed out of the window might as well never have been said.',
+        '창 안에 들어 있어도 글이 아주 길면 모델이 앞부분을 덜 챙기기도 해요. 긴 자료를 다루는 법은 03 모듈에서 봐요.',
+        'Even inside the window, a very long text can lead the model to give less weight to the earlier parts. Module 03 shows how to handle long material.',
       ),
     },
     forBuilders: T(
-      '모델은 요청에 없는 토큰을 볼 수 없어요. 사이즈나 주문 번호처럼 꼭 지켜야 할 사실은 기록을 잘라도 남도록 <code>system</code> 프롬프트나 따로 적어 둔 메모에 넣으세요.',
-      'The model cannot see tokens that are not in the request. Facts that must survive, like a size or an order number, belong in the <code>system</code> prompt or a separate memory note that trimming never touches.',
+      '모델은 요청에 없는 토큰을 볼 수 없어요. 사이즈나 주문 번호처럼 꼭 지켜야 할 사실은 오래된 기록을 빼도 남도록 <code>system</code> 프롬프트나 따로 적어 둔 메모에 넣으세요.',
+      'The model cannot see tokens that are not in the request. Facts that must survive, like a size or an order number, belong in the <code>system</code> prompt or a separate memory note that dropping old history never touches.',
     ),
     changes: [
-      T('+ 띠 → 모델: 한꺼번에 읽기(밀려난 덩어리에서는 가지 않아요)', '+ Strip → model: read all at once (nothing comes from the dropped chunk)'),
+      T('+ 띠 → 모델: 한꺼번에 읽기(띠 시작점 바깥의 덩어리에서는 가지 않아요)', '+ Strip → model: read all at once (nothing comes from the chunk off the start of the strip)'),
       T('+ 챗봇의 답 "발 사이즈를 알려 주시겠어요?"', '+ The chatbot\'s reply "Could you tell me your foot size?"'),
       T('+ 모델 → 휴대폰: 답', '+ Model → phone: answer'),
-      T('- 대화 맨 처음의 말', '- The start-of-chat message'),
     ],
     metrics: chips({ w: W.dropped, show: ALL_CHIPS }),
     scene: {
-      entities: { phone, ask: ask(SIZE_QUESTION), answer: answer(ASK_SIZE_BACK), window: W.dropped, model },
+      // 대화 맨 처음의 말은 넓은 배치에서 남겨 둔다: 고객은 분명히 말했고, 그 말이 모델에게 가지 않았다는 것을 한 화면에서 본다.
+      // 좁은 배치에는 자리가 없다 — 위는 범례와 밀려난 덩어리, 아래 한 줄은 질문과 답이 쓰고, 쌓으면 그림 전체가 0.54배로 줄어든다
+      entities: { phone, past: { ...past, only: 'wide' }, ask: ask(SIZE_QUESTION), answer: answer(ASK_SIZE_BACK), window: W.dropped, model },
       links: { ask: askLink, read: readLink, write: writeLink },
-      flows: [readBurst(burstFor(t(W.dropped).used))],
+      flows: [readBurst(burstFor(inputOf(W.dropped)))],
     },
   },
   {
@@ -565,12 +606,12 @@ const steps: Step[] = [
         'A bigger window means less gets dropped. Move the window size slider under the picture. The strip stays the same length, and the bigger the window, the less of it the same conversation takes up.',
       ),
       T(
-        `창이 ${fmt(WINDOW_SIZES[0])}토큰이면 지난 대화를 ${fmt(dropOldest({ window: WINDOW_SIZES[0], fixed: SHOP_NOTES.ko + NEXT_QUESTION.ko + ANSWER_ROOM, turns: TURNS }).dropped)}토큰이나 빼야 해요. ${fmt(WINDOW)}토큰이면 ${FIRST_TURN}토큰을 빼고, ${fmt(WINDOW_SIZES[2])}토큰부터는 모두 들어가요.`,
-        `With a ${fmt(WINDOW_SIZES[0])}-token window, the chatbot has to drop ${fmt(dropOldest({ window: WINDOW_SIZES[0], fixed: SHOP_NOTES.en + NEXT_QUESTION.en + ANSWER_ROOM, turns: TURNS }).dropped)} tokens of past chat. At ${fmt(WINDOW)} it drops ${FIRST_TURN}, and from ${fmt(WINDOW_SIZES[2])} up nothing is dropped.`,
+        `창이 ${fmt(WINDOW_SIZES[0])}토큰이면 챗봇이 지난 대화를 ${fmt(AT2000.dropped)}토큰이나 빼야 해요. 가장 오래된 주고받기 ${AT2000.count}번이에요. ${fmt(WINDOW)}토큰이면 ${FIRST_TURN}토큰을 빼고, ${fmt(WINDOW_SIZES[2])}토큰부터는 모두 들어가요.`,
+        `With a ${fmt(WINDOW_SIZES[0])}-token window, the chatbot has to drop ${fmt(AT2000.dropped)} tokens of past chat, the oldest ${AT2000.count} exchanges. At ${fmt(WINDOW)} it drops ${FIRST_TURN}, and from ${fmt(WINDOW_SIZES[2])} up nothing is dropped.`,
       ),
       T(
-        '그래도 끝은 있어요. 대화가 더 길어지면 큰 창도 언젠가 넘쳐요. 게다가 모델이 받는 글이 길수록 읽는 시간도 늘어서, 지난 레슨에서 본 것처럼 첫 글자가 늦게 떠요.',
-        'There is still a limit. Keep the conversation going and even a big window fills up eventually. And the longer the model input, the longer the model spends reading it, so the first token shows up later, just as in lesson 1.',
+        '그래도 한도는 남아요. 대화가 더 길어지면 큰 창도 언젠가 넘쳐요. 게다가 모델이 받는 글이 길수록 읽는 시간도 늘어서, 지난 레슨에서 본 것처럼 첫 글자가 늦게 떠요.',
+        "There's still a limit. Keep the conversation going and even a big window fills up eventually. And the longer the model input, the longer the model spends reading it, so the first token shows up later, just as in lesson 1.",
       ),
     ],
     callout: {
@@ -586,9 +627,12 @@ const steps: Step[] = [
     ),
     changes: [
       T('+ 만져 보기: 창 크기', '+ Try it: window size'),
-      T('- 챗봇의 답, 모델 → 휴대폰 선', "- The chatbot's reply and the model → phone line"),
+      T("- 챗봇의 답, 모델 → 휴대폰 선", "- The chatbot's reply and the model → phone line"),
       T('- 띠 → 모델 선과 읽기 묶음(이 단계는 띠의 비율만 봐요)', '- The strip → model line and the dots being read (this step is only about the strip)'),
-      T(`~ 창 ${fmt(WINDOW_SIZES[2])}토큰에서 시작: 밀려난 양 0`, `~ Starts at a ${fmt(WINDOW_SIZES[2])}-token window: nothing dropped`),
+      T(
+        `~ 창 ${fmt(WINDOW_SIZES[2])}토큰에서 시작: 처음 주고받기가 띠로 돌아오고 밀려난 양 0`,
+        `~ Starts at a ${fmt(WINDOW_SIZES[2])}-token window: the first exchange is back in the strip and nothing is dropped`,
+      ),
     ],
     control: {
       type: 'slider',
@@ -609,19 +653,19 @@ const steps: Step[] = [
   {
     short: T('요약', 'Summary'),
     chapter: 'solution',
-    title: T('오래된 대화를 줄여서 넣어요', 'Summarize the old chat instead'),
+    title: T('오래된 대화를 요약해서 넣어요', 'Summarize the old chat instead'),
     body: [
       T(
-        `이번에는 넘친 6단계로 돌아가서, 챗봇이 오래된 대화를 빼는 대신 줄여서 넣어요. 처음 주고받기 ${FIRST_TURN}토큰과 그 뒤 대화 앞쪽 ${fmt(SUMMARIZED - FIRST_TURN)}토큰, 모두 ${fmt(SUMMARIZED)}토큰을 ${SUMMARY}토큰짜리 요약 하나로 바꿨어요.`,
-        `Now go back to the overflow in step 6. This time the chatbot shortens the old chat instead of dropping it, replacing ${fmt(SUMMARIZED)} tokens, the first exchange (${FIRST_TURN}) plus the next ${fmt(SUMMARIZED - FIRST_TURN)} of later chat, with a single ${SUMMARY}-token summary.`,
+        `이번에는 넘친 6단계로 돌아가서, 챗봇이 오래된 대화를 빼는 대신 줄여서 넣어요. 처음 주고받기 ${FIRST_TURN}토큰과 그 뒤로 ${SUMMARIZED_TURNS - 1}번 주고받은 ${fmt(SUMMARIZED - FIRST_TURN)}토큰, 모두 ${fmt(SUMMARIZED)}토큰을 ${SUMMARY}토큰짜리 요약 하나로 바꿨어요.`,
+        `Now go back to the overflow in step 6. This time the chatbot shortens the old chat instead of dropping it, replacing ${fmt(SUMMARIZED)} tokens, the first exchange (${FIRST_TURN}) plus the ${SUMMARIZED_TURNS - 1} exchanges after it (${fmt(SUMMARIZED - FIRST_TURN)}), with a single ${SUMMARY}-token summary.`,
       ),
       T(
         '요약에는 "발 사이즈 270"이 남아 있어요. 모델은 요약까지 한꺼번에 읽고 "270 사이즈로 주문하시면 돼요."라고 답했어요.',
         'The summary still says the customer\'s foot is 270 mm. The model reads it along with everything else and answers, "Size 270 should fit you."',
       ),
       T(
-        `모델이 받는 글은 ${fmt(t(W.summary).used)}토큰이 됐고 남은 자리는 ${fmt(t(W.summary).room)}토큰이에요. 밀려난 대화는 없어요.`,
-        `The model input comes to ${fmt(t(W.summary, 'en').used)} tokens, with ${fmt(t(W.summary, 'en').room)} to spare, and nothing is dropped.`,
+        `모델이 받는 글은 ${fmt(inputOf(W.summary))}토큰, 답 자리까지 채운 양은 ${fmt(t(W.summary).used)}토큰이고, 남은 자리는 ${fmt(t(W.summary).room)}토큰이에요. 빼는 대화는 없어요.`,
+        `The model input comes to ${fmt(inputOf(W.summary, 'en'))} tokens, ${fmt(t(W.summary, 'en').used)} with the answer room, leaving ${fmt(t(W.summary, 'en').room)}. Nothing is dropped.`,
       ),
     ],
     callout: {
@@ -638,12 +682,12 @@ const steps: Step[] = [
     changes: [
       T(
         `~ 가장 오래된 대화 ${fmt(SUMMARIZED)}토큰 → 요약 ${SUMMARY}토큰("사이즈 270" 표시)`,
-        `~ The oldest ${fmt(SUMMARIZED)} tokens of chat → a ${SUMMARY}-token summary (marked "Size 270 mm")`,
+        `~ The oldest ${fmt(SUMMARIZED)} tokens of chat → a ${SUMMARY}-token summary (tagged "Size 270")`,
       ),
-      T(`~ 그 뒤 대화 → 최근 대화 ${fmt(RECENT)}토큰`, `~ Later chat → recent chat, ${fmt(RECENT)} tokens`),
+      T(`~ 그 뒤 대화 → 최근 대화 ${fmt(RECENT.ko)}토큰`, `~ Later chat → recent chat, ${fmt(RECENT.en)} tokens`),
       T('+ 챗봇의 답 "270 사이즈로 주문하시면 돼요."', '+ The chatbot\'s reply "Size 270 should fit you."'),
       T('+ 띠 → 모델: 한꺼번에 읽기, 모델 → 휴대폰: 답', '+ Strip → model: read all at once, and model → phone: answer'),
-      T('- 만져 보기(창 크기)', '- Try it (window size)'),
+      T('- 만져 보기(창 크기), 대화 맨 처음의 말', '- Try it (window size) and the start-of-chat message'),
       T(
         `~ 창 ${fmt(WINDOW)}토큰 · 채운 양 ${fmt(t(W.summary).used)}토큰 · 남은 자리 ${fmt(t(W.summary).room)}토큰 · 밀려난 양 0토큰`,
         `~ Window ${fmt(WINDOW)} tokens · used ${fmt(t(W.summary, 'en').used)} tokens · room left ${fmt(t(W.summary, 'en').room)} tokens · dropped 0 tokens`,
@@ -653,7 +697,7 @@ const steps: Step[] = [
     scene: {
       entities: { phone, ask: ask(SIZE_QUESTION), answer: answer(ANSWER_270), window: W.summary, model },
       links: { ask: askLink, read: readLink, write: writeLink },
-      flows: [readBurst(burstFor(t(W.summary).used))],
+      flows: [readBurst(burstFor(inputOf(W.summary)))],
     },
   },
   {
@@ -671,7 +715,7 @@ const steps: Step[] = [
       ),
       T(
         '넘칠 때 쓸 수 있는 방법은 그림의 정산표에 적은 세 가지예요. 오래된 대화를 빼면 앞의 말을 잃어요. 창을 키우면 덜 빠지지만 언젠가 또 넘치고 첫 글자도 늦어져요. 요약하면 중요한 사실을 남길 수 있어도 요약에서 빠진 세부는 잃어요.',
-        'The panel in the picture lists three ways to handle an overflow. Dropping the oldest chat loses what was said early on. A bigger window drops less, but it fills up eventually and the first token comes later. A summary can keep the important facts, but any detail it leaves out is gone.',
+        'The panel in the picture lists three ways to handle an overflow, each with how much it drops or changes. Dropping the oldest chat loses what was said early on. A bigger window drops less, but it fills up eventually and the first token comes later. A summary can keep the important facts, but any detail it leaves out is gone.',
       ),
     ],
     callout: {
@@ -686,12 +730,12 @@ const steps: Step[] = [
       'Real products mix all three. They keep the <code>system</code> prompt fixed, send recent messages as they are, summarize older ones, and store must-keep facts separately so they go in every time. A fixed opening also lets prompt caching cut reading time and cost (module 07).',
     ),
     changes: [
-      T('+ 정산표: 창이 넘칠 때의 세 방법', '+ Panel: three ways to handle an overflowing window'),
+      T('+ 정산표: 창이 넘칠 때의 세 방법(줄마다 빠지거나 바뀐 양)', '+ Panel: three ways to handle an overflowing window, each with the amount dropped or changed'),
       T('- 질문·답 말풍선(정산표가 그 자리를 써요)', '- Question and answer bubbles (the panel takes their place)'),
     ],
-    metrics: chips({ w: W.summary, show: ALL_CHIPS }),
+    metrics: chips({ w: W.recap, show: ALL_CHIPS }),
     scene: {
-      entities: { phone, window: W.summary, model, bill },
+      entities: { phone, window: W.recap, model, bill },
       links: { ask: askLink, read: readLink, write: writeLink },
       flows: [],
     },
@@ -708,10 +752,12 @@ export const tokensAndMemory: Lesson = {
   minutes: 12,
   level: 'beginner',
   track: 'everyone',
+  // 칩 순서: 창 크기 · 남은 자리 · 채운 양 · 밀려난 양. 좁은 화면(칩 줄 254px)에서는 칩이 두 개 반만 보인다 —
+  // 6단계(남은 자리·채운 양)와 7단계(채운 양·밀려난 양)에 함께 바뀌는 칩이 이웃해야 바뀐 칩 둘이 한 화면에 들어온다
   metrics: [
     { id: 'window', label: T('창 크기', 'Window size'), icon: 'window' },
-    { id: 'used', label: T('채운 양', 'Used'), icon: 'fill' },
     { id: 'room', label: T('남은 자리', 'Room left'), icon: 'room' },
+    { id: 'used', label: T('채운 양', 'Used'), icon: 'fill' },
     { id: 'dropped', label: T('밀려난 양', 'Dropped'), icon: 'drop' },
   ],
   legend: ['prompt'],

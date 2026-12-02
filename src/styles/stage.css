@@ -180,7 +180,7 @@
   font-weight: 600;
 }
 
-/* 창이 있는 띠(2강): 남은 자리 · 답 자리 · 넘침 · 밀려남 */
+/* 창이 있는 띠(2강): 남은 자리 · 답 자리 · 넘침 · 밀려남. 윤곽선은 모두 바탕과 3:1 이상(contrast.test.ts) */
 .strip-room polygon,
 .strip-room path {
   fill: none;
@@ -191,19 +191,31 @@
   stroke-linejoin: round;
 }
 .strip-room path {
-  opacity: 0.55;
+  stroke-width: 1.2;
 }
 .iso-hatch-bg {
-  fill: var(--iso-model-1);
+  fill: var(--iso-hatch-bg);
 }
 .iso-hatch-line {
-  stroke: var(--iso-model-3);
-  stroke-width: 2.6;
+  stroke: var(--iso-hatch-line);
+  stroke-width: 1.6;
 }
 .is-reserved .iso-top,
 .is-reserved .iso-front,
 .is-reserved .iso-side {
   fill: url(#iso-hatch);
+}
+/* 같은 역할의 이웃과 갈리게 한 단계 옅은 면(2강의 처음 주고받기). 외곽선은 그대로 */
+.is-light .iso-top {
+  fill: var(--c1);
+}
+.is-light .iso-front {
+  fill: var(--c2);
+  stroke: var(--c2);
+}
+.is-light .iso-side {
+  fill: var(--c3);
+  stroke: var(--c3);
 }
 .strip-over polygon {
   fill: var(--pk-bad);
@@ -217,30 +229,114 @@
   stroke: var(--pk-bad);
   stroke-width: 1.6;
   stroke-linejoin: round;
-  opacity: 0.7;
 }
-/* 밀려난 구간은 옅게(뜻은 표시 알약과 범례의 "밀려남"이 글로 전한다) */
-.strip-dropped-face {
-  opacity: 0.5;
+/* 밀려난 구간: 외곽선은 또렷하게, 면은 한 겹으로 반투명(맞닿은 구간끼리 면이 겹쳐 짙어지지 않게) */
+.strip-dropped-faces {
+  opacity: 0.8;
 }
-/* 띠에서 들려 나와(가운데에서 조금 위로) 시작점 앞으로 미끄러진다. 처음 그려질 때 한 번 */
-.strip-dropped,
-.mark.is-dropped {
-  animation: drop-out var(--motion-enter) var(--ease-out) both;
+/* 겹쳐 바꾸는 옛 꼴에서는 더미를 그리지 않는다 — 새 꼴의 덩어리가 움직이는 동안 같은 덩어리가 두 번 보이지 않게 */
+.thing-crossfade .strip-dropped-pile {
+  display: none;
 }
-.thing-crossfade .strip-dropped {
-  animation: none;
+
+/*
+ * 띠 구간·표시의 움직임. 시간 함수는 linear이고 감속은 키프레임 값에 넣었다 — 들림(위로)과 옮김(옆으로)이 따로 늦춰지면
+ * 곡선이 꺾여 보인다. 마지막 두 칸은 "내려놓기"(들림만 0으로)
+ *  - lift: 떠난 자리(--dx, --dy)에서 들려 나와 옮겨진 뒤 내려놓인다(띠 → 더미, 더미 → 띠)
+ *  - slide: 바닥 위에서 옮겨진다(더미 안에서 자리만 바뀔 때)
+ *  - settle: 제자리 위에서 내려앉는다(더미의 상한 때문에 짧아진 구간, 양 알약)
+ */
+.move-lift {
+  animation: move-lift 600ms linear both;
 }
-@keyframes drop-out {
+.move-slide {
+  animation: move-slide var(--motion-enter) linear both;
+}
+.move-settle {
+  animation: move-settle var(--motion-enter) linear both;
+}
+@keyframes move-lift {
   0% {
     transform: translate(var(--dx), var(--dy));
   }
-  45% {
-    transform: translate(calc(var(--dx) * 0.55), calc(var(--dy) * 0.55 - 22px));
+  10% {
+    transform: translate(calc(var(--dx) * 0.99), calc(var(--dy) * 0.99 - 10px));
+  }
+  22% {
+    transform: translate(calc(var(--dx) * 0.9), calc(var(--dy) * 0.9 - 20px));
+  }
+  36% {
+    transform: translate(calc(var(--dx) * 0.7), calc(var(--dy) * 0.7 - 24px));
+  }
+  50% {
+    transform: translate(calc(var(--dx) * 0.45), calc(var(--dy) * 0.45 - 24px));
+  }
+  64% {
+    transform: translate(calc(var(--dx) * 0.22), calc(var(--dy) * 0.22 - 21px));
+  }
+  76% {
+    transform: translate(calc(var(--dx) * 0.08), calc(var(--dy) * 0.08 - 15px));
+  }
+  86% {
+    transform: translate(calc(var(--dx) * 0.015), calc(var(--dy) * 0.015 - 8px));
+  }
+  94% {
+    transform: translate(0, -2px);
   }
   100% {
     transform: none;
   }
+}
+@keyframes move-slide {
+  0% {
+    transform: translate(var(--dx), var(--dy));
+  }
+  20% {
+    transform: translate(calc(var(--dx) * 0.6), calc(var(--dy) * 0.6));
+  }
+  40% {
+    transform: translate(calc(var(--dx) * 0.3), calc(var(--dy) * 0.3));
+  }
+  60% {
+    transform: translate(calc(var(--dx) * 0.12), calc(var(--dy) * 0.12));
+  }
+  80% {
+    transform: translate(calc(var(--dx) * 0.03), calc(var(--dy) * 0.03));
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes move-settle {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-9px);
+  }
+  60% {
+    transform: translateY(-3px);
+  }
+  85% {
+    transform: translateY(-0.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 더미의 양 알약: 역할 색 없이(밀려난 것 전체의 합) */
+.mark.drop-tag rect {
+  fill: var(--iso-pill);
+  stroke: var(--iso-line);
+  stroke-width: 1.5;
+}
+.stage-svg .mark.drop-tag text {
+  fill: var(--iso-ink);
+  font-weight: 800;
 }
 
 /* 구간 표시 알약 */
@@ -420,8 +516,13 @@
   stroke: var(--pk-bad);
   stroke-width: 2;
 }
+.legend-swatch.swatch-light {
+  fill: var(--c1);
+}
+/* 밀려남: 옅은 면 + 굵은 외곽선(띠의 밀려난 덩어리처럼) — 그 뒤 대화(짙은 면)·처음 주고받기(옅은 면, 가는 선)와 갈린다 */
 .legend-swatch.swatch-dropped {
-  opacity: 0.5;
+  fill-opacity: 0.45;
+  stroke-width: 2.6;
 }
 .stage-svg .legend-label {
   font-weight: 700;
@@ -592,8 +693,9 @@
     animation: none;
     opacity: 0;
   }
-  .strip-dropped,
-  .mark.is-dropped {
+  .move-lift,
+  .move-slide,
+  .move-settle {
     animation: none;
   }
 }
