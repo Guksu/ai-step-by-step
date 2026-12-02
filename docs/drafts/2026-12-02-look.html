@@ -1,0 +1,144 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<style>
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css');
+body{margin:0;padding:24px;background:#fff;font-family:'Pretendard Variable',Pretendard,system-ui,sans-serif;color:#111}
+h2{font-size:18px;margin:28px 0 10px;font-weight:800}h2:first-child{margin-top:0}
+p{margin:0 0 10px;font-size:14px;color:#555}
+svg{display:block;border-radius:16px}
+text{font-family:'Pretendard Variable',Pretendard,system-ui,sans-serif}
+.mono{font-family:ui-monospace,Menlo,monospace}
+</style>
+<body>
+<h2 id="ha">A · 아이소메트릭 일러스트</h2><div id="a"></div>
+<h2 id="hb">B · 정면, 두께가 있는 블록</h2><div id="b"></div>
+<h2 id="hc">C · 정면, 부드러운 입체</h2><div id="c"></div>
+<script>
+const W=880,H=500,NS='http://www.w3.org/2000/svg';
+const el=(t,a={},kids=[])=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(Array.isArray(kids)?kids:[kids]).forEach(c=>e.append(c));return e};
+const txt=(x,y,s,a={})=>el('text',{x,y,'font-size':13,'font-weight':600,fill:'#1c1e26',...a},s);
+const INK='#1c1e26';
+const SEG=[['가게 안내 820',.60,'sys'],['지난 대화 371',.27,'data'],['질문 9',.06,'user'],['답 2',.07,'model']];
+const CAND=[['매워요',61],['맵게',14],['칼칼',11],['얼얼',8],['달아요',6]];
+
+/* ---------- A: isometric ---------- */
+(()=>{
+const C={user:['#cfe1ff','#9dbdf5','#7fa5ea'],model:['#e2d8ff','#bba8f3','#a48fe8'],sys:['#ffe9b8','#f4cb74','#e6b85a'],data:['#c9f1e2','#93d8bf','#79c8ac'],slab:['#ffffff','#dfe4ee','#cdd4e2']};
+const s=el('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`});
+const defs=el('defs');defs.innerHTML=`<pattern id="ag" width="56" height="32.33" patternUnits="userSpaceOnUse"><path d="M0 16.16L28 0L56 16.16L28 32.33Z" fill="none" stroke="#d6dcea" stroke-width="1"/></pattern><radialGradient id="af" cx="50%" cy="52%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#eef1f8"/></radialGradient>`;
+s.append(defs,el('rect',{width:W,height:H,fill:'#f4f6fb'}),el('rect',{width:W,height:H,fill:'url(#ag)'}),el('rect',{width:W,height:H,fill:'url(#af)'}));
+const ox=500,oy=118,k=.74;const P=(x,y,z=0)=>[ox+(x-y)*.866*k,oy+(x+y)*.5*k-z*k];
+const poly=(pts,fill,extra={})=>el('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill,stroke:INK,'stroke-width':2,'stroke-linejoin':'round',...extra});
+const box=(x,y,z,a,b,c,col)=>{const g=el('g');
+ g.append(poly([P(x,y+b,z+c),P(x+a,y+b,z+c),P(x+a,y+b,z),P(x,y+b,z)],col[1]),poly([P(x+a,y,z+c),P(x+a,y+b,z+c),P(x+a,y+b,z),P(x+a,y,z)],col[2]),poly([P(x,y,z+c),P(x+a,y,z+c),P(x+a,y+b,z+c),P(x,y+b,z+c)],col[0]));return g};
+const shadow=(x,y,a,b)=>poly([P(x+8,y+8),P(x+a+14,y+8),P(x+a+14,y+b+14),P(x+8,y+b+14)],'#1c1e26',{stroke:'none',opacity:.08});
+const pill=(x,y,label,fill='#fff')=>{const w=label.length*12+22;const g=el('g');g.append(el('rect',{x:x-w/2,y:y-13,width:w,height:26,rx:13,fill,stroke:INK,'stroke-width':2}),txt(x,y+4.5,label,{'text-anchor':'middle','font-weight':700}));return g};
+// links (floor)
+const line=(a,b,dash)=>el('path',{d:`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`,stroke:INK,'stroke-width':2.2,fill:'none','stroke-dasharray':dash||'','stroke-linecap':'round'});
+const mid=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+const phoneC=P(-150,250),modelC=P(250,250),stripC=P(40,-40);
+const L1=[P(-110,250),P(205,250)]; // model->phone answers (floor line)
+s.append(line(L1[0],L1[1]));
+s.append(line(P(-150,205),P(-150,20)), line(P(-150,20),P(-80,20)));           // phone -> strip (question)
+s.append(line(P(225,40),P(225,200)));
+s.append(line(P(295,200),P(295,44),'6 6'));
+// arrowheads
+const arrow=(p,ang)=>el('path',{d:'M0 0L-11 -5.5L-11 5.5Z',fill:INK,transform:`translate(${p[0]} ${p[1]}) rotate(${ang})`});
+s.append(arrow(P(-110,250),150),arrow(P(-80,20),30),arrow(P(225,200),150),arrow(P(295,44),-30));
+// packets on answer line
+[.2,.42,.64,.86].forEach(t=>{const p=mid(L1[1],L1[0],t);s.append(el('rect',{x:p[0]-6,y:p[1]-6,width:12,height:12,rx:3,fill:'#a48fe8',stroke:INK,'stroke-width':2,transform:`rotate(30 ${p[0]} ${p[1]})`}))});
+[.35,.75].forEach(t=>{const p=mid(P(295,200),P(295,44),t);s.append(el('rect',{x:p[0]-5,y:p[1]-5,width:10,height:10,rx:2.5,fill:'#e2d8ff',stroke:INK,'stroke-width':2}))});
+// strip: long bar along x at y=-20..20
+s.append(shadow(-80,-10,380,50));
+let x0=-80;const total=380;SEG.forEach(([_,r,role],i)=>{const a=total*r;s.append(box(x0,-10,0,a,50,26,C[role]));x0+=a});
+// phone: platform + upright slab
+s.append(shadow(-200,200,100,100),box(-200,200,0,100,100,12,C.slab));
+s.append(box(-165,235,12,14,60,110,C.user));
+// screen lines on the phone face (right face of slab)
+const f=(u,v)=>P(-151,235+u,12+v);s.append(el('polygon',{points:[f(8,98),f(52,98),f(52,14),f(8,14)].map(p=>p.join(',')).join(' '),fill:'#fff',stroke:INK,'stroke-width':1.6,'stroke-linejoin':'round'}));
+[[84,40],[70,30],[50,36],[36,22]].forEach(([v,w],i)=>s.append(el('path',{d:`M${f(14,v).join(' ')}L${f(14+w,v).join(' ')}`,stroke:i<2?'#7fa5ea':'#a48fe8','stroke-width':5,'stroke-linecap':'round'})));
+// model: block
+s.append(shadow(200,200,110,110),box(200,200,0,110,110,70,C.model));
+const mt=P(255,255,70);const chip=el('g',{transform:`translate(${mt[0]} ${mt[1]}) scale(.74 .427) rotate(45)`});chip.innerHTML=`<rect x="-20" y="-20" width="40" height="40" rx="7" fill="#fff" stroke="${INK}" stroke-width="2.4"/><rect x="-8" y="-8" width="16" height="16" rx="3" fill="#a48fe8" stroke="${INK}" stroke-width="2"/><path d="M-12 -20v-8M0 -20v-8M12 -20v-8M-12 20v8M0 20v8M12 20v8M-20 -12h-8M-20 0h-8M-20 12h-8M20 -12h8M20 0h8M20 12h8" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>`;s.append(chip);
+// pills
+s.append(pill(P(-150,300)[0],P(-150,300)[1]+26,'손님'),pill(P(255,310)[0],P(255,310)[1]+30,'모델','#e2d8ff'));
+const sp=P(110,-10,26);s.append(pill(sp[0]+20,sp[1]-54,'모델이 받는 글 · 1,202조각'));
+s.append(pill(mid(L1[0],L1[1],.45)[0]-40,mid(L1[0],L1[1],.45)[1]+34,'답 조각','#e2d8ff'),pill(P(295,120)[0]+74,P(295,120)[1]+6,'끝에 붙이기','#e2d8ff'),pill(P(225,95)[0]+6,P(225,95)[1]-34,'한꺼번에 읽기'));
+// bubbles (2D cards)
+const bub=(x,y,w,h,name,body,fill,ink)=>{const g=el('g');g.append(el('rect',{x,y,width:w,height:h,rx:14,fill,stroke:INK,'stroke-width':2}),txt(x+14,y+22,name,{fill:ink,'font-weight':800,'font-size':12}),txt(x+14,y+42,body,{'font-size':14}));return g};
+s.append(bub(30,372,190,54,'손님','비빔국수 많이 매워요?','#cfe1ff','#2b4f9c'),bub(30,434,160,54,'챗봇 · 쓰는 중','조금 매워요. …','#e2d8ff','#4b3aa0'));
+// candidates card
+const cx=652,cy=306;const card=el('g');card.append(el('rect',{x:cx,y:cy,width:200,height:170,rx:14,fill:'#fff',stroke:INK,'stroke-width':2}),txt(cx+16,cy+26,'다음 조각 후보',{'font-size':12,'font-weight':800,fill:'#555'}));
+CAND.forEach(([w,p],i)=>{const y=cy+50+i*24;card.append(txt(cx+16,y+4,w,{'font-weight':i?600:800,'font-size':i?13:14}),el('rect',{x:cx+74,y:y-6,width:72,height:11,rx:5.5,fill:'#eef1f8',stroke:INK,'stroke-width':1.4}),el('rect',{x:cx+74,y:y-6,width:Math.max(10,72*p/61),height:11,rx:5.5,fill:i?'#e2d8ff':'#a48fe8',stroke:INK,'stroke-width':1.4}),txt(cx+184,y+4,p+'%',{'text-anchor':'end','font-size':12,'font-weight':i?600:800,class:'mono'}))});
+s.append(card);
+document.getElementById('a').append(s);
+})();
+
+/* ---------- B: frontal chunky ---------- */
+(()=>{
+const C={user:['#cfe1ff','#7fa5ea','#2b4f9c'],model:['#e2d8ff','#a48fe8','#4b3aa0'],sys:['#ffe9b8','#e6b85a','#7a5200'],data:['#c9f1e2','#79c8ac','#0f5c45']};
+const s=el('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`});
+const defs=el('defs');defs.innerHTML=`<pattern id="bg" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#cfd6e4"/></pattern><marker id="bh" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M1 1L11 6L1 11Z" fill="${INK}"/></marker>`;
+s.append(defs,el('rect',{width:W,height:H,fill:'#f1f4f9'}),el('rect',{width:W,height:H,fill:'url(#bg)'}));
+const block=(x,y,w,h,r,col,lip=8)=>{const g=el('g');g.append(el('rect',{x,y:y+lip,width:w,height:h,rx:r,fill:col[1],stroke:INK,'stroke-width':2}),el('rect',{x,y,width:w,height:h,rx:r,fill:col[0],stroke:INK,'stroke-width':2}));return g};
+const link=(d,dash)=>el('path',{d,stroke:INK,'stroke-width':2.2,fill:'none','stroke-dasharray':dash||'','marker-end':'url(#bh)','stroke-linecap':'round','stroke-linejoin':'round'});
+const tag=(x,y,label,fill='#fff')=>{const w=label.length*12+20;const g=el('g');g.append(el('rect',{x:x-w/2,y:y-12,width:w,height:24,rx:12,fill,stroke:INK,'stroke-width':1.8}),txt(x,y+4.5,label,{'text-anchor':'middle','font-size':12.5,'font-weight':700}));return g};
+// strip
+const sx=250,sy=70,sw=400,sh=40;s.append(txt(sx,sy-34,'모델이 받는 글',{'font-size':14,'font-weight':800}),txt(sx+98,sy-34,'1,202조각',{'font-size':13,'font-weight':700,fill:'#555',class:'mono'}));
+s.append(el('rect',{x:sx,y:sy+8,width:sw,height:sh,rx:10,fill:'#b9c1d1',stroke:INK,'stroke-width':2}));
+let x=sx;const cp=el('clipPath',{id:'bc'},el('rect',{x:sx,y:sy,width:sw,height:sh,rx:10}));defs.append(cp);const sg=el('g',{'clip-path':'url(#bc)'});
+SEG.forEach(([_,r,role])=>{const w=sw*r;sg.append(el('rect',{x,y:sy,width:w,height:sh,fill:C[role][0],stroke:INK,'stroke-width':2}));x+=w});s.append(sg,el('rect',{x:sx,y:sy,width:sw,height:sh,rx:10,fill:'none',stroke:INK,'stroke-width':2}));
+let lx=sx;SEG.forEach(([l,r,role])=>{s.append(el('rect',{x:lx,y:sy-22,width:12,height:12,rx:3,fill:C[role][0],stroke:INK,'stroke-width':1.6}),txt(lx+17,sy-11.5,l,{'font-size':12,'font-weight':600,fill:'#333'}));lx+=l.length*11+34});
+// phone
+const px=120,py=190;s.append(block(px,py,84,150,16,C.user,9),el('rect',{x:px+9,y:py+16,width:66,height:112,rx:8,fill:'#fff',stroke:INK,'stroke-width':1.8}),el('rect',{x:px+30,y:py+6,width:24,height:4,rx:2,fill:INK}));
+[[26,38,'#7fa5ea',0],[38,26,'#7fa5ea',0],[60,34,'#a48fe8',1],[72,22,'#a48fe8',1]].forEach(([dy,w,c,r])=>s.append(el('rect',{x:r?px+17:px+67-w,y:py+dy,width:w,height:7,rx:3.5,fill:c})));
+s.append(tag(px+42,py+186,'손님'));
+// model
+const mx=620,my=210;s.append(block(mx,my,130,110,22,C.model,10));
+const ic=el('g',{transform:`translate(${mx+65} ${my+44})`});ic.innerHTML=`<rect x="-19" y="-19" width="38" height="38" rx="8" fill="#fff" stroke="${INK}" stroke-width="2.2"/><rect x="-7.5" y="-7.5" width="15" height="15" rx="3" fill="#a48fe8" stroke="${INK}" stroke-width="1.8"/><path d="M-11 -19v-8M0 -19v-8M11 -19v-8M-11 19v8M0 19v8M11 19v8M-19 -11h-8M-19 0h-8M-19 11h-8M19 -11h8M19 0h8M19 11h8" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`;s.append(ic,txt(mx+65,my+96,'모델',{'text-anchor':'middle','font-size':15,'font-weight':800}));
+// links
+s.append(link(`M${px+84} ${py+40}C ${px+150} ${py+40}, ${sx-60} ${sy+20}, ${sx-6} ${sy+20}`),tag(206,150,'질문'));
+s.append(link(`M${sx+sw+4} ${sy+24}C ${mx+60} ${sy+24}, ${mx+40} ${my-60}, ${mx+40} ${my-6}`),tag(mx-20,my-62,'한꺼번에 읽기'));
+s.append(link(`M${mx+100} ${my-6}C ${mx+100} ${my-70}, ${sx+sw+60} ${sy+60}, ${sx+sw-10} ${sy+sh+14}`,'6 6'),tag(mx+150,my-50,'끝에 붙이기','#e2d8ff'));
+s.append(link(`M${mx-4} ${my+62}L${px+92} ${py+90}`),tag(410,my+96,'답 조각','#e2d8ff'));
+[.18,.38,.58,.78].forEach(t=>{const X=mx-4+(px+92-mx+4)*t,Y=my+62+(py+90-my-62)*t;s.append(el('rect',{x:X-7,y:Y-7,width:14,height:14,rx:4,fill:'#a48fe8',stroke:INK,'stroke-width':2}))});
+// bubbles
+const bub=(x,y,w,name,body,col)=>{const g=block(x,y,w,52,14,col,6);g.append(txt(x+14,y+21,name,{fill:col[2],'font-weight':800,'font-size':12}),txt(x+14,y+40,body,{'font-size':14}));return g};
+s.append(bub(34,396,190,'손님','비빔국수 많이 매워요?',C.user),bub(240,396,160,'챗봇 · 쓰는 중','조금 매워요. …',C.model));
+// candidates
+const cx=640,cy=346;const g=block(cx,cy,206,138,14,['#fff','#b9c1d1'],7);g.append(txt(cx+16,cy+24,'다음 조각 후보',{'font-size':12,'font-weight':800,fill:'#555'}));
+CAND.slice(0,4).forEach(([w,p],i)=>{const y=cy+48+i*23;g.append(txt(cx+16,y+4,w,{'font-weight':i?600:800,'font-size':i?13:14}),el('rect',{x:cx+76,y:y-6,width:74,height:12,rx:6,fill:'#eef1f8',stroke:INK,'stroke-width':1.4}),el('rect',{x:cx+76,y:y-6,width:Math.max(11,74*p/61),height:12,rx:6,fill:i?'#e2d8ff':'#a48fe8',stroke:INK,'stroke-width':1.4}),txt(cx+190,y+4,p+'%',{'text-anchor':'end','font-size':12,'font-weight':i?600:800,class:'mono'}))});
+s.append(g);
+document.getElementById('b').append(s);
+})();
+
+/* ---------- C: frontal soft ---------- */
+(()=>{
+const C={user:['#e6efff','#b9d1ff','#2b4f9c'],model:['#efe9ff','#cdbfff','#4b3aa0'],sys:['#fff3d6','#ffd98a','#7a5200'],data:['#e0f7ee','#a9e4cf','#0f5c45']};
+const s=el('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`});
+const defs=el('defs');let d=`<filter id="cs" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#3b4a7a" flood-opacity=".16"/></filter><marker id="ch" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="10" markerHeight="10" orient="auto"><path d="M2 2L10 6L2 10" fill="none" stroke="#6b7388" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker><radialGradient id="cb" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#edf0fa"/></radialGradient>`;
+for(const k in C)d+=`<linearGradient id="c${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C[k][0]}"/><stop offset="1" stop-color="${C[k][1]}"/></linearGradient>`;defs.innerHTML=d;
+s.append(defs,el('rect',{width:W,height:H,fill:'url(#cb)'}));
+const soft=(x,y,w,h,r,fill)=>el('rect',{x,y,width:w,height:h,rx:r,fill,filter:'url(#cs)'});
+const link=(d,dash)=>el('path',{d,stroke:'#6b7388','stroke-width':2,fill:'none','stroke-dasharray':dash||'','marker-end':'url(#ch)','stroke-linecap':'round'});
+const lab=(x,y,t)=>txt(x,y,t,{'text-anchor':'middle','font-size':12.5,'font-weight':600,fill:'#4a5167'});
+const sx=250,sy=70,sw=400,sh=36;s.append(txt(sx,sy-34,'모델이 받는 글',{'font-size':14,'font-weight':800}),txt(sx+98,sy-34,'1,202조각',{'font-size':13,'font-weight':700,fill:'#6b7388',class:'mono'}));
+defs.append(el('clipPath',{id:'cc'},el('rect',{x:sx,y:sy,width:sw,height:sh,rx:18})));s.append(soft(sx,sy,sw,sh,18,'#fff'));const sg=el('g',{'clip-path':'url(#cc)'});let x=sx;SEG.forEach(([_,r,role])=>{const w=sw*r;sg.append(el('rect',{x:x+1,y:sy,width:w-2,height:sh,fill:`url(#c${role})`}));x+=w});s.append(sg);
+let lx=sx;SEG.forEach(([l,r,role])=>{s.append(el('rect',{x:lx,y:sy-21,width:11,height:11,rx:5.5,fill:C[role][1]}),txt(lx+16,sy-11.5,l,{'font-size':12,'font-weight':600,fill:'#4a5167'}));lx+=l.length*11+32});
+const px=120,py=190;s.append(soft(px,py,84,154,20,'url(#cuser)'),el('rect',{x:px+8,y:py+14,width:68,height:122,rx:12,fill:'#fff'}));
+[[26,38,'#b9d1ff',0],[38,26,'#b9d1ff',0],[60,34,'#cdbfff',1],[72,22,'#cdbfff',1]].forEach(([dy,w,c,r])=>s.append(el('rect',{x:r?px+16:px+68-w,y:py+dy,width:w,height:8,rx:4,fill:c})));
+s.append(lab(px+42,py+178,'손님'));
+const mx=620,my=210;s.append(soft(mx,my,130,118,28,'url(#cmodel)'));
+const ic=el('g',{transform:`translate(${mx+65} ${my+46})`});ic.innerHTML=`<rect x="-19" y="-19" width="38" height="38" rx="10" fill="#fff"/><rect x="-7.5" y="-7.5" width="15" height="15" rx="4" fill="#8f79e6"/><path d="M-11 -19v-7M0 -19v-7M11 -19v-7M-11 19v7M0 19v7M11 19v7M-19 -11h-7M-19 0h-7M-19 11h-7M19 -11h7M19 0h7M19 11h7" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;s.append(ic,txt(mx+65,my+100,'모델',{'text-anchor':'middle','font-size':15,'font-weight':800,fill:'#4b3aa0'}));
+s.append(link(`M${px+88} ${py+40}C ${px+150} ${py+40}, ${sx-60} ${sy+18}, ${sx-10} ${sy+18}`),lab(206,150,'질문'));
+s.append(link(`M${sx+sw+8} ${sy+20}C ${mx+60} ${sy+20}, ${mx+40} ${my-60}, ${mx+40} ${my-10}`),lab(mx-22,my-58,'한꺼번에 읽기'));
+s.append(link(`M${mx+100} ${my-8}C ${mx+100} ${my-70}, ${sx+sw+60} ${sy+56}, ${sx+sw-8} ${sy+sh+12}`,'5 6'),lab(mx+150,my-46,'끝에 붙이기'));
+s.append(link(`M${mx-8} ${my+62}L${px+96} ${py+90}`),lab(410,my+96,'답 조각'));
+[.18,.38,.58,.78].forEach(t=>{const X=mx-8+(px+96-mx+8)*t,Y=my+62+(py+90-my-62)*t;s.append(el('rect',{x:X-6,y:Y-6,width:12,height:12,rx:4,fill:'#8f79e6'}))});
+const bub=(x,y,w,name,body,k)=>{const g=el('g');g.append(soft(x,y,w,54,18,`url(#c${k})`),txt(x+16,y+22,name,{fill:C[k][2],'font-weight':800,'font-size':12}),txt(x+16,y+41,body,{'font-size':14}));return g};
+s.append(bub(34,400,190,'손님','비빔국수 많이 매워요?','user'),bub(240,400,160,'챗봇 · 쓰는 중','조금 매워요. …','model'));
+const cx=640,cy=350;const g=el('g');g.append(soft(cx,cy,206,134,20,'#fff'),txt(cx+18,cy+26,'다음 조각 후보',{'font-size':12,'font-weight':800,fill:'#6b7388'}));
+CAND.slice(0,4).forEach(([w,p],i)=>{const y=cy+50+i*22;g.append(txt(cx+18,y+4,w,{'font-weight':i?600:800,'font-size':i?13:14}),el('rect',{x:cx+78,y:y-5,width:74,height:10,rx:5,fill:'#eef0f8'}),el('rect',{x:cx+78,y:y-5,width:Math.max(10,74*p/61),height:10,rx:5,fill:i?'#cdbfff':'#8f79e6'}),txt(cx+190,y+4,p+'%',{'text-anchor':'end','font-size':12,'font-weight':i?600:800,fill:i?'#4a5167':'#111',class:'mono'}))});
+s.append(g);
+document.getElementById('c').append(s);
+})();
+</script>

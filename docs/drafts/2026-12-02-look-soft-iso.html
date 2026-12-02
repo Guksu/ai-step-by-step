@@ -1,0 +1,83 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<style>
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css');
+body{margin:0;padding:24px;background:#fff;font-family:'Pretendard Variable',Pretendard,system-ui,sans-serif}
+svg{display:block;border-radius:20px}
+text{font-family:'Pretendard Variable',Pretendard,system-ui,sans-serif}
+.mono{font-family:ui-monospace,Menlo,monospace}
+</style><body><div id="a"></div>
+<script>
+const Q=new URLSearchParams(location.search).get('l')||'wide';
+const LAY={wide:{W:880,H:500,ox:500,oy:104,k:.74},tall:{W:356,H:620,ox:168,oy:150,k:.66}}[Q];
+const W=LAY.W,H=LAY.H,NS='http://www.w3.org/2000/svg';
+const el=(t,a={},kids=[])=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(Array.isArray(kids)?kids:[kids]).forEach(c=>e.append(c));return e};
+const INK='#2a2f45';
+const txt=(x,y,s,a={})=>el('text',{x,y,'font-size':13,'font-weight':600,fill:INK,...a},s);
+const SEG=[['가게 안내 820',.60,'sys'],['지난 대화 371',.27,'data'],['질문 9',.06,'user'],['답 2',.07,'model']];
+const CAND=[['매워요',61],['맵게',14],['칼칼',11],['얼얼',8],['달아요',6]];
+// [top-light, top-dark, left, right, outline]
+const C={user:['#eaf2ff','#cfe0ff','#a9c5f7','#8eb0ee','#5f86d6'],model:['#f3eeff','#dfd4ff','#bfaef5','#a895ea','#7a63d2'],sys:['#fff6dc','#ffe6ac','#f6cf7c','#ebbd60','#c9963a'],data:['#e6f9f1','#c6efdf','#9bdcc4','#82ceb3','#4fa98a'],slab:['#ffffff','#f1f4fb','#dde3f0','#ccd4e5','#a9b3cb']};
+const s=el('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`});
+const defs=el('defs');let d=`<pattern id="g" width="56" height="32.33" patternUnits="userSpaceOnUse"><path d="M0 16.16L28 0L56 16.16L28 32.33Z" fill="none" stroke="#dfe4f2" stroke-width="1"/></pattern>
+<radialGradient id="bg" cx="50%" cy="42%" r="78%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9edfa"/></radialGradient>
+<radialGradient id="fade" cx="50%" cy="48%" r="62%"><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#eef1fb" stop-opacity="1"/></radialGradient>
+<filter id="blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+<filter id="soft" x="-60%" y="-80%" width="220%" height="300%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#3d4a80" flood-opacity=".16"/></filter>
+<filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#7a63d2" flood-opacity=".45"/></filter>`;
+for(const k in C)d+=`<linearGradient id="t${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${C[k][0]}"/><stop offset="1" stop-color="${C[k][1]}"/></linearGradient><linearGradient id="l${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C[k][2]}"/><stop offset="1" stop-color="${C[k][3]}"/></linearGradient>`;
+defs.innerHTML=d;
+s.append(defs,el('rect',{width:W,height:H,fill:'url(#bg)'}),el('rect',{width:W,height:H,fill:'url(#g)'}),el('rect',{width:W,height:H,fill:'url(#fade)'}));
+
+const {ox,oy,k}=LAY;const P=(x,y,z=0)=>[ox+(x-y)*.866*k,oy+(x+y)*.5*k-z*k];
+const pts=a=>a.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
+const box=(x,y,z,a,b,c,key,r=7)=>{const col=C[key];const g=el('g');
+ const top=[P(x,y,z+c),P(x+a,y,z+c),P(x+a,y+b,z+c),P(x,y+b,z+c)],left=[P(x,y+b,z+c),P(x+a,y+b,z+c),P(x+a,y+b,z),P(x,y+b,z)],right=[P(x+a,y,z+c),P(x+a,y+b,z+c),P(x+a,y+b,z),P(x+a,y,z)];
+ const sil=[P(x,y,z+c),P(x+a,y,z+c),P(x+a,y,z),P(x+a,y+b,z),P(x,y+b,z),P(x,y+b,z+c)];
+ g.append(el('polygon',{points:pts(sil),fill:col[4],stroke:col[4],'stroke-width':r+3.2,'stroke-linejoin':'round'}));
+ g.append(el('polygon',{points:pts(left),fill:`url(#l${key})`,stroke:col[2],'stroke-width':r,'stroke-linejoin':'round'}));
+ g.append(el('polygon',{points:pts(right),fill:col[3],stroke:col[3],'stroke-width':r,'stroke-linejoin':'round'}));
+ g.append(el('polygon',{points:pts(top),fill:`url(#t${key})`,stroke:col[0],'stroke-width':r,'stroke-linejoin':'round'}));
+ const e1=P(x,y+b,z+c),e2=P(x+a,y+b,z+c),e3=P(x+a,y,z+c);
+ g.append(el('path',{d:`M${e1.join(' ')}L${e2.join(' ')}L${e3.join(' ')}`,fill:'none',stroke:'#fff','stroke-width':2,'stroke-linecap':'round','stroke-linejoin':'round',opacity:.75}));
+ return g};
+const shadow=(x,y,a,b,o=.22)=>el('polygon',{points:pts([P(x+10,y+10),P(x+a+26,y+10),P(x+a+26,y+b+26),P(x+10,y+b+26)]),fill:'#4a5590',opacity:o,filter:'url(#blur)'});
+const pill=(x,y,label,tone)=>{const w=label.length*12+24;const g=el('g',{filter:'url(#soft)'});const f=tone?C[tone][0]:'#fff',st=tone?C[tone][2]:'#e3e8f4',tc=tone==='model'?'#4b3aa0':INK;g.append(el('rect',{x:x-w/2,y:y-14,width:w,height:28,rx:14,fill:f,stroke:st,'stroke-width':1.5}),txt(x,y+4.5,label,{'text-anchor':'middle','font-weight':700,fill:tc}));return g};
+const LINE='#6a7390';
+// 바닥 위의 꺾은선. 끝에 화살촉을 붙인다
+const route=(fl,dash)=>{const sc=fl.map(p=>P(p[0],p[1]));const g=el('g');g.append(el('path',{d:'M'+sc.map(p=>p.join(' ')).join('L'),stroke:LINE,'stroke-width':2.4,fill:'none','stroke-dasharray':dash||'','stroke-linecap':'round','stroke-linejoin':'round',opacity:.9}));
+ const a=sc[sc.length-2],b=sc[sc.length-1];const ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;g.append(el('path',{d:'M1 0L-9 -6L-9 6Z',fill:LINE,stroke:LINE,'stroke-width':2,'stroke-linejoin':'round',transform:`translate(${b[0]} ${b[1]}) rotate(${ang})`}));g.sc=sc;return g};
+const along=(sc,t)=>{let len=0;const seg=[];for(let i=1;i<sc.length;i++){const d=Math.hypot(sc[i][0]-sc[i-1][0],sc[i][1]-sc[i-1][1]);seg.push(d);len+=d}let d=len*t;for(let i=0;i<seg.length;i++){if(d<=seg[i]){const u=d/seg[i];return[sc[i][0]+(sc[i+1][0]-sc[i][0])*u,sc[i][1]+(sc[i+1][1]-sc[i][1])*u]}d-=seg[i]}return sc[sc.length-1]};
+const G=Q==='wide'?{
+ strip:{x:-80,y:-10,len:380}, phone:{x:-200,y:240}, model:{x:200,y:240},
+ ask:[[-150,236],[-150,15],[-92,15]], read:[[225,46],[225,234]], app:[[295,236],[295,48]], ans:[[196,290],[-100,290]],
+ lab:{strip:[650,64],ask:[352,112],read:[590,224],app:[P(295,150)[0]+80,P(295,150)[1]+10],ans:[300,300],phone:[P(-150,340)[0],P(-150,340)[1]+28],model:[P(255,350)[0],P(255,350)[1]+32]},
+ bub:[[30,372],[30,436]], card:{x:652,y:304,full:true}
+}:{
+ strip:{x:-120,y:-25,len:300}, phone:{x:200,y:370}, model:{x:95,y:145},
+ ask:[[225,366],[225,0],[186,0]], read:[[110,31],[110,139]], app:[[170,139],[170,31]], ans:[[150,261],[150,420],[194,420]],
+ lab:{strip:[178,34],ask:[306,300],read:null,app:[292,206],ans:[52,372],phone:[P(250,470)[0]+4,P(250,470)[1]+30],model:[P(205,255)[0]+50,P(205,255)[1]+4]},
+ bub:[[14,484],[14,546]], card:{x:190,y:546,full:false}
+};
+const S=G.strip,PH=G.phone,M=G.model;
+s.append(shadow(S.x,S.y,S.len,50),shadow(PH.x,PH.y,100,100,.18),shadow(M.x,M.y,110,110,.26));
+const rAsk=route(G.ask),rRead=route(G.read),rApp=route(G.app,'2 8'),rAns=route(G.ans);
+s.append(rAsk,rRead,rApp,rAns);
+[.2,.42,.64,.86].forEach(t=>{const p=along(rAns.sc,t);s.append(el('rect',{x:p[0]-6.5,y:p[1]-6.5,width:13,height:13,rx:4.5,fill:'#8f79e6',stroke:'#fff','stroke-width':2,filter:'url(#glow)',transform:`rotate(30 ${p[0]} ${p[1]})`}))});
+[.35,.75].forEach(t=>{const p=along(rApp.sc,t);s.append(el('rect',{x:p[0]-5.5,y:p[1]-5.5,width:11,height:11,rx:4,fill:'#cdbfff',stroke:'#fff','stroke-width':2,filter:'url(#glow)'}))});
+let x0=S.x;SEG.forEach(([_,r,role])=>{const a=S.len*r;s.append(box(x0,S.y,0,a,50,26,role,5));x0+=a});
+// 그리는 순서: 뒤(x+y가 작은 것)부터
+const drawPhone=()=>{s.append(box(PH.x,PH.y,0,100,100,10,'slab',8));s.append(box(PH.x+34,PH.y+32,10,16,66,112,'user',6));
+ const f=(u,v)=>P(PH.x+50,PH.y+32+u,10+v);s.append(el('polygon',{points:pts([f(8,102),f(58,102),f(58,12),f(8,12)]),fill:'#fff',stroke:'#fff','stroke-width':5,'stroke-linejoin':'round'}));
+ [[88,40,'#a9c5f7'],[74,28,'#a9c5f7'],[52,36,'#bfaef5'],[38,22,'#bfaef5']].forEach(([v,w,c])=>s.append(el('path',{d:`M${f(14,v).join(' ')}L${f(14+w,v).join(' ')}`,stroke:c,'stroke-width':5.5,'stroke-linecap':'round'})))};
+const drawModel=()=>{s.append(box(M.x,M.y,0,110,110,70,'model',9));const mt=P(M.x+55,M.y+55,70);const chip=el('g',{transform:`translate(${mt[0]} ${mt[1]}) scale(${1.1*k} ${.635*k}) rotate(45)`});chip.innerHTML=`<path d="M-12 -22v-9M0 -22v-9M12 -22v-9M-12 22v9M0 22v9M12 22v9M-22 -12h-9M-22 0h-9M-22 12h-9M22 -12h9M22 0h9M22 12h9" stroke="#7a63d2" stroke-width="3.4" stroke-linecap="round"/><rect x="-22" y="-22" width="44" height="44" rx="11" fill="#fff" stroke="#bfaef5" stroke-width="2"/><rect x="-9" y="-9" width="18" height="18" rx="5" fill="#8f79e6"/>`;s.append(chip)};
+if(PH.x+PH.y<M.x+M.y){drawPhone();drawModel()}else{drawModel();drawPhone()}
+const Lb=G.lab;
+s.append(pill(Lb.phone[0],Lb.phone[1],'손님'),pill(Lb.model[0],Lb.model[1],'모델','model'),pill(Lb.strip[0],Lb.strip[1],'모델이 받는 글 · 1,202조각'),pill(Lb.ask[0],Lb.ask[1],'질문'),pill(Lb.ans[0],Lb.ans[1],'답 조각','model'),pill(Lb.app[0],Lb.app[1],'끝에 붙이기','model'),...(Lb.read?[pill(Lb.read[0],Lb.read[1],'한꺼번에 읽기')]:[]));
+const bub=(x,y,w,name,body,key,ink)=>{const g=el('g',{filter:'url(#soft)'});g.append(el('rect',{x,y,width:w,height:56,rx:18,fill:`url(#t${key})`,stroke:C[key][2],'stroke-width':1.5}),txt(x+16,y+23,name,{fill:ink,'font-weight':800,'font-size':12}),txt(x+16,y+43,body,{'font-size':14}));return g};
+s.append(bub(G.bub[0][0],G.bub[0][1],Q==='wide'?192:166,'손님',Q==='wide'?'비빔국수 많이 매워요?':'비빔국수 매워요?','user','#2b4f9c'),bub(G.bub[1][0],G.bub[1][1],Q==='wide'?162:166,'챗봇 · 쓰는 중','조금 매워요. …','model','#4b3aa0'));
+const cx=G.card.x,cy=G.card.y,n=G.card.full?5:1,cw=G.card.full?204:152,chh=G.card.full?172:56;const card=el('g',{filter:'url(#soft)'});card.append(el('rect',{x:cx,y:cy,width:cw,height:chh,rx:18,fill:'#fff',stroke:'#e3e8f4','stroke-width':1.5}));
+if(G.card.full){card.append(txt(cx+18,cy+28,'다음 조각 후보',{'font-size':12,'font-weight':800,fill:'#6a7390'}));CAND.forEach(([w,p],i)=>{const y=cy+54+i*24;card.append(txt(cx+18,y+4,w,{'font-weight':i?600:800,'font-size':i?13:14}),el('rect',{x:cx+78,y:y-5.5,width:74,height:11,rx:5.5,fill:'#eef1fa'}),el('rect',{x:cx+78,y:y-5.5,width:Math.max(11,74*p/61),height:11,rx:5.5,fill:i?'#cdbfff':'#8f79e6'}),txt(cx+188,y+4,p+'%',{'text-anchor':'end','font-size':12,'font-weight':i?600:800,fill:i?'#6a7390':INK,class:'mono'}))})}
+else{card.append(txt(cx+16,cy+23,'다음 조각',{'font-size':12,'font-weight':800,fill:'#6a7390'}),txt(cx+16,cy+43,'매워요',{'font-size':14,'font-weight':800}),el('rect',{x:cx+66,y:cy+33,width:44,height:10,rx:5,fill:'#8f79e6'}),txt(cx+138,cy+43,'61%',{'text-anchor':'end','font-size':12,'font-weight':800,class:'mono'}))}
+s.append(card);
+document.getElementById('a').append(s);
+</script>
