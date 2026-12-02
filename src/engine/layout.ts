@@ -22,7 +22,8 @@ import {
   type Solid,
   type P3,
 } from './iso'
-import { COMPACT_BELOW, FONT, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
+import { COMPACT_BELOW, FONT, FONT_SMALL, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
+import { capacityLayout, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
 import {
   isThing,
   type Anchor,
@@ -31,7 +32,6 @@ import {
   type Lang,
   type Link,
   type Mode,
-  type PerLang,
   type Role,
   type Scene,
   type Side,
@@ -75,27 +75,33 @@ export const THING = {
 
 export type Foot = { x0: number; y0: number; x1: number; y1: number }
 
-export type StripPart = { id?: string; x0: number; x1: number; role: Role; label: string; size: number }
+export type { StripPart }
+
+/** 창이 있는 띠의 나머지 꼴(바닥 x, 절대 좌표). 바닥(foot)은 창 길이이고, 넘친 조각과 밀려난 구간은 그 밖에 놓인다 */
+export type StripExtras = { room?: Span; over?: Span; dropped: DroppedPart[]; contentEnd: number }
 
 export type ThingGeom = {
   foot: Foot
   /** 가림을 계산하는 몸들(자리 표시는 몸이 없다) */
   solids: Solid[]
-  /** 띠의 구간(바닥 x) */
+  /** 띠의 구간(바닥 x). 밀려난 구간은 들지 않는다 */
   parts?: StripPart[]
+  /** 창이 있는 띠만: 남은 자리·넘친 조각·밀려난 구간 */
+  strip?: StripExtras
   /** 가장 높은 곳 */
   h: number
 }
 
-export const sizeOf = (v: PerLang<number>, lang: Lang) => (typeof v === 'number' ? v : v[lang])
+export { sizeOf }
 
 /** 띠 구간의 길이: 비율대로 나누되 아주 작은 구간은 최소 길이를 더 준다(질문 9조각도 보이게) */
 export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): StripPart[] => {
+  // 창이 있는 띠는 따로 잰다(strip.ts). 아래는 창이 없는 띠(1강) — 띠 전체가 내용이다
+  if (entity.capacity) return capacityLayout({ entity, lang, length }).parts
   const segs = entity.segments.map((s) => ({ ...s, size: sizeOf(s.size, lang) }))
   const min = THING.strip.minSeg
   const sum = Math.max(1, segs.reduce((a, s) => a + s.size, 0))
-  const total = entity.capacity ? Math.max(entity.capacity, sum) : sum
-  const room = entity.capacity ? (length * sum) / total : length
+  const room = length
   // 작은 구간(몫이 최소 길이의 1.5배보다 작은 것)은 최소 길이 + 몫의 1/3을 받는다 — 아주 작아도 보이고, 수가 늘면 함께 자란다
   // (경계에서 이어진다: 몫이 1.5배일 때 1.5배). 나머지 큰 구간이 남은 길이를 비율대로 나눈다
   const share = segs.map((s) => (s.size / sum) * room)
@@ -136,9 +142,26 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
     }
     case 'strip': {
       const length = stripLength(entity, mode)
-      const foot = { x0: x, y0: y, x1: x + length, y1: y + THING.strip.d }
-      const parts = stripParts({ entity, lang, length }).map((p) => ({ ...p, x0: p.x0 + x, x1: p.x1 + x }))
-      return { foot, solids: ghost ? [] : [solid(foot, 0, THING.strip.h)], parts, h: THING.strip.h }
+      const { d, h } = THING.strip
+      if (!entity.capacity) {
+        const foot = { x0: x, y0: y, x1: x + length, y1: y + d }
+        const parts = stripParts({ entity, lang, length }).map((p) => ({ ...p, x0: p.x0 + x, x1: p.x1 + x }))
+        return { foot, solids: ghost ? [] : [solid(foot, 0, h)], parts, h }
+      }
+      const c = capacityLayout({ entity, lang, length })
+      const shift = <P extends { x0: number; x1: number }>(p: P): P => ({ ...p, x0: p.x0 + x, x1: p.x1 + x })
+      const parts = c.parts.map(shift)
+      const extras: StripExtras = {
+        ...(c.room ? { room: shift(c.room) } : {}),
+        ...(c.over ? { over: shift(c.over) } : {}),
+        dropped: c.dropped.map((p) => ({ ...shift(p), home: p.home + x })),
+        contentEnd: c.contentEnd + x,
+      }
+      // 창을 아직 보이지 않는 단계는 바닥이 구간 끝까지다(빈 칸을 그리지 않는다)
+      const foot = { x0: x, y0: y, x1: x + (entity.hideRoom ? c.contentEnd : length), y1: y + d }
+      const band = (span: { x0: number; x1: number }) => solid({ x0: span.x0, y0: y, x1: span.x1, y1: y + d }, 0, h)
+      const solids = ghost ? [] : [solid(foot, 0, h), ...(extras.over ? [band(extras.over)] : []), ...extras.dropped.map(band)]
+      return { foot, solids, parts, strip: extras, h }
     }
   }
 }
@@ -167,6 +190,40 @@ export const thingOutlines = (g: ThingGeom, fit: Fit): Point[][] => {
 
 /** 이름 알약이 매달리는 점: 바닥의 앞 꼭짓점(화면에서 가장 낮은 곳). 그 아래에 두면 자기 몸과 겹치지 않는다 */
 const pillAnchor = (g: ThingGeom): Point => ({ x: g.foot.x1, y: g.foot.y1 })
+
+// ── 구간 표시(mark) ───────────────────────────────────────
+
+/**
+ * 구간 위에 뜬 작은 알약(높이 24, 글자 12)과 지붕 가운데를 가리키는 짧은 세로 선.
+ * 알약은 가리키는 점에서 왼쪽으로 lead만큼에서 시작해 오른쪽으로 뻗는다 — 띠는 화면에서 오른쪽 아래로 내려가므로
+ * 오른쪽 위가 비어 있다. 왼쪽 위로는 앞 구간의 지붕이 올라오므로 rise만큼 띄운다(자기 띠와 겹치지 않게)
+ */
+export const MARK = { h: 24, padX: 10, rise: 32, lead: 10 } as const
+
+export type MarkLayout = {
+  /** 구간 id */
+  seg: string
+  text: string
+  role: Role
+  box: Box
+  /** 세로 선이 닿는 점(구간 지붕 가운데) */
+  tip: Point
+  dropped: boolean
+  /** 밀려난 구간: 띠 안의 떠난 자리에서 지금 자리까지의 화면 거리 — 빠져나오는 움직임이 여기서 출발한다 */
+  from?: { dx: number; dy: number }
+}
+
+export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, bold: true }) + MARK.padX * 2
+
+type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number }
+
+const markSources = (g: ThingGeom): MarkSource[] => {
+  const cy = (g.foot.y0 + g.foot.y1) / 2
+  const roof = (p: StripPart) => ({ x: (p.x0 + p.x1) / 2, y: cy, z: g.h })
+  const kept = (g.parts ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0 }))
+  const gone = (g.strip?.dropped ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: true, home: p.home, x0: p.x0 }))
+  return [...kept, ...gone]
+}
 
 const thingLabel = (e: ThingEntity, lang: Lang): string | undefined => (e.kind === 'strip' ? undefined : e.label[lang])
 
@@ -242,7 +299,9 @@ const settle = ({ g, r, other, straight }: { g: ThingGeom; r: Resolved; other: P
 const roofPoint = ({ g, anchor }: { g: ThingGeom; anchor: Anchor | undefined }): Required<P3> => {
   const f = g.foot
   const cy = (f.y0 + f.y1) / 2
-  if (anchor && typeof anchor === 'object' && 'roof' in anchor) return { x: f.x0 + (f.x1 - f.x0) * anchor.roof, y: cy, z: g.h }
+  // 창이 있는 띠의 지붕 자리는 내용(구간) 위에서 잰다 — 남은 자리는 빈 칸이라 거기서 읽기가 나가면 안 된다
+  const end = g.strip ? g.strip.contentEnd : f.x1
+  if (anchor && typeof anchor === 'object' && 'roof' in anchor) return { x: f.x0 + (end - f.x0) * anchor.roof, y: cy, z: g.h }
   const parts = g.parts ?? []
   const part =
     anchor === 'content-end'
@@ -320,6 +379,8 @@ export type ThingLayout = {
   depth: number
   /** 이름 알약(화면). 띠는 범례 카드가 이름을 맡는다 */
   pill?: { box: Box; text: string }
+  /** 띠 구간의 표시 알약 */
+  marks?: MarkLayout[]
 }
 
 export type CardLayout = {
@@ -500,6 +561,16 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       for (const o of thingOutlines(g, unit)) mine.add(add(id, { kind: 'poly', pts: o }))
       const widest = Math.max(...LANGS.map((l) => thingLabel(e, l) ?? '').map((t) => (t ? pillWidth(t) : 0)))
       if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(pillAnchor(g)), dx: -widest / 2, dy: PILL.gap, w: widest, h: PILL.h }))
+      // 표시 알약(두 언어 가운데 넓은 쪽)과 세로 선 — 언어마다 구간 길이가 조금 달라도 무대 안에 들게
+      if (e.kind === 'strip' && !e.ghost) {
+        for (const lang of LANGS) {
+          const gl = thingGeom({ entity: e, mode, lang })
+          for (const m of markSources(gl)) {
+            const w = Math.max(...LANGS.map((l) => markWidth(markSources(thingGeom({ entity: e, mode, lang: l })).find((x) => x.seg === m.seg)?.text ?? m.text)))
+            mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: -MARK.lead, dy: -(MARK.rise + MARK.h), w, h: MARK.rise + MARK.h }))
+          }
+        }
+      }
     }
     for (const [id, link] of Object.entries(scene.links)) {
       const from = geoms[link.from]
@@ -606,6 +677,23 @@ const placeLabel = ({
 
 // ── 장면 배치 ─────────────────────────────────────────────
 
+const layoutMarks = ({ geom, fit, width }: { geom: ThingGeom; fit: Fit; width: number }): MarkLayout[] =>
+  markSources(geom).map((m) => {
+    const tip = project(m.roof, fit)
+    const w = markWidth(m.text)
+    const x = clamp(tip.x - MARK.lead, 4, Math.max(4, width - 4 - w))
+    const dist = m.home !== undefined ? m.home - m.x0 : 0
+    return {
+      seg: m.seg,
+      text: m.text,
+      role: m.role,
+      box: { x, y: tip.y - MARK.rise - MARK.h, w, h: MARK.h },
+      tip,
+      dropped: m.dropped,
+      ...(m.dropped ? { from: { dx: dist * 0.866 * fit.k, dy: dist * 0.5 * fit.k } } : {}),
+    }
+  })
+
 export const layoutScene = ({
   scene,
   lang,
@@ -637,6 +725,7 @@ export const layoutScene = ({
       outlines: thingOutlines(geom, fit),
       depth: geom.foot.x1 + geom.foot.y1,
       pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + PILL.gap, w: pw, h: PILL.h }, text } : undefined,
+      ...(e.kind === 'strip' && !e.ghost && geom.strip ? { marks: layoutMarks({ geom, fit, width }) } : {}),
     }
   }
   const order = Object.keys(things).sort((a, b) => things[a].depth - things[b].depth)
@@ -671,7 +760,11 @@ export const layoutScene = ({
 
   // 라벨은 물건·카드·이름 알약·다른 라벨·선을 피한다
   const polys = Object.values(things).flatMap((t) => t.outlines)
-  const boxes: Box[] = [...Object.values(cards).map((c) => c.box), ...Object.values(things).flatMap((t) => (t.pill ? [t.pill.box] : []))]
+  const boxes: Box[] = [
+    ...Object.values(cards).map((c) => c.box),
+    ...Object.values(things).flatMap((t) => (t.pill ? [t.pill.box] : [])),
+    ...Object.values(things).flatMap((t) => (t.marks ?? []).map((m) => m.box)),
+  ]
   for (const [id, link] of Object.entries(scene.links)) {
     const l = links[id]
     if (!l || !link.label) continue

@@ -70,16 +70,26 @@ export type StoreEntity = EntityBase & {
 /** 언어마다 다를 수 있는 수(같은 글도 언어마다 조각 수가 다르다) */
 export type PerLang<T> = T | { ko: T; en: T }
 
-export type StripSegment = { id?: string; label: Text; size: PerLang<number>; role: Role }
+/**
+ * 띠의 구간. 창(capacity)이 있는 띠에서만 쓰는 꼴:
+ * - reserved: 답을 쓸 자리(모델 색의 빗금). 아직 글이 아니라 비워 둔 자리다
+ * - dropped: 챗봇이 덜어 낸 구간. 띠에서 빠져 시작점 앞(−x) 바닥에 옅게 놓이고, 쓴 양에 들지 않는다
+ * - mark: 구간 위에 뜬 작은 알약과 그 구간을 가리키는 짧은 세로 선. 구간이 밀려나면 함께 움직인다
+ */
+export type StripSegment = { id?: string; label: Text; size: PerLang<number>; role: Role; reserved?: true; dropped?: true; mark?: Text }
 
 export type StripEntity = EntityBase & {
   kind: 'strip'
   /** 범례 카드의 제목 */
   title?: Text
   segments: StripSegment[]
-  /** 없으면 띠 전체가 내용이다(구간의 비율만 보인다) */
+  /**
+   * 창: 모델이 한 번에 받을 수 있는 토큰 수. 없으면 띠 전체가 내용이다(구간의 비율만 보인다).
+   * 있으면 띠 전체 길이가 창이고, 구간 뒤의 빈 칸이 남은 자리, 구간 합이 창보다 크면 띠 끝 너머로 넘친 조각이 나온다
+   */
   capacity?: number
-  overflow?: boolean
+  /** 창은 있지만 아직 보이지 않는다: 구간의 길이는 창 기준 그대로, 남은 자리와 그 범례 칸만 그리지 않는다(창이 나오기 전 단계) */
+  hideRoom?: true
   /** 띠의 바닥 길이(x축). 기본 wide 380, tall 260 */
   width?: PerMode<number>
   /** 범례 카드(제목 + 구간 이름과 수)가 놓이는 격자 칸 */
