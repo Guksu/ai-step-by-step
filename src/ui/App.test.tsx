@@ -114,7 +114,7 @@ describe('레슨 화면', () => {
 
   it('바뀐 단계를 낭독 영역이 알린다', async () => {
     await open('#/question-journey/3')
-    expect(screen.getByText('10단계 중 3단계: 모델이 받는 것은 질문만이 아니에요')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByText('10단계 중 3단계: 모델은 질문만 받지 않아요')).toHaveAttribute('aria-live', 'polite')
   })
 
   it('마지막 단계에 닿으면 레슨을 완료로 적고, 목표가 모두 체크된다', async () => {
@@ -137,13 +137,13 @@ describe('레슨 화면', () => {
     expect(metric('전체')).toBe('0.8초')
     expect(metric('첫 글자까지')).toBe('0.4초')
     expect(screen.getByText('한 문장 · 20조각')).toBeInTheDocument()
-    const svg = screen.getByRole('img', { name: '사례: "환불 규정 전부 알려 줘"' })
+    const svg = screen.getByRole('img', { name: '"환불 규정 전부 알려 줘"라고 하면' })
     expect(svg.textContent).toContain('챗봇 · 20조각')
   })
 
   it('무대는 단계 제목을 이름으로 가진 그림이다', async () => {
     await open('#/question-journey/6')
-    expect(screen.getByRole('img', { name: '뽑은 조각을 다시 넣고 되풀이해요' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '고른 조각을 끝에 붙이고 되풀이해요' })).toBeInTheDocument()
   })
 
   it('범위 밖 단계는 끝 단계로 고친다', async () => {

@@ -19,8 +19,8 @@ export const MODULES: CourseModule[] = [
     number: '01',
     title: { ko: '기초', en: 'Foundations' },
     line: {
-      ko: '질문 하나가 답이 되기까지, 그리고 왜 가끔 틀리는가',
-      en: 'How one question becomes an answer, and why it is sometimes wrong',
+      ko: '질문 하나가 답이 되는 길과, 답이 가끔 틀리는 까닭',
+      en: 'How one question becomes an answer, and why the answer is sometimes wrong',
     },
     lessons: [
       L('question-journey', '질문 하나의 여행', "A question's journey", { ...everyone, ready: true, steps: 10 }),
@@ -34,12 +34,12 @@ export const MODULES: CourseModule[] = [
     number: '02',
     title: { ko: '모델 안쪽', en: 'Inside the model' },
     line: {
-      ko: '글자가 들어가서 다음 글자가 나오는 과정',
-      en: 'How text goes in and the next piece comes out',
+      ko: '글이 들어가서 다음 조각이 나오기까지',
+      en: 'What happens between text going in and the next token coming out',
     },
     lessons: [
       L('words-as-numbers', '낱말이 숫자가 되는 법', 'How words become numbers', everyone),
-      L('looking-around', '앞뒤를 보는 법', 'How it looks at the words around', everyone),
+      L('looking-around', '앞뒤를 보는 법', 'How it reads the words around a word', everyone),
       L('stacking-layers', '층을 쌓으면', 'What stacking layers does', everyone),
       L('where-it-learned', '어디서 배웠나', 'Where it learned', everyone),
     ],
@@ -49,7 +49,7 @@ export const MODULES: CourseModule[] = [
     number: '03',
     title: { ko: '잘 시키기', en: 'Asking well' },
     line: {
-      ko: '모델이 보는 것은 내가 준 글뿐이다',
+      ko: '내가 준 글만 보는 모델에게 일을 잘 맡기는 법',
       en: 'The model sees only the text you give it',
     },
     lessons: [
@@ -99,7 +99,7 @@ export const MODULES: CourseModule[] = [
     title: { ko: '평가', en: 'Evaluation' },
     line: {
       ko: '좋아졌는지 느낌이 아니라 숫자로 알기',
-      en: 'Knowing it got better from numbers, not a hunch',
+      en: 'Knowing from numbers, not a hunch, that it got better',
     },
     lessons: [
       L('building-evals', '평가 세트 만들기', 'Building an eval set', builder),
@@ -112,8 +112,8 @@ export const MODULES: CourseModule[] = [
     number: '07',
     title: { ko: '운영', en: 'Running it' },
     line: {
-      ko: '느리고 비싸고 가끔 죽는 것을 다루기',
-      en: 'Handling something slow, costly and sometimes down',
+      ko: '느리고 비싸고 가끔 멈추는 서비스 다루기',
+      en: 'Running a service that is slow, costly and sometimes down',
     },
     lessons: [
       L('napkin-math', '냅킨 계산', 'Napkin math', builder),
@@ -128,12 +128,12 @@ export const MODULES: CourseModule[] = [
     number: '08',
     title: { ko: '안전', en: 'Safety' },
     line: {
-      ko: '속지 않고, 새지 않고, 멋대로 하지 않게',
-      en: 'Not fooled, not leaking, not acting on its own',
+      ko: '모델이 속거나 정보를 흘리거나 멋대로 움직이지 않게',
+      en: 'Stopping the model from being tricked, leaking data or acting on its own',
     },
     lessons: [
       L('what-not-to-share', '무엇을 넣으면 안 되나', 'What not to put in', everyone),
-      L('how-much-to-trust', '어디까지 맡길 것인가', 'How much to hand over', everyone),
+      L('how-much-to-trust', '어디까지 맡길까', 'How much to hand over', everyone),
       L('prompt-injection', '프롬프트 인젝션', 'Prompt injection', builder),
       L('guardrails-permissions', '가드레일과 권한', 'Guardrails and permissions', builder),
     ],

@@ -5,7 +5,8 @@
 ## 먼저 읽을 것
 
 - `docs/design.md` — 무엇을 어떻게 만드는지(설계의 단일 출처)
-- `docs/research/2026-11-30-reference-and-curriculum.md` — 레퍼런스 분석, 40레슨 커리큘럼, 글쓰기 규칙
+- `docs/research/2026-11-30-reference-and-curriculum.md` — 레퍼런스 분석, 40레슨 커리큘럼, "모두" 레슨의 내용 규칙
+- `docs/writing.md` — 레슨 글쓰기 안내(말투, 문장과 문단의 이어짐, 쓰지 않는 말, 개념마다 하나로 정한 이름). 레슨 글을 쓰거나 고칠 때 먼저 읽는다
 
 ## 명령
 

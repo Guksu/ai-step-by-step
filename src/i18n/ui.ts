@@ -117,7 +117,7 @@ export const COPY: Record<Lang, Copy> = {
     tryIt: '만져 보기',
     loading: '레슨을 불러오는 중이에요…',
     home: {
-      intro: '그림 한 장이 단계마다 조금씩 바뀌며, AI가 질문을 받아 답하기까지 무슨 일이 일어나는지 보여 줘요.',
+      intro: 'AI가 질문을 받고 답하기까지 무슨 일이 일어나는지, 단계마다 조금씩 바뀌는 그림으로 따라가요.',
       trackQuestion: '어떤 길로 갈까요?',
       trackNote: '고르면 목록에서 그 길의 레슨이 짙게 보여요. 고르지 않아도 모든 레슨을 열 수 있어요.',
       trackOption: {
@@ -131,7 +131,7 @@ export const COPY: Record<Lang, Copy> = {
       map: '강의 지도',
       missing: '찾는 레슨이 아직 없어요. 아래 지도에서 골라 주세요.',
       lessonCount: (n) => `${n}레슨`,
-      credit: '학습 방법은 다음 강의에서 영감을 받았어요:',
+      credit: '배우는 방식은',
       creditLink: 'System Design — an interactive course',
     },
   },
@@ -191,7 +191,7 @@ export const COPY: Record<Lang, Copy> = {
     tryIt: 'Try it',
     loading: 'Loading the lesson…',
     home: {
-      intro: 'One picture that changes a little at every step, showing what happens between asking an AI a question and getting the answer.',
+      intro: 'Follow what happens between asking an AI a question and getting its answer, in one picture that changes a little at each step.',
       trackQuestion: 'Which path?',
       trackNote: "Your path's lessons stand out in the list. You can open every lesson either way.",
       trackOption: {
@@ -205,7 +205,7 @@ export const COPY: Record<Lang, Copy> = {
       map: 'Course map',
       missing: "That lesson isn't available yet. Pick one from the map below.",
       lessonCount: (n) => `${n} lessons`,
-      credit: 'The teaching method is inspired by',
+      credit: 'The way this course teaches comes from',
       creditLink: 'System Design — an interactive course',
     },
   },

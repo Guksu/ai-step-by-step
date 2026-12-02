@@ -304,23 +304,23 @@ const steps: Step[] = [
     title: T('고객이 답이 늦다고 해요', 'A customer says the answers are slow'),
     body: [
       T(
-        '한 온라인 쇼핑몰에 고객 문의를 받는 챗봇이 있어요. 고객이 휴대폰으로 <b>"운동화 환불 며칠까지 돼요?"</b>라고 물었어요.',
-        'An online shop has a chatbot that answers customer questions. A customer asks on their phone: <b>"How many days do I have to return sneakers?"</b>',
+        '한 온라인 쇼핑몰에서는 고객 문의를 챗봇이 받아요. 오늘 어떤 고객이 휴대폰으로 <b>"운동화 환불 며칠까지 돼요?"</b>라고 물었어요.',
+        'An online shop answers customer questions with a chatbot. Today a customer asks from their phone, <b>"How many days do I have to return sneakers?"</b>',
       ),
       T(
-        '답은 왔어요. 그런데 고객은 답이 늦게 시작하고, 긴 답은 한참 걸린다고 해요.',
-        'An answer does come. But the customer says it takes a while to start, and long answers take ages.',
+        '답은 제대로 왔어요. 그런데 고객 말로는 첫 글자가 뜨기까지 한참 걸리고, 답이 길면 끝까지 나오는 데 더 오래 걸린대요.',
+        'The answer arrives, and it is correct. Still, the customer complains that it is slow to start, and that a long answer takes ages to finish.',
       ),
       T(
-        '이 레슨에서는 질문 하나가 답이 되기까지 시간이 어디에 쓰이는지 따라가 봐요. 그림의 점선은 앞으로 나올 부분이에요.',
-        'In this lesson we follow one question until it becomes an answer, and see where the time goes. The dotted outlines are parts we will meet later.',
+        '기다리는 시간이 어디서 생기는지 알아보려고, 이 레슨에서는 질문 하나가 답이 될 때까지 따라가 봐요. 그림에서 점선으로 그린 부분은 뒤에서 차례로 나와요.',
+        'To find out where that time goes, this lesson follows that one question all the way to its answer. The dotted outlines in the picture are parts that show up over the next few steps.',
       ),
     ],
     callout: {
       kind: 'tip',
       text: T(
         '이 강의의 숫자는 설명을 위한 견본이에요. 실제 값은 모델마다 달라요.',
-        'The numbers in this course are examples for explanation. Real values differ from model to model.',
+        'The numbers in this course are examples, chosen to make the ideas clear. Real values vary from model to model.',
       ),
     },
     changes: [
@@ -336,30 +336,30 @@ const steps: Step[] = [
     },
   },
   {
-    short: T('쪼개기', 'Split'),
+    short: T('나누기', 'Split'),
     chapter: 'technique',
-    title: T('글을 조각으로 나눠요', 'The text is split into pieces'),
+    title: T('글을 조각으로 나눠요', 'The text is split into tokens'),
     body: [
       T(
-        '모델은 글자를 그대로 읽지 않아요. 먼저 글을 정해진 조각으로 나눠요. 이 조각을 <span class="term">토큰(token)</span>이라고 불러요.',
-        "The model doesn't read letters as they are. First the text is split into fixed pieces. These pieces are called <span class=\"term\">tokens</span>.",
+        '질문은 쓴 그대로 모델에게 가지 않아요. 먼저 작은 조각으로 나뉘고, 모델은 이 조각 단위로 글을 읽고 써요. 이 조각을 <span class="term">토큰(token)</span>이라고 해요.',
+        'The question does not reach the model as typed. It is first split into small pieces, and the model reads and writes text in those pieces, called <span class="term">tokens</span>.',
       ),
       T(
-        '토큰은 낱말과 같지 않아요. "운동화"는 한 낱말이지만 이 그림에서는 세 조각이 됐어요. "환불"은 한 조각이에요. 한글은 흔히 한두 글자가 한 조각이에요.',
-        'A token is not the same as a word. In this picture "sneakers" became two tokens, while "return" is one. In English a token is often a short word or part of one.',
+        '조각 하나가 낱말 하나는 아니에요. 그림을 보면 "환불"은 한 조각인데 "운동화"는 세 조각으로 나뉘었어요. 한글은 보통 한두 글자가 한 조각이 돼요.',
+        'A token is not the same as a word. In the picture "return" is a single token, but "sneakers" was split in two. In English a token is often a short word or part of a longer one.',
       ),
       T(
-        `나누는 방식은 모델마다 달라요. 그래서 같은 글도 모델마다 조각 수가 달라요. 이 질문은 이 그림에서 ${QUESTION.ko}조각이에요. 앞으로 시간은 모두 이 조각 수로 따져요.`,
-        `Each model splits text its own way, so the same text can have a different number of tokens. In this picture the question is ${QUESTION.en} tokens. From here on, time is counted in tokens.`,
+        `나누는 방식은 모델마다 달라서, 같은 글이라도 모델이 바뀌면 조각 수가 달라져요. 이 그림에서 질문은 ${QUESTION.ko}조각이에요. 이제부터는 읽는 양도 쓰는 속도도 조각으로 셀게요.`,
+        `Every model has its own way of splitting text, so the same sentence can come out as a different number of tokens. Here the question is ${QUESTION.en} tokens. From now on we count in tokens, both how much the model reads and how fast it writes.`,
       ),
     ],
     callout: {
       kind: 'insight',
-      text: T('자주 쓰는 말은 한 조각, 드문 말은 여러 조각이 되기 쉬워요.', 'Common words tend to be one token. Rare words tend to become several.'),
+      text: T('자주 쓰는 말은 대개 한 조각이고, 드문 말일수록 여러 조각으로 나뉘어요.', 'Common words tend to fit in one token, and rare words tend to be split into several.'),
     },
     forBuilders: T(
-      '나누는 규칙(토크나이저)은 모델마다 달라서 같은 글도 토큰 수가 달라요. 요금과 한도는 글자 수가 아니라 토큰 수로 계산돼요.',
-      'The splitting rules (the tokenizer) differ between models, so the same text can have different token counts. Pricing and limits are counted in tokens, not characters.',
+      '글을 나누는 프로그램을 토크나이저(tokenizer)라고 해요. 모델마다 달라서, 모델을 바꾸면 같은 프롬프트라도 토큰 수가 바뀌어요. 요금과 한도는 글자 수가 아니라 토큰 수로 매겨요.',
+      'The program that splits text into tokens is the tokenizer. It differs between models, so switching models can change the token count of the very same prompt. Pricing and limits are counted in tokens, not characters.',
     ),
     changes: [T(`+ 질문을 나눈 조각 ${QUESTION.ko}개`, `+ The question as ${QUESTION.en} tokens`)],
     metrics: metrics({}),
@@ -370,33 +370,33 @@ const steps: Step[] = [
     },
   },
   {
-    short: T('조립', 'Assemble'),
+    short: T('이어 붙이기', 'Assemble'),
     chapter: 'technique',
-    title: T('모델이 받는 것은 질문만이 아니에요', 'The model gets more than the question'),
+    title: T('모델은 질문만 받지 않아요', 'The model gets more than the question'),
     body: [
       T(
-        '챗봇은 질문만 보내지 않아요. 쇼핑몰이 미리 써 둔 안내와 지금까지 나눈 대화를 앞에 두고, 질문을 그 끝에 붙여요. 환불 규정도 이 안내에 들어 있어요.',
-        "The chatbot doesn't send the question alone. It puts the shop notes written in advance and the conversation so far first, and adds the question at the end. The return policy is in those notes.",
+        '나눈 질문을 챗봇이 모델에게 보내는데, 질문만 보내지는 않아요. 쇼핑몰이 미리 써 둔 안내와 지금까지 나눈 대화를 앞에 놓고, 질문은 맨 끝에 붙여요. 환불 규정도 이 쇼핑몰 안내에 들어 있어요.',
+        "The chatbot passes the question on to the model, but not on its own. The notes the shop wrote in advance come first, then the conversation so far, and the question goes at the very end. The return policy is in those shop notes.",
       ),
       T(
-        '모델이 한 번에 받는 이 글 전체를 이 강의에서는 "모델이 받는 글"이라고 불러요.',
-        'In this course we call all the text the model receives at once the model input.',
+        '이렇게 이어 붙인 글 전체를 이 강의에서는 <span class="term">모델이 받는 글</span>이라고 불러요. 그림에 길게 놓인 띠가 모델이 받는 글이에요.',
+        'In this course we call the whole thing the <span class="term">model input</span>. It is the long strip in the picture.',
       ),
       T(
-        `쇼핑몰 안내 ${fmt(SHOP_NOTES.ko)}조각, 지난 대화 ${PAST_CHAT}조각, 질문 ${QUESTION.ko}조각을 더하면 ${fmt(READ)}조각이에요. 질문은 그중 아주 작은 부분이에요.`,
-        `Shop notes ${fmt(SHOP_NOTES.en)}, past chat ${PAST_CHAT} and the question ${QUESTION.en} add up to ${fmt(READ)} tokens. The question is a tiny part of it.`,
+        `쇼핑몰 안내 ${fmt(SHOP_NOTES.ko)}조각과 지난 대화 ${PAST_CHAT}조각에 질문 ${QUESTION.ko}조각을 더하면 모두 ${fmt(READ)}조각이에요. 그중 고객이 직접 쓴 글은 끝의 ${QUESTION.ko}조각뿐이에요.`,
+        `The shop notes (${fmt(SHOP_NOTES.en)} tokens), the past chat (${PAST_CHAT}) and the question (${QUESTION.en}) add up to ${fmt(READ)} tokens. Only the last ${QUESTION.en} were written by the customer.`,
       ),
     ],
     callout: {
       kind: 'insight',
       text: T(
-        '모델은 대화를 기억하지 않아요. 질문할 때마다 앞의 대화까지 전부 다시 받아요.',
-        "The model doesn't remember the conversation. Every time, it receives the whole thing again.",
+        '모델은 대화를 기억하지 않아요. 질문할 때마다 앞의 대화를 처음부터 다시 받아요.',
+        "The model doesn't remember the conversation. Each time the customer asks something, it receives the whole conversation again from the start.",
       ),
     },
     forBuilders: T(
-      '쇼핑몰 안내는 <code>system</code> 프롬프트, 지난 대화는 메시지 기록이에요. 대화형 API도 요청마다 전체 기록을 다시 보내고, 입력 토큰 요금은 그 전체에 붙어요. 이 전체가 들어가는 한도를 컨텍스트 창이라고 하고, 다음 레슨에서 다뤄요.',
-      'The shop notes are the <code>system</code> prompt and the past chat is the message history. Chat APIs resend the full history on every request, and input-token pricing applies to all of it. The limit on how much fits is the context window, the topic of the next lesson.',
+      '쇼핑몰 안내는 <code>system</code> 프롬프트, 지난 대화는 메시지 기록이에요. 대화형 API도 요청마다 전체 기록을 다시 보내고, 입력 토큰 요금은 그 전체에 붙어요. 이 전체가 들어갈 수 있는 한도를 컨텍스트 창이라고 하는데, 다음 레슨에서 다뤄요.',
+      'The shop notes are the <code>system</code> prompt and the past chat is the message history. Chat APIs resend the full history with every request, and you pay input-token prices on all of it. The limit on how much can fit is the context window, which is the topic of the next lesson.',
     ),
     changes: [
       T(
@@ -418,31 +418,30 @@ const steps: Step[] = [
     chapter: 'technique',
     title: T('모델이 전부 한꺼번에 읽어요', 'The model reads it all at once'),
     body: [
-      T(`이제 모델이 받는 글 ${fmt(READ)}조각이 모델로 가요.`, `Now the ${fmt(READ)} tokens of model input go to the model.`),
       T(
-        '모델은 이 조각들을 한꺼번에 읽어요. 하나씩 차례로 읽지 않고 한 번에 계산해요. 그림의 촘촘한 묶음이 그 한 번이에요.',
-        'The model reads them all together. It does not go one by one; it processes them in one pass. The dense bunch in the picture is that one pass.',
+        `이제 이 ${fmt(READ)}조각이 모델로 가요. 모델은 조각을 하나씩 차례로 읽지 않고, 전부 한꺼번에 읽어요. 그림에서 점들이 한 묶음으로 몰려가는 장면이 그 한 번의 읽기예요.`,
+        `Now all ${fmt(READ)} tokens of the model input go to the model. It doesn't read them one at a time. It takes them all in at once, and the dense bunch of dots in the picture is that single read.`,
       ),
       T(
-        `그래도 읽는 데 시간이 걸려요. 고객 화면에 첫 글자가 뜨기까지 ${s1(FIRST)}초가 걸렸어요. 모델이 받는 글이 길수록 이 시간이 늘어나요.`,
-        `Reading still takes time. It was ${s1(FIRST)} seconds before the first token appeared on the customer's screen. The longer the model input, the longer this takes.`,
+        `한꺼번에 읽어도 시간은 들어요. 이 그림에서는 고객 화면에 첫 글자가 뜨기까지 ${s1(FIRST)}초가 걸렸어요. 모델이 받는 글이 길수록 이 시간도 늘어나요.`,
+        `Reading everything at once still takes time. Here the first token showed up on the customer's screen after ${s1(FIRST)} seconds, and a longer model input would take longer.`,
       ),
     ],
     callout: {
       kind: 'tip',
       text: T(
-        '첫 글자가 뜨기까지의 시간이 "답이 늦게 시작한다"는 느낌을 만들어요.',
-        'The time to the first token is what makes an answer feel slow to start.',
+        '고객이 첫 글자를 기다리던 시간이 여기서 생겨요.',
+        'This wait is the slow start the customer complained about.',
       ),
     },
     forBuilders: T(
-      '이 단계를 프리필(prefill)이라고 하고, 첫 글자까지의 시간을 TTFT(time to first token)라고 불러요. 입력이 길수록 TTFT가 늘어요.',
-      'This phase is called prefill, and the time to the first token is TTFT. Longer inputs mean a longer TTFT.',
+      '입력을 한꺼번에 처리하는 이 단계를 프리필(prefill)이라고 하고, 첫 글자까지의 시간을 TTFT(time to first token)라고 해요. 입력이 길수록 TTFT가 늘어요.',
+      'This phase is called prefill, and the time to the first token is called TTFT. A longer input means a longer TTFT.',
     ),
     changes: [
       T('+ 모델', '+ Model'),
       T('+ 모델이 받는 글 → 모델: 한꺼번에 읽기', '+ Model input → model: read all at once'),
-      T('- 질문 조각(받는 글 안으로 들어갔어요)', '- Question tokens (now inside the model input)'),
+      T('- 질문 조각(모델이 받는 글 안으로 들어갔어요)', '- Question tokens (now inside the model input)'),
       T(`~ 읽은 양 ${fmt(READ)}조각, 첫 글자까지 ${s1(FIRST)}초`, `~ Tokens read ${fmt(READ)}, time to first token ${s1(FIRST)} s`),
     ],
     metrics: metrics({ read: READ, first: FIRST }),
@@ -458,27 +457,27 @@ const steps: Step[] = [
     title: T('답은 한 번에 한 조각씩 나와요', 'The answer comes one token at a time'),
     body: [
       T(
-        '다 읽은 모델은 답 전체를 한 번에 쓰지 않아요. 바로 다음에 올 조각 하나만 골라요.',
-        "Having read everything, the model doesn't write the whole answer at once. It picks only the very next token.",
+        '다 읽었다고 답이 한 번에 나오지는 않아요. 모델은 바로 다음에 올 조각 하나만 골라요.',
+        "Having read everything, the model still doesn't produce the whole answer. It picks only the very next token.",
       ),
       T(
-        '모델은 다음 조각이 될 만한 후보마다 가능성을 매겨요. 이번에는 "받은"이 46%로 가장 높았고, 그 조각이 뽑혔어요.',
-        'It gives every candidate for the next token a likelihood. This time "You" was highest at 46%, and that token was picked.',
+        '고를 때는 다음 조각이 될 만한 후보마다 가능성을 매겨요. 그림의 후보 막대가 그 가능성인데, 이번에는 "받은"이 46%로 가장 높아서 이 조각을 골랐어요.',
+        'To choose, it gives each candidate for the next token a likelihood, shown by the bars in the picture. This time "You" came out highest at 46%, so that is the token it picked.',
       ),
       T(
-        '가장 높은 후보가 늘 뽑히는 것은 아니에요. 그 이야기는 세 번째 레슨에서 해요.',
-        "The top candidate isn't always the one picked. That's the story of the third lesson.",
+        '늘 가장 높은 후보를 고르지는 않아요. 같은 질문에도 답이 조금씩 달라지는 까닭이 여기 있는데, 세 번째 레슨에서 다뤄요.',
+        "The model doesn't always pick the top candidate, which is part of why the same question can get slightly different answers. Lesson 3 covers that.",
       ),
     ],
     callout: {
       kind: 'insight',
-      text: T('모델이 하는 일은 "다음 조각 하나 고르기"를 되풀이하는 것이에요.', 'All the model does is repeat one move: pick the next token.'),
+      text: T('모델은 답을 쓰는 내내 "다음 조각 하나 고르기"만 되풀이해요.', 'For as long as the answer lasts, the model does one thing over and over, picking the next token.'),
     },
     forBuilders: T(
-      '후보의 확률 분포에서 하나를 뽑는 것을 샘플링이라고 해요. temperature 같은 설정이 뽑는 방식을 바꿔요.',
-      'Choosing one token from the probability distribution is called sampling. Settings like temperature change how it chooses.',
+      '후보마다 매긴 가능성은 확률 분포이고, 거기서 하나를 고르는 일을 샘플링(sampling)이라고 해요. temperature 같은 설정이 고르는 방식을 바꿔요.',
+      'The likelihoods form a probability distribution, and picking one token from it is called sampling. Settings such as temperature change how the pick is made.',
     ),
-    changes: [T('+ 다음 조각 후보 5개', '+ 5 next-token candidates'), T('~ "받은"이 뽑힘', '~ "You" is picked'), T('- 읽기 묶음(다 읽었어요)', '- The read bunch (reading is done)')],
+    changes: [T('+ 다음 조각 후보 5개', '+ 5 next-token candidates'), T('~ "받은"을 고름', '~ "You" is picked'), T('- 읽기 묶음(다 읽었어요)', '- The read bunch (reading is done)')],
     metrics: metrics({ read: READ, first: FIRST }),
     scene: {
       entities: { phone, ask: ask(ASK, { narrow: true }), window: windowStrip(baseSegments()), model, next: FIRST_PICK },
@@ -489,31 +488,31 @@ const steps: Step[] = [
   {
     short: T('흘려보내기', 'Stream'),
     chapter: 'solution',
-    title: T('뽑은 조각을 다시 넣고 되풀이해요', 'Each picked token goes back in, and it repeats'),
+    title: T('고른 조각을 끝에 붙이고 되풀이해요', 'Each picked token goes back in'),
     body: [
       T(
-        '뽑힌 조각은 고객에게 바로 가요. 동시에 모델이 받는 글 끝에도 붙어요.',
-        'Each picked token goes straight to the customer. At the same time it is added to the end of the model input.',
+        '모델이 고른 "받은"은 곧장 고객의 휴대폰으로 가고, 같은 조각이 모델이 받는 글 끝에도 붙어요.',
+        'The picked token, "You", goes straight to the customer\'s phone, and the same token is added to the end of the model input.',
       ),
       T(
-        '모델은 늘어난 글을 다시 읽고 다음 조각을 또 하나 골라요. 이번에는 "날"이 뽑혔어요. 답이 끝날 때까지 이것을 되풀이해요. 그림에서 한 조각이 한 바퀴를 도는 것이 그 되풀이예요.',
-        'The model reads the longer text again and picks one more token. This time it picked "can". It repeats this until the answer is done. In the picture, one token going round the loop is one repeat.',
+        '그러면 모델은 한 조각 늘어난 글을 다시 읽고 그다음 조각을 골라요. 이번에는 "날"을 골랐어요. 답이 끝날 때까지 이 일을 되풀이하는데, 그림에서는 조각이 한 바퀴 돌 때마다 한 번씩 일어나요.',
+        'The model then reads the input again, now one token longer, and picks the token after that. This time it picked "can". That repeats until the answer is done, and in the picture each trip round the loop is one repeat.',
       ),
       T(
-        `그래서 답이 한 조각씩 흘러와요. 이 챗봇은 1초에 ${SPEED}조각쯤 써요.`,
-        `That is why the answer trickles in one token at a time. This chatbot writes about ${SPEED} tokens a second.`,
+        `그래서 고객 화면에는 답이 한 조각씩 흘러나와요. 이 그림의 모델은 1초에 ${SPEED}조각쯤 써요.`,
+        `That is why the answer trickles onto the customer's screen one token at a time. The model in this picture writes about ${SPEED} tokens a second.`,
       ),
     ],
     callout: {
       kind: 'tip',
       text: T(
-        '답이 조금씩 흘러나오는 화면은 꾸밈이 아니에요. 모델이 실제로 그렇게 만들어요.',
-        "Text appearing bit by bit isn't a visual effect. It is how the model really produces it.",
+        '답이 조금씩 흘러나오는 화면은 꾸민 효과가 아니에요. 모델이 쓰는 순서를 그대로 보여 줘요.',
+        "Text that appears bit by bit isn't a visual effect. The screen shows the answer in the order the model writes it.",
       ),
     },
     forBuilders: T(
-      '스트리밍을 켜면 토큰이 만들어지는 대로 받을 수 있어요. 출력은 토큰마다 한 번씩 계산하므로 입력보다 조각당 시간이 훨씬 길어요. 그림의 한 바퀴는 실제보다 아주 느리게 그렸어요.',
-      'With streaming on, you receive tokens as they are produced. Output is computed once per token, so each output token takes far longer than an input token. The loop in the picture is drawn far slower than real time.',
+      '스트리밍을 켜면 만들어지는 토큰을 그때그때 받아요. 출력은 토큰 하나에 계산을 한 번씩 해야 해서, 토큰당 시간이 입력보다 훨씬 길어요. 그림의 한 바퀴는 실제보다 아주 느리게 그렸어요.',
+      'With streaming on, you receive tokens as they are produced. Each output token needs its own pass, so it takes far longer than an input token. The loop in the picture is drawn much slower than real time.',
     ),
     changes: [
       T('+ 모델 → 휴대폰: 답 조각이 하나씩', '+ Model → phone: answer tokens, one at a time'),
@@ -521,7 +520,7 @@ const steps: Step[] = [
       T('~ 붙은 조각은 다시 모델로 읽혀요(한 바퀴에 한 조각)', '~ The added token is read by the model again (one token per loop)'),
       T('+ 답 말풍선: 한 조각씩 늘어나요', '+ Answer bubble: grows one token at a time'),
       T('+ 모델이 받는 글 끝의 답 구간: 2조각', '+ Answer part at the end of the model input: 2 tokens'),
-      T('~ 후보: "날"이 뽑힘', '~ Candidates: "can" is picked'),
+      T('~ 후보: "날"을 고름', '~ Candidates: "can" is picked'),
       T(`~ 쓰는 속도 초당 ${SPEED}조각`, `~ Writing speed ${SPEED} tokens/s`),
     ],
     metrics: metrics({ read: READ, first: FIRST, speed: SPEED }),
@@ -541,34 +540,34 @@ const steps: Step[] = [
   {
     short: T('끝', 'Stop'),
     chapter: 'solution',
-    title: T('끝 표시가 뽑히면 멈춰요', 'It stops when the end token is picked'),
+    title: T('끝 표시를 고르면 멈춰요', 'It stops when the end token is picked'),
     body: [
       T(
-        '후보 중에는 "여기서 끝"을 뜻하는 특별한 조각도 있어요. 그림의 [끝]이 그것이에요. 이 조각이 뽑히면 모델이 쓰기를 멈춰요.',
-        'Among the candidates is a special token that means "the end": [end] in the picture. When it is picked, the model stops writing.',
+        '이 되풀이를 멈추는 조각도 따로 있어요. 후보 가운데 "여기서 끝"을 뜻하는 조각인데, 그림에는 [끝]으로 적었어요. 모델이 이 끝 표시를 고르면 쓰기가 멈춰요.',
+        'One of the candidates is a special token that means "stop here". The picture shows it as [end]. When the model picks it, writing stops.',
       ),
       T(
-        `이번 답은 ${ANSWER}조각이었어요. 1초에 ${SPEED}조각이니 쓰는 데 ${s1(writeTime(ANSWER))}초가 걸렸어요.`,
-        `This answer was ${ANSWER} tokens. At ${SPEED} tokens a second, writing took ${s1(writeTime(ANSWER))} seconds.`,
+        `이번 답은 모두 ${ANSWER}조각이었어요. 1초에 ${SPEED}조각씩 썼으니 쓰는 데 ${s1(writeTime(ANSWER))}초가 걸렸어요.`,
+        `This answer came to ${ANSWER} tokens. At ${SPEED} tokens a second, writing it took ${s1(writeTime(ANSWER))} seconds.`,
       ),
       T(
-        `읽기 ${s1(FIRST)}초와 쓰기 ${s1(writeTime(ANSWER))}초를 더해 전체 ${s1(BASE_TOTAL)}초예요. 시간은 이 두 곳에서 가요.`,
-        `Reading ${s1(FIRST)} s plus writing ${s1(writeTime(ANSWER))} s makes ${s1(BASE_TOTAL)} s in total. The time goes to these two places.`,
+        `여기에 앞서 읽는 데 든 ${s1(FIRST)}초를 더하면 전체 ${s1(BASE_TOTAL)}초예요. 질문 하나에 드는 시간은 이렇게 읽기와 쓰기, 두 곳으로 나뉘어요.`,
+        `Add the ${s1(FIRST)} seconds of reading and the whole answer took ${s1(BASE_TOTAL)} seconds. So the time for one question goes to two places, reading and writing.`,
       ),
     ],
     callout: {
       kind: 'insight',
       text: T(
-        '읽기는 한꺼번에, 쓰기는 한 조각씩이에요. 그래서 긴 답이 느려요.',
-        'Reading happens all at once; writing happens one token at a time. That is why long answers are slow.',
+        '읽기는 한꺼번에 하지만 쓰기는 한 조각씩 해요. 그래서 답이 길수록 오래 걸려요.',
+        'Reading happens all at once, but writing happens one token at a time. That is why a longer answer takes longer.',
       ),
     },
     forBuilders: T(
-      '끝 표시는 정지 토큰(stop token)이에요. 최대 출력 토큰 수에 먼저 닿으면 답이 중간에 잘려요.',
-      'The end mark is a stop token. If the maximum output tokens is reached first, the answer is cut off mid-way.',
+      '끝 표시를 정지 토큰(stop token)이라고 해요. 그 전에 최대 출력 토큰 수에 닿으면 답이 중간에서 잘려요.',
+      'The end mark is called a stop token. If the answer hits the maximum number of output tokens first, it gets cut off partway through.',
     ),
     changes: [
-      T('~ 후보: [끝]이 뽑힘', '~ Candidates: [end] is picked'),
+      T('~ 후보: [끝]을 고름', '~ Candidates: [end] is picked'),
       T(`~ 답 완성: ${ANSWER}조각`, `~ Answer complete: ${ANSWER} tokens`),
       T('- 끝에 붙이기 선, 흐르던 답 조각(답이 끝났어요)', '- The added-to-the-end line and the token stream (the answer is done)'),
       T(`~ 전체 ${s1(BASE_TOTAL)}초`, `~ Total time ${s1(BASE_TOTAL)} s`),
@@ -590,26 +589,26 @@ const steps: Step[] = [
   {
     short: T('긴 대화', 'Long chat'),
     chapter: 'problem',
-    title: T('사례: 한참 대화한 뒤의 질문', 'Case: the same question after a long chat'),
+    title: T('한참 대화한 뒤에 물으면', 'Asking after a long chat'),
     body: [
       T(
-        '이번 고객은 사이즈, 색상, 배송을 한참 물어본 뒤에 같은 질문을 했어요. 질문은 여전히 짧아요.',
-        'This customer asked about sizes, colours and delivery for a long time, then asked the same question. The question itself is still short.',
+        `같은 질문이라도 상황이 달라지면 시간도 달라져요. 이번 고객은 사이즈와 색상, 배송을 한참 묻고 나서야 환불 기간을 물었어요. 질문 글은 아까와 똑같은 ${QUESTION.ko}조각이에요.`,
+        `In a different situation, the same question can take longer. This customer spent a long while asking about sizes, colours and delivery before asking about returns. The question is still the same ${QUESTION.en} tokens.`,
       ),
       T(
-        `그런데 모델은 앞의 대화를 전부 다시 받아요. 모델이 받는 글이 ${fmt(LONG_READ)}조각으로 늘었어요. 읽는 묶음이 훨씬 길어졌어요.`,
-        `But the model receives all of the earlier conversation again. The model input has grown to ${fmt(LONG_READ)} tokens, so the bunch being read is much longer.`,
+        `하지만 모델은 그 대화를 기억하지 않으니 전부 다시 받아요. 모델이 받는 글이 ${fmt(LONG_READ)}조각으로 늘었고, 그림의 읽기 묶음도 훨씬 길어졌어요.`,
+        `But the model doesn't remember any of that conversation, so it receives all of it again. The model input has grown to ${fmt(LONG_READ)} tokens, and the bunch of dots being read is much longer.`,
       ),
       T(
-        `읽을 것이 많으니 첫 글자까지 ${s1(LONG_FIRST)}초가 걸려요. 모델은 다 읽은 뒤에야 쓰기 시작해요. 쓰는 속도는 그대로인데 답이 늦게 시작해요.`,
-        `With that much to read, the first token takes ${s1(LONG_FIRST)} seconds. The model starts writing only after it has read everything. The writing speed hasn't changed, yet the answer starts late.`,
+        `읽을 것이 많으니 첫 글자가 뜨기까지 ${s1(LONG_FIRST)}초가 걸려요. 모델은 다 읽은 뒤에야 쓰기 시작하거든요. 쓰는 속도는 그대로인데도 답은 늦게 시작해요.`,
+        `With that much to read, the first token takes ${s1(LONG_FIRST)} seconds to appear. The model can't start writing until it has read everything, so the answer starts late even though the writing speed hasn't changed.`,
       ),
     ],
     callout: {
       kind: 'warn',
       text: T(
-        '대화가 길어질수록 질문마다 조금씩 느려지고 비싸져요. 새 대화로 시작하면 다시 빨라져요.',
-        'The longer a conversation gets, the slower and costlier each question becomes. Starting a new conversation makes it fast again.',
+        '한 대화가 길어질수록 질문할 때마다 조금씩 느려지고 비싸져요. 새 대화를 열면 다시 빨라져요.',
+        'The longer a conversation runs, the slower and costlier each new question gets. Starting a new conversation makes it fast again.',
       ),
     },
     forBuilders: T(
@@ -620,7 +619,7 @@ const steps: Step[] = [
       T('- 다음 조각 후보', '- Next-token candidates'),
       T(`~ 지난 대화 ${PAST_CHAT} → ${fmt(LONG_PAST_CHAT)}조각`, `~ Past chat ${PAST_CHAT} → ${fmt(LONG_PAST_CHAT)} tokens`),
       T('- 띠의 답 구간(이번 답은 아직 쓰기 전이에요)', "- The answer part of the strip (this answer isn't written yet)"),
-      T(`~ 읽는 묶음이 길어짐: 읽은 양 ${fmt(LONG_READ)}조각`, `~ A longer read: ${fmt(LONG_READ)} tokens read`),
+      T(`~ 읽기 묶음이 길어짐: 읽은 양 ${fmt(LONG_READ)}조각`, `~ A longer read: ${fmt(LONG_READ)} tokens read`),
       T('+ 끝에 붙이기 선: 다 읽은 뒤에 답 조각이 다시 흘러요', '+ The added-to-the-end line: answer tokens flow again once reading is done'),
       T('~ 답 말풍선: 다 읽기 전에는 "…"', '~ Answer bubble: "…" until reading is done'),
       T(`~ 첫 글자까지 ${s1(LONG_FIRST)}초, 전체 ${s1(LONG_CHAT_TOTAL)}초`, `~ Time to first token ${s1(LONG_FIRST)} s, total ${s1(LONG_CHAT_TOTAL)} s`),
@@ -642,31 +641,31 @@ const steps: Step[] = [
   {
     short: T('긴 답', 'Long answer'),
     chapter: 'problem',
-    title: T('사례: "환불 규정 전부 알려 줘"', 'Case: "Tell me the whole return policy"'),
+    title: T('"환불 규정 전부 알려 줘"라고 하면', 'Asking for the whole return policy'),
     body: [
       T(
-        `이번에는 고객이 "환불 규정 전부 알려 줘"라고 했어요. 대화 길이는 처음 질문 때와 같아서, 답을 쓰기 전 모델이 받는 글은 ${fmt(READ)}조각이에요.`,
-        `This time the customer says "Tell me the whole return policy". The conversation is as short as at the start, so before writing, the model input is ${fmt(READ)} tokens.`,
+        `이번에는 대화는 짧은데 답이 길어요. 고객이 "환불 규정 전부 알려 줘"라고 했고, 대화 길이는 처음 질문 때와 같아요. 그래서 답을 쓰기 전에 모델이 받는 글도 ${fmt(READ)}조각 그대로예요.`,
+        `This time the chat is short but the answer is long. The customer says "Tell me the whole return policy", and the conversation is no longer than it was for the first question, so before writing, the model input is ${fmt(READ)} tokens again.`,
       ),
       T(
-        `첫 글자는 ${s1(FIRST)}초 만에 떠요. 하지만 답이 ${LONGEST}조각이라 쓰는 데만 ${s1(writeTime(LONGEST))}초가 걸려요. 전체 ${s1(LONG_ANSWER_TOTAL)}초예요.`,
-        `The first token appears after ${s1(FIRST)} seconds. But the answer is ${LONGEST} tokens, so writing alone takes ${s1(writeTime(LONGEST))} seconds: ${s1(LONG_ANSWER_TOTAL)} seconds in total.`,
+        `첫 글자도 처음처럼 ${s1(FIRST)}초 만에 떠요. 그런데 답이 ${LONGEST}조각이나 되다 보니 쓰는 데만 ${s1(writeTime(LONGEST))}초가 걸리고, 전체로는 ${s1(LONG_ANSWER_TOTAL)}초가 걸려요.`,
+        `The first token shows up after ${s1(FIRST)} seconds, as before. But the answer runs to ${LONGEST} tokens, so writing alone takes ${s1(writeTime(LONGEST))} seconds and the whole answer takes ${s1(LONG_ANSWER_TOTAL)}.`,
       ),
       T(
-        '그림 아래 막대로 답 길이를 바꿔 보세요. 말풍선의 조각 수 막대와 띠의 답 구간이 함께 자라고 전체 시간도 크게 바뀌어요. 첫 글자까지는 그대로예요.',
-        'Use the slider under the picture to change the answer length. The token bar in the bubble and the answer part of the strip grow together, and the total time changes a lot. The time to the first token stays the same.',
+        `그림 아래의 답 길이 조절 막대를 움직여 보세요. 답 길이에 따라 말풍선 속 조각 수 막대와 띠의 답 구간이 함께 늘고 줄고, 전체 시간도 크게 바뀌어요. 그래도 첫 글자까지는 어느 길이에서나 ${s1(FIRST)}초예요.`,
+        `Move the answer length slider under the picture. The token bar in the bubble and the answer part of the strip grow and shrink with it, and the total time changes a lot. The time to the first token stays at ${s1(FIRST)} seconds whatever length you choose.`,
       ),
     ],
     callout: {
       kind: 'warn',
       text: T(
-        '쓰기는 읽기보다 조각당 느리고 비싸요. 답 길이를 정해 주는 것이 가장 손쉬운 개선이에요.',
-        'Writing is slower and costlier per token than reading. Setting the answer length is the easiest improvement there is.',
+        '조각 하나를 쓰는 데는 읽을 때보다 시간도 돈도 더 들어요. 그러니 "세 문장으로 답해 줘"처럼 답 길이를 정해 주면 가장 손쉽게 빨라져요.',
+        'Each token costs more time and money to write than to read. Asking for a shorter answer, say "in three sentences", is the easiest way to speed things up.',
       ),
     },
     forBuilders: T(
-      '출력 토큰은 보통 입력 토큰보다 단가가 몇 배 높아요. <code>max_tokens</code>와 "세 문장 이내" 같은 지시로 길이를 묶어 두세요.',
-      'Output tokens usually cost several times more than input tokens. Cap the length with <code>max_tokens</code> and an instruction such as "three sentences at most".',
+      '출력 토큰은 보통 입력 토큰보다 단가가 몇 배 높아요. 프롬프트로 답 길이를 정하고, <code>max_tokens</code>로 상한을 걸어 두세요.',
+      'Output tokens usually cost several times more than input tokens. Set the length in the prompt and put a ceiling on it with <code>max_tokens</code>.',
     ),
     changes: [
       T('~ 질문: "환불 규정 전부 알려 줘"', '~ Question: "Tell me the whole return policy"'),
@@ -698,35 +697,35 @@ const steps: Step[] = [
     title: T('시간이 간 곳', 'Where the time went'),
     body: [
       T(
-        '질문 하나의 여행을 정리해요. 글은 조각으로 나뉘고, 쇼핑몰 안내와 지난 대화 끝에 질문이 붙어 모델로 가요.',
-        "Let's sum up the journey. The text is split into tokens, the question is added after the shop notes and past chat, and it all goes to the model.",
+        '질문 하나가 지나온 길을 되짚어 봐요. 질문은 조각으로 나뉘어 쇼핑몰 안내와 지난 대화 끝에 붙었어요. 모델은 이 글을 한꺼번에 읽은 다음, 답을 한 조각씩 골라 끝에 붙여 가며 썼어요.',
+        'Here is the whole journey once more. The question was split into tokens and added after the shop notes and the past chat. The model read all of that at once, then wrote the answer one token at a time, adding each token to the end as it went.',
       ),
       T(
-        '시간은 두 곳에서 가요. 받은 글을 한꺼번에 읽는 시간, 그리고 답을 한 조각씩 쓰는 시간이에요. 정산표는 세 경우를 위아래로 보여요.',
-        'Time goes to two places: reading the whole input at once, and writing the answer one token at a time. The panel shows three cases, one above the other.',
+        '그래서 시간은 두 곳에 들어요. 하나는 모델이 받는 글을 읽는 데, 다른 하나는 답을 쓰는 데예요. 그림의 정산표에는 지금까지 본 세 경우를 위아래로 놓았어요.',
+        'So the time went to two places, reading the model input and writing the answer. The panel in the picture stacks the three cases we have seen, one above the other.',
       ),
       T(
-        `처음 질문은 읽기 ${s1(FIRST)}초, 쓰기 ${s1(writeTime(ANSWER))}초로 전체 ${s1(BASE_TOTAL)}초예요. 긴 대화는 읽기가 ${s1(LONG_FIRST)}초로 늘어 ${s1(LONG_CHAT_TOTAL)}초예요. 긴 답은 쓰기가 ${s1(writeTime(LONGEST))}초로 늘어 ${s1(LONG_ANSWER_TOTAL)}초예요.`,
-        `The first question took ${s1(FIRST)} s reading and ${s1(writeTime(ANSWER))} s writing: ${s1(BASE_TOTAL)} s. The long chat raised reading to ${s1(LONG_FIRST)} s: ${s1(LONG_CHAT_TOTAL)} s. The long answer raised writing to ${s1(writeTime(LONGEST))} s: ${s1(LONG_ANSWER_TOTAL)} s.`,
+        `처음 질문은 읽기 ${s1(FIRST)}초에 쓰기 ${s1(writeTime(ANSWER))}초, 모두 ${s1(BASE_TOTAL)}초였어요. 대화가 길어지자 읽기가 ${s1(LONG_FIRST)}초로 늘어 ${s1(LONG_CHAT_TOTAL)}초가 됐고, 답이 길어지자 쓰기가 ${s1(writeTime(LONGEST))}초로 늘어 ${s1(LONG_ANSWER_TOTAL)}초가 됐어요. 고객이 말한 늦은 시작은 읽기에서, 긴 기다림은 쓰기에서 왔어요.`,
+        `The first question took ${s1(FIRST)} s to read and ${s1(writeTime(ANSWER))} s to write, ${s1(BASE_TOTAL)} s in all. The long chat pushed reading up to ${s1(LONG_FIRST)} s, for ${s1(LONG_CHAT_TOTAL)} s. The long answer pushed writing up to ${s1(writeTime(LONGEST))} s, for ${s1(LONG_ANSWER_TOTAL)} s. The customer's slow start came from reading, and the long wait came from writing.`,
       ),
     ],
     callout: {
       kind: 'next',
       text: T(
-        '다음 레슨: 토큰과 기억의 한계. 대화가 아주 길어지면 무슨 일이 생길까요?',
-        'Next: Tokens and the limits of memory. What happens when a conversation gets very long?',
+        '다음 레슨은 토큰과 기억의 한계예요. 대화가 모델이 한 번에 받을 수 있는 양보다 길어지면 어떻게 되는지 봐요.',
+        'Next up is Tokens and the limits of memory, about what happens when a conversation grows longer than the model can take in at once.',
       ),
     },
     forBuilders: T(
-      '비용도 같은 조각 수로 매겨요. 대략 (입력 토큰 × 입력 단가) + (출력 토큰 × 출력 단가)이고, 출력 단가가 더 높아서 같은 수라면 쓴 조각이 더 비싸요.',
-      'Cost is counted in the same tokens: roughly (input tokens × input price) + (output tokens × output price). Output is priced higher, so a written token costs more than a read one.',
+      '비용도 같은 토큰 수로 매겨요. 대략 (입력 토큰 × 입력 단가) + (출력 토큰 × 출력 단가)이고, 출력 단가가 더 높아서 같은 수라면 쓴 토큰이 읽은 토큰보다 비싸요.',
+      'Cost is counted in the same tokens, roughly (input tokens × input price) + (output tokens × output price). Output is priced higher, so a written token costs more than a read one.',
     ),
     changes: [
       T('+ 정산표: 처음 질문 · 긴 대화 · 긴 답(읽기와 쓰기 초)', '+ Panel: first question · long chat · long answer (reading and writing seconds)'),
       T('- 만져 보기(답 길이)', '- Try it (answer length)'),
       T('- 끝에 붙이기 선, 흐르던 답 조각', '- The added-to-the-end line and the token stream'),
       T('- 질문·답 말풍선(정산표가 그 자리를 써요)', '- Question and answer bubbles (the panel takes their place)'),
-      T(`~ 띠는 처음 질문의 것: ${fmt(READ)} + 답 ${ANSWER}조각`, `~ The strip shows the first question: ${fmt(READ)} + answer ${ANSWER} tokens`),
+      T(`~ 띠는 처음 질문 때로: ${fmt(READ)} + 답 ${ANSWER}조각`, `~ The strip goes back to the first question: ${fmt(READ)} + answer ${ANSWER} tokens`),
     ],
     metrics: metrics({ read: READ, first: FIRST, speed: SPEED, total: BASE_TOTAL }),
     scene: {
@@ -741,8 +740,8 @@ export const questionJourney: Lesson = {
   id: 'question-journey',
   title: T('질문 하나의 여행', "A question's journey"),
   summary: T(
-    '답이 왜 늦게 시작하고, 길수록 오래 걸리는지 질문 하나를 따라가며 봐요.',
-    'Follow one question to see why answers start late and why longer ones take longer.',
+    '질문 하나를 따라가며, 답이 왜 늦게 시작하고 길면 왜 오래 걸리는지 봐요.',
+    'Follow one question to see why an answer is slow to start and why a long one takes so long.',
   ),
   minutes: 10,
   level: 'beginner',
@@ -756,10 +755,10 @@ export const questionJourney: Lesson = {
   legend: ['prompt', 'token'],
   goals: [
     { text: T('토큰이 무엇인지 말할 수 있어요', 'Explain what a token is'), step: 2 },
-    { text: T('모델이 실제로 받는 글을 알아요', 'Know what the model actually receives'), step: 3 },
-    { text: T('답이 한 조각씩 나오는 이유를 알아요', 'Know why the answer comes one token at a time'), step: 6 },
-    { text: T('시간이 가는 두 곳, 읽기와 쓰기를 구분해요', 'Tell apart the two places time goes: reading and writing'), step: 7 },
-    { text: T('긴 대화와 긴 답, 두 사례를 설명해요', 'Explain the two cases: a long chat and a long answer'), step: 9 },
+    { text: T('모델이 받는 글에 무엇이 들어 있는지 알아요', 'Know what goes into the model input'), step: 3 },
+    { text: T('답이 왜 한 조각씩 나오는지 알아요', 'Know why the answer comes one token at a time'), step: 6 },
+    { text: T('읽는 시간과 쓰는 시간을 구분해요', 'Tell reading time from writing time'), step: 7 },
+    { text: T('긴 대화와 긴 답이 왜 느린지 설명할 수 있어요', 'Explain why a long chat and a long answer are slow'), step: 9 },
   ],
   steps,
 }
