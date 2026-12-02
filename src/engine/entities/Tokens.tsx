@@ -3,7 +3,7 @@ import { FONT, FONT_SMALL, TILE, type TokensLayout } from '../measure'
 import type { TokensEntity } from '../types'
 
 export const Tokens = ({ entity, body }: { entity: TokensEntity; body: TokensLayout }) => (
-  <g className="tokens role-user">
+  <g className={`tokens role-${entity.role ?? 'user'}`}>
     {body.caption && (
       <text className="part-label" y={12} fontSize={FONT_SMALL}>
         {body.caption}

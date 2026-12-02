@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { boxesOverlap, layoutScene, type Box } from '../engine/layout'
+import { boxesOverlap, distanceToEdge, layoutScene, segmentHitsBox, type Box } from '../engine/layout'
+import { diff } from '../engine/diff'
 import type { Lang, Scene } from '../engine/types'
 import { ALL_LESSONS, MODULES } from './modules'
 import { LESSONS } from './lessons'
@@ -131,6 +132,30 @@ describe.each(lessons.map((l) => [l.id, l] as const))('레슨 %s', (_id, lesson:
     })
   })
 
+  it('흐름마다 id가 있고 꼴에 맞는 값이 있다(stream은 rate, burst는 count)', () => {
+    for (const step of lesson.steps) for (const { scene } of stepScenes(step)) {
+      const ids = scene.flows.map((f) => f.id)
+      expect(new Set(ids).size).toBe(ids.length)
+      for (const f of scene.flows) {
+        if (f.mode === 'stream') expect(f.rate, f.id).toBeGreaterThan(0)
+        else expect(f.count, f.id).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('장면에 부품·선이 들어오면 "바뀐 것"에 + 줄이, 나가면 − 줄이 있다', () => {
+    const problems: string[] = []
+    lesson.steps.forEach((step, i) => {
+      const d = diff({ prev: i === 0 ? null : lesson.steps[i - 1].scene, next: step.scene })
+      const entered = [...d.entities, ...d.links].filter((x) => x.status === 'enter').map((x) => x.id)
+      const exited = [...d.entities, ...d.links].filter((x) => x.status === 'exit').map((x) => x.id)
+      const lines = (step.changes ?? []).map((c) => c.ko.trim()[0])
+      if (entered.length && !lines.includes('+')) problems.push(`step ${i + 1}: 들어옴 ${entered.join(',')} — + 줄 없음`)
+      if (exited.length && !lines.includes('-')) problems.push(`step ${i + 1}: 나감 ${exited.join(',')} — − 줄 없음`)
+    })
+    expect(problems).toEqual([])
+  })
+
   it('범례는 흐름에 나오는 패킷 종류를 모두 담는다', () => {
     const kinds = new Set(lesson.steps.flatMap((s) => s.scene.flows.flatMap((f) => [f.kind, f.returnKind].filter(Boolean))))
     for (const k of kinds) expect(lesson.legend).toContain(k)
@@ -151,7 +176,7 @@ describe.each(lessons.map((l) => [l.id, l] as const))('레슨 %s', (_id, lesson:
   ]
   const LANGS: Lang[] = ['ko', 'en']
 
-  it.each(SIZES)('%i×%i 무대에서 부품끼리·라벨끼리 겹치지 않고 무대 안에 있다', (width, height) => {
+  it.each(SIZES)('%i×%i 무대: 부품·라벨이 겹치지 않고, 선이 남의 부품을 가로지르지 않고, 화살촉이 변 위에 있다', (width, height) => {
     const problems: string[] = []
     lesson.steps.forEach((step, i) => {
       for (const { label, scene } of stepScenes(step)) for (const lang of LANGS) {
@@ -172,7 +197,18 @@ describe.each(lessons.map((l) => [l.id, l] as const))('레슨 %s', (_id, lesson:
           for (let b = a + 1; b < items.length; b += 1)
             if (boxesOverlap(items[a][1], items[b][1])) problems.push(`${where}: ${items[a][0]} × ${items[b][0]}`)
         for (const [id, g] of Object.entries(l.links)) {
+          const link = scene.links[id]
           if (g.length < 24) problems.push(`${where}: 선 ${id}가 너무 짧다 (${Math.round(g.length)})`)
+          // 선은 자기 양 끝이 아닌 부품을 가로지르지 않는다(다른 선의 라벨도)
+          for (const [other, b] of items) {
+            if (other === link.from || other === link.to || other === `label:${id}`) continue
+            if (segmentHitsBox({ a: { x: g.x1, y: g.y1 }, b: { x: g.x2, y: g.y2 }, box: b, inset: 1 }))
+              problems.push(`${where}: 선 ${id}가 ${other}를 가로지른다`)
+          }
+          // 화살촉 끝은 가리키는 부품(선이 닿는 사각형)의 변 위에 있다
+          const target = l.boxes[link.to].anchor
+          const d = distanceToEdge({ p: { x: g.x2, y: g.y2 }, box: target })
+          if (d > 1) problems.push(`${where}: 선 ${id}의 화살촉이 ${link.to}의 변에서 ${d.toFixed(1)}px 떨어졌다`)
         }
       }
     })

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   GRID,
   boxesOverlap,
+  distanceToEdge,
+  segmentHitsBox,
   cellCenter,
   cellCorner,
   layoutScene,
@@ -44,13 +46,39 @@ describe('선의 경로', () => {
   const a = { x: 0, y: 0, w: 100, h: 100 }
   const b = { x: 300, y: 0, w: 100, h: 100 }
 
-  it('두 상자의 가장자리 사이를 잇는다', () => {
+  it('두 상자의 가장자리 사이를 잇는다 — 화살촉 끝은 도착 부품의 변 위에', () => {
     const g = linkGeometry({ from: a, to: b, offset: 0, gap: 4 })
     expect(g.x1).toBeCloseTo(104)
-    expect(g.x2).toBeCloseTo(296)
+    expect(g.x2).toBeCloseTo(300)
     expect(g.y1).toBeCloseTo(50)
     expect(g.y2).toBeCloseTo(50)
-    expect(g.length).toBeCloseTo(192)
+    expect(g.length).toBeCloseTo(196)
+    expect(distanceToEdge({ p: { x: g.x2, y: g.y2 }, box: b })).toBeCloseTo(0)
+  })
+
+  it('anchor: top·bottom·left·right는 그 변의 가운데', () => {
+    const below = { x: 0, y: 300, w: 100, h: 100 }
+    const g = linkGeometry({ from: below, to: a, fromAnchor: 'top', toAnchor: 'bottom', gap: 0 })
+    expect([g.x1, g.y1, g.x2, g.y2]).toEqual([50, 300, 50, 100])
+    const h = linkGeometry({ from: a, to: b, fromAnchor: 'right', toAnchor: 'left', gap: 0 })
+    expect([h.x1, h.y1, h.x2, h.y2]).toEqual([100, 50, 300, 50])
+  })
+
+  it('anchor: content-end는 띠의 채워진 끝, 상대가 있는 쪽의 변', () => {
+    const strip = { x: 100, y: 0, w: 300, h: 30 }
+    const model = { x: 100, y: 200, w: 100, h: 80 }
+    const g = linkGeometry({ from: model, to: strip, toAnchor: 'content-end', toContentEnd: 120, gap: 0 })
+    expect(g.x2).toBeCloseTo(220)
+    expect(g.y2).toBeCloseTo(30)
+    // auto 쪽 끝은 그 점을 향해 나간다
+    expect(g.y1).toBeCloseTo(200)
+  })
+
+  it('한쪽만 auto면 그 끝은 정해진 점을 향한 변에서 나간다', () => {
+    const g = linkGeometry({ from: a, to: { x: 300, y: 300, w: 100, h: 100 }, toAnchor: 'top', gap: 0 })
+    expect(g.x2).toBe(350)
+    expect(g.y2).toBe(300)
+    expect(distanceToEdge({ p: { x: g.x1, y: g.y1 }, box: a })).toBeCloseTo(0)
   })
 
   it('세로로 놓이면 위아래 가장자리에서 시작한다', () => {
@@ -72,6 +100,20 @@ describe('선의 경로', () => {
     expect(pointOnLink({ geom: g, dist: 50, back: true })).toEqual({ x: 250, y: 50 })
     // 길이를 넘으면 끝에 머문다
     expect(pointOnLink({ geom: g, dist: 999, back: false })).toEqual({ x: 300, y: 50 })
+  })
+})
+
+describe('segmentHitsBox', () => {
+  const box = { x: 100, y: 100, w: 50, h: 50 }
+  it('사각형을 가로지르는 선분', () => {
+    expect(segmentHitsBox({ a: { x: 0, y: 125 }, b: { x: 300, y: 125 }, box })).toBe(true)
+    expect(segmentHitsBox({ a: { x: 0, y: 0 }, b: { x: 300, y: 300 }, box })).toBe(true)
+  })
+  it('비켜 가거나 닿기 전에 끝나는 선분', () => {
+    expect(segmentHitsBox({ a: { x: 0, y: 90 }, b: { x: 300, y: 90 }, box })).toBe(false)
+    expect(segmentHitsBox({ a: { x: 0, y: 125 }, b: { x: 99, y: 125 }, box })).toBe(false)
+    // 안쪽으로 줄이면 변에 닿는 정도는 지나가는 것이 아니다
+    expect(segmentHitsBox({ a: { x: 0, y: 100.5 }, b: { x: 300, y: 100.5 }, box, inset: 1 })).toBe(false)
   })
 })
 
@@ -132,6 +174,8 @@ describe('layoutScene', () => {
     const down = l.links.down
     expect(up.length).toBeGreaterThan(300)
     expect(Math.abs(up.y1 - down.y2)).toBeGreaterThan(8)
+    // 휴대폰의 선은 아래 이름이 아니라 몸에 닿는다
+    expect(l.boxes.phone.anchor.h).toBe(112)
     expect(up.label).toBeDefined()
     expect(l.links.down.label).toBeUndefined()
   })

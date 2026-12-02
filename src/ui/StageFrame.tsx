@@ -73,7 +73,6 @@ export const StageFrame = ({
   lesson,
   metrics,
   scene,
-  sceneKey,
   title,
   lang,
   paused,
@@ -88,7 +87,6 @@ export const StageFrame = ({
   lesson: Lesson
   metrics: ReactNode
   scene: Scene
-  sceneKey: string
   title: string
   lang: Lang
   paused: boolean
@@ -102,7 +100,8 @@ export const StageFrame = ({
 }) => {
   const copy = COPY[lang]
   return (
-    <section className="stage" aria-label={title}>
+    // 그림의 이름은 SVG(role="img")가 한 번만 말한다 — 감싸는 칸에는 이름을 두지 않는다
+    <div className="stage">
       <div className="stage-head">
         {metrics}
         <div className="stage-tools">
@@ -126,7 +125,6 @@ export const StageFrame = ({
       <div className="stage-box">
         <Stage
           scene={scene}
-          sceneKey={sceneKey}
           lang={lang}
           label={title}
           paused={paused}
@@ -147,6 +145,6 @@ export const StageFrame = ({
           </li>
         ))}
       </ul>
-    </section>
+    </div>
   )
 }

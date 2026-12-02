@@ -1,6 +1,8 @@
-// 1강 — 질문 하나의 여행. 단계 표는 docs/research/2026-11-30-reference-and-curriculum.md 2.3절.
+// 1강 — 질문 하나의 여행. 단계 표는 docs/research/2026-11-30-reference-and-curriculum.md 2.3절, 선과 흐름은 docs/design.md 7절.
 // 숫자는 설명을 위한 견본이다. 숫자끼리는 맞춘다: 전체 = 첫 글자까지 + 답 조각 수 ÷ 쓰는 속도.
+// 그림은 "읽기는 한꺼번에(촘촘한 묶음 한 번), 쓰기는 하나씩(이어지는 줄)"을 말해야 한다.
 import type {
+  BarItem,
   BarsEntity,
   BubbleEntity,
   CardEntity,
@@ -8,6 +10,7 @@ import type {
   Flow,
   Link,
   PanelEntity,
+  Placement,
   Scene,
   StripEntity,
   StripSegment,
@@ -25,17 +28,25 @@ const QUESTION = 9
 const READ = SHOP_NOTES + PAST_CHAT + QUESTION // 1,200
 const LONG_PAST_CHAT = 8171
 const LONG_READ = SHOP_NOTES + LONG_PAST_CHAT + QUESTION // 9,000
-const CAPACITY = 10000
 const FIRST = 0.4
 const LONG_FIRST = 1.1
 const SPEED = 50
 const ANSWER = 40
 
 const fmt = (n: number) => n.toLocaleString('en-US')
-const sec = (n: number) => Math.round(n * 10) / 10
+const s1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1)
 const pieces = (n: number) => T(`${fmt(n)}조각`, `${fmt(n)} tokens`)
-const seconds = (n: number) => T(`${sec(n).toFixed(1)}초`, `${sec(n).toFixed(1)} s`)
+const seconds = (n: number) => T(`${s1(n)}초`, `${s1(n)} s`)
 const writeTime = (n: number) => n / SPEED
+
+const BASE_TOTAL = FIRST + writeTime(ANSWER) // 1.2
+const LONG_CHAT_TOTAL = LONG_FIRST + writeTime(ANSWER) // 1.9
+
+// 읽기 묶음의 길이는 첫 글자까지 걸린 시간에 비례한다(같은 속도로 지나가므로 지나가는 데 걸리는 시간이 곧 길이)
+const READ_BURST = 24
+const READ_GAP = 5
+const LONG_READ_BURST = Math.round((READ_BURST * LONG_FIRST) / FIRST) // 66
+const TOKEN_RATE = 3
 
 // ── 지표 ──────────────────────────────────────────────────
 
@@ -62,25 +73,39 @@ const metrics = ({
   }
 }
 
-// ── 장면의 부품(id는 단계 사이에 유지한다) ──────────────────
+// ── 자리 ──────────────────────────────────────────────────
+// 넓은 배치: 휴대폰(왼쪽 위) · 받는 글(위 가운데) · 모델(가운데) · 후보 막대(모델 오른쪽), 말풍선은 휴대폰 아래.
+// 좁은 배치: 받는 글(맨 위) · 휴대폰과 모델(한 줄) · 말풍선(왼쪽 아래) · 후보 막대(모델 아래).
+// 세 부품(휴대폰·받는 글·모델)이 삼각형을 이뤄 어느 선도 다른 부품을 가로지르지 않는다.
 
-const phone: DeviceEntity = {
-  kind: 'device',
-  label: T('손님', 'Guest'),
-  at: { wide: [0.8, 2.8], tall: [0.45, 1.08] },
-}
+const AT = {
+  phone: { wide: [0.66, 0.59], tall: [0.44, 3.68] },
+  ask: { wide: [0.29, 2.47], tall: [0.27, 5.69] },
+  pieces: { wide: [0.29, 3.56], tall: [0.27, 7.35] },
+  answer: { wide: [0.29, 3.56], tall: [0.27, 7.35] },
+  window: { wide: [3.6, 0.15], tall: [0.27, 0.15] },
+  model: { wide: [6.63, 2.74], tall: [4.36, 3.68] },
+  next: { wide: [8.37, 2.9], tall: [3.02, 5.3] },
+  bill: { wide: [8.37, 1.9], tall: [3.02, 5.3] },
+} satisfies Record<string, Placement>
+
+// ── 부품(id는 단계 사이에 유지한다) ────────────────────────
+
+const phone: DeviceEntity = { kind: 'device', label: T('손님', 'Guest'), at: AT.phone }
 
 const ASK_SPICY = T('비빔국수 많이 매워요?', 'How spicy is the bibim-guksu?')
 const ASK_KAL = T('칼국수는 안 매워요?', 'Is the kalguksu spicy too?')
 const ASK_MENU = T('메뉴 전부 설명해 줘', 'Tell me about the whole menu')
 
-const ask = (text: Text): BubbleEntity => ({
+/** narrow: 좁은 배치에서 오른쪽 열(후보 막대·답)을 비워 둔다 */
+const ask = ({ text, narrow = false }: { text: Text; narrow?: boolean }): BubbleEntity => ({
   kind: 'bubble',
   from: 'user',
   name: T('손님', 'Guest'),
   text,
-  maxWidth: 230,
-  at: { wide: [2.05, 1.7], tall: [1.76, 0.38] },
+  tail: 'top',
+  maxWidth: { wide: 270, tall: narrow ? 136 : 340 },
+  at: AT.ask,
 })
 
 const PIECES: Text[] = [
@@ -97,11 +122,14 @@ const PIECES: Text[] = [
 
 const piecesEntity: TokensEntity = {
   kind: 'tokens',
-  caption: T(`조각 ${QUESTION}개`, `${QUESTION} tokens`),
+  role: 'user',
+  caption: T(`질문을 나눈 조각 ${QUESTION}개`, `The question as ${QUESTION} tokens`),
   items: PIECES,
-  maxWidth: 380,
-  at: { wide: [2.05, 2.9], tall: [1.76, 1.92] },
+  maxWidth: { wide: 270, tall: 340 },
+  at: AT.pieces,
 }
+
+const WINDOW_NAME = T('모델이 받는 글', 'Model input')
 
 const seg = {
   notes: (size = SHOP_NOTES): StripSegment => ({ label: T('가게 안내', 'Shop notes'), size, role: 'system' }),
@@ -110,30 +138,36 @@ const seg = {
   answer: (size: number): StripSegment => ({ label: T('답', 'Answer'), size, role: 'model' }),
 }
 
-const windowStrip = (segments: StripSegment[]): StripEntity => {
-  const read = segments.filter((s) => s.role !== 'model').reduce((sum, s) => sum + s.size, 0)
+/** 띠: 이 레슨에서는 capacity 없이 쓴다(창의 한계는 2강). 제목의 합계는 모든 구간의 합이다 */
+const windowStrip = (segments: StripSegment[], { ghost = false }: { ghost?: boolean } = {}): StripEntity => {
+  const sum = segments.reduce((a, s) => a + s.size, 0)
   return {
     kind: 'strip',
-    title: T(`모델이 받는 글 · ${fmt(read)}조각`, `What the model receives · ${fmt(read)} tokens`),
+    title: ghost ? WINDOW_NAME : T(`${WINDOW_NAME.ko} · ${fmt(sum)}조각`, `${WINDOW_NAME.en} · ${fmt(sum)} tokens`),
     segments,
-    capacity: CAPACITY,
-    width: { wide: 380, tall: 326 },
-    // 넓은 배치에서는 휴대폰과 모델 사이 선의 위에 둔다 — 선을 따라가는 것이 이 글이다
-    at: { wide: [3.3, 0.2], tall: [0.15, 8.08] },
+    width: { wide: 400, tall: 340 },
+    at: AT.window,
+    ...(ghost ? { ghost: true as const } : {}),
   }
 }
 
-const model: CardEntity = {
-  kind: 'card',
-  icon: 'model',
-  label: T('모델', 'Model'),
-  role: 'model',
-  at: { wide: [5.1, 2.8], tall: [0.6, 5.27] },
-}
+const baseSegments = () => [seg.notes(), seg.past(), seg.question()]
 
-const next: BarsEntity = {
+const model: CardEntity = { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: AT.model }
+const modelGhost: CardEntity = { ...model, ghost: true }
+
+const NEXT_TITLE = T('다음 조각 후보', 'Next token options')
+const next = ({ items, picked }: { items: BarItem[]; picked: number }): BarsEntity => ({
   kind: 'bars',
-  title: T('다음 조각 후보', 'Next-token candidates'),
+  role: 'model',
+  title: NEXT_TITLE,
+  items,
+  picked,
+  at: AT.next,
+})
+
+const FIRST_PICK = next({
+  picked: 0,
   items: [
     { label: T('조금', 'A'), p: 0.42 },
     { label: T('네', 'Yes'), p: 0.23 },
@@ -141,53 +175,95 @@ const next: BarsEntity = {
     { label: T('꽤', 'Quite'), p: 0.12 },
     { label: T('아니요', 'Not'), p: 0.08 },
   ],
+})
+const SECOND_PICK = next({
   picked: 0,
-  at: { wide: [11, 2.15], tall: [2.27, 4.92] },
-}
+  items: [
+    { label: T('매워요', 'little'), p: 0.61 },
+    { label: T('맵게', 'bit'), p: 0.14 },
+    { label: T('칼칼', 'spicy'), p: 0.11 },
+    { label: T('얼얼', 'hot'), p: 0.08 },
+    { label: T('달아요', 'mild'), p: 0.06 },
+  ],
+})
+const END_PICK = next({
+  picked: 0,
+  items: [
+    { label: T('[끝]', '[end]'), p: 0.71 },
+    { label: T('혹시', 'Enjoy'), p: 0.12 },
+    { label: T('맛있게', 'Also'), p: 0.08 },
+    { label: T('더', 'Just'), p: 0.05 },
+    { label: T('감사', 'Bye'), p: 0.04 },
+  ],
+})
 
-const ANSWER_SPICY = T(
-  "조금 매워요. 맵기는 중간쯤이에요. 매운 걸 못 드시면 '덜 맵게'로 해 드려요.",
-  "A little. It's about medium heat. If you don't like spicy food, we can make it milder.",
-)
+const ANSWER_SPICY = T('조금 매워요. 맵기는 중간쯤이고, 덜 맵게도 해 드려요.', 'A little. About medium heat, and we can make it milder.')
 const ANSWER_KAL = T(
   '네, 칼국수는 맵지 않아요. 멸치 국물이라 순한 맛이에요.',
   "No, the kalguksu isn't spicy. The anchovy broth is mild.",
 )
 
-const answer = ({ text, name, typing }: { text: Text; name: Text; typing?: number }): BubbleEntity => ({
+const answer = ({
+  text,
+  name,
+  typing,
+  narrow = false,
+  maxLines,
+  at = AT.answer,
+}: {
+  text: Text
+  name: Text
+  typing?: number
+  narrow?: boolean
+  maxLines?: number
+  at?: Placement
+}): BubbleEntity => ({
   kind: 'bubble',
   from: 'ai',
   name,
   text,
   typing,
-  maxLines: 3,
-  maxWidth: 280,
-  at: { wide: [2.05, 4.15], tall: [1.76, 1.92] },
+  tail: 'top',
+  maxLines,
+  maxWidth: { wide: 270, tall: narrow ? 136 : 340 },
+  at,
 })
+
+const answerName = (n: number) => T(`챗봇 · ${fmt(n)}조각`, `Chatbot · ${fmt(n)} tokens`)
 
 const bill: PanelEntity = {
   kind: 'panel',
   title: T('시간이 간 곳', 'Where the time went'),
-  lines: [
-    { label: T(`읽기 ${fmt(READ)}조각`, `Read ${fmt(READ)} tokens`), value: seconds(FIRST) },
-    { label: T(`쓰기 ${ANSWER}조각`, `Write ${ANSWER} tokens`), value: seconds(writeTime(ANSWER)) },
-    { label: T('전체', 'Total'), value: seconds(FIRST + writeTime(ANSWER)), strong: true },
+  splitParts: [
+    { label: T('읽기', 'reading'), role: 'user' },
+    { label: T('쓰기', 'writing'), role: 'model' },
   ],
-  note: T('대화가 길면 읽기가, 답이 길면 쓰기가 늘어요.', 'Long chats add reading. Long answers add writing.'),
-  width: { wide: 230, tall: 196 },
-  at: { wide: [11, 1.85], tall: [2.27, 4.92] },
+  lines: [
+    { label: T('처음 질문', 'First question'), value: seconds(BASE_TOTAL), split: [FIRST, writeTime(ANSWER)] },
+    { label: T('긴 대화', 'Long chat'), value: seconds(LONG_CHAT_TOTAL), split: [LONG_FIRST, writeTime(ANSWER)] },
+    { label: T('긴 답', 'Long answer'), value: seconds(FIRST + writeTime(430)), split: [FIRST, writeTime(430)] },
+  ],
+  width: { wide: 168, tall: 160 },
+  at: AT.bill,
 }
 
 // ── 선과 흐름 ─────────────────────────────────────────────
 
-const up: Link = { from: 'phone', to: 'model', label: T('읽을 글', 'input') }
-const down: Link = { from: 'model', to: 'phone', label: T('답 조각', 'answer tokens') }
-const append: Link = { from: 'model', to: 'window', label: T('다시 넣기', 'fed back'), style: 'dashed' }
-const join: Link = { from: 'pieces', to: 'window', label: T('끝에 붙여요', 'added at the end'), style: 'dashed' }
+const question: Link = { from: 'phone', to: 'window', label: T('질문', 'question') }
+const read: Link = { from: 'window', to: 'model', label: T('한꺼번에 읽기', 'read all at once') }
+const tokens: Link = { from: 'model', to: 'phone', label: T('답 조각', 'answer tokens') }
+const append: Link = {
+  from: 'model',
+  to: 'window',
+  toAnchor: 'content-end',
+  label: T('끝에 붙이기', 'appended'),
+  style: 'dashed',
+}
 
-const promptFlow = (speed = 1): Flow => ({ route: ['up'], kind: 'prompt', rate: 1.2, speed })
-const tokenFlow = (rate = 3.5): Flow => ({ route: ['down'], kind: 'token', rate })
-const appendFlow: Flow = { route: ['append'], kind: 'token', rate: 1.6 }
+const questionBurst: Flow = { id: 'question', route: ['question'], kind: 'prompt', mode: 'burst', count: QUESTION, gap: 12 }
+const readBurst = (count: number): Flow => ({ id: 'read', route: ['read'], kind: 'prompt', mode: 'burst', count, gap: READ_GAP })
+const tokenStream: Flow = { id: 'tokens', route: ['tokens'], kind: 'token', mode: 'stream', rate: TOKEN_RATE }
+const appendStream: Flow = { id: 'append', route: ['append'], kind: 'token', mode: 'stream', rate: TOKEN_RATE }
 
 // ── 9단계: 답 길이 조절 막대 ───────────────────────────────
 
@@ -195,46 +271,44 @@ const LENGTHS = [
   {
     pieces: 20,
     name: T('한 문장', 'One sentence'),
-    text: T(
-      '잔치국수, 비빔국수, 칼국수, 손만두가 있어요.',
-      'We have janchi-guksu, bibim-guksu, kalguksu and dumplings.',
-    ),
+    text: T('잔치국수, 비빔국수, 칼국수, 손만두가 있어요.', 'We have janchi-guksu, bibim-guksu, kalguksu and dumplings.'),
   },
   {
     pieces: 40,
     name: T('짧게', 'Short'),
     text: T(
-      '잔치국수는 멸치 국물, 비빔국수는 매콤한 양념, 칼국수는 손으로 썬 면이에요. 손만두도 있어요.',
-      'Janchi-guksu comes in anchovy broth, bibim-guksu in a spicy sauce, and kalguksu has hand-cut noodles. We also make dumplings.',
+      '잔치국수는 멸치 국물, 비빔국수는 매콤한 양념이에요. 손만두도 있어요.',
+      'Janchi-guksu comes in anchovy broth, bibim-guksu in a spicy sauce. We make dumplings too.',
     ),
   },
   {
     pieces: 120,
     name: T('보통', 'Medium'),
     text: T(
-      '잔치국수는 멸치와 다시마로 우린 국물에 소면을 말아 내요. 비빔국수는 고추장 양념에 오이와 김을 올려요. 칼국수는 매일 아침 반죽해서 손으로 썰어요.',
-      'Janchi-guksu is thin noodles in a broth of anchovy and kelp. Bibim-guksu is tossed in chili paste with cucumber and seaweed. Kalguksu noodles are rolled and cut by hand every morning.',
+      '잔치국수는 멸치 국물에 소면을 말아요. 비빔국수는 고추장 양념에 오이를 올려요. 칼국수는 손으로 썬 면이에요.',
+      'Janchi-guksu is thin noodles in anchovy broth. Bibim-guksu is tossed in chili paste with cucumber. Kalguksu has hand-cut noodles.',
     ),
   },
   {
     pieces: 250,
     name: T('자세히', 'Detailed'),
     text: T(
-      '잔치국수는 멸치와 다시마로 여섯 시간 우린 국물에 소면을 말고 달걀지단을 올려요. 비빔국수는 고추장과 매실청으로 만든 양념에 버무려요. 칼국수는 매일 아침 반죽해요.',
-      'Janchi-guksu is thin noodles in a broth simmered for six hours from anchovy and kelp, topped with egg ribbons. Bibim-guksu is tossed in a sauce of chili paste and plum syrup. Kalguksu dough is made fresh every morning.',
+      '잔치국수는 멸치와 다시마로 우린 국물에 소면을 말아요. 비빔국수는 고추장과 매실청 양념에 오이를 올려요. 칼국수는 매일 아침 반죽해서 손으로 썰어요.',
+      'Janchi-guksu is thin noodles in a broth of anchovy and kelp. Bibim-guksu is tossed in chili paste and plum syrup with cucumber. Kalguksu is rolled and cut by hand every morning.',
     ),
   },
   {
     pieces: 430,
     name: T('메뉴 전부', 'Whole menu'),
     text: T(
-      '잔치국수부터 설명할게요. 멸치와 다시마로 여섯 시간 우린 국물에 소면을 말고 달걀지단과 김을 올려요. 비빔국수는 고추장과 매실청 양념에 버무리고, 칼국수는 매일 아침 반죽해요. 손만두는 고기와 김치 두 가지예요.',
-      'Let me start with janchi-guksu. It is thin noodles in a broth simmered for six hours from anchovy and kelp, topped with egg ribbons and seaweed. Bibim-guksu is tossed in chili paste and plum syrup, kalguksu dough is made every morning, and the dumplings come in pork or kimchi.',
+      '잔치국수는 멸치와 다시마로 우린 국물에 소면과 달걀지단을 올려요. 비빔국수는 고추장과 매실청 양념에 오이를 얹어요. 칼국수는 매일 아침 손으로 썰어요. 손만두는 고기와 김치 두 가지예요.',
+      'Janchi-guksu is thin noodles in anchovy and kelp broth with egg. Bibim-guksu is tossed in chili paste and plum syrup with cucumber. Kalguksu is cut by hand each morning. Dumplings come in pork or kimchi.',
     ),
   },
 ] as const
 
 const LENGTH_DEFAULT = LENGTHS.length
+const LONGEST = LENGTHS[LENGTHS.length - 1].pieces
 
 const lengthAt = (v: number) => LENGTHS[Math.max(1, Math.min(LENGTHS.length, Math.round(v))) - 1]
 
@@ -243,17 +317,14 @@ const longAnswerView = (value: number | boolean | string) => {
   const scene: Scene = {
     entities: {
       phone,
-      ask: ask(ASK_MENU),
-      window: windowStrip([seg.notes(), seg.past(), seg.question(), seg.answer(level.pieces)]),
+      ask: ask({ text: ASK_MENU }),
+      window: windowStrip([...baseSegments(), seg.answer(level.pieces)]),
       model,
-      answer: answer({
-        text: level.text,
-        name: T(`챗봇 · ${fmt(level.pieces)}조각`, `Chatbot · ${fmt(level.pieces)} tokens`),
-      }),
+      answer: answer({ text: level.text, name: answerName(level.pieces) }),
     },
-    links: { up, down, append },
-    // 답이 길수록 돌아오는 조각 줄이 촘촘하고 길다
-    flows: [promptFlow(), tokenFlow(2 + level.pieces / 80), appendFlow],
+    links: { question, read, tokens, append },
+    // 패킷의 빈도는 답 길이와 상관없이 같다 — 길이는 말풍선과 띠의 답 구간이 보인다
+    flows: [tokenStream, appendStream],
   }
   const total = FIRST + writeTime(level.pieces)
   return {
@@ -263,8 +334,6 @@ const longAnswerView = (value: number | boolean | string) => {
 }
 
 // ── 단계 ──────────────────────────────────────────────────
-
-const answerFull = answer({ text: ANSWER_SPICY, name: T(`챗봇 · ${ANSWER}조각`, `Chatbot · ${ANSWER} tokens`) })
 
 const steps: Step[] = [
   {
@@ -281,8 +350,8 @@ const steps: Step[] = [
         'An answer does come. But the guest says it takes a while to start, and long answers take ages.',
       ),
       T(
-        '이 레슨에서는 질문 하나가 답이 되기까지 시간이 어디에 쓰이는지 따라가 봐요.',
-        'In this lesson we follow one question until it becomes an answer, and see where the time goes.',
+        '이 레슨에서는 질문 하나가 답이 되기까지 시간이 어디에 쓰이는지 따라가 봐요. 그림의 점선은 앞으로 나올 부분이에요.',
+        'In this lesson we follow one question until it becomes an answer, and see where the time goes. The dashed outlines are parts we will meet later.',
       ),
     ],
     callout: {
@@ -292,9 +361,22 @@ const steps: Step[] = [
         'The numbers in this course are examples for explanation. Real values differ from model to model.',
       ),
     },
-    changes: [T('+ 손님의 휴대폰', "+ The guest's phone"), T('+ 질문 하나', '+ One question')],
+    changes: [
+      T('+ 손님의 휴대폰', "+ The guest's phone"),
+      T('+ 질문 "비빔국수 많이 매워요?"', '+ The question "How spicy is the bibim-guksu?"'),
+      T('+ 앞으로 나올 자리: 모델이 받는 글 · 모델', '+ Outlines of what comes next: model input · model'),
+    ],
     metrics: metrics({}),
-    scene: { entities: { phone, ask: ask(ASK_SPICY) }, links: {}, flows: [] },
+    scene: {
+      entities: {
+        phone,
+        ask: ask({ text: ASK_SPICY }),
+        window: windowStrip(baseSegments(), { ghost: true }),
+        model: modelGhost,
+      },
+      links: {},
+      flows: [],
+    },
   },
   {
     short: T('쪼개기', 'Split'),
@@ -306,8 +388,8 @@ const steps: Step[] = [
         "The model doesn't read letters as they are. First the text is split into fixed pieces. These pieces are called <span class=\"term\">tokens</span>.",
       ),
       T(
-        '토큰은 낱말과 같지 않아요. "비빔국수"는 한 낱말이지만 네 조각이 됐어요. 한글은 대략 글자 한두 개가 한 조각이에요.',
-        'A token is not the same as a word. The unfamiliar word "bibim-guksu" became four tokens, while "spicy" is one. In English a token is often a short word or part of one.',
+        '토큰은 낱말과 같지 않아요. "비빔국수"는 한 낱말이지만 이 그림에서는 네 조각이 됐어요. 나누는 방식은 모델마다 달라요. 한글은 대략 글자 한두 개가 한 조각이에요.',
+        'A token is not the same as a word. In this picture the unfamiliar word "bibim-guksu" became four tokens, while "spicy" is one. Each model splits text its own way.',
       ),
       T(
         '이 질문은 아홉 조각이에요. 앞으로 시간과 비용은 모두 이 조각 수로 따져요.',
@@ -316,18 +398,25 @@ const steps: Step[] = [
     ],
     callout: {
       kind: 'insight',
-      text: T(
-        '자주 쓰는 말은 한 조각, 드문 말은 여러 조각이 돼요.',
-        'Common words tend to be one token. Rare words become several.',
-      ),
+      text: T('자주 쓰는 말은 한 조각, 드문 말은 여러 조각이 되기 쉬워요.', 'Common words tend to be one token. Rare words tend to become several.'),
     },
     forBuilders: T(
       '나누는 규칙(토크나이저)은 모델마다 달라서 같은 글도 토큰 수가 달라요. 요금과 한도는 글자 수가 아니라 토큰 수로 계산돼요.',
       'The splitting rules (the tokenizer) differ between models, so the same text can have different token counts. Pricing and limits are counted in tokens, not characters.',
     ),
-    changes: [T(`+ 조각 ${QUESTION}개`, `+ ${QUESTION} tokens`), T(`~ 읽은 양 ${QUESTION}조각`, `~ Read: ${QUESTION} tokens`)],
-    metrics: metrics({ read: QUESTION }),
-    scene: { entities: { phone, ask: ask(ASK_SPICY), pieces: piecesEntity }, links: {}, flows: [] },
+    changes: [T(`+ 질문을 나눈 조각 ${QUESTION}개`, `+ The question as ${QUESTION} tokens`)],
+    metrics: metrics({}),
+    scene: {
+      entities: {
+        phone,
+        ask: ask({ text: ASK_SPICY }),
+        pieces: piecesEntity,
+        window: windowStrip(baseSegments(), { ghost: true }),
+        model: modelGhost,
+      },
+      links: {},
+      flows: [],
+    },
   },
   {
     short: T('조립', 'Assemble'),
@@ -335,12 +424,12 @@ const steps: Step[] = [
     title: T('모델이 받는 것은 질문만이 아니에요', 'The model gets more than the question'),
     body: [
       T(
-        '챗봇은 질문만 보내지 않아요. 사장님이 미리 써 둔 가게 안내와 지금까지 나눈 대화를 질문 앞에 붙여요.',
-        "The chatbot doesn't send the question alone. It puts the shop notes the owner wrote in advance, and the conversation so far, in front of it.",
+        '챗봇은 질문만 보내지 않아요. 사장님이 미리 써 둔 가게 안내와 지금까지 나눈 대화를 앞에 두고, 질문을 그 끝에 붙여요.',
+        "The chatbot doesn't send the question alone. It puts the shop notes the owner wrote in advance and the conversation so far first, and adds the question at the end.",
       ),
       T(
-        '모델이 한 번에 받는 이 글 전체를 <span class="term">컨텍스트 창(context window)</span>이라고 불러요.',
-        'All the text the model receives at once is called the <span class="term">context window</span>.',
+        '이렇게 모델이 한 번에 받는 글 전체를 <span class="term">컨텍스트 창(context window)</span>이라고 불러요. 이 강의에서는 "모델이 받는 글"이라고 부를게요.',
+        'All the text the model receives at once is called the <span class="term">context window</span>. In this course we call it the model input.',
       ),
       T(
         `가게 안내 ${fmt(SHOP_NOTES)}조각, 지난 대화 ${PAST_CHAT}조각, 질문 ${QUESTION}조각을 더하면 ${fmt(READ)}조각이에요. 질문은 그중 아주 작은 부분이에요.`,
@@ -359,42 +448,45 @@ const steps: Step[] = [
       'The shop notes are the <code>system</code> prompt and the past chat is the message history. Chat APIs resend the full history on every request, and input-token pricing applies to all of it.',
     ),
     changes: [
-      T('+ 모델이 받는 글', '+ What the model receives'),
-      T(`+ 가게 안내 ${fmt(SHOP_NOTES)} · 지난 대화 ${PAST_CHAT}`, `+ Shop notes ${fmt(SHOP_NOTES)} · past chat ${PAST_CHAT}`),
-      T(`~ 읽은 양 ${fmt(READ)}조각`, `~ Read: ${fmt(READ)} tokens`),
+      T(
+        `+ 모델이 받는 글: 가게 안내 ${fmt(SHOP_NOTES)} · 지난 대화 ${PAST_CHAT} · 질문 ${QUESTION}`,
+        `+ Model input: shop notes ${fmt(SHOP_NOTES)} · past chat ${PAST_CHAT} · question ${QUESTION}`,
+      ),
+      T('+ 휴대폰 → 모델이 받는 글: 질문', '+ Phone → model input: question'),
     ],
-    metrics: metrics({ read: READ }),
+    metrics: metrics({}),
     scene: {
       entities: {
         phone,
-        ask: ask(ASK_SPICY),
+        ask: ask({ text: ASK_SPICY }),
         pieces: piecesEntity,
-        window: windowStrip([seg.notes(), seg.past(), seg.question()]),
+        window: windowStrip(baseSegments()),
+        model: modelGhost,
       },
-      links: { join },
-      flows: [],
+      links: { question },
+      flows: [questionBurst],
     },
   },
   {
     short: T('읽기', 'Read'),
     chapter: 'technique',
-    title: T('모델이 전부 읽어요', 'The model reads all of it'),
+    title: T('모델이 전부 한꺼번에 읽어요', 'The model reads it all at once'),
     body: [
-      T(`이제 ${fmt(READ)}조각이 모델로 가요.`, `Now the ${fmt(READ)} tokens go to the model.`),
+      T(`이제 모델이 받는 글 ${fmt(READ)}조각이 모델로 가요.`, `Now the ${fmt(READ)} tokens of model input go to the model.`),
       T(
-        '모델은 이 조각들을 한꺼번에 읽어요. 하나씩 차례로 읽지 않고 한 번에 계산해요.',
-        'The model reads them all together. It does not go one by one; it processes them in one pass.',
+        '모델은 이 조각들을 한꺼번에 읽어요. 하나씩 차례로 읽지 않고 한 번에 계산해요. 그림의 촘촘한 묶음이 그 한 번이에요.',
+        'The model reads them all together. It does not go one by one; it processes them in one pass. The dense bunch in the picture is that one pass.',
       ),
       T(
-        `그래도 읽는 데 시간이 걸려요. 손님 화면에 첫 글자가 뜨기까지 ${FIRST}초가 걸렸어요. 읽을 글이 길수록 이 시간이 늘어나요.`,
-        `Reading still takes time. It was ${FIRST} seconds before the first word appeared on the guest's screen. The longer the input, the longer this takes.`,
+        `그래도 읽는 데 시간이 걸려요. 손님 화면에 첫 글자가 뜨기까지 ${s1(FIRST)}초가 걸렸어요. 읽을 글이 길수록 이 시간이 늘어나요.`,
+        `Reading still takes time. It was ${s1(FIRST)} seconds before the first word appeared on the guest's screen. The longer the input, the longer this takes.`,
       ),
     ],
     callout: {
       kind: 'tip',
       text: T(
         '첫 글자가 뜨기까지의 시간이 "답이 늦게 시작한다"는 느낌을 만들어요.',
-        'The wait for the first word is what makes an answer feel slow to start.',
+        'The time to the first word is what makes an answer feel slow to start.',
       ),
     },
     forBuilders: T(
@@ -403,19 +495,15 @@ const steps: Step[] = [
     ),
     changes: [
       T('+ 모델', '+ Model'),
-      T('+ 휴대폰 → 모델: 읽을 글', '+ Phone → model: input'),
-      T(`~ 첫 글자까지 ${FIRST}초`, `~ Until first word: ${FIRST} s`),
+      T('+ 모델이 받는 글 → 모델: 한꺼번에 읽기', '+ Model input → model: read all at once'),
+      T('- 질문 조각(받는 글 안으로 들어갔어요)', '- Question tokens (now inside the model input)'),
+      T(`~ 읽은 양 ${fmt(READ)}조각, 첫 글자까지 ${s1(FIRST)}초`, `~ Tokens read ${fmt(READ)}, time to first word ${s1(FIRST)} s`),
     ],
     metrics: metrics({ read: READ, first: FIRST }),
     scene: {
-      entities: {
-        phone,
-        ask: ask(ASK_SPICY),
-        window: windowStrip([seg.notes(), seg.past(), seg.question()]),
-        model,
-      },
-      links: { up },
-      flows: [promptFlow()],
+      entities: { phone, ask: ask({ text: ASK_SPICY }), window: windowStrip(baseSegments()), model },
+      links: { question, read },
+      flows: [readBurst(READ_BURST)],
     },
   },
   {
@@ -438,27 +526,18 @@ const steps: Step[] = [
     ],
     callout: {
       kind: 'insight',
-      text: T(
-        '모델이 하는 일은 "다음 조각 하나 고르기"를 되풀이하는 것이에요.',
-        'All the model does is repeat one move: pick the next token.',
-      ),
+      text: T('모델이 하는 일은 "다음 조각 하나 고르기"를 되풀이하는 것이에요.', 'All the model does is repeat one move: pick the next token.'),
     },
     forBuilders: T(
       '후보의 확률 분포에서 하나를 뽑는 것을 샘플링이라고 해요. temperature 같은 설정이 뽑는 방식을 바꿔요.',
       'Choosing one token from the probability distribution is called sampling. Settings like temperature change how it chooses.',
     ),
-    changes: [T('+ 다음 조각 후보 5개', '+ 5 next-token candidates'), T('+ "조금"이 뽑힘', '+ "A" is picked')],
+    changes: [T('+ 다음 조각 후보 5개', '+ 5 next-token candidates'), T('~ "조금"이 뽑힘', '~ "A" is picked')],
     metrics: metrics({ read: READ, first: FIRST }),
     scene: {
-      entities: {
-        phone,
-        ask: ask(ASK_SPICY),
-        window: windowStrip([seg.notes(), seg.past(), seg.question()]),
-        model,
-        next,
-      },
-      links: { up },
-      flows: [promptFlow()],
+      entities: { phone, ask: ask({ text: ASK_SPICY, narrow: true }), window: windowStrip(baseSegments()), model, next: FIRST_PICK },
+      links: { question, read },
+      flows: [],
     },
   },
   {
@@ -467,12 +546,12 @@ const steps: Step[] = [
     title: T('뽑은 조각을 다시 넣고 되풀이해요', 'Each picked token goes back in, and it repeats'),
     body: [
       T(
-        '뽑힌 "조금"은 손님에게 바로 가요. 동시에 모델이 받은 글 끝에도 붙어요.',
-        'The picked "A" goes straight to the guest. At the same time it is added to the end of what the model receives.',
+        '뽑힌 조각은 손님에게 바로 가요. 동시에 모델이 받는 글 끝에도 붙어요.',
+        'Each picked token goes straight to the guest. At the same time it is added to the end of the model input.',
       ),
       T(
-        '모델은 늘어난 글을 보고 다음 조각을 또 하나 골라요. 답이 끝날 때까지 이것을 되풀이해요.',
-        'The model looks at the longer text and picks one more token. It repeats this until the answer is done.',
+        '모델은 늘어난 글을 보고 다음 조각을 또 하나 골라요. 이번에는 "매워요"가 뽑혔어요. 답이 끝날 때까지 이것을 되풀이해요.',
+        'The model looks at the longer text and picks one more token. This time it picked "little". It repeats this until the answer is done.',
       ),
       T(
         `그래서 답이 한 조각씩 흘러와요. 이 챗봇은 1초에 ${SPEED}조각쯤 써요.`,
@@ -491,40 +570,42 @@ const steps: Step[] = [
       'With streaming on, you receive tokens as they are produced. Output is computed once per token, so each output token takes far longer than an input token.',
     ),
     changes: [
-      T('+ 모델 → 휴대폰: 답 조각', '+ Model → phone: answer tokens'),
-      T('+ 모델 → 받는 글: 다시 넣기', '+ Model → input: fed back'),
-      T(`~ 쓰는 속도 초당 ${SPEED}조각`, `~ Write speed: ${SPEED} tokens/s`),
+      T('+ 모델 → 휴대폰: 답 조각이 하나씩', '+ Model → phone: answer tokens, one at a time'),
+      T('+ 모델 → 받는 글 끝: 끝에 붙이기', '+ Model → end of the input: appended'),
+      T('+ 답 말풍선 "조금 매워요."', '+ Answer bubble "A little."'),
+      T('~ 후보: "매워요"가 뽑힘', '~ Candidates: "little" is picked'),
+      T(`~ 쓰는 속도 초당 ${SPEED}조각`, `~ Writing speed ${SPEED} tokens/s`),
     ],
     metrics: metrics({ read: READ, first: FIRST, speed: SPEED }),
     scene: {
       entities: {
         phone,
-        ask: ask(ASK_SPICY),
-        window: windowStrip([seg.notes(), seg.past(), seg.question(), seg.answer(2)]),
+        ask: ask({ text: ASK_SPICY, narrow: true }),
+        window: windowStrip([...baseSegments(), seg.answer(2)]),
         model,
-        next,
-        answer: answer({ text: ANSWER_SPICY, name: T('챗봇 · 쓰는 중', 'Chatbot · writing'), typing: 2 }),
+        next: SECOND_PICK,
+        answer: answer({ text: ANSWER_SPICY, name: T('챗봇 · 쓰는 중', 'Chatbot · writing'), typing: 2, narrow: true }),
       },
-      links: { up, down, append },
-      flows: [promptFlow(), tokenFlow(), appendFlow],
+      links: { question, read, tokens, append },
+      flows: [tokenStream, appendStream],
     },
   },
   {
     short: T('끝', 'Stop'),
     chapter: 'solution',
-    title: T('끝 표시가 나오면 멈춰요', 'It stops when the end mark comes up'),
+    title: T('끝 표시가 뽑히면 멈춰요', 'It stops when the end token is picked'),
     body: [
       T(
-        '후보 중에는 "여기서 끝"을 뜻하는 특별한 조각도 있어요. 이 조각이 뽑히면 모델이 쓰기를 멈춰요.',
-        'Among the candidates is a special token that means "the end". When it is picked, the model stops writing.',
+        '후보 중에는 "여기서 끝"을 뜻하는 특별한 조각도 있어요. 그림의 [끝]이 그것이에요. 이 조각이 뽑히면 모델이 쓰기를 멈춰요.',
+        'Among the candidates is a special token that means "the end" — [end] in the picture. When it is picked, the model stops writing.',
       ),
       T(
-        `이번 답은 ${ANSWER}조각이었어요. 1초에 ${SPEED}조각이니 쓰는 데 ${sec(writeTime(ANSWER))}초가 걸렸어요.`,
-        `This answer was ${ANSWER} tokens. At ${SPEED} tokens a second, writing took ${sec(writeTime(ANSWER))} seconds.`,
+        `이번 답은 ${ANSWER}조각이었어요. 1초에 ${SPEED}조각이니 쓰는 데 ${s1(writeTime(ANSWER))}초가 걸렸어요.`,
+        `This answer was ${ANSWER} tokens. At ${SPEED} tokens a second, writing took ${s1(writeTime(ANSWER))} seconds.`,
       ),
       T(
-        `읽기 ${FIRST}초와 쓰기 ${sec(writeTime(ANSWER))}초를 더해 전체 ${sec(FIRST + writeTime(ANSWER))}초예요. 시간은 이 두 곳에서 가요.`,
-        `Reading ${FIRST} s plus writing ${sec(writeTime(ANSWER))} s makes ${sec(FIRST + writeTime(ANSWER))} s in total. The time goes to these two places.`,
+        `읽기 ${s1(FIRST)}초와 쓰기 ${s1(writeTime(ANSWER))}초를 더해 전체 ${s1(BASE_TOTAL)}초예요. 시간은 이 두 곳에서 가요.`,
+        `Reading ${s1(FIRST)} s plus writing ${s1(writeTime(ANSWER))} s makes ${s1(BASE_TOTAL)} s in total. The time goes to these two places.`,
       ),
     ],
     callout: {
@@ -539,21 +620,23 @@ const steps: Step[] = [
       'The end mark is a stop token. If the maximum output tokens is reached first, the answer is cut off mid-way.',
     ),
     changes: [
+      T('~ 후보: [끝]이 뽑힘', '~ Candidates: [end] is picked'),
       T(`~ 답 완성: ${ANSWER}조각`, `~ Answer complete: ${ANSWER} tokens`),
-      T('- 다음 조각 후보', '- Next-token candidates'),
-      T(`~ 전체 ${sec(FIRST + writeTime(ANSWER))}초`, `~ Total: ${sec(FIRST + writeTime(ANSWER))} s`),
+      T('- 끝에 붙이기 선, 흐르던 답 조각(답이 끝났어요)', '- The appended line and the token stream (the answer is done)'),
+      T(`~ 전체 ${s1(BASE_TOTAL)}초`, `~ Total time ${s1(BASE_TOTAL)} s`),
     ],
-    metrics: metrics({ read: READ, first: FIRST, speed: SPEED, total: FIRST + writeTime(ANSWER) }),
+    metrics: metrics({ read: READ, first: FIRST, speed: SPEED, total: BASE_TOTAL }),
     scene: {
       entities: {
         phone,
-        ask: ask(ASK_SPICY),
-        window: windowStrip([seg.notes(), seg.past(), seg.question(), seg.answer(ANSWER)]),
+        ask: ask({ text: ASK_SPICY, narrow: true }),
+        window: windowStrip([...baseSegments(), seg.answer(ANSWER)]),
         model,
-        answer: answerFull,
+        next: END_PICK,
+        answer: answer({ text: ANSWER_SPICY, name: answerName(ANSWER), narrow: true }),
       },
-      links: { up, down },
-      flows: [promptFlow(), tokenFlow()],
+      links: { question, read, tokens },
+      flows: [],
     },
   },
   {
@@ -566,12 +649,12 @@ const steps: Step[] = [
         'The guest has asked about one dish after another, and this is the twentieth question. The question itself is still short.',
       ),
       T(
-        `그런데 모델은 앞의 열아홉 번 대화를 전부 다시 받아요. 읽을 글이 ${fmt(LONG_READ)}조각으로 늘었어요.`,
-        `But the model receives all nineteen earlier exchanges again. The input has grown to ${fmt(LONG_READ)} tokens.`,
+        `그런데 모델은 앞의 열아홉 번 대화를 전부 다시 받아요. 모델이 받는 글이 ${fmt(LONG_READ)}조각으로 늘었어요. 읽는 묶음이 훨씬 길어졌어요.`,
+        `But the model receives all nineteen earlier exchanges again. The model input has grown to ${fmt(LONG_READ)} tokens, so the bunch being read is much longer.`,
       ),
       T(
-        `읽을 것이 많으니 첫 글자까지 ${LONG_FIRST}초가 걸려요. 쓰는 속도는 그대로인데 답이 늦게 시작해요.`,
-        `With that much to read, the first word takes ${LONG_FIRST} seconds. The writing speed hasn't changed, yet the answer starts late.`,
+        `읽을 것이 많으니 첫 글자까지 ${s1(LONG_FIRST)}초가 걸려요. 쓰는 속도는 그대로인데 답이 늦게 시작해요.`,
+        `With that much to read, the first word takes ${s1(LONG_FIRST)} seconds. The writing speed hasn't changed, yet the answer starts late.`,
       ),
     ],
     callout: {
@@ -586,28 +669,30 @@ const steps: Step[] = [
       'For long chats, summarise or trim the history before sending it. If the opening part is identical each time, prompt caching cuts reading time and cost (module 07).',
     ),
     changes: [
+      T('- 다음 조각 후보', '- Next-token candidates'),
       T(`~ 지난 대화 ${PAST_CHAT} → ${fmt(LONG_PAST_CHAT)}조각`, `~ Past chat ${PAST_CHAT} → ${fmt(LONG_PAST_CHAT)} tokens`),
-      T(`~ 읽은 양 ${fmt(LONG_READ)}조각`, `~ Read: ${fmt(LONG_READ)} tokens`),
-      T(`~ 첫 글자까지 ${LONG_FIRST}초`, `~ Until first word: ${LONG_FIRST} s`),
+      T('~ 질문과 답: 칼국수', '~ Question and answer: kalguksu'),
+      T(`~ 읽는 묶음이 길어짐: 읽은 양 ${fmt(LONG_READ)}조각`, `~ A longer read: ${fmt(LONG_READ)} tokens read`),
+      T(`~ 첫 글자까지 ${s1(LONG_FIRST)}초, 전체 ${s1(LONG_CHAT_TOTAL)}초`, `~ Time to first word ${s1(LONG_FIRST)} s, total ${s1(LONG_CHAT_TOTAL)} s`),
     ],
     metrics: metrics({
       read: LONG_READ,
       first: LONG_FIRST,
       speed: SPEED,
-      total: LONG_FIRST + writeTime(ANSWER),
+      total: LONG_CHAT_TOTAL,
       bad: ['read', 'first'],
     }),
     scene: {
       entities: {
         phone,
-        ask: ask(ASK_KAL),
+        ask: ask({ text: ASK_KAL }),
         window: windowStrip([seg.notes(), seg.past(LONG_PAST_CHAT), seg.question(), seg.answer(ANSWER)]),
         model,
-        answer: answer({ text: ANSWER_KAL, name: T(`챗봇 · ${ANSWER}조각`, `Chatbot · ${ANSWER} tokens`) }),
+        answer: answer({ text: ANSWER_KAL, name: answerName(ANSWER) }),
       },
-      links: { up, down },
-      // 읽을 것이 많아 보내는 글이 느리게 간다
-      flows: [promptFlow(0.45), tokenFlow()],
+      links: { question, read, tokens },
+      // 읽기는 같은 속도의 훨씬 긴 묶음 — 느린 점이 아니라 긴 줄이 "많다"를 보인다
+      flows: [readBurst(LONG_READ_BURST), tokenStream],
     },
   },
   {
@@ -616,16 +701,16 @@ const steps: Step[] = [
     title: T('사례: "메뉴 전부 설명해 줘"', 'Case: "Tell me about the whole menu"'),
     body: [
       T(
-        `이번에는 새 대화에서 손님이 "메뉴 전부 설명해 줘"라고 했어요. 읽을 글은 다시 ${fmt(READ)}조각이에요.`,
-        `This time, in a new conversation, the guest says "Tell me about the whole menu". The input is back to ${fmt(READ)} tokens.`,
+        `이번에는 손님이 "메뉴 전부 설명해 줘"라고 했어요. 대화 길이는 처음 질문 때와 같아서, 답을 쓰기 전 모델이 받는 글은 ${fmt(READ)}조각이에요.`,
+        `This time the guest says "Tell me about the whole menu". The conversation is as short as at the start, so before writing, the model input is ${fmt(READ)} tokens.`,
       ),
       T(
-        `첫 글자는 ${FIRST}초 만에 떠요. 하지만 답이 ${LENGTHS[4].pieces}조각이라 쓰는 데만 ${sec(writeTime(LENGTHS[4].pieces))}초가 걸려요. 전체 ${sec(FIRST + writeTime(LENGTHS[4].pieces))}초예요.`,
-        `The first word appears after ${FIRST} seconds. But the answer is ${LENGTHS[4].pieces} tokens, so writing alone takes ${sec(writeTime(LENGTHS[4].pieces))} seconds: ${sec(FIRST + writeTime(LENGTHS[4].pieces))} seconds in total.`,
+        `첫 글자는 ${s1(FIRST)}초 만에 떠요. 하지만 답이 ${LONGEST}조각이라 쓰는 데만 ${s1(writeTime(LONGEST))}초가 걸려요. 전체 ${s1(FIRST + writeTime(LONGEST))}초예요.`,
+        `The first word appears after ${s1(FIRST)} seconds. But the answer is ${LONGEST} tokens, so writing alone takes ${s1(writeTime(LONGEST))} seconds: ${s1(FIRST + writeTime(LONGEST))} seconds in total.`,
       ),
       T(
-        '그림 아래 막대로 답 길이를 바꿔 보세요. 전체 시간은 크게 바뀌지만 첫 글자까지는 그대로예요.',
-        'Use the slider under the picture to change the answer length. The total time changes a lot, but the time to the first word stays the same.',
+        '그림 아래 막대로 답 길이를 바꿔 보세요. 말풍선과 띠의 답 구간이 함께 자라고 전체 시간도 크게 바뀌어요. 첫 글자까지는 그대로예요.',
+        'Use the slider under the picture to change the answer length. The bubble and the answer part of the strip grow together, and the total time changes a lot. The time to the first word stays the same.',
       ),
     ],
     callout: {
@@ -640,9 +725,11 @@ const steps: Step[] = [
       'Output tokens usually cost several times more than input tokens. Cap the length with <code>max_tokens</code> and an instruction such as "three sentences at most".',
     ),
     changes: [
-      T(`~ 새 대화: 읽은 양 ${fmt(READ)}조각`, `~ New conversation: read ${fmt(READ)} tokens`),
-      T(`~ 답 ${LENGTHS[4].pieces}조각`, `~ Answer: ${LENGTHS[4].pieces} tokens`),
-      T(`~ 전체 ${sec(FIRST + writeTime(LENGTHS[4].pieces))}초`, `~ Total: ${sec(FIRST + writeTime(LENGTHS[4].pieces))} s`),
+      T('~ 질문: "메뉴 전부 설명해 줘"', '~ Question: "Tell me about the whole menu"'),
+      T(`~ 지난 대화 ${fmt(LONG_PAST_CHAT)} → ${PAST_CHAT}조각(처음과 같은 길이)`, `~ Past chat ${fmt(LONG_PAST_CHAT)} → ${PAST_CHAT} tokens (as at the start)`),
+      T('+ 끝에 붙이기 선', '+ The appended line'),
+      T(`~ 답 ${LONGEST}조각, 전체 ${s1(FIRST + writeTime(LONGEST))}초`, `~ Answer ${LONGEST} tokens, total ${s1(FIRST + writeTime(LONGEST))} s`),
+      T('+ 만져 보기: 답 길이', '+ Try it: answer length'),
     ],
     control: {
       type: 'slider',
@@ -666,12 +753,12 @@ const steps: Step[] = [
     title: T('시간과 돈이 간 곳', 'Where the time and money went'),
     body: [
       T(
-        '질문 하나의 여행을 정리해요. 글은 조각으로 나뉘고, 가게 안내와 지난 대화가 붙어 모델로 가요.',
-        "Let's sum up the journey. The text is split into tokens, the shop notes and past chat are attached, and it all goes to the model.",
+        '질문 하나의 여행을 정리해요. 글은 조각으로 나뉘고, 가게 안내와 지난 대화 끝에 질문이 붙어 모델로 가요.',
+        "Let's sum up the journey. The text is split into tokens, the question is added after the shop notes and past chat, and it all goes to the model.",
       ),
       T(
-        '시간은 두 곳에서 가요. 받은 글을 한꺼번에 읽는 시간, 그리고 답을 한 조각씩 쓰는 시간이에요.',
-        'Time goes to two places: reading the whole input at once, and writing the answer one token at a time.',
+        '시간은 두 곳에서 가요. 받은 글을 한꺼번에 읽는 시간, 그리고 답을 한 조각씩 쓰는 시간이에요. 정산표는 세 경우를 나란히 보여요. 대화가 길면 읽기가, 답이 길면 쓰기가 늘어요.',
+        'Time goes to two places: reading the whole input at once, and writing the answer one token at a time. The panel shows the three cases side by side. Long chats add reading; long answers add writing.',
       ),
       T(
         '돈도 같은 조각 수로 매겨요. 읽은 조각과 쓴 조각이 많을수록 비싸져요.',
@@ -689,19 +776,23 @@ const steps: Step[] = [
       '비용은 대략 (입력 토큰 × 입력 단가) + (출력 토큰 × 출력 단가)예요. 출력 단가가 더 높아서, 같은 수라면 쓴 조각이 더 비싸요.',
       'Cost is roughly (input tokens × input price) + (output tokens × output price). Output is priced higher, so a written token costs more than a read one.',
     ),
-    changes: [T('+ 시간이 간 곳 정산표', '+ Where-the-time-went panel')],
-    metrics: metrics({ read: READ, first: FIRST, speed: SPEED, total: FIRST + writeTime(ANSWER) }),
+    changes: [
+      T('+ 정산표: 처음 질문 · 긴 대화 · 긴 답', '+ Panel: first question · long chat · long answer'),
+      T('- 끝에 붙이기 선, 흐르던 답 조각', '- The appended line and the token stream'),
+      T('~ 처음 질문과 답으로 돌아옴', '~ Back to the first question and answer'),
+    ],
+    metrics: metrics({ read: READ, first: FIRST, speed: SPEED, total: BASE_TOTAL }),
     scene: {
       entities: {
         phone,
-        ask: ask(ASK_SPICY),
-        window: windowStrip([seg.notes(), seg.past(), seg.question(), seg.answer(ANSWER)]),
+        ask: ask({ text: ASK_SPICY, narrow: true }),
+        window: windowStrip([...baseSegments(), seg.answer(ANSWER)]),
         model,
-        answer: answerFull,
+        answer: answer({ text: ANSWER_SPICY, name: answerName(ANSWER), narrow: true }),
         bill,
       },
-      links: { up, down },
-      flows: [promptFlow(), tokenFlow(2.5)],
+      links: { question, read, tokens },
+      flows: [],
     },
   },
 ]
@@ -717,10 +808,10 @@ export const questionJourney: Lesson = {
   level: 'beginner',
   track: 'everyone',
   metrics: [
-    { id: 'read', label: T('읽은 양', 'Read'), icon: 'file' },
-    { id: 'first', label: T('첫 글자까지', 'Until first word'), icon: 'clock' },
-    { id: 'speed', label: T('쓰는 속도', 'Write speed'), icon: 'model' },
-    { id: 'total', label: T('전체', 'Total'), icon: 'clock' },
+    { id: 'read', label: T('읽은 양', 'Tokens read'), icon: 'file' },
+    { id: 'first', label: T('첫 글자까지', 'Time to first word'), icon: 'clock' },
+    { id: 'speed', label: T('쓰는 속도', 'Writing speed'), icon: 'pen' },
+    { id: 'total', label: T('전체', 'Total time'), icon: 'timer' },
   ],
   legend: ['prompt', 'token'],
   goals: [

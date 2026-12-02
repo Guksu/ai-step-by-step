@@ -2,10 +2,19 @@
 // 나쁜 값은 빨강 글자 + 왼쪽 띠, 그리고 글자로도 "나빠짐"을 알린다
 import { useEffect, useRef, useState } from 'react'
 import type { MetricDef, Metrics } from '../course/types'
-import type { Lang } from '../engine/types'
+import { STAGE_ICON_PATHS } from '../engine/entities/StageIcon'
+import type { IconName, Lang } from '../engine/types'
 import { COPY } from '../i18n/ui'
 
 const BAD = { ko: '나빠짐', en: 'worse' }
+
+const ChipIcon = ({ name }: { name: IconName }) => (
+  <svg className="metric-icon" width={14} height={14} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    {STAGE_ICON_PATHS[name].map((d, i) => (
+      <path key={i} d={d} />
+    ))}
+  </svg>
+)
 
 const Chip = ({ def, value, tone, lang }: { def: MetricDef; value: string | null; tone?: 'good' | 'bad'; lang: Lang }) => {
   const prev = useRef(value)
@@ -21,10 +30,14 @@ const Chip = ({ def, value, tone, lang }: { def: MetricDef; value: string | null
   )
   return (
     <li className={`metric${tone ? ` tone-${tone}` : ''}${value === null ? ' is-empty' : ''}`}>
-      <span className="metric-label">{def.label[lang]}</span>
-      <span className="metric-value mono">
-        {value ?? '—'}
-        {tone === 'bad' && <span className="sr-only"> ({BAD[lang]})</span>}
+      <span className="metric-label">
+        <ChipIcon name={def.icon} />
+        {def.label[lang]}
+      </span>
+      <span className="metric-value">
+        <span className="mono">{value ?? '—'}</span>
+        {/* 나쁜 값은 색만이 아니라 글자로도 알린다 */}
+        {tone === 'bad' && <span className="metric-flag">▲ {BAD[lang]}</span>}
       </span>
       {flash > 0 && <span key={flash} className="metric-flash" aria-hidden="true" />}
     </li>

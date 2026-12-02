@@ -51,6 +51,7 @@ export const App = () => {
       />
       {lesson && route.view === 'lesson' ? (
         <LessonPage
+          key={lesson.id}
           lesson={lesson}
           step={route.step}
           lang={lang}

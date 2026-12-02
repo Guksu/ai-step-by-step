@@ -109,7 +109,6 @@ export const Home = ({
                     key={l.id}
                     lesson={l}
                     lang={lang}
-                    current={false}
                     done={progress.completed.includes(l.id)}
                     faded={outsideTrack({ lesson: l, track })}
                   />

@@ -1,4 +1,4 @@
-// 후보 막대: 다음 조각이 될 후보와 가능성. 뽑힌 것은 채운 막대 + 굵은 글자
+// 후보 막대: 다음 조각이 될 후보와 가능성. 뽑힌 것은 채운 막대 + 굵은 글자 + 체크
 import { BARS, FONT, FONT_SMALL, type BarsLayout } from '../measure'
 import type { BarsEntity, Lang } from '../types'
 
@@ -6,7 +6,7 @@ export const Bars = ({ entity, body, lang }: { entity: BarsEntity; body: BarsLay
   const top = BARS.pad + (body.title ? BARS.titleH + BARS.titleGap : 0)
   const barX = BARS.pad + body.labelW + BARS.colGap
   return (
-    <g className="bars role-model">
+    <g className={`bars role-${entity.role ?? 'model'}`}>
       <rect className="panel-face has-shadow" width={body.w} height={body.h} rx={12} />
       {body.title && (
         <text className="part-label" x={BARS.pad} y={BARS.pad + 12} fontSize={FONT_SMALL}>
@@ -29,15 +29,9 @@ export const Bars = ({ entity, body, lang }: { entity: BarsEntity; body: BarsLay
               width={BARS.barW}
               height={10}
               rx={5}
-              style={{ transform: `translate(${barX}px, 0) scaleX(${Math.max(0.02, Math.min(1, item.p))})` }}
+              style={{ transform: `translate(${barX}px, 0) scaleX(${Math.max(0.03, Math.min(1, item.p))})` }}
             />
-            <text
-              className="bar-pct mono"
-              x={body.w - BARS.pad}
-              y={14}
-              fontSize={FONT_SMALL}
-              textAnchor="end"
-            >
+            <text className="bar-pct mono" x={body.w - BARS.pad} y={14} fontSize={FONT_SMALL} textAnchor="end">
               {Math.round(item.p * 100)}%
             </text>
           </g>

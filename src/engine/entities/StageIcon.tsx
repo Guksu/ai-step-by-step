@@ -15,7 +15,13 @@ const PATHS: Record<IconName, string[]> = {
   file: ['M6 3h8l4 4v14H6z', 'M14 3v4h4', 'M9 12h6M9 16h6'],
   user: ['M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8z', 'M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5'],
   clock: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z', 'M12 7.5V12l3 2'],
+  // 초시계: 걸린 전체 시간
+  timer: ['M12 6a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15z', 'M10 2.5h4', 'M12 10v3.5', 'M18 6.5l1.5-1.5'],
+  // 펜: 쓰는 속도
+  pen: ['M4 20l1-4L16 5l3 3L8 19z', 'M14 7l3 3'],
 }
+
+export const STAGE_ICON_PATHS = PATHS
 
 export const StageIcon = ({ name, x, y, size = 24 }: { name: IconName; x: number; y: number; size?: number }) => (
   <g transform={`translate(${x} ${y}) scale(${size / 24})`} className="stage-icon" aria-hidden="true">

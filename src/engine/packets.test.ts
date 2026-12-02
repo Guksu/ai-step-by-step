@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { BASE_SPEED, CROSS_WAIT, DT_MAX, emptyPacketState, stepPackets } from './packets'
-import type { Flow, PacketState } from './types'
+import {
+  BASE_SPEED,
+  CROSS_WAIT,
+  DT_MAX,
+  KIND_SPEED,
+  emptyPacketState,
+  prefillFlows,
+  stepPackets,
+  syncFlows,
+} from './packets'
+import type { Flow, PacketEvent, PacketState } from './types'
 
 const never = () => 1 // random() >= 1 이면 실패 판정이 늘 빗나간다
 const always = () => 0
@@ -11,7 +20,7 @@ const run = ({
   steps,
   dt = DT_MAX,
   random = never,
-  state = emptyPacketState(flows.length),
+  state = emptyPacketState(),
 }: {
   flows: Flow[]
   lengths: Record<string, number>
@@ -20,7 +29,7 @@ const run = ({
   random?: () => number
   state?: PacketState
 }) => {
-  const events = []
+  const events: PacketEvent[] = []
   let s = state
   for (let i = 0; i < steps; i += 1) {
     const r = stepPackets({ state: s, dt, flows, lengths, random })
@@ -30,89 +39,123 @@ const run = ({
   return { state: s, events }
 }
 
-describe('stepPackets', () => {
-  it('발생량: rate만큼 쌓여 1이 넘을 때마다 패킷 하나가 생긴다', () => {
-    const flows: Flow[] = [{ route: ['a'], kind: 'prompt', rate: 2 }]
-    // 0.05초 × 10 = 0.5초 → 2 × 0.5 = 1개
+const stream = (over: Partial<Flow> = {}): Flow => ({ id: 's', route: ['a'], kind: 'token', mode: 'stream', rate: 2, ...over })
+const burst = (over: Partial<Flow> = {}): Flow => ({ id: 'b', route: ['a'], kind: 'prompt', mode: 'burst', count: 5, gap: 10, ...over })
+
+/** 패킷 하나만 띄운 상태: 첫 프레임에 하나 만들고 흐름을 멈춘 것과 같다 */
+const one = (flow: Flow, lengths: Record<string, number>) => {
+  const fast = { ...flow, mode: 'stream' as const, rate: 20 }
+  const first = run({ flows: [fast], lengths, steps: 1 })
+  return { state: first.state, still: [{ ...fast, rate: 0 }] }
+}
+
+describe('stream', () => {
+  it('rate만큼 쌓여 1이 넘을 때마다 패킷 하나가 생긴다', () => {
+    const flows = [stream({ rate: 2 })]
     const { state } = run({ flows, lengths: { a: 10000 }, steps: 10 })
     expect(state.packets).toHaveLength(1)
-    // 0.5초 더 → 2개
     const more = run({ flows, lengths: { a: 10000 }, steps: 10, state })
     expect(more.state.packets).toHaveLength(2)
   })
 
   it('발생량은 흐름마다 따로 쌓인다', () => {
-    const flows: Flow[] = [
-      { route: ['a'], kind: 'prompt', rate: 1 },
-      { route: ['b'], kind: 'token', rate: 4 },
-    ]
+    const flows = [stream({ id: 'x', rate: 1 }), stream({ id: 'y', route: ['b'], rate: 4 })]
     const { state } = run({ flows, lengths: { a: 10000, b: 10000 }, steps: 20 })
-    expect(state.packets.filter((p) => p.flow === 0)).toHaveLength(1)
-    expect(state.packets.filter((p) => p.flow === 1)).toHaveLength(4)
+    expect(state.packets.filter((p) => p.flow === 'x')).toHaveLength(1)
+    expect(state.packets.filter((p) => p.flow === 'y')).toHaveLength(4)
   })
 
   it('dt는 0.05초로 자른다 — 탭을 떠났다 와도 패킷이 튀지 않는다', () => {
-    const flows: Flow[] = [{ route: ['a'], kind: 'prompt', rate: 20 }]
+    const flows = [stream({ rate: 20, kind: 'prompt' })]
     const { state } = run({ flows, lengths: { a: 10000 }, steps: 1, dt: 5 })
-    // 5초가 아니라 0.05초만 흐른다 → 20 × 0.05 = 1개
     expect(state.packets).toHaveLength(1)
     const p = state.packets[0]
     expect(p.dist).toBe(0)
     const next = run({ flows, lengths: { a: 10000 }, steps: 1, dt: 5, state })
-    const moved = next.state.packets.find((q) => q.id === p.id)!
-    expect(moved.dist).toBeCloseTo(BASE_SPEED * DT_MAX)
+    expect(next.state.packets.find((q) => q.id === p.id)!.dist).toBeCloseTo(BASE_SPEED * DT_MAX)
   })
 
   it('dt가 0 이하이면 아무것도 바뀌지 않는다', () => {
-    const flows: Flow[] = [{ route: ['a'], kind: 'prompt', rate: 100 }]
-    const state = emptyPacketState(1)
-    const r = stepPackets({ state, dt: 0, flows, lengths: { a: 100 }, random: never })
+    const state = emptyPacketState()
+    const r = stepPackets({ state, dt: 0, flows: [stream()], lengths: { a: 100 }, random: never })
     expect(r.state).toBe(state)
-    expect(r.events).toEqual([])
   })
 
+  it('초당 2개 이하인 흐름만 도착 고리를 그린다', () => {
+    const slow = run({ flows: [stream({ rate: 2 })], lengths: { a: 5 }, steps: 30 })
+    expect(slow.events.length).toBeGreaterThan(0)
+    expect(slow.events.every((e) => e.ring)).toBe(true)
+    const fast = run({ flows: [stream({ rate: 6 })], lengths: { a: 5 }, steps: 30 })
+    expect(fast.events.length).toBeGreaterThan(0)
+    expect(fast.events.every((e) => !e.ring)).toBe(true)
+  })
+
+  it('길이를 모르는 선에서는 패킷을 만들지 않는다', () => {
+    expect(run({ flows: [stream({ route: ['missing'], rate: 20 })], lengths: {}, steps: 2 }).state.packets).toHaveLength(0)
+  })
+})
+
+describe('burst', () => {
+  it('단계에 들어오면 count개가 gap 간격의 한 줄로 한 번만 생긴다', () => {
+    const { state } = run({ flows: [burst({ count: 5, gap: 10 })], lengths: { a: 1000 }, steps: 1 })
+    expect(state.packets).toHaveLength(5)
+    const dists = state.packets.map((p) => p.dist).sort((a, b) => b - a)
+    for (let i = 1; i < dists.length; i += 1) expect(dists[i - 1] - dists[i]).toBeCloseTo(10)
+    const later = run({ flows: [burst({ count: 5, gap: 10 })], lengths: { a: 1000 }, steps: 40, state })
+    expect(later.state.packets.length).toBeLessThanOrEqual(5)
+    expect(later.state.nextId).toBe(state.nextId)
+  })
+
+  it('묶음은 지나가고 끝난다. 고리는 마지막 패킷의 도착에만', () => {
+    const { state, events } = run({ flows: [burst({ count: 5 })], lengths: { a: 50 }, steps: 40 })
+    expect(state.packets).toHaveLength(0)
+    expect(events).toHaveLength(5)
+    expect(events.filter((e) => e.ring)).toHaveLength(1)
+    expect(events[events.length - 1].ring).toBe(true)
+  })
+
+  it('양이 많으면 묶음이 길어진다 — 속도는 같다', () => {
+    const lengths = { a: 100 }
+    const finish = (count: number) => {
+      let s = emptyPacketState()
+      for (let i = 1; i < 400; i += 1) {
+        s = stepPackets({ state: s, dt: DT_MAX, flows: [burst({ count })], lengths, random: never }).state
+        if (s.packets.length === 0) return i
+      }
+      return Infinity
+    }
+    expect(finish(40)).toBeGreaterThan(finish(10))
+    const head = (count: number) => {
+      const s = run({ flows: [burst({ count })], lengths: { a: 1000 }, steps: 5 }).state
+      return Math.max(...s.packets.map((p) => p.dist))
+    }
+    expect(head(40)).toBeCloseTo(head(10))
+    expect(head(10)).toBeCloseTo(BASE_SPEED * KIND_SPEED.prompt * DT_MAX * 4)
+  })
+})
+
+describe('선 건너기·왕복·머묾·실패', () => {
   it('선 건너기: 끝에 닿으면 숨었다가 다음 선의 처음에서 나온다', () => {
-    const flows: Flow[] = [{ route: ['a', 'b'], kind: 'prompt', rate: 20 }]
-    // 첫 프레임에 하나 생기고, 이후 발생을 막으려고 rate를 0으로 바꾼다
-    const first = run({ flows, lengths: { a: 7, b: 1000 }, steps: 1 })
-    const still: Flow[] = [{ ...flows[0], rate: 0 }]
-    const { state, events } = run({ flows: still, lengths: { a: 7, b: 1000 }, steps: 1, state: first.state })
+    const { state: s0, still } = one(stream({ route: ['a', 'b'], kind: 'prompt' }), { a: 7, b: 1000 })
+    const { state, events } = run({ flows: still, lengths: { a: 7, b: 1000 }, steps: 1, state: s0 })
     const p = state.packets[0]
     expect(p.leg).toBe(1)
     expect(p.dist).toBe(0)
     expect(p.wait).toBeCloseTo(CROSS_WAIT)
     expect(events).toEqual([])
-    // 0.16초 동안은 숨어 있고 움직이지 않는다
     const waiting = run({ flows: still, lengths: { a: 7, b: 1000 }, steps: 3, state })
     expect(waiting.state.packets[0].dist).toBe(0)
     const going = run({ flows: still, lengths: { a: 7, b: 1000 }, steps: 3, state: waiting.state })
     expect(going.state.packets[0].dist).toBeGreaterThan(0)
   })
 
-  it('도착: 마지막 선의 끝에 닿으면 도착 이벤트를 내고 사라진다', () => {
-    const flows: Flow[] = [{ route: ['a'], kind: 'token', rate: 20 }]
-    const first = run({ flows, lengths: { a: 5 }, steps: 1 })
-    const { state, events } = run({
-      flows: [{ ...flows[0], rate: 0 }],
-      lengths: { a: 5 },
-      steps: 1,
-      state: first.state,
-    })
-    expect(state.packets).toHaveLength(0)
-    expect(events).toEqual([{ type: 'arrive', link: 'a', back: false }])
-  })
-
   it('왕복: bounce면 종류를 바꿔 되돌아오고, 출발점에 닿으면 도착한다', () => {
-    const flows: Flow[] = [
-      { route: ['a', 'b'], kind: 'call', rate: 20, bounce: true, returnKind: 'result' },
-    ]
+    const flow = stream({ route: ['a', 'b'], kind: 'call', bounce: true, returnKind: 'result' })
     const lengths = { a: 3, b: 3 }
-    const first = run({ flows, lengths, steps: 1 })
-    const still = [{ ...flows[0], rate: 0 }]
-    // a 끝 → 숨기(0.16초) → b 끝 → 되돌아옴
-    let s = first.state
+    const { state: s0, still } = one(flow, lengths)
+    let s = s0
     const seen: string[] = []
-    const events = []
+    const events: PacketEvent[] = []
     for (let i = 0; i < 40 && s.packets.length > 0; i += 1) {
       const r = stepPackets({ state: s, dt: DT_MAX, flows: still, lengths, random: never })
       s = r.state
@@ -123,52 +166,76 @@ describe('stepPackets', () => {
     expect(seen).toContain('1:back:result')
     expect(seen).toContain('0:back:result')
     expect(s.packets).toHaveLength(0)
-    // 끝에서 한 번(되돌아섬), 출발점에서 한 번(도착)
-    expect(events).toEqual([
-      { type: 'arrive', link: 'b', back: false },
-      { type: 'arrive', link: 'a', back: true },
+    expect(events.map((e) => [e.link, e.back])).toEqual([
+      ['b', false],
+      ['a', true],
     ])
   })
 
   it('머묾: hold만큼 끝에서 머문 뒤에 돌아온다', () => {
-    const flows: Flow[] = [{ route: ['a'], kind: 'call', rate: 20, bounce: true, hold: 0.2 }]
-    const first = run({ flows, lengths: { a: 3 }, steps: 1 })
-    const still = [{ ...flows[0], rate: 0 }]
-    const turned = run({ flows: still, lengths: { a: 3 }, steps: 1, state: first.state })
+    const { state: s0, still } = one(stream({ kind: 'call', bounce: true, hold: 0.2 }), { a: 3 })
+    const turned = run({ flows: still, lengths: { a: 3 }, steps: 1, state: s0 })
     const p = turned.state.packets[0]
     expect(p.back).toBe(true)
     expect(p.hold).toBeCloseTo(0.2)
-    expect(p.dist).toBe(0)
-    // 0.15초 뒤에도 그 자리
     const holding = run({ flows: still, lengths: { a: 3 }, steps: 3, state: turned.state })
     expect(holding.state.packets[0].dist).toBe(0)
-    // 0.2초를 넘기면 움직인다
     const moving = run({ flows: still, lengths: { a: 300 }, steps: 3, state: holding.state })
     expect(moving.state.packets[0].dist).toBeGreaterThan(0)
   })
 
   it('실패: 끝에서 fail 확률에 걸리면 실패 이벤트를 내고 사라진다', () => {
-    const flows: Flow[] = [{ route: ['a'], kind: 'prompt', rate: 20, fail: 0.5, bounce: true }]
-    const first = run({ flows, lengths: { a: 3 }, steps: 1 })
-    const still = [{ ...flows[0], rate: 0 }]
-    const failed = run({ flows: still, lengths: { a: 3 }, steps: 1, state: first.state, random: always })
+    const { state: s0, still } = one(stream({ kind: 'prompt', fail: 0.5, bounce: true }), { a: 3 })
+    const failed = run({ flows: still, lengths: { a: 3 }, steps: 1, state: s0, random: always })
     expect(failed.state.packets).toHaveLength(0)
-    expect(failed.events).toEqual([{ type: 'fail', link: 'a', back: false }])
-    // 확률에 걸리지 않으면 그대로 되돌아온다
-    const ok = run({ flows: still, lengths: { a: 3 }, steps: 1, state: first.state, random: never })
+    expect(failed.events.map((e) => e.type)).toEqual(['fail'])
+    const ok = run({ flows: still, lengths: { a: 3 }, steps: 1, state: s0, random: never })
     expect(ok.state.packets[0].back).toBe(true)
   })
+})
 
-  it('흐름의 speed 배수가 속도를 바꾼다', () => {
-    const flows: Flow[] = [{ route: ['a'], kind: 'prompt', rate: 20, speed: 0.5 }]
-    const first = run({ flows, lengths: { a: 1000 }, steps: 1 })
-    const r = run({ flows: [{ ...flows[0], rate: 0 }], lengths: { a: 1000 }, steps: 1, state: first.state })
-    expect(r.state.packets[0].dist).toBeCloseTo(BASE_SPEED * DT_MAX * 0.5)
+describe('단계 사이 — syncFlows', () => {
+  it('id와 내용이 같은 흐름의 패킷은 이어 가고, 바뀌거나 없어진 흐름의 패킷만 지운다', () => {
+    const a = stream({ id: 'keep', route: ['a'], rate: 4 })
+    const b = stream({ id: 'change', route: ['b'], rate: 4 })
+    const c = stream({ id: 'gone', route: ['c'], rate: 4 })
+    const lengths = { a: 10000, b: 10000, c: 10000 }
+    const { state } = run({ flows: [a, b, c], lengths, steps: 10 })
+    const kept = state.packets.filter((p) => p.flow === 'keep').map((p) => p.id)
+    expect(kept.length).toBeGreaterThan(0)
+    const next = syncFlows({ state, prev: [a, b, c], next: [a, { ...b, rate: 1 }] })
+    expect(next.packets.map((p) => p.id)).toEqual(kept)
+    expect(next.flows.keep).toEqual(state.flows.keep)
+    expect(next.flows.change).toBeUndefined()
+    expect(next.flows.gone).toBeUndefined()
+  })
+})
+
+describe('prefillFlows', () => {
+  it('새 stream은 선을 따라 미리 채워져 빈 선으로 시작하지 않는다', () => {
+    const flow = stream({ rate: 4, kind: 'token' })
+    const s = prefillFlows({ state: emptyPacketState(), flows: [flow], lengths: { a: 300 }, paused: false })
+    const spacing = (BASE_SPEED * KIND_SPEED.token) / 4
+    expect(s.packets.length).toBe(Math.floor(300 / spacing))
+    expect(s.packets.every((p) => p.dist >= 0 && p.dist < 300)).toBe(true)
+    expect(s.flows.s.started).toBe(true)
   })
 
-  it('길이를 모르는 선의 패킷은 버린다', () => {
-    const flows: Flow[] = [{ route: ['missing'], kind: 'prompt', rate: 20 }]
-    const first = run({ flows, lengths: {}, steps: 2 })
-    expect(first.state.packets).toHaveLength(0)
+  it('이미 이어 가는 흐름은 건드리지 않는다', () => {
+    const flow = stream({ rate: 4 })
+    const s1 = prefillFlows({ state: emptyPacketState(), flows: [flow], lengths: { a: 300 }, paused: false })
+    const s2 = prefillFlows({ state: s1, flows: [flow], lengths: { a: 300 }, paused: false })
+    expect(s2).toEqual(s1)
+  })
+
+  it('멈춘 채 단계에 들어오면 burst를 선 위에 보이게 둔다', () => {
+    const s = prefillFlows({ state: emptyPacketState(), flows: [burst({ count: 5 })], lengths: { a: 200 }, paused: true })
+    expect(s.packets).toHaveLength(5)
+    expect(s.packets.some((p) => p.dist > 0 && p.dist < 200)).toBe(true)
+  })
+
+  it('움직이는 중에는 burst가 출발점 뒤에서 기다리다 나온다', () => {
+    const s = prefillFlows({ state: emptyPacketState(), flows: [burst({ count: 5 })], lengths: { a: 200 }, paused: false })
+    expect(Math.max(...s.packets.map((p) => p.dist))).toBe(0)
   })
 })

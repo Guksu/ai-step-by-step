@@ -114,22 +114,26 @@
   fill: var(--color-surface);
 }
 
+/* 구간: 역할 색 면 + 1px 역할 잉크 테두리. 늘어나도 테두리가 굵어지지 않게 non-scaling-stroke */
 .strip-seg {
   fill: var(--part-bg);
+  stroke: var(--part-ink);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
   transform-box: fill-box;
   transform-origin: 0 0;
   transition: transform var(--motion-enter) var(--ease-out);
 }
 
-.strip-divider {
-  stroke: var(--color-text-3);
-  stroke-width: 1;
+/* 범례는 막대와 같은 시간·같은 곡선으로 자리를 옮긴다 */
+.strip-legend {
+  transition: transform var(--motion-enter) var(--ease-out);
 }
 
 .strip-outline {
   fill: none;
   stroke: var(--color-line-strong);
-  stroke-width: 1.25;
+  stroke-width: 1;
 }
 
 .strip-swatch {
@@ -188,6 +192,30 @@
 
 .panel-rule {
   stroke: var(--color-line);
+}
+
+.split-track {
+  fill: var(--color-canvas);
+}
+
+.split-part,
+.split-swatch {
+  fill: var(--part-bg);
+  stroke: var(--part-ink);
+  stroke-width: 1;
+}
+
+/* 아직 나오지 않은 부품의 자리 */
+.ghost-outline {
+  fill: none;
+  stroke: var(--color-line-strong);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+}
+
+.stage-svg .ghost-label {
+  fill: var(--color-text-3);
+  font-weight: 600;
 }
 
 /* 꼬리표 */
@@ -333,6 +361,7 @@
 @media (prefers-reduced-motion: reduce) {
   .entity,
   .strip-seg,
+  .strip-legend,
   .bar-fill {
     transition: none;
   }

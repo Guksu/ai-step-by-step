@@ -143,7 +143,7 @@ export const COPY: Record<Lang, Copy> = {
     close: 'Close',
     lessons: 'Lessons',
     doneCount: (done, total) => `${done} of ${total} done`,
-    comingSoon: 'Coming soon',
+    comingSoon: 'Soon',
     done: 'Done',
     level: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' },
     track: { everyone: 'Everyone', builder: 'Builders' },

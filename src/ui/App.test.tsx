@@ -16,10 +16,7 @@ const stepTitle = () => document.querySelector('.step-title')
 const metric = (label: string) => {
   const chips = screen.getByRole('list', { name: '지표' })
   const item = within(chips).getByText(label).closest('li')!
-  // 낭독용 "(나빠짐)"은 빼고 보이는 값만 견준다
-  const value = item.querySelector('.metric-value')!.cloneNode(true) as HTMLElement
-  value.querySelector('.sr-only')?.remove()
-  return value.textContent
+  return item.querySelector('.metric-value .mono')!.textContent
 }
 
 describe('레슨 화면', () => {
@@ -42,6 +39,65 @@ describe('레슨 화면', () => {
     slider.focus()
     fireEvent.keyDown(slider, { key: 'ArrowRight' })
     expect(window.location.hash).toBe('#/question-journey/9')
+  })
+
+  it('다음을 마우스로 누른 뒤에도(포커스가 링크에 남아도) 화살표가 단계를 넘긴다', async () => {
+    const user = userEvent.setup()
+    open('#/question-journey/1')
+    const next = document.querySelector<HTMLAnchorElement>('[data-nav="panel-next"]')!
+    await user.click(next)
+    expect(window.location.hash).toBe('#/question-journey/2')
+    expect(document.activeElement).toBe(next)
+    await user.keyboard('{ArrowRight}')
+    expect(window.location.hash).toBe('#/question-journey/3')
+    await user.keyboard('{ArrowLeft}')
+    expect(window.location.hash).toBe('#/question-journey/2')
+  })
+
+  it('버튼 위의 Space는 그 버튼을 누르고, 멈춤을 가로채지 않는다', async () => {
+    const user = userEvent.setup()
+    open('#/question-journey/4')
+    const replay = screen.getByRole('button', { name: '다시 재생' })
+    replay.focus()
+    await user.keyboard(' ')
+    expect(screen.getByRole('button', { name: '멈춤' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('단계 넘기기(다음·키·단계 줄)는 기록을 쌓지 않는다', async () => {
+    const user = userEvent.setup()
+    open('#/question-journey/1')
+    const before = window.history.length
+    await user.click(document.querySelector<HTMLAnchorElement>('[data-nav="panel-next"]')!)
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    const rail = screen.getByRole('navigation', { name: '단계' })
+    await user.click(within(rail).getByRole('link', { name: /긴 대화/ }))
+    expect(window.location.hash).toBe('#/question-journey/8')
+    expect(window.history.length).toBe(before)
+  })
+
+  it('목록에서 지금 레슨을 다시 눌러도 1단계로 돌아가지 않는다', async () => {
+    const user = userEvent.setup()
+    open('#/question-journey/6')
+    const sidebar = document.querySelector('.sidebar')!
+    const link = within(sidebar as HTMLElement).getByRole('link', { name: '질문 하나의 여행' })
+    expect(link).toHaveAttribute('href', '#/question-journey/6')
+    await user.click(link)
+    expect(window.location.hash).toBe('#/question-journey/6')
+  })
+
+  it('목록이 사이드바와 서랍에 두 번 그려져도 id가 겹치지 않는다', () => {
+    open('#/question-journey/1')
+    const ids = [...document.querySelectorAll('[id]')].map((el) => el.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const b of document.querySelectorAll('[aria-controls]')) {
+      expect(document.querySelectorAll(`[id="${b.getAttribute('aria-controls')}"]`)).toHaveLength(1)
+    }
+  })
+
+  it('나쁜 값의 칩은 색만이 아니라 보이는 글자로도 알린다', () => {
+    open('#/question-journey/8')
+    const chips = screen.getByRole('list', { name: '지표' })
+    expect(within(chips).getAllByText('▲ 나빠짐')).toHaveLength(2)
   })
 
   it('Space는 멈춤·재생을 바꾼다', () => {
@@ -117,6 +173,12 @@ describe('첫 화면', () => {
     await user.click(screen.getByRole('radio', { name: /쓰는 사람/ }))
     expect(JSON.parse(window.localStorage.getItem(SETTINGS_KEY)!).track).toBe('everyone')
     expect(document.querySelectorAll('.map .lesson-row.is-faded')).toHaveLength(22)
+  })
+
+  it('깨진 주소도 빈 화면이 아니라 첫 화면을 보인다', () => {
+    open('#/%E0%A4%A')
+    expect(window.location.hash).toBe('#/')
+    expect(screen.getByRole('heading', { name: '강의 지도' })).toBeInTheDocument()
   })
 
   it('모르는 레슨 주소는 첫 화면으로 보내고 알린다', () => {

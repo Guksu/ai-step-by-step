@@ -61,15 +61,36 @@
 }
 
 .metric-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--text-caption);
   font-weight: 600;
   color: var(--color-text-2);
+  white-space: nowrap;
+}
+
+.metric-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: 0 0 auto;
+}
+
+.metric-flag {
+  margin-left: 6px;
+  font-size: var(--text-caption);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .metric-value {
   font-size: var(--text-panel);
   font-weight: 700;
   line-height: 1.35;
+  white-space: nowrap;
 }
 
 .metric.is-empty .metric-value {
@@ -648,7 +669,44 @@
 
 @media (max-width: 767px) {
   .lesson-title {
-    font-size: var(--text-title);
+    font-size: 22px;
+  }
+  /* 좁은 화면에서는 무대 앞의 머리를 줄인다: 요약을 숨기고 칩은 한 줄로 가로 넘긴다 */
+  .lesson-summary {
+    display: none;
+  }
+  .lesson-header {
+    gap: 6px;
+  }
+  .stage-head {
+    align-items: center;
+  }
+  .metrics {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: 1 1 auto;
+  }
+  .metrics::-webkit-scrollbar {
+    display: none;
+  }
+  .metric {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  /* 단계 번호는 누르는 칸 44×44를 지키고, 넘치면 줄을 옆으로 넘긴다 */
+  .rail-list {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rail-list::-webkit-scrollbar {
+    display: none;
+  }
+  .rail-item {
+    flex: 1 0 44px;
+  }
+  .rail-item a {
+    min-width: 44px;
   }
   .step-title {
     font-size: 22px;

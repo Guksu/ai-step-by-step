@@ -9,6 +9,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
-    css: false,
+    // 대비 테스트가 tokens.css를 글자로 읽는다(?raw). 나머지 CSS는 처리하지 않는다
+    css: { include: [/tokens\.css/] },
   },
 })

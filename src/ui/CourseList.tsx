@@ -1,5 +1,5 @@
 // 모듈 9개와 레슨 목록. 왼쪽 칸·서랍에서 쓴다. 준비 안 된 레슨은 링크가 아니다
-import { useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { ALL_LESSONS, MODULES } from '../course/modules'
 import type { LessonMeta, Track } from '../course/types'
 import type { Lang } from '../engine/types'
@@ -14,19 +14,21 @@ export const outsideTrack = ({ lesson, track }: { lesson: LessonMeta; track: Tra
 export const LessonRow = ({
   lesson,
   lang,
-  current,
+  currentStep,
   done,
   faded,
   onNavigate,
 }: {
   lesson: LessonMeta
   lang: Lang
-  current: boolean
+  /** 지금 보고 있는 레슨이면 그 단계 */
+  currentStep?: number
   done: boolean
   faded: boolean
   onNavigate?: () => void
 }) => {
   const copy = COPY[lang]
+  const current = currentStep !== undefined
   const cls = `lesson-row${faded ? ' is-faded' : ''}${current ? ' is-current' : ''}`
   if (!lesson.ready) {
     return (
@@ -38,7 +40,15 @@ export const LessonRow = ({
   }
   return (
     <li className={cls}>
-      <a href={`#/${lesson.id}/1`} aria-current={current ? 'page' : undefined} onClick={onNavigate}>
+      {/* 지금 레슨을 다시 눌러도 1단계로 돌아가지 않는다 — 보던 단계에 머문다 */}
+      <a
+        href={`#/${lesson.id}/${currentStep ?? 1}`}
+        aria-current={current ? 'page' : undefined}
+        onClick={(e) => {
+          if (current) e.preventDefault()
+          onNavigate?.()
+        }}
+      >
         <span className="lesson-row-title">{lesson.title[lang]}</span>
         {done && (
           <span className="lesson-row-done">
@@ -53,20 +63,32 @@ export const LessonRow = ({
 
 export const CourseList = ({
   lang,
-  currentId,
+  current,
   progress,
   track,
   onNavigate,
 }: {
   lang: Lang
-  currentId: string | null
+  current: { id: string; step: number } | null
   progress: Progress
   track: Track | null
   onNavigate?: () => void
 }) => {
   const copy = COPY[lang]
+  const currentId = current?.id ?? null
   const currentModule = MODULES.find((m) => m.lessons.some((l) => l.id === currentId))?.id
   const [open, setOpen] = useState<Set<string>>(() => new Set(currentModule ? [currentModule] : [MODULES[0].id]))
+  // 목록은 사이드바와 서랍에 두 번 그려진다. id가 겹치지 않게 그릴 때마다 다른 접두어를 쓴다
+  const idPrefix = useId()
+
+  // 다른 레슨으로 옮기면 그 레슨의 모듈을 펼친다
+  useEffect(
+    function openCurrentModule() {
+      if (!currentModule) return
+      setOpen((prev) => (prev.has(currentModule) ? prev : new Set([...prev, currentModule])))
+    },
+    [currentModule],
+  )
   const toggle = (id: string) =>
     setOpen((prev) => {
       const next = new Set(prev)
@@ -83,7 +105,7 @@ export const CourseList = ({
         {MODULES.map((m) => {
           const expanded = open.has(m.id)
           const done = m.lessons.filter((l) => progress.completed.includes(l.id)).length
-          const panelId = `module-${m.id}`
+          const panelId = `${idPrefix}-module-${m.id}`
           return (
             <li key={m.id} className="module">
               <button
@@ -108,7 +130,7 @@ export const CourseList = ({
                     key={l.id}
                     lesson={l}
                     lang={lang}
-                    current={l.id === currentId}
+                    currentStep={l.id === currentId ? current?.step : undefined}
                     done={progress.completed.includes(l.id)}
                     faded={outsideTrack({ lesson: l, track })}
                     onNavigate={onNavigate}

@@ -6,7 +6,13 @@ export const formatHash = (route: Route) => (route.view === 'home' ? '#/' : `#/$
 
 /** lessons: 준비된 레슨 id → 단계 수 */
 export const parseHash = ({ hash, lessons }: { hash: string; lessons: Record<string, number> }): { route: Route; canonical: string } => {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  let parts: string[]
+  try {
+    parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  } catch {
+    // 깨진 퍼센트 인코딩(#/%E0%A4%A)은 읽을 수 없는 주소다 — 빈 화면 대신 첫 화면으로
+    return { route: { view: 'home', missing: hash.replace(/^#\/?/, '') }, canonical: '#/' }
+  }
   if (parts.length === 0) return { route: { view: 'home' }, canonical: '#/' }
   const [id, rawStep] = parts
   const total = lessons[id]

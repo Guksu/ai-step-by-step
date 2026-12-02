@@ -62,6 +62,15 @@ describe('주소', () => {
     })
   })
 
+  it('깨진 퍼센트 인코딩은 던지지 않고 모르는 주소로 본다', () => {
+    for (const hash of ['#/%E0%A4%A', '#/question-journey/%', '#/%', '#/question-journey/%E0%A4%A']) {
+      expect(() => parseHash({ hash, lessons: LESSON_STEPS }), hash).not.toThrow()
+      const r = parseHash({ hash, lessons: LESSON_STEPS })
+      expect(r.canonical, hash).toBe('#/')
+      expect(r.route.view, hash).toBe('home')
+    }
+  })
+
   it('쓰기', () => {
     expect(formatHash({ view: 'home' })).toBe('#/')
     expect(formatHash({ view: 'lesson', id: 'question-journey', step: 3 })).toBe('#/question-journey/3')

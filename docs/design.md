@@ -107,15 +107,23 @@ type Entity = {
 
 type Link = {
   from: string; to: string
+  fromAnchor?: Anchor           // 기본 'auto' — 상대 쪽을 향한 변의 가운데
+  toAnchor?: Anchor
   label?: Text
   style?: 'solid' | 'dashed' | 'off'
   heads?: 'end' | 'both' | 'none'
 }
+// 'content-end'는 띠(strip)의 채워진 부분의 끝이다. "끝에 붙는다"를 그릴 때 쓴다
+type Anchor = 'auto' | 'top' | 'bottom' | 'left' | 'right' | 'content-end'
 
 type Flow = {
+  id: string                    // 단계 사이에 같은 id·같은 내용이면 패킷을 지우지 않고 이어 간다
   route: string[]               // 지나는 선의 id 순서
   kind: PacketKind
-  rate: number                  // 초당 개수
+  mode: 'stream' | 'burst'
+  rate?: number                 // stream — 초당 개수
+  count?: number                // burst — 한 번에 몰려가는 개수. 단계에 들어올 때와 다시 재생 때 한 번
+  gap?: number                  // burst — 패킷 사이 간격(px), 기본 10
   bounce?: boolean              // 끝에서 돌아온다
   returnKind?: PacketKind       // 돌아올 때의 종류
   hold?: number                 // 끝에서 머무는 초
@@ -140,9 +148,15 @@ SVG의 `viewBox`는 늘 **그려지는 칸의 실제 픽셀 크기**와 같다(`
 | store | 정면 원기둥. 약 88×84 | `label`, `role` |
 | bubble | 말풍선. 기기 옆에 붙는다 | `text`, `from: 'user' \| 'ai'`, `typing?: number`(보일 조각 수) |
 | tokens | 조각 타일 줄. 줄바꿈된다 | `items: Text[]`, `shown?: number`, `highlight?: number` |
-| strip | 칸이 정해진 긴 띠(컨텍스트 창). 구간마다 색 | `segments: { label, size, role }[]`, `capacity`, `overflow?` |
+| strip | 긴 띠(모델이 받는 글). 구간마다 색 + 1px 짙은 테두리 | `segments: { label, size, role }[]`, `capacity?`, `overflow?`. `capacity`가 없으면 띠 전체가 내용이다(구간의 비율만 보인다). 있으면 빈 부분에 "남은 자리" 라벨이 붙는다. 제목의 합계는 모든 구간의 합이다 |
 | bars | 후보 낱말 막대 4~6개 | `items: { label, p }[]`, `picked?: number` |
-| panel | 글 상자(정산표) | `title`, `lines: { label, value, strong? }[]`, `note?` |
+| panel | 글 상자(정산표) | `title`, `lines: { label, value, strong?, split?: [a, b] }[]`, `splitParts?: [{ label, role }, { label, role }]`, `note?`. `split`이 있는 줄은 아래에 두 부분으로 나뉜 막대를 그린다(길이는 가장 큰 줄에 맞춘다, 색은 `splitParts`의 역할) |
+
+부품 공통 `ghost?: true` — 아직 나오지 않은 부품의 자리를 점선 윤곽과 옅은 이름으로 미리 보인다. 첫 단계의 무대가 비지 않게 하고, 뒤 단계에서 같은 id가 실제 부품으로 바뀐다.
+
+그리는 데 쓰는 속성(값이 아니라 꼴): bubble `name`·`maxLines`·`maxWidth`·`tail: 'left' | 'right' | 'top' | 'bottom'`, tokens `caption`·`maxWidth`·`role`, strip `title`·`width`, bars `title`·`role`, panel `width`. 폭(`maxWidth`·`width`)은 숫자 하나나 `{ wide, tall }`이다 — 좁은 배치에서만 옆 칸을 비워 둘 때 쓴다.
+
+선이 닿는 곳은 부품의 몸이다: 띠는 막대(글자인 제목·범례가 아니다), 휴대폰은 아래 이름을 뺀 몸, 말풍선은 꼬리를 뺀 몸. 띠의 글자는 막대 위에 둔다.
 
 `role`은 부품 색이다. 색은 뜻에 묶는다.
 
@@ -184,6 +198,8 @@ stepPackets({ state, dt, lengths, random }) => { state, events }
 - 선의 끝에 닿으면: 실패 판정 → 다음 선이 있으면 0.16초 숨었다가 다음 선에서 → `bounce`면 종류를 바꿔 되돌아옴(`hold`만큼 머문 뒤) → 아니면 도착.
 - `Stage`는 이 함수를 rAF에서 부르고, 위치는 `path.getPointAtLength`로 구해 `transform` 속성에 넣는다. 도착·실패는 고리가 퍼지는 표시(700ms)로 그린다.
 - 무작위는 주입한다(테스트에서 고정).
+- 패킷의 모양은 뜻과 맞아야 한다. 한꺼번에 일어나는 일은 `burst`(촘촘한 한 묶음이 한 번 지나감)로, 하나씩 이어지는 일은 `stream`으로 그린다. 양이 많다는 것은 묶음의 길이(`count`)로 보인다. 속도를 늦춰서 "많다"를 표현하지 않는다.
+- 도착 고리는 `burst`의 마지막 패킷과, 초당 2개 이하인 `stream`에만 그린다.
 
 ### 5.5 단계 사이
 
@@ -195,7 +211,7 @@ stepPackets({ state, dt, lengths, random }) => { state, events }
 | 나감 | 불투명도 1 → 0, 250ms. 끝난 뒤 DOM에서 뺀다 |
 | 남되 자리가 바뀜 | `transform` 전이 420ms |
 | 남되 값이 바뀜 | 값만 바뀐다. 띠의 구간·막대 길이는 `transform: scaleX`로 전이 |
-| 패킷 | 단계가 바뀌면 전부 지우고 새 흐름으로 시작 |
+| 패킷 | 앞 단계와 id·내용이 같은 흐름의 패킷은 그대로 이어 간다. 바뀌거나 없어진 흐름의 패킷만 지운다 |
 
 애니메이션하는 속성은 `transform`과 `opacity`뿐이다.
 
@@ -207,7 +223,8 @@ stepPackets({ state, dt, lengths, random }) => { state, events }
 
 - 무대 SVG는 `role="img"`이고 `aria-label`은 그 단계의 `title`이다. 그림의 내용은 오른쪽 본문과 "바뀐 것"이 글로 전한다.
 - 단계가 바뀌면 설명 칸의 제목으로 포커스를 옮기지 않는다. 대신 `aria-live="polite"` 영역이 "5단계 중 10: 제목"을 읽는다.
-- 키: ← → 단계, R 다시 재생, Space 멈춤·재생. 입력칸·버튼에 포커스가 있으면 Space·화살표를 가로채지 않는다.
+- 키: ← → 단계, R 다시 재생, Space 멈춤·재생. 화살표·Space를 넘겨주는 곳은 입력칸·선택·조절 막대·글 편집 칸뿐이다. 버튼·링크에 포커스가 있어도 화살표는 단계를 넘긴다(다음을 마우스로 누른 뒤에도 키가 듣게). 버튼 위의 Space는 그 버튼을 누른다.
+- 단계 넘기기(이전·다음·키·단계 줄)는 모두 주소를 바꿔 쓴다(`replaceState`). 레슨을 옮길 때만 기록에 쌓는다.
 - 조작(조절 막대·켜고 끄기·고르기)은 기본 HTML 컨트롤이다.
 
 ## 6. 화면
@@ -221,6 +238,8 @@ stepPackets({ state, dt, lengths, random }) => { state, events }
 | 767 이하 | 한 열 — 머리 → 무대 → 단계 줄 → 설명 → 목표. 아래에 이전·다음 고정 바(안전 영역 포함) |
 
 `zoom`·고정 폭 화면을 쓰지 않는다. 360px에서 가로 넘침이 없다.
+
+767 이하에서는 단계가 바뀔 때 무대가 화면에 다 보이지 않으면 무대 위쪽으로 스크롤한다(동작 줄이기면 바로 이동). 무대 전체가 위 줄과 아래 고정 바 사이에 들어와야 한다 — 무대 앞의 머리(제목·꼬리표·요약·칩)는 좁은 화면에서 줄인다(요약 숨김, 칩 한 줄 가로 넘김).
 
 ### 6.2 부품
 
@@ -266,13 +285,28 @@ stepPackets({ state, dt, lengths, random }) => { state, events }
 | pieces | tokens | 2~3 | 질문이 조각으로. 4단계부터는 띠 안으로 들어간 것으로 본다 |
 | window | strip | 3~ | 가게 안내 · 지난 대화 · 질문 세 구간. 8단계에서 지난 대화가 길어진다 |
 | model | card | 4~ | role: model |
-| next | bars | 5~6 | 후보 낱말 5개, 하나가 뽑힌다 |
+| next | bars | 5~7 | 후보 낱말 5개, 하나가 뽑힌다. 7단계는 "끝" 표시가 뽑힌다 |
 | answer | bubble | 6~ | 조각이 하나씩 늘어난다(`typing`) |
 | bill | panel | 10 | 시간이 간 곳 |
 
-흐름: 4단계부터 `phone → model` prompt, 6단계부터 `model → phone` token이 줄지어 온다. 8단계는 prompt가 느리고(읽을 것이 많다), 9단계는 token 줄이 길다.
+선과 흐름 — 그림이 "읽기는 한꺼번에, 쓰기는 하나씩"을 말해야 한다:
 
-9단계의 만져 보기: 조절 막대 "답 길이"(짧게 1문장 ~ 길게 메뉴 전부). 값에 따라 `answer`의 길이, 쓰는 조각 수, 전체 시간이 바뀐다. 첫 글자까지는 그대로다 — 이것이 이 조작이 보여 주려는 것이다.
+| 선 | 뜻 | 흐름 |
+|---|---|---|
+| `phone → window` | 질문이 챗봇으로 간다 | 3단계: 짧은 burst 한 번 |
+| `window → model` | 모델이 받는 글 전체를 읽는다 | 4단계: 촘촘한 burst 한 번. 8단계: 훨씬 긴 burst(같은 속도). 5~7·9~10단계에는 흐름 없음(선과 화살촉만) |
+| `model → phone` | 답 조각이 하나씩 간다 | 6단계부터 stream. 7·10단계(답이 끝남)에는 흐름 없음 |
+| `model → window`(점선, `toAnchor: 'content-end'`) | 뽑은 조각이 받는 글 끝에 붙는다 | 6·9단계 stream |
+
+띠(`window`)는 이 레슨에서 `capacity` 없이 쓴다(창의 한계는 2강의 주제다).
+
+7단계는 후보 막대를 남기고 "끝" 표시가 뽑힌 것을 보인다.
+
+1단계는 뒤에 나올 `window`·`model`을 `ghost`로 미리 보인다.
+
+9단계의 만져 보기: 조절 막대 "답 길이"(짧게 1문장 ~ 길게 메뉴 전부). 값에 따라 `answer`의 길이, 쓰는 조각 수, 전체 시간이 바뀐다. 첫 글자까지는 그대로다 — 이것이 이 조작이 보여 주려는 것이다. 답 길이는 눈에 보여야 한다: 말풍선이 값에 따라 자라고(줄 수를 고정하지 않는다) 띠의 답 구간도 함께 자란다. 패킷의 빈도는 값과 무관하게 같다(빨라 보이면 안 된다). 대화 길이는 처음과 같다고 쓴다("새 대화"라고 쓰지 않는다 — 띠에 지난 대화가 그대로 있다).
+
+10단계의 정산표는 세 경우를 나란히 보인다: 기본(1.2초) · 긴 대화(1.9초) · 긴 답(9.0초). 읽기와 쓰기로 나눠서.
 
 숫자는 견본이다. 1단계 본문 아래에 한 줄로 밝힌다: "이 강의의 숫자는 설명을 위한 견본이에요. 실제 값은 모델마다 달라요."
 
@@ -286,7 +320,8 @@ stepPackets({ state, dt, lengths, random }) => { state, events }
 |---|---|
 | `packets.ts` | 발생량, dt 자르기, 선 건너기, 왕복, 머묾, 실패, 도착 이벤트 |
 | `diff.ts` | 들어옴·남음·나감 |
-| `layout.ts` | 격자 → 픽셀(wide·tall), 선의 경로 |
+| `layout.ts` | 격자 → 픽셀(wide·tall), 선의 경로, 선의 끝점(anchor) |
+| 장면 배치 | 모든 단계·언어·조작 값·무대 크기에서: 부품끼리 겹치지 않는다, 선이 자기 양 끝이 아닌 부품을 가로지르지 않는다, 화살촉이 가리키는 부품의 변 위에 있다 |
 | 주소 | 읽기·쓰기, 범위 밖 단계 보정, 모르는 레슨 |
 | 진도 | 저장·복원, 저장소가 막혔을 때 |
 | 레슨 데이터 | 모든 글에 ko·en이 있다. en에 한글이 없다. goals의 step이 범위 안. 장면의 선·흐름이 있는 부품·선만 가리킨다. 부품마다 wide·tall 자리가 있다 |
