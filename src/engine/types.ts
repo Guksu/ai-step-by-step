@@ -1,0 +1,279 @@
+// 그림 엔진의 자료형. 레슨 데이터는 이 형태로 장면을 적고, 엔진은 장면을 비교해 그린다.
+//
+// 자리는 두 가지다(docs/design.md 5.1).
+// - 물건(card·device·store·strip)은 바닥 좌표 (x, y)에 선다. +x는 화면의 오른쪽 아래, +y는 왼쪽 아래다.
+// - 떠 있는 카드(bubble·tokens·bars·panel)와 띠의 범례는 화면 격자 칸에 놓인다(wide 12×6, tall 6×10).
+
+/** 화면에 보이는 글은 늘 한국어·영어 두 벌이다. */
+export type Text = { ko: string; en: string }
+export type Lang = keyof Text
+
+export type Mode = 'wide' | 'tall'
+
+/** 물건이면 바닥 좌표 [x, y](물건의 뒤 모서리, 곧 x·y가 가장 작은 꼭짓점), 카드면 격자 칸 [열, 행]. 소수도 된다 */
+export type Cell = [a: number, b: number]
+
+export type Placement = { wide: Cell; tall: Cell }
+
+export type Role = 'user' | 'model' | 'system' | 'data' | 'tool'
+
+export type Tone = 'neutral' | 'good' | 'bad' | 'warn'
+
+export type Tag = { text: Text; tone: Tone }
+
+export type EntityState = 'normal' | 'busy' | 'dead'
+
+type EntityBase = {
+  at: Placement
+  tags?: Tag[]
+  state?: EntityState
+  /** 아직 나오지 않은 부품의 자리 — 점선 윤곽과 옅은 이름만 그린다 */
+  ghost?: true
+}
+
+/** 넓은 배치와 좁은 배치에서 다를 수 있는 값 */
+export type PerMode<T> = T | { wide: T; tall: T }
+
+export type IconName =
+  | 'model'
+  | 'phone'
+  | 'store'
+  | 'tool'
+  | 'search'
+  | 'file'
+  | 'user'
+  | 'clock'
+  | 'timer'
+  | 'pen'
+
+// ── 물건(바닥에 선다) ─────────────────────────────────────
+
+export type CardEntity = EntityBase & {
+  kind: 'card'
+  icon: IconName
+  label: Text
+  sub?: Text
+  role: Role
+}
+
+export type DeviceEntity = EntityBase & {
+  kind: 'device'
+  label: Text
+}
+
+export type StoreEntity = EntityBase & {
+  kind: 'store'
+  label: Text
+  role: Role
+}
+
+/** 언어마다 다를 수 있는 수(같은 글도 언어마다 조각 수가 다르다) */
+export type PerLang<T> = T | { ko: T; en: T }
+
+export type StripSegment = { id?: string; label: Text; size: PerLang<number>; role: Role }
+
+export type StripEntity = EntityBase & {
+  kind: 'strip'
+  /** 범례 카드의 제목 */
+  title?: Text
+  segments: StripSegment[]
+  /** 없으면 띠 전체가 내용이다(구간의 비율만 보인다) */
+  capacity?: number
+  overflow?: boolean
+  /** 띠의 바닥 길이(x축). 기본 wide 380, tall 260 */
+  width?: PerMode<number>
+  /** 범례 카드(제목 + 구간 이름과 수)가 놓이는 격자 칸 */
+  legendAt: Placement
+}
+
+// ── 떠 있는 카드(화면 격자 칸) ────────────────────────────
+
+export type BubbleEntity = EntityBase & {
+  kind: 'bubble'
+  text: Text
+  from: 'user' | 'ai'
+  /** 말풍선 위의 작은 이름(고객·챗봇) */
+  name?: Text
+  /** 보일 조각 수. 없으면 전부 보인다 */
+  typing?: number
+  /**
+   * 보일 조각 수를 흐름의 도착 수로 정한다: from + (그 흐름의 패킷이 경로 끝에 닿은 수).
+   * 도착하기 전에는 "…"(쓰는 중)이다. 동작 줄이기에서는 글 전부를 보인다
+   */
+  live?: { flow: string; from: number }
+  /** 이보다 길면 줄임표로 자른다. pieces가 있으면 "… +N조각"으로 줄인다 */
+  maxLines?: number
+  maxWidth?: PerMode<number>
+  /** 말풍선 안의 조각 수 막대: 길이는 total ÷ max. partial이면 글은 앞부분뿐이라 남은 조각을 "… +N조각"으로 보인다 */
+  pieces?: { total: number; max: number; partial?: boolean }
+}
+
+export type TokensEntity = EntityBase & {
+  kind: 'tokens'
+  /** 조각들. 언어마다 조각 수가 다르면 { ko: [...], en: [...] } */
+  items: Text[] | { ko: string[]; en: string[] }
+  caption?: Text
+  shown?: number
+  highlight?: number
+  maxWidth?: PerMode<number>
+  role?: Role
+}
+
+export type BarItem = { label: Text; p: number }
+
+export type BarsEntity = EntityBase & {
+  kind: 'bars'
+  title?: Text
+  items: BarItem[]
+  picked?: number
+  role?: Role
+}
+
+/** split이 있으면 줄 아래에 두 부분으로 나뉜 막대를 그린다(예: 읽기 · 쓰기 초). detail은 그 아래의 글자 줄 */
+export type PanelLine = { label: Text; value: Text; strong?: boolean; split?: [number, number]; detail?: Text }
+
+export type PanelEntity = EntityBase & {
+  kind: 'panel'
+  title: Text
+  /** split 막대의 두 부분 이름과 색. 막대의 길이는 split 합의 최댓값에 맞춘다 */
+  splitParts?: [{ label: Text; role: Role }, { label: Text; role: Role }]
+  lines: PanelLine[]
+  note?: Text
+  width?: PerMode<number>
+}
+
+export type Entity =
+  | CardEntity
+  | DeviceEntity
+  | StoreEntity
+  | BubbleEntity
+  | TokensEntity
+  | StripEntity
+  | BarsEntity
+  | PanelEntity
+
+export type EntityKind = Entity['kind']
+
+export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity
+export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity
+
+export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip'])
+export const isThing = (e: Entity): e is ThingEntity => THING_KINDS.has(e.kind)
+
+// ── 선 ────────────────────────────────────────────────────
+
+/**
+ * 바닥 평면도(x 오른쪽, y 아래)에서 물건의 변. top = −y 변, bottom = +y 변, left = −x 변, right = +x 변.
+ * 화면에서 보이는 변은 bottom(왼쪽 앞)과 right(오른쪽 앞)뿐이라 화살촉은 이 두 변에 닿는다.
+ */
+export type Side = 'top' | 'bottom' | 'left' | 'right'
+
+/**
+ * 선의 끝점.
+ * - auto: 상대 쪽을 향한 변. 변 위의 자리는 곧은 선이 되게 상대 끝에 맞추고, 안 되면 가운데
+ * - top·bottom·left·right: 그 변(자리는 auto와 같이)
+ * - { side, at }: 그 변의 at(0~1, 좌표가 작은 쪽이 0) 자리
+ * - content-end: 띠의 끝 변(right)의 앞쪽 — "끝에 붙는다"
+ * - { segment }: 띠의 그 구간의 앞 변(bottom) 가운데
+ */
+/**
+ * 선의 끝점. `{ roof }`는 다리 선(over)에서 지붕 위의 자리(바닥 x를 따라 0~1, y는 가운데).
+ * 다리 선에서는 `{ segment }`·'content-end'도 그 구간의 지붕을 뜻한다
+ */
+export type Anchor = 'auto' | Side | 'content-end' | { side: Side; at: number } | { segment: string } | { roof: number }
+
+export type Link = {
+  from: string
+  to: string
+  fromAnchor?: Anchor | { wide: Anchor; tall: Anchor }
+  toAnchor?: Anchor | { wide: Anchor; tall: Anchor }
+  /** 꺾은선의 가운데 마디가 놓이는 바닥 좌표(Z자는 그 축의 값, ㄷ자는 돌아 나가는 거리의 끝) */
+  bend?: PerMode<number>
+  /** 지나는 바닥 점들(그 배치에서만). 점과 점 사이가 축에 나란하지 않으면 ㄱ자로 잇는다 — 첫 마디는 나가는 방향, 끝 마디는 들어오는 방향을 따른다 */
+  via?: { wide?: [number, number][]; tall?: [number, number][] }
+  /**
+   * 다리 선: 바닥을 지나지 않고 출발 물건의 지붕에서 올라가 건너간 뒤 도착 물건의 지붕에 내려앉는다.
+   * 값은 두 지붕 가운데 높은 쪽에서 더 올라가는 높이(바닥 단위). 다리 선은 물건 위에 그린다.
+   * 뒤에 있는 물건에서 앞에 있는 물건으로 갈 때 바닥 선은 보이는 변까지 멀리 돌아야 하므로 이것을 쓴다
+   */
+  over?: PerMode<number>
+ label?: Text
+  style?: 'solid' | 'dashed' | 'off'
+  heads?: 'end' | 'both' | 'none'
+}
+
+export type PacketKind = 'prompt' | 'token' | 'call' | 'result' | 'chunk' | 'bad'
+
+export type Flow = {
+  /** 단계 사이에 같은 id·같은 내용이면 패킷을 지우지 않고 이어 간다 */
+  id: string
+  /** 지나는 선의 id 순서 */
+  route: string[]
+  kind: PacketKind
+  /** stream: 하나씩 이어진다(rate). burst: 촘촘한 한 묶음이 한 번 지나간다(count·gap) */
+  mode: 'stream' | 'burst'
+  /** stream — 초당 개수 */
+  rate?: number
+  /** stream — 경로 위에 동시에 있을 수 있는 최대 개수. 1이면 앞 것이 경로를 다 돈 뒤에 다음이 나간다(한 바퀴에 하나) */
+  max?: number
+  /** stream — rate 대신 그 흐름이 하나 낼 때마다 하나를 낸다("고른 조각이 고객에게도, 받는 글 끝에도 간다") */
+  follow?: string
+  /** burst — 묶음의 패킷 수. 단계에 들어올 때와 다시 재생 때 한 번 */
+  count?: number
+  /** burst — 패킷 사이 간격(가운데에서 가운데까지 px), 기본 10 */
+  gap?: number
+  /** 끝에서 돌아온다 */
+  bounce?: boolean
+  /** 돌아올 때의 종류 */
+  returnKind?: PacketKind
+  /** 끝에서 머무는 초 */
+  hold?: number
+  /** 0~1, 끝에서 실패할 확률 */
+  fail?: number
+  /** 그 id의 burst가 다 도착한 뒤에 시작한다("먼저 읽고 그다음 쓴다") */
+  after?: string
+  /** 시작을 늦추는 초(after가 있으면 그 뒤로부터) */
+  delay?: number
+}
+
+export type Scene = {
+  entities: Record<string, Entity>
+  links: Record<string, Link>
+  flows: Flow[]
+}
+
+export type Packet = {
+  id: number
+  /** 흐름의 id */
+  flow: string
+  /** 지금 지나는 선의 route 안 순번 */
+  leg: number
+  /** 지금 선의 출발점에서 온 거리(px). 돌아오는 길이면 선의 끝에서 잰다. 0보다 작으면 아직 출발 전(묶음의 뒤쪽) */
+  dist: number
+  back: boolean
+  kind: PacketKind
+  /** 0보다 크면 숨어서 기다린다(부품을 통과하는 중) */
+  wait: number
+  /** 0보다 크면 끝에서 머문다(보인다) */
+  hold: number
+  /** 묶음의 마지막 패킷 — 도착 고리를 그린다 */
+  last?: boolean
+  /** 묶음의 패킷 */
+  burst?: boolean
+}
+
+/**
+ * acc: stream의 쌓인 발생량. started: burst를 보냈는지(또는 stream이 시작했는지).
+ * done: burst가 다 도착했는지. wait: 시작까지 남은 초(delay). emitted: 이번 프레임에 낸 수(follow가 읽는다)
+ */
+export type FlowState = { acc: number; started: boolean; done?: boolean; wait?: number; emitted?: number }
+
+export type PacketState = {
+  packets: Packet[]
+  /** 흐름 id → 쌓인 발생량·묶음을 보냈는지 */
+  flows: Record<string, FlowState>
+  nextId: number
+}
+
+/** ring: 도착 고리를 그릴지(묶음의 마지막 패킷, 초당 2개 이하인 흐름). end: 경로의 끝에 닿았는지 */
+export type PacketEvent = { type: 'arrive' | 'fail'; link: string; back: boolean; ring: boolean; flow: string; end: boolean }

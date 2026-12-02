@@ -1,0 +1,24 @@
+// 준비된 레슨의 데이터. 레슨마다 따로 불러온다(import()) — 첫 화면의 번들에 모든 레슨이 들지 않게.
+// modules.ts의 ready·steps와 이 목록이 맞아야 한다(테스트가 확인한다).
+import type { Lesson } from '../types'
+
+const LOADERS: Record<string, () => Promise<Lesson>> = {
+  'question-journey': () => import('./question-journey').then((m) => m.questionJourney),
+}
+
+export const READY_LESSON_IDS = Object.keys(LOADERS)
+
+/** 불러온 레슨은 기억해 둔다 — 같은 레슨을 다시 열면 기다리지 않는다 */
+const loaded = new Map<string, Lesson>()
+
+export const cachedLesson = (id: string): Lesson | null => loaded.get(id) ?? null
+
+export const loadLesson = async (id: string): Promise<Lesson | null> => {
+  const hit = loaded.get(id)
+  if (hit) return hit
+  const load = LOADERS[id]
+  if (!load) return null
+  const lesson = await load()
+  loaded.set(id, lesson)
+  return lesson
+}

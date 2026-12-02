@@ -1,0 +1,50 @@
+// 무대가 함께 쓰는 정의: 역할별 면 그라데이션, 바탕(빛·마름모 격자·가장자리로 사라짐), 필터 세 개.
+// 색은 모두 CSS 변수(tokens.css)라 테마를 바꾸면 그림도 따라 바뀐다.
+// 필터는 둘뿐이다 — 알약 묶음 하나, 카드 묶음 하나. 바닥 그림자는 그라데이션이고, 패킷에는 필터를 걸지 않는다.
+
+export const RAMPS = ['user', 'model', 'system', 'data', 'tool', 'slab', 'dead'] as const
+export type Ramp = (typeof RAMPS)[number]
+
+const v = (name: string) => ({ stopColor: `var(--${name})` })
+
+/** 격자 마름모: 바닥 x축·y축 40 단위를 k배 한 크기 */
+export const gridSize = (k: number) => ({ w: 2 * 40 * 0.866 * k, h: 2 * 40 * 0.5 * k })
+
+export const StageDefs = ({ k }: { k: number }) => {
+  const g = gridSize(k)
+  return (
+    <defs>
+      {RAMPS.map((r) => (
+        <g key={r}>
+          <linearGradient id={`iso-t-${r}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" style={v(`iso-${r}-1`)} />
+            <stop offset="1" style={v(`iso-${r}-2`)} />
+          </linearGradient>
+          <linearGradient id={`iso-l-${r}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style={v(`iso-${r}-3`)} />
+            <stop offset="1" style={v(`iso-${r}-4`)} />
+          </linearGradient>
+        </g>
+      ))}
+      <radialGradient id="iso-bg" cx="50%" cy="42%" r="78%">
+        <stop offset="0" style={v('iso-canvas')} />
+        <stop offset="1" style={v('iso-canvas-edge')} />
+      </radialGradient>
+      <radialGradient id="iso-fade" cx="50%" cy="48%" r="62%">
+        <stop offset="0.35" style={{ ...v('iso-fade'), stopOpacity: 0 }} />
+        <stop offset="1" style={{ ...v('iso-fade'), stopOpacity: 1 }} />
+      </radialGradient>
+      <pattern id="iso-grid" width={g.w} height={g.h} patternUnits="userSpaceOnUse">
+        <path className="iso-grid-line" d={`M0 ${g.h / 2}L${g.w / 2} 0L${g.w} ${g.h / 2}L${g.w / 2} ${g.h}Z`} />
+      </pattern>
+      {/* 바닥 그림자: 흐림 필터 대신 가운데가 짙고 가장자리로 사라지는 그라데이션(필터는 매 프레임 합성 비용이 든다) */}
+      <radialGradient id="iso-shadow" cx="50%" cy="50%" r="50%">
+        <stop offset="0.35" style={{ ...v('iso-floor-shadow'), stopOpacity: 1 }} />
+        <stop offset="1" style={{ ...v('iso-floor-shadow'), stopOpacity: 0 }} />
+      </radialGradient>
+      <filter id="iso-soft" x="-20%" y="-30%" width="140%" height="180%">
+        <feDropShadow dx="0" dy="8" stdDeviation="10" className="iso-soft-shadow" />
+      </filter>
+    </defs>
+  )
+}

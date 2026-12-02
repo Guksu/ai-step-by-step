@@ -1,0 +1,86 @@
+// 레슨은 코드가 아니라 데이터다. 글은 모두 { ko, en } 두 벌이다.
+import type { IconName, PacketKind, Scene, Text } from '../engine/types'
+
+export type { Text }
+
+export type Level = 'beginner' | 'intermediate' | 'advanced'
+export type Track = 'everyone' | 'builder'
+
+export type Chapter = 'problem' | 'setup' | 'technique' | 'solution' | 'insight' | 'tradeoff' | 'recap'
+
+export type MetricDef = { id: string; label: Text; icon: IconName }
+
+export type MetricValue = { value: Text | string; tone?: 'good' | 'bad' }
+
+export type Metrics = Record<string, MetricValue | null>
+
+export type Control =
+  | {
+      type: 'slider'
+      id: string
+      label: Text
+      min: number
+      max: number
+      step: number
+      initial: number
+      format: (v: number) => Text
+    }
+  | { type: 'toggle'; id: string; label: Text; initial: boolean }
+  | { type: 'choice'; id: string; label: Text; options: { value: string; label: Text }[]; initial: string }
+
+export type ControlValue = number | boolean | string
+
+/** 조작이 있는 단계는 값에 따라 장면과 지표를 새로 낸다 */
+export type ControlView = (value: ControlValue) => { scene: Scene; metrics: Metrics }
+
+export type Callout = { kind: 'insight' | 'tip' | 'warn' | 'next'; text: Text }
+
+export type Step = {
+  /** 단계 줄의 짧은 이름 */
+  short: Text
+  chapter: Chapter
+  title: Text
+  /** 문단. <code>·<b>·<em>·<span class="term">만 허용 */
+  body: Text[]
+  callout?: Callout
+  /** 접힌 상자 "만드는 사람에게" */
+  forBuilders?: Text
+  /** '+ …', '~ …', '- …' */
+  changes?: Text[]
+  metrics: Metrics
+  scene: Scene
+  control?: Control
+  view?: ControlView
+}
+
+export type Lesson = {
+  id: string
+  title: Text
+  summary: Text
+  minutes: number
+  level: Level
+  track: Track
+  metrics: MetricDef[]
+  legend: PacketKind[]
+  /** step(1부터)을 지나면 체크 */
+  goals: { text: Text; step: number }[]
+  steps: Step[]
+}
+
+export type LessonMeta = {
+  id: string
+  title: Text
+  track: Track
+  level: Level
+  ready: boolean
+  /** 준비된 레슨의 단계 수 — 레슨 데이터를 불러오기 전에 주소의 단계를 고칠 때 쓴다 */
+  steps?: number
+}
+
+export type CourseModule = {
+  id: string
+  number: string
+  title: Text
+  line: Text
+  lessons: LessonMeta[]
+}

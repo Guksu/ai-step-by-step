@@ -1,0 +1,625 @@
+// 무대: 장면을 SVG로 그리고 패킷 루프를 돌린다.
+// viewBox는 늘 그려지는 칸의 실제 픽셀 크기와 같다 — 그래서 그림 안 13px 글자는 화면에서도 13px이다.
+//
+// 두 겹이다. 아래 SVG는 바탕·그림자·선·물건·알약·카드(단계가 바뀔 때만 다시 그린다),
+// 위 SVG는 패킷만(매 프레임 바뀐다). 위 겹을 따로 합성해 두어 패킷이 움직여도 아래의 필터를 다시 계산하지 않는다.
+// 패킷은 바닥 위를 지나므로 물건 뒤로 지나는 구간(layout의 hidden)에서는 그리지 않는다 — 물건에 가려진 것처럼 보인다.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Bars } from './entities/Bars'
+import { Bubble } from './entities/Bubble'
+import { StageDefs } from './entities/Defs'
+import { Legend } from './entities/Legend'
+import { Panel } from './entities/Panel'
+import { Pill } from './entities/Pill'
+import { FloorShadow, ThingShape } from './entities/Thing'
+import { Tokens } from './entities/Tokens'
+import type { Fit } from './iso'
+import { fitScenes, isHiddenAt, layoutScene, pointAlong, type CardLayout, type LinkLayout, type SceneLayout, type ThingLayout } from './layout'
+import { FONT } from './measure'
+import { emptyPacketState, prefillFlows, stepPackets, syncFlows } from './packets'
+import type { BubbleEntity, Flow, Lang, Link, Packet, PacketKind, Scene } from './types'
+
+const EXIT_MS = 250
+const EXIT_MS_REDUCED = 150
+const CROSSFADE_MS = 250
+const RING_MS = 700
+const FADE_MS = 150
+/** jsdom처럼 크기를 잴 수 없는 곳에서 쓰는 크기 */
+const FALLBACK = { w: 800, h: 468 }
+
+type Size = { w: number; h: number }
+
+const useSize = () => {
+  const ref = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<Size | null>(null)
+  useLayoutEffect(function measureStage() {
+    const el = ref.current
+    if (!el) return
+    const read = () => {
+      const r = el.getBoundingClientRect()
+      const w = Math.round(r.width)
+      const h = Math.round(r.height)
+      setSize((prev) => {
+        const next = w > 0 && h > 0 ? { w, h } : FALLBACK
+        return prev && prev.w === next.w && prev.h === next.h ? prev : next
+      })
+    }
+    read()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return { ref, size }
+}
+
+// ── 레슨 단위 맞춤(무대 크기마다 한 번) ───────────────────
+
+const fitCache = new WeakMap<Scene[], Map<string, Fit>>()
+
+export const lessonFit = ({ scenes, width, height }: { scenes: Scene[]; width: number; height: number }): Fit => {
+  let bySize = fitCache.get(scenes)
+  if (!bySize) {
+    bySize = new Map()
+    fitCache.set(scenes, bySize)
+  }
+  const key = `${width}x${height}`
+  const hit = bySize.get(key)
+  if (hit) return hit
+  const { ox, oy, k } = fitScenes({ scenes, width, height })
+  const fit = { ox, oy, k }
+  bySize.set(key, fit)
+  return fit
+}
+
+// ── 패킷 모양 ─────────────────────────────────────────────
+
+/** 패킷의 모양. 색만이 아니라 모양이 다르다. 묶음(burst)의 점은 작다(반지름 3) */
+export const PacketShape = ({ kind, small = false }: { kind: PacketKind; small?: boolean }) => {
+  switch (kind) {
+    case 'prompt':
+      return small ? <circle className="pk pk-prompt pk-small" r={3} /> : <circle className="pk pk-prompt" r={5} />
+    case 'token':
+      return <rect className="pk pk-token" x={-5} y={-5} width={10} height={10} rx={3} transform="rotate(30)" />
+    case 'call':
+      return <circle className="pk pk-call" r={4.5} />
+    case 'result':
+      return <rect className="pk pk-result" x={-4.5} y={-4.5} width={9} height={9} rx={2} />
+    case 'chunk':
+      return <rect className="pk pk-chunk" x={-3} y={-6.5} width={6} height={13} rx={2} />
+    case 'bad':
+      return <path className="pk pk-bad" d="M0 -6 L6 0 L0 6 L-6 0 Z" />
+  }
+}
+
+// ── 선 ────────────────────────────────────────────────────
+
+const ptsPath = (pts: { x: number; y: number }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('')
+
+const LinkView = ({ link, geom, exiting }: { link: Link; geom: LinkLayout; exiting: boolean }) => {
+  const style = link.style ?? 'solid'
+  const heads = link.heads ?? 'end'
+  const n = geom.pts.length
+  const end = geom.pts[n - 1]
+  const before = geom.pts[n - 2]
+  const angle = (Math.atan2(end.y - before.y, end.x - before.x) * 180) / Math.PI
+  const s0 = geom.pts[0]
+  const s1 = geom.pts[1]
+  const back = (Math.atan2(s0.y - s1.y, s0.x - s1.x) * 180) / Math.PI
+  return (
+    <g className={`link link-${style}${exiting ? ' is-exiting' : ''}`} data-link={exiting ? undefined : geom.id} data-visible={geom.visible.toFixed(2)}>
+      <path className="link-line" d={ptsPath(geom.pts)} />
+      {heads !== 'none' && <path className="link-head" d="M1 0L-9 -5.5L-9 5.5Z" transform={`translate(${end.x.toFixed(1)} ${end.y.toFixed(1)}) rotate(${angle.toFixed(1)})`} />}
+      {heads === 'both' && <path className="link-head" d="M1 0L-9 -5.5L-9 5.5Z" transform={`translate(${s0.x.toFixed(1)} ${s0.y.toFixed(1)}) rotate(${back.toFixed(1)})`} />}
+    </g>
+  )
+}
+
+// ── 물건 ──────────────────────────────────────────────────
+
+/** 꼴의 열쇠: 띠의 구간처럼 입체의 꼴이 바뀌면 앞 꼴과 뒤 꼴을 겹쳐 불투명도로 바꾼다 */
+const shapeKey = (t: ThingLayout, fit: Fit) =>
+  `${t.entity.kind}:${t.entity.ghost ? 'g' : 'r'}:${JSON.stringify(t.geom.foot)}:${JSON.stringify((t.geom.parts ?? []).map((p) => [Math.round(p.x0), Math.round(p.x1), p.role]))}:${fit.ox},${fit.oy},${fit.k}`
+
+const ThingView = ({ t, fit, exiting, snap }: { t: ThingLayout; fit: Fit; exiting: boolean; snap: boolean }) => {
+  const key = shapeKey(t, fit)
+  const last = useRef({ key, t, fit })
+  const [old, setOld] = useState<{ key: string; t: ThingLayout; fit: Fit } | null>(null)
+  useEffect(
+    function crossfadeOnShapeChange() {
+      const prev = last.current
+      last.current = { key, t, fit }
+      if (prev.key === key) return
+      // 크기·언어가 바뀐 것은 그대로 바꾼다(겹쳐 바꾸는 것은 단계 사이에만). 자리 표시 → 실제는 들어오는 움직임이 맡는다
+      if (snap || prev.t.entity.ghost !== t.entity.ghost) {
+        setOld(null)
+        return
+      }
+      setOld(prev)
+      const id = window.setTimeout(() => setOld(null), CROSSFADE_MS)
+      return () => window.clearTimeout(id)
+    },
+    // 꼴이 바뀔 때만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key],
+  )
+  return (
+    <g className={`thing kind-${t.entity.kind}${t.entity.ghost ? ' is-ghost' : ''}`} data-entity={exiting ? undefined : t.id} data-depth={t.depth}>
+      <g key={t.entity.ghost ? 'ghost' : 'real'} className={exiting ? 'entity-motion is-exiting' : 'entity-motion'}>
+        <ThingShape t={t} fit={fit} />
+      </g>
+      {old && !exiting && (
+        <g key={old.key} className="thing-crossfade" aria-hidden="true">
+          <ThingShape t={old.t} fit={old.fit} />
+        </g>
+      )}
+    </g>
+  )
+}
+
+// ── 카드 ──────────────────────────────────────────────────
+
+const CardBodyView = ({ card, lang }: { card: CardLayout; lang: Lang }) => {
+  const e = card.entity
+  const b = card.body
+  if (e.kind === 'strip' && b.kind === 'legend') return <Legend body={b} ghost={!!e.ghost} />
+  if (e.kind === 'bubble' && b.kind === 'bubble') return <Bubble entity={e} body={b} />
+  if (e.kind === 'tokens' && b.kind === 'tokens') return <Tokens entity={e} body={b} />
+  if (e.kind === 'bars' && b.kind === 'bars') return <Bars entity={e} body={b} lang={lang} />
+  if (e.kind === 'panel' && b.kind === 'panel') return <Panel entity={e} body={b} lang={lang} />
+  return null
+}
+
+const CardView = ({ card, lang, exiting }: { card: CardLayout; lang: Lang; exiting: boolean }) => {
+  const legend = card.entity.kind === 'strip'
+  const id = legend ? card.id.replace(/:legend$/, '') : card.id
+  return (
+    <g
+      className={`card kind-${legend ? 'legend' : card.entity.kind}`}
+      data-entity={exiting || legend ? undefined : id}
+      data-legend={exiting || !legend ? undefined : id}
+      style={{ transform: `translate(${card.box.x}px, ${card.box.y}px)` }}
+    >
+      <g key={card.entity.ghost ? 'ghost' : 'real'} className={exiting ? 'entity-motion is-exiting' : 'entity-motion'}>
+        <CardBodyView card={card} lang={lang} />
+      </g>
+    </g>
+  )
+}
+
+const pillTone = ({ scene, linkId }: { scene: Scene; linkId: string }): 'plain' | 'model' => {
+  const from = scene.entities[scene.links[linkId]?.from ?? '']
+  return from && 'role' in from && from.role === 'model' ? 'model' : 'plain'
+}
+
+// ── 패킷 층 ───────────────────────────────────────────────
+
+type Ring = { id: number; x: number; y: number; fail: boolean; born: number }
+type Drawn = { x: number; y: number; kind: PacketKind; small: boolean }
+type Fading = Drawn & { id: number; born: number }
+
+/** 옅어지는 사본의 번호 — 다시 재생하면 패킷 번호가 1부터 다시 시작하므로 따로 센다 */
+let fadeSeq = 0
+
+const lengthsOf = (links: Record<string, LinkLayout>) => {
+  const lengths: Record<string, number> = {}
+  for (const [id, g] of Object.entries(links)) lengths[id] = g.length
+  return lengths
+}
+
+/** 패킷 하나의 자리. 숨어서 기다리는 것, 묶음의 출발 전인 뒤쪽, 물건에 가려진 구간은 그리지 않는다 */
+const placePacket = ({ p, flow, links }: { p: Packet; flow: Flow | undefined; links: Record<string, LinkLayout> }) => {
+  const g = flow ? links[flow.route[p.leg]] : undefined
+  if (!g || p.wait > 1e-9 || p.dist < 0) return null
+  const d = p.back ? g.length - p.dist : p.dist
+  if (isHiddenAt(g, d)) return null
+  return pointAlong({ link: g, dist: d })
+}
+
+/** 동작 줄이기의 멈춘 그림: 묶음이 있는 선에는 촘촘한 점 한 줄, 하나씩 가는 흐름의 선에는 띄엄띄엄한 네모 몇 개 */
+export const staticPackets = ({ flows, links }: { flows: Flow[]; links: Record<string, LinkLayout> }) => {
+  const out: (Drawn & { link: string })[] = []
+  for (const flow of flows) {
+    if (flow.mode === 'burst') {
+      const g = links[flow.route[0]]
+      if (!g) continue
+      const gap = flow.gap ?? 10
+      for (let i = 0; i < (flow.count ?? 1); i += 1) {
+        const d = g.length * 0.92 - i * gap
+        if (d < g.length * 0.06) break
+        if (isHiddenAt(g, d)) continue
+        const p = pointAlong({ link: g, dist: d })
+        out.push({ x: p.x, y: p.y, kind: flow.kind, small: true, link: g.id })
+      }
+      continue
+    }
+    for (const id of flow.route) {
+      const g = links[id]
+      if (!g) continue
+      for (const t of [0.3, 0.55, 0.8]) {
+        const d = g.length * t
+        if (isHiddenAt(g, d)) continue
+        const p = pointAlong({ link: g, dist: d })
+        out.push({ x: p.x, y: p.y, kind: flow.kind, small: false, link: g.id })
+      }
+    }
+  }
+  return out
+}
+
+const Glyph = ({ d, id, className }: { d: Drawn; id?: number; className?: string }) => (
+  <g className={className ?? 'packet'} data-id={id} data-kind={d.kind} transform={`translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`}>
+    {!d.small && <circle className={`pk-glow pk-glow-${d.kind}`} r={11} />}
+    <PacketShape kind={d.kind} small={d.small} />
+  </g>
+)
+
+const PacketLayer = ({
+  flows,
+  links,
+  paused,
+  replayKey,
+  reducedMotion,
+  width,
+  height,
+  onArrive,
+}: {
+  flows: Flow[]
+  links: Record<string, LinkLayout>
+  paused: boolean
+  replayKey: number
+  reducedMotion: boolean
+  width: number
+  height: number
+  onArrive: (flow: string) => void
+}) => {
+  // 매 프레임 바뀌는 값은 ref에 두고, 그리기만 상태로 일으킨다
+  const stateRef = useRef(emptyPacketState())
+  const prevFlowsRef = useRef<Flow[]>([])
+  const replayRef = useRef(replayKey)
+  const flowsRef = useRef(flows)
+  const linksRef = useRef(links)
+  const pausedRef = useRef(paused)
+  const arriveRef = useRef(onArrive)
+  const ringsRef = useRef<Ring[]>([])
+  const fadingRef = useRef<Fading[]>([])
+  const drawnRef = useRef(new Map<number, Drawn>())
+  const ringId = useRef(1)
+  const [, setFrame] = useState(0)
+
+  useEffect(function syncRefs() {
+    flowsRef.current = flows
+    linksRef.current = links
+    pausedRef.current = paused
+    arriveRef.current = onArrive
+  })
+
+  // 단계가 바뀌면: 같은 id·내용의 흐름은 이어 가고, 새 흐름은 미리 채운다(빈 선으로 시작하지 않게).
+  // 없어지는 패킷은 그 자리에서 150ms 동안 옅어진다. 다시 재생이면 모두 처음부터
+  const flowsKey = JSON.stringify(flows)
+  useEffect(
+    function startFlows() {
+      const replay = replayRef.current !== replayKey
+      replayRef.current = replayKey
+      const before = stateRef.current
+      const base = replay ? emptyPacketState() : syncFlows({ state: before, prev: prevFlowsRef.current, next: flows })
+      const kept = new Set(base.packets.map((p) => p.id))
+      const now = performance.now()
+      for (const p of before.packets) {
+        const d = drawnRef.current.get(p.id)
+        if (!kept.has(p.id) && d) fadingRef.current.push({ ...d, id: (fadeSeq += 1), born: now })
+      }
+      if (replay) ringsRef.current = []
+      stateRef.current = prefillFlows({ state: base, flows, lengths: lengthsOf(links), paused })
+      prevFlowsRef.current = flows
+      setFrame((n) => n + 1)
+    },
+    // 흐름의 내용(flowsKey)과 다시 재생만 본다. links·paused는 그 순간의 값을 쓰면 된다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [flowsKey, replayKey],
+  )
+
+  useEffect(
+    function runLoop() {
+      if (reducedMotion) return
+      let raf = 0
+      let last = performance.now()
+      const tick = (now: number) => {
+        const dt = (now - last) / 1000
+        last = now
+        const alive = stateRef.current.packets.length > 0 || ringsRef.current.length > 0 || fadingRef.current.length > 0
+        const waiting = flowsRef.current.length > 0
+        if (!pausedRef.current && (alive || waiting)) {
+          const r = stepPackets({
+            state: stateRef.current,
+            dt,
+            flows: flowsRef.current,
+            lengths: lengthsOf(linksRef.current),
+            random: Math.random,
+          })
+          stateRef.current = r.state
+          for (const e of r.events) {
+            if (e.end && e.type === 'arrive') arriveRef.current(e.flow)
+            // 고리는 묶음의 마지막과 드문 흐름에만 — 잦은 고리는 깜빡임이 된다
+            if (!e.ring && e.type !== 'fail') continue
+            const g = linksRef.current[e.link]
+            if (!g) continue
+            const p = e.back ? g.pts[0] : g.pts[g.pts.length - 1]
+            ringsRef.current.push({ id: ringId.current++, x: p.x, y: p.y, fail: e.type === 'fail', born: now })
+          }
+          ringsRef.current = ringsRef.current.filter((b) => now - b.born < RING_MS)
+          fadingRef.current = fadingRef.current.filter((f) => now - f.born < FADE_MS)
+          // 패킷도 고리도 없는 프레임에서는 다시 그리지 않는다
+          const busy = stateRef.current.packets.length > 0 || ringsRef.current.length > 0 || fadingRef.current.length > 0
+          if (busy || alive) setFrame((n) => (n + 1) % 1_000_000)
+        }
+        raf = requestAnimationFrame(tick)
+      }
+      raf = requestAnimationFrame(tick)
+      return () => cancelAnimationFrame(raf)
+    },
+    [reducedMotion],
+  )
+
+  const byId = new Map(flows.map((f) => [f.id, f]))
+  const drawn = new Map<number, Drawn>()
+  const items = reducedMotion
+    ? []
+    : stateRef.current.packets.flatMap((p) => {
+        const at = placePacket({ p, flow: byId.get(p.flow), links })
+        if (!at) return []
+        const d: Drawn = { x: at.x, y: at.y, kind: p.kind, small: !!p.burst && p.kind === 'prompt' }
+        drawn.set(p.id, d)
+        return [{ id: p.id, flow: p.flow, d }]
+      })
+  drawnRef.current = drawn
+  const still = reducedMotion ? staticPackets({ flows, links }) : []
+
+  return (
+    <svg className="stage-packets" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
+      <defs>
+        {(['prompt', 'token'] as const).map((k) => (
+          <radialGradient key={k} id={`pk-glow-${k}`}>
+            <stop offset="0" style={{ stopColor: `var(--pk-${k})`, stopOpacity: 0.38 }} />
+            <stop offset="1" style={{ stopColor: `var(--pk-${k})`, stopOpacity: 0 }} />
+          </radialGradient>
+        ))}
+      </defs>
+      <g className="packets">
+        {fadingRef.current.map((f) => (
+          <Glyph key={`f${f.id}`} d={f} className="packet is-fading" />
+        ))}
+        {items.map(({ id, flow, d }) => (
+          <g key={id} data-flow={flow}>
+            <Glyph d={d} id={id} />
+          </g>
+        ))}
+        {still.map((d, i) => (
+          <g key={`s${i}`} data-flow="static" data-link={d.link}>
+            <Glyph d={d} className="packet is-static" />
+          </g>
+        ))}
+        {ringsRef.current.map((b) => (
+          <g key={b.id} transform={`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`}>
+            {b.fail ? <path className="burst burst-fail" d="M-5 -5L5 5M5 -5L-5 5" /> : <circle className="burst" r={8} />}
+          </g>
+        ))}
+      </g>
+    </svg>
+  )
+}
+
+// ── 무대 ──────────────────────────────────────────────────
+
+/** 나가는 중인 부품·선. 잡은 순간의 배치(크기·언어)가 지금과 다르면 그리지 않는다 */
+type Leaving = {
+  layoutKey: string
+  things: ThingLayout[]
+  cards: CardLayout[]
+  links: [Link, LinkLayout][]
+}
+
+const NOTHING_LEAVING: Leaving = { layoutKey: '', things: [], cards: [], links: [] }
+
+export type StageProps = {
+  scene: Scene
+  /** 레슨의 모든 장면(단계·조작 값). 맞춤(ox·oy·k)을 레슨 단위로 한 번 정한다 */
+  fitScenes: Scene[]
+  lang: Lang
+  label: string
+  paused: boolean
+  replayKey: number
+  reducedMotion: boolean
+}
+
+export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey, reducedMotion }: StageProps) => {
+  const { ref, size } = useSize()
+  const sceneKey = JSON.stringify(scene)
+  const layoutKey = size ? `${size.w}x${size.h}:${lang}` : ''
+
+  // 말풍선이 흐름의 도착 수로 글을 늘린다. 단계가 바뀌거나 다시 재생하면 처음부터 센다
+  const arrivalToken = `${replayKey}|${sceneKey}`
+  const [arrivals, setArrivals] = useState<{ token: string; counts: Record<string, number> }>({ token: arrivalToken, counts: {} })
+  const counts = arrivals.token === arrivalToken ? arrivals.counts : {}
+  const liveFlows = new Set(
+    Object.values(scene.entities)
+      .filter((e): e is BubbleEntity => e.kind === 'bubble' && !!e.live)
+      .map((e) => e.live!.flow),
+  )
+  const onArrive = (flow: string) => {
+    if (!liveFlows.has(flow)) return
+    setArrivals((prev) => {
+      const base = prev.token === arrivalToken ? prev.counts : {}
+      return { token: arrivalToken, counts: { ...base, [flow]: (base[flow] ?? 0) + 1 } }
+    })
+  }
+  const shown: Record<string, number | undefined> = {}
+  for (const [id, e] of Object.entries(scene.entities)) {
+    if (e.kind === 'bubble' && e.live) shown[id] = reducedMotion ? undefined : e.live.from + (counts[e.live.flow] ?? 0)
+  }
+
+  const fit = size ? lessonFit({ scenes: scenes.length ? scenes : [scene], width: size.w, height: size.h }) : null
+  const layout: SceneLayout | null = size && fit ? layoutScene({ scene, lang, width: size.w, height: size.h, fit, shown }) : null
+
+  // 크기·언어가 바뀌면 모든 것을 한꺼번에 바꾼다(움직이지 않는다). 움직임은 단계가 바뀔 때만
+  const seen = useRef({ layoutKey, sceneKey, snap: false })
+  if (seen.current.layoutKey !== layoutKey) seen.current = { layoutKey, sceneKey, snap: true }
+  else if (seen.current.sceneKey !== sceneKey) seen.current = { layoutKey, sceneKey, snap: false }
+  const snap = seen.current.snap
+
+  // 나가는 부품은 앞 장면의 자리에서 사라지는 동안만 남겨 둔다
+  const prevRef = useRef<{ sceneKey: string; scene: Scene; layout: SceneLayout; layoutKey: string } | null>(null)
+  const [leaving, setLeaving] = useState<Leaving>(NOTHING_LEAVING)
+  useEffect(
+    function collectExits() {
+      if (!layout) return
+      const prev = prevRef.current
+      prevRef.current = { sceneKey, scene, layout, layoutKey }
+      if (!prev || prev.sceneKey === sceneKey) return
+      // 크기·언어가 바뀌었거나 나가는 것이 없으면 남겨 둔 것도 지운다(빠르게 오가도 사라지는 사본이 쌓이지 않게)
+      const things = prev.layoutKey === layoutKey ? Object.values(prev.layout.things).filter((t) => !layout.things[t.id]) : []
+      const cards = prev.layoutKey === layoutKey ? Object.values(prev.layout.cards).filter((c) => !layout.cards[c.id]) : []
+      const links =
+        prev.layoutKey === layoutKey
+          ? Object.values(prev.layout.links)
+              .filter((l) => !layout.links[l.id] && prev.scene.links[l.id])
+              .map((l) => [prev.scene.links[l.id], l] as [Link, LinkLayout])
+          : []
+      if (things.length + cards.length + links.length === 0) {
+        setLeaving(NOTHING_LEAVING)
+        return
+      }
+      setLeaving({ layoutKey, things, cards, links })
+      const t = window.setTimeout(() => setLeaving(NOTHING_LEAVING), reducedMotion ? EXIT_MS_REDUCED : EXIT_MS)
+      return () => window.clearTimeout(t)
+    },
+    // layout은 scene·크기·언어에서 나온다. 장면이나 배치가 바뀔 때만 나감을 모은다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sceneKey, layoutKey],
+  )
+
+  useEffect(
+    function clearLeavingOnReplay() {
+      setLeaving(NOTHING_LEAVING)
+    },
+    [replayKey],
+  )
+
+  // 크기·언어가 바뀌면 나가는 중인 것은 옛 자리라 그리지 않는다. 다시 들어온 id도 그리지 않는다
+  const gone = layout && leaving.layoutKey === layoutKey ? leaving : NOTHING_LEAVING
+  const goneThings = gone.things.filter((t) => !layout?.things[t.id])
+  const goneCards = gone.cards.filter((c) => !layout?.cards[c.id])
+  const goneLinks = gone.links.filter(([, l]) => !layout?.links[l.id])
+  const w = size?.w ?? 0
+  const h = size?.h ?? 0
+
+  const things = layout ? layout.order.map((id) => layout.things[id]) : []
+  const drawThings = [...goneThings.map((t) => ({ t, exiting: true })), ...things.map((t) => ({ t, exiting: false }))].sort(
+    (a, b) => a.t.depth - b.t.depth,
+  )
+
+  return (
+    <div className="stage-canvas" ref={ref}>
+      {layout && fit && (
+        <>
+          <svg
+            className={`stage-svg${snap ? ' is-snapping' : ''}`}
+            role="img"
+            aria-label={label}
+            width={w}
+            height={h}
+            viewBox={`0 0 ${w} ${h}`}
+            data-mode={layout.mode}
+            data-fit={`${fit.ox},${fit.oy},${fit.k}`}
+          >
+            <StageDefs k={fit.k} />
+            <rect className="iso-canvas" width={w} height={h} fill="url(#iso-bg)" />
+            <rect width={w} height={h} fill="url(#iso-grid)" transform={`translate(${fit.ox % 1} ${fit.oy % 1})`} />
+            <rect width={w} height={h} fill="url(#iso-fade)" />
+            <g className="layer-shadows">
+              {things
+                .filter((t) => !t.entity.ghost)
+                .map((t) => (
+                  <FloorShadow key={t.id} t={t} fit={fit} />
+                ))}
+            </g>
+            <g key={`links-${replayKey}`} className="layer-links">
+              {goneLinks
+                .filter(([, geom]) => !geom.over)
+                .map(([link, geom]) => (
+                  <LinkView key={`leaving-${geom.id}`} link={link} geom={geom} exiting />
+                ))}
+              {Object.entries(scene.links).map(([id, link]) =>
+                layout.links[id] && !layout.links[id].over ? <LinkView key={id} link={link} geom={layout.links[id]} exiting={false} /> : null,
+              )}
+            </g>
+            <g key={`things-${replayKey}`} className="layer-things">
+              {drawThings.map(({ t, exiting }) => (
+                <ThingView key={exiting ? `leaving-${t.id}` : t.id} t={t} fit={fit} exiting={exiting} snap={snap} />
+              ))}
+            </g>
+            {/* 다리 선은 물건 위로 넘어가므로 물건 다음에 그린다 */}
+            <g key={`over-links-${replayKey}`} className="layer-links layer-links--over">
+              {goneLinks
+                .filter(([, geom]) => geom.over)
+                .map(([link, geom]) => (
+                  <LinkView key={`leaving-${geom.id}`} link={link} geom={geom} exiting />
+                ))}
+              {Object.entries(scene.links).map(([id, link]) =>
+                layout.links[id]?.over ? <LinkView key={id} link={link} geom={layout.links[id]} exiting={false} /> : null,
+              )}
+            </g>
+            <g key={`pills-${replayKey}`} className="layer-pills" filter="url(#iso-soft)">
+              {things.map((t) =>
+                t.pill ? (
+                  <g key={t.id} className="entity-motion" data-pill={t.id}>
+                    <Pill
+                      box={t.pill.box}
+                      text={t.pill.text}
+                      tone={t.entity.kind === 'card' && t.entity.role === 'model' ? 'model' : 'plain'}
+                      ghost={!!t.entity.ghost}
+                    />
+                  </g>
+                ) : null,
+              )}
+              {goneLinks.map(([, geom]) =>
+                geom.label ? (
+                  <g key={`leaving-${geom.id}`} className="entity-motion is-exiting">
+                    <Pill box={geom.label.box} text={geom.label.text} tone="plain" />
+                  </g>
+                ) : null,
+              )}
+              {Object.values(layout.links).map((l) =>
+                l.label ? (
+                  <g key={l.id} className="entity-motion" data-label={l.id}>
+                    <Pill box={l.label.box} text={l.label.text} tone={pillTone({ scene, linkId: l.id })} />
+                  </g>
+                ) : null,
+              )}
+            </g>
+            <g key={`cards-${replayKey}`} className="layer-cards" filter="url(#iso-soft)">
+              {goneCards.map((c) => (
+                <CardView key={`leaving-${c.id}`} card={c} lang={lang} exiting />
+              ))}
+              {Object.values(layout.cards).map((c) => (
+                <CardView key={c.id} card={c} lang={lang} exiting={false} />
+              ))}
+            </g>
+          </svg>
+          <PacketLayer
+            flows={scene.flows}
+            links={layout.links}
+            paused={paused}
+            replayKey={replayKey}
+            reducedMotion={reducedMotion}
+            width={w}
+            height={h}
+            onArrive={onArrive}
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
+export { FONT }
