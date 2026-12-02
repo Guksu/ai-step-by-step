@@ -149,14 +149,14 @@ describe('레슨 화면', () => {
   it('3강 6단계의 무작위 정도 막대가 1등 후보 칩과 셈판을 바꾼다', async () => {
     await open('#/why-answers-differ/6')
     expect(metric('무작위 정도')).toBe('1.0')
-    expect(metric('1등 후보')).toBe('받은 46%')
+    expect(metric('1등 후보')).toBe('"받은" 46%')
     const slider = screen.getByRole('slider', { name: /무작위 정도/ })
     fireEvent.change(slider, { target: { value: '0' } })
     expect(metric('무작위 정도')).toBe('0')
-    expect(metric('1등 후보')).toBe('받은 100%')
+    expect(metric('1등 후보')).toBe('"받은" 100%')
     expect(document.querySelector('[data-entity="tally"]')?.textContent).toContain('100번')
     fireEvent.change(slider, { target: { value: '0.5' } })
-    expect(metric('1등 후보')).toBe('받은 74%')
+    expect(metric('1등 후보')).toBe('"받은" 74%')
     expect(document.querySelector('[data-entity="tally"]')?.textContent).toContain('74번')
   })
 

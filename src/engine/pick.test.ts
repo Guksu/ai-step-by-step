@@ -44,3 +44,27 @@ describe('pickFrames — 멈추는 자리는 데이터로 정한다(무작위로
     expect((frames[1].offset - frames[0].offset) * PICK.ms).toBeGreaterThan(40)
   })
 })
+
+describe('잘라 낸 뒤의 뽑기 — 남은 줄만 지난다', () => {
+  it('rows가 있으면 그 줄들만 오간다(빠진 줄은 건너뛴다)', () => {
+    expect(pickHops({ count: 5, landing: 2, rows: [0, 2, 4] })).toEqual([0, 2, 4, 2, 0, 2])
+    expect(pickHops({ count: 4, landing: 1, rows: [0, 1] })).toEqual([0, 1, 0, 1])
+  })
+  it('남은 줄이 하나면 오가지 않는다(그 줄에서 시작해 그 줄에서 끝난다)', () => {
+    expect(pickHops({ count: 4, landing: 0, rows: [0] })).toEqual([0])
+  })
+  it('고른 줄은 남은 줄이어야 한다', () => {
+    expect(() => pickHops({ count: 4, landing: 2, rows: [0, 1] })).toThrow()
+  })
+  it('남은 줄이 하나면 키프레임은 제자리 — 띠는 기다린 뒤 나타나며 내려앉는다(불투명도만)', () => {
+    const f = pickFrames({ count: 4, landing: 0, rowH: 28, rows: [0] })
+    expect(f.every((k) => k.y === 0)).toBe(true)
+    expect(f[0].opacity).toBe(0)
+    expect(f[f.length - 1]).toMatchObject({ offset: 1, y: 0, opacity: 1 })
+  })
+  it('남은 줄이 둘 이상이면 마지막 자리는 고른 줄', () => {
+    const f = pickFrames({ count: 5, landing: 2, rowH: 30, rows: [0, 2, 4] })
+    expect(f[f.length - 1]).toEqual({ offset: 1, y: 60 })
+    expect(new Set(f.map((k) => k.y))).toEqual(new Set([0, 60, 120]))
+  })
+})

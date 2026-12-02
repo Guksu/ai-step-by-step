@@ -7,7 +7,7 @@ export const Bubble = ({ entity, body }: { entity: BubbleEntity; body: BubbleLay
   const role = entity.from === 'user' ? 'user' : 'model'
   let y = BUBBLE.padY
   const nameY = y + 12
-  if (body.name) y += BUBBLE.nameH
+  if (body.name) y += BUBBLE.nameH + (body.nameLines.length - 1) * BUBBLE.nameLineH
   const barY = y
   if (body.bar !== undefined) y += BUBBLE.barH + BUBBLE.barGap
   const inner = body.w - BUBBLE.padX * 2
@@ -20,11 +20,12 @@ export const Bubble = ({ entity, body }: { entity: BubbleEntity; body: BubbleLay
         rx={CARD_R}
         style={entity.past || entity.tone === 'bad' ? undefined : { fill: `url(#iso-t-${role})` }}
       />
-      {body.name && (
-        <text className="card-name" x={BUBBLE.padX} y={nameY} fontSize={FONT_SMALL}>
-          {body.name}
-        </text>
-      )}
+      {body.name &&
+        body.nameLines.map((line, i) => (
+          <text key={i} className="card-name" x={BUBBLE.padX} y={nameY + i * BUBBLE.nameLineH} fontSize={FONT_SMALL}>
+            {line}
+          </text>
+        ))}
       {body.bar !== undefined && (
         <g transform={`translate(${BUBBLE.padX} ${barY})`} data-pieces-bar={body.bar.toFixed(3)}>
           <rect className="bubble-track" width={inner} height={BUBBLE.barH} rx={BUBBLE.barH / 2} />

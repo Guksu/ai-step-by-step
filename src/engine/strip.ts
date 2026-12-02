@@ -174,7 +174,8 @@ const num = (n: number) => n.toLocaleString('en-US')
 
 /** 범례 카드의 칸: 띠 안 구간 → 남은 자리 또는 넘침 → 밀려남(합). 창이 없는 띠는 구간만이다 */
 export const legendEntries = ({ entity, lang }: { entity: StripEntity; lang: Lang }): LegendEntry[] => {
-  const out: LegendEntry[] = kept(entity).map((s) => ({
+  // legend: false인 구간은 띠에만 그리고 범례 칸은 두지 않는다(3강 4단계의 뽑은 토큰 — 범례가 한 줄 늘면 좁은 배치의 그림이 줄어든다)
+  const out: LegendEntry[] = kept(entity).filter((s) => s.legend !== false).map((s) => ({
     label: s.label[lang],
     value: num(sizeOf(s.size, lang)),
     role: s.role,

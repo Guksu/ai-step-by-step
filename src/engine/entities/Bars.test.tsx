@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { measureCard } from '../measure'
 import type { BarsEntity, BarsEntity as B } from '../types'
 import { Bars } from './Bars'
@@ -89,13 +89,93 @@ describe('후보 막대 — 1·2강의 꼴은 그대로, 3강의 꼴(rich)은 �
     expect([...container.querySelectorAll('.pick-badge-text')].map((t) => t.textContent)).toEqual(['A', 'B'])
   })
 
-  it('셈판(ticks): 막대 칸을 열 칸으로 나누는 금 9개', () => {
-    const e = rich({ size: undefined, ticks: 10, picks: undefined, items: [{ label: T('받은', 'You'), p: 0.46, text: T('46번', '46×') }] })
+  it('셈판(ticks): 채운 부분만 열 칸으로 나눈다 — 46번은 금 4개, 0번은 금 없이 빈 칸', () => {
+    const e = rich({
+      size: undefined,
+      ticks: 10,
+      picks: undefined,
+      items: [
+        { label: T('받은', 'You'), p: 0.46, text: T('46번', '46×') },
+        { label: T('상품', 'Yes'), p: 0, text: T('0번', '0×') },
+      ],
+    })
     const { container } = render(<svg><Bars entity={e} body={body(e)} lang="ko" /></svg>)
-    expect(container.querySelectorAll('.bar-tick')).toHaveLength(9)
+    const rows = container.querySelectorAll('.bar')
+    expect(rows[0].querySelectorAll('.bar-tick')).toHaveLength(4)
+    expect(rows[1].querySelectorAll('.bar-tick')).toHaveLength(0)
+  })
+
+  it('100%가 꽉 차는 막대의 바닥은 1px — 좁은 카드(막대 36px)에서도 5%·3%, 4%·2.5%가 갈린다', () => {
+    const e = rich({ picks: undefined, items: [0.05, 0.03, 0.04, 0.025, 0.001].map((p, i) => ({ label: T(`${i}`, `${i}`), p })) })
+    const b = body(e, 'tall')
+    const { container } = render(<svg><Bars entity={e} body={b} lang="ko" /></svg>)
+    const px = [...container.querySelectorAll('.bar-fill:not(.bar-fill-strong)')].map((el) => Number(el.getAttribute('data-scale')) * b.barW)
+    expect(px[0]).toBeGreaterThan(px[1] + 0.5)
+    expect(px[2]).toBeGreaterThan(px[3] + 0.3)
+    expect(px[4]).toBeCloseTo(1, 2)
+  })
+
+  it('기준 눈금(ref)과 틀린 후보(tone bad)', () => {
+    const e = rich({ picks: undefined, items: [{ label: T('7', '7'), p: 0.88, ref: 0.97 }, { label: T('14', '14'), p: 0.055, tone: 'bad' }] })
+    const b = body(e)
+    const { container } = render(<svg><Bars entity={e} body={b} lang="ko" /></svg>)
+    expect(container.querySelector('.bar-ref')?.getAttribute('data-ref')).toBe('0.970')
+    expect(container.querySelectorAll('.bar.is-bad')).toHaveLength(1)
+  })
+
+  it('큰 카드는 값 칸·맨 오른쪽 칸을 늘 비워 둬서, 뽑기 띠·100%가 있어도 없어도 폭이 같다', () => {
+    const a = body(rich({ picks: undefined, items: [{ label: T('받은', 'You'), p: 0.46, text: T('46%', '46%') }] }))
+    const c = body(rich({ picks: [{ index: 0, who: T('A', 'A') }], items: [{ label: T('받은', 'You'), p: 1, text: T('100%', '100%') }] }))
+    expect(a.w).toBe(c.w)
   })
 
   it('좁은 배치의 큰 카드는 무대의 반쯤이다(옆 칸에 셈판·말풍선이 나란히 놓인다)', () => {
     expect(body(rich({ cut: undefined } as Partial<B>), 'tall').w).toBeLessThanOrEqual(185)
+  })
+})
+
+describe('뽑기 움직임 — 남은 줄만, 멈춤을 따른다', () => {
+  const calls: { frames: Keyframe[]; anim: { pause: ReturnType<typeof vi.fn>; play: ReturnType<typeof vi.fn> } }[] = []
+  beforeEach(() => {
+    calls.length = 0
+    ;(Element.prototype as unknown as { animate: unknown }).animate = function animate(frames: Keyframe[]) {
+      const anim = { pause: vi.fn(), play: vi.fn(), cancel: vi.fn(), playState: 'running' }
+      anim.pause.mockImplementation(() => {
+        anim.playState = 'paused'
+      })
+      calls.push({ frames, anim })
+      return anim
+    }
+  })
+  afterEach(() => {
+    delete (Element.prototype as unknown as { animate?: unknown }).animate
+  })
+
+  it('잘라 낸 뒤에는 남은 줄만 지난다 — 남은 줄이 하나면 오가지 않고 그 줄에 나타난다(불투명도)', () => {
+    const e = rich({ picks: [{ index: 0, spin: true }] })
+    render(<svg><Bars entity={e} body={body(e)} lang="ko" /></svg>)
+    expect(calls).toHaveLength(1)
+    const ys = new Set(calls[0].frames.map((f) => f.transform))
+    expect([...ys]).toEqual(['translateY(0px)'])
+    expect(calls[0].frames[0].opacity).toBe(0)
+    expect(calls[0].frames.at(-1)!.opacity).toBe(1)
+  })
+
+  it('멈춤(paused)이면 움직임도 멈추고, 다시 재생하면 이어 간다', () => {
+    const e = rich({ picks: [{ index: 1, spin: true }], items: rich().items.map((it) => ({ ...it, cut: undefined })) })
+    const b = body(e)
+    const { rerender, container } = render(<svg><Bars entity={e} body={b} lang="ko" paused /></svg>)
+    expect(calls[0].anim.pause).toHaveBeenCalled()
+    expect(container.querySelector('.card-bars.is-paused')).not.toBeNull()
+    rerender(<svg><Bars entity={e} body={b} lang="ko" paused={false} /></svg>)
+    expect(calls[0].anim.play).toHaveBeenCalled()
+  })
+
+  it('오가는 동안 테두리는 감춘다(멈춘 뒤에 나타나는 선) — 띠 면만 글자 뒤에', () => {
+    const e = rich({ picks: [{ index: 1, spin: true }], items: rich().items.map((it) => ({ ...it, cut: undefined })) })
+    const { container } = render(<svg><Bars entity={e} body={body(e)} lang="ko" /></svg>)
+    expect(container.querySelector('.pick-band.is-spinning .pick-band-line')).not.toBeNull()
+    const order = [...container.querySelectorAll('.pick-band, .bar')].map((el) => el.getAttribute('class')!.split(' ')[0])
+    expect(order[0]).toBe('pick-band')
   })
 })

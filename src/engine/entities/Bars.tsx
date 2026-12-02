@@ -48,12 +48,15 @@ const PlainBars = ({ entity, body, lang }: { entity: BarsEntity; body: BarsLayou
 }
 
 /**
- * 강조 띠 하나. spin이면 마운트될 때 후보들 위를 오가다가 제 줄에 멈춘다(Web Animations, transform만).
- * CSS에 적힌 자리가 곧 멈춘 자리라서, 움직임이 없으면(동작 줄이기·jsdom) 처음부터 고른 줄에 있다
+ * 강조 띠 하나. spin이면 마운트될 때 후보들 위를 오가다가 제 줄에 멈춘다(Web Animations, transform·opacity만).
+ * CSS에 적힌 자리가 곧 멈춘 자리라서, 움직임이 없으면(동작 줄이기·jsdom) 처음부터 고른 줄에 있다.
+ * 움직이는 동안은 옅은 면만 글자 뒤에 깔리고, 테두리는 멈춘 뒤에 나타난다 — 테두리가 글자를 지나면 취소선처럼 보인다.
+ * rows가 있으면(잘라 내기) 남은 줄만 지난다. 멈춤(paused)이면 움직임도 멈춘다
  */
 const PickBand = ({
   pick,
   count,
+  rows,
   rowH,
   width,
   inset,
@@ -61,9 +64,11 @@ const PickBand = ({
   mid,
   lang,
   reducedMotion,
+  paused,
 }: {
   pick: BarPick
   count: number
+  rows?: number[]
   rowH: number
   width: number
   inset: number
@@ -71,24 +76,46 @@ const PickBand = ({
   mid: number
   lang: Lang
   reducedMotion: boolean
+  paused: boolean
 }) => {
   const ref = useRef<SVGGElement>(null)
+  const anim = useRef<Animation | null>(null)
+  const spinning = !!pick.spin && !reducedMotion
   useLayoutEffect(
     function spinOnEnter() {
       const el = ref.current
-      if (!pick.spin || reducedMotion || !el || typeof el.animate !== 'function') return
-      const frames = pickFrames({ count, landing: pick.index, rowH }).map((f) => ({ offset: f.offset, transform: `translateY(${f.y}px)` }))
+      if (!spinning || !el || typeof el.animate !== 'function') return
+      const frames = pickFrames({ count, landing: pick.index, rowH, rows }).map((f) => ({
+        offset: f.offset,
+        transform: `translateY(${f.y}px)`,
+        ...(f.opacity !== undefined ? { opacity: f.opacity } : {}),
+      }))
       const a = el.animate(frames, { duration: PICK.ms, delay: PICK.delay, easing: 'linear', fill: 'backwards' })
-      return () => a.cancel()
+      anim.current = a
+      return () => {
+        a.cancel()
+        anim.current = null
+      }
     },
     // 마운트될 때 한 번(다시 재생은 카드 층을 새로 그려 다시 마운트한다)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
+  useLayoutEffect(
+    function followPause() {
+      const a = anim.current
+      if (!a) return
+      if (paused) a.pause()
+      else if (a.playState === 'paused') a.play()
+    },
+    [paused],
+  )
   const h = rowH - 2
+  const style = { transform: `translateY(${pick.index * rowH}px)`, ...(spinning ? { '--land': `${PICK.delay + PICK.ms}ms` } : {}) } as React.CSSProperties
   return (
-    <g ref={ref} className="pick-band" style={{ transform: `translateY(${pick.index * rowH}px)` }} data-pick={pick.index}>
+    <g ref={ref} className={spinning ? 'pick-band is-spinning' : 'pick-band'} style={style} data-pick={pick.index}>
       <rect className="pick-band-face" x={inset} y={mid - h / 2} width={width - inset * 2} height={h} rx={h / 2} />
+      <rect className="pick-band-line" x={inset} y={mid - h / 2} width={width - inset * 2} height={h} rx={h / 2} />
       {pick.who && (
         <g transform={`translate(${badgeX} ${mid})`}>
           <circle className="pick-badge" r={PICK_BADGE / 2} />
@@ -101,7 +128,7 @@ const PickBand = ({
   )
 }
 
-const RichBars = ({ entity, body, lang, reducedMotion }: { entity: BarsEntity; body: BarsLayout; lang: Lang; reducedMotion: boolean }) => {
+const RichBars = ({ entity, body, lang, reducedMotion, paused }: { entity: BarsEntity; body: BarsLayout; lang: Lang; reducedMotion: boolean; paused: boolean }) => {
   const r = body.rich!
   const top = body.pad + (body.title ? r.titleH + BARS.titleGap : 0)
   const barX = body.pad + body.labelW + body.colGap
@@ -116,13 +143,15 @@ const RichBars = ({ entity, body, lang, reducedMotion }: { entity: BarsEntity; b
   const landing = new Map<number, boolean>()
   for (const p of picks) landing.set(p.index, (landing.get(p.index) ?? false) || (!!p.spin && !reducedMotion))
   if (entity.picked !== undefined && !landing.has(entity.picked)) landing.set(entity.picked, false)
-  // 잘라 낸 경계: 남은 후보와 빠진 후보 사이에 금을 긋는다(후보는 큰 것부터 놓여 있다)
+  // 잘라 낸 경계: 남은 후보와 빠진 후보 사이에 금을 긋는다(후보는 큰 것부터 놓여 있다). 뽑기는 남은 줄만 지난다
   const firstCut = entity.items.findIndex((it) => it.cut)
-  // 아주 작은 값도 보이게 바닥을 둔다. 100%가 꽉 차는 막대(whole)는 길이로 값을 견주므로 바닥을 3px로 낮춘다(1·2강의 바닥은 막대 높이)
-  const floor = entity.scale === 'whole' ? 3 / body.barW : barH / body.barW
+  const kept = entity.items.some((it) => it.cut) ? entity.items.flatMap((it, i) => (it.cut ? [] : [i])) : undefined
+  // 아주 작은 값도 보이게 바닥을 둔다. 100%가 꽉 차는 막대(whole)는 길이로 값을 견주므로 바닥을 1px로 낮춘다(1·2강의 바닥은 막대 높이).
+  // 좁은 배치의 막대는 36px이라 2px 바닥이면 5%(1.8px)와 3%(1.1px)가 같은 길이가 된다
+  const floor = entity.scale === 'whole' ? 1 / body.barW : barH / body.barW
   const scaleOf = (p: number) => (p <= 0 ? 0 : Math.max(floor, p / max))
   return (
-    <g className={`card-bars is-rich${entity.size === 'large' ? ' is-large' : ''}`}>
+    <g className={`card-bars is-rich${entity.size === 'large' ? ' is-large' : ''}${paused ? ' is-paused' : ''}`}>
       <rect className="card-face" width={body.w} height={body.h} rx={CARD_R} />
       {body.title && (
         <text className="card-title" x={body.pad} y={body.pad + r.titleFont} fontSize={r.titleFont}>
@@ -130,22 +159,8 @@ const RichBars = ({ entity, body, lang, reducedMotion }: { entity: BarsEntity; b
         </text>
       )}
       <g transform={`translate(0 ${top})`}>
-        {picks.map((p, i) => (
-          <PickBand
-            key={`${p.index}-${p.who?.en ?? ''}-${i}`}
-            pick={p}
-            count={entity.items.length}
-            rowH={body.rowH}
-            width={body.w}
-            inset={body.pad - 8}
-            badgeX={noteX + r.noteW / 2}
-            mid={r.mid}
-            lang={lang}
-            reducedMotion={reducedMotion}
-          />
-        ))}
         {firstCut > 0 && (
-          // 빠진 후보들은 한 칸(옅은 면)에 모으고 그 위에 금을 긋는다 — 어디서 잘렸는지 한눈에
+          // 빠진 후보들은 한 칸(옅은 면)에 모으고 그 위에 금을 긋는다 — 어디서 잘렸는지 한눈에. 뽑기 띠보다 먼저 그려 띠를 가리지 않는다
           <g className="bar-cut">
             <rect
               className="bar-cutzone"
@@ -158,13 +173,30 @@ const RichBars = ({ entity, body, lang, reducedMotion }: { entity: BarsEntity; b
             <path className="bar-cutline" d={`M${body.pad - 8} ${firstCut * body.rowH - 4}H${body.w - body.pad + 8}`} />
           </g>
         )}
+        {picks.map((p, i) => (
+          <PickBand
+            key={`${p.index}-${p.who?.en ?? ''}-${i}`}
+            pick={p}
+            count={entity.items.length}
+            rows={kept}
+            rowH={body.rowH}
+            width={body.w}
+            inset={body.pad - 8}
+            badgeX={noteX + r.noteW / 2}
+            mid={r.mid}
+            lang={lang}
+            reducedMotion={reducedMotion}
+            paused={paused}
+          />
+        ))}
         {entity.items.map((item, i) => {
           const strong = landing.has(i)
           const late = landing.get(i) === true
-          const cls = ['bar', strong ? 'is-picked' : '', late ? 'is-landing' : '', item.cut ? 'is-cut' : ''].filter(Boolean).join(' ')
+          const cls = ['bar', strong ? 'is-picked' : '', late ? 'is-landing' : '', item.cut ? 'is-cut' : '', item.tone === 'bad' ? 'is-bad' : ''].filter(Boolean).join(' ')
           const style = late ? ({ '--land': `${PICK.delay + PICK.ms}ms` } as React.CSSProperties) : undefined
           const value = barValueText({ item, lang })
           const scale = scaleOf(item.p)
+          const fillEnd = scale * body.barW
           return (
             <g key={i} className={cls} transform={`translate(0 ${i * body.rowH})`} style={style} data-bar={i}>
               <rect className="bar-track" x={barX} y={barY} width={body.barW} height={barH} rx={barH / 2} />
@@ -190,10 +222,15 @@ const RichBars = ({ entity, body, lang, reducedMotion }: { entity: BarsEntity; b
                 />
               )}
               {entity.ticks &&
+                // 셈판의 칸 금은 채운 부분에만 — 빈 줄에 금이 있으면 점선 막대처럼 보인다
                 Array.from({ length: entity.ticks - 1 }, (_, t) => {
-                  const x = barX + ((t + 1) * body.barW) / entity.ticks!
-                  return <path key={t} className="bar-tick" d={`M${x.toFixed(1)} ${barY - 1}V${barY + barH + 1}`} />
+                  const x = ((t + 1) * body.barW) / entity.ticks!
+                  return x < fillEnd - 1 ? <path key={t} className="bar-tick" d={`M${(barX + x).toFixed(1)} ${barY - 1}V${barY + barH + 1}`} /> : null
                 })}
+              {item.ref !== undefined && (
+                // 모델이 매긴 원래 값의 자리(옅은 눈금) — 무작위 정도로 바뀐 막대와 견준다
+                <path className="bar-ref" d={`M${(barX + item.ref * body.barW).toFixed(1)} ${barY - 3}V${barY + barH + 3}`} data-ref={item.ref.toFixed(3)} />
+              )}
               <text className="bar-label bar-text-plain" x={body.pad} y={base} fontSize={FONT_BODY}>
                 {item.label[lang]}
               </text>
@@ -223,5 +260,16 @@ const RichBars = ({ entity, body, lang, reducedMotion }: { entity: BarsEntity; b
   )
 }
 
-export const Bars = ({ entity, body, lang, reducedMotion = false }: { entity: BarsEntity; body: BarsLayout; lang: Lang; reducedMotion?: boolean }) =>
-  body.rich ? <RichBars entity={entity} body={body} lang={lang} reducedMotion={reducedMotion} /> : <PlainBars entity={entity} body={body} lang={lang} />
+export const Bars = ({
+  entity,
+  body,
+  lang,
+  reducedMotion = false,
+  paused = false,
+}: {
+  entity: BarsEntity
+  body: BarsLayout
+  lang: Lang
+  reducedMotion?: boolean
+  paused?: boolean
+}) => (body.rich ? <RichBars entity={entity} body={body} lang={lang} reducedMotion={reducedMotion} paused={paused} /> : <PlainBars entity={entity} body={body} lang={lang} />)

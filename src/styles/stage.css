@@ -541,8 +541,48 @@
 }
 .pick-band-face {
   fill: var(--iso-pick);
+}
+/* 테두리는 따로: 오가는 동안은 감췄다가 멈춘 뒤에 나타난다(움직이는 테두리가 글자를 지나면 취소선처럼 보인다) */
+.pick-band-line {
+  fill: none;
   stroke: var(--iso-bar);
   stroke-width: 2;
+}
+.pick-band.is-spinning .pick-band-line {
+  animation: land-in 160ms linear var(--land) both;
+}
+/* 멈춤: 뽑기 움직임(Web Animations는 Bars.tsx가 멈춘다)과 멈춘 뒤에 짙어지는 움직임도 멈춘다 */
+.card-bars.is-paused .bar.is-landing .bar-text-plain,
+.card-bars.is-paused .bar.is-landing .bar-text-strong,
+.card-bars.is-paused .bar.is-landing .bar-fill-strong,
+.card-bars.is-paused .pick-band-line {
+  animation-play-state: paused;
+}
+/* 모델이 매긴 원래 값의 자리(3강 5·6단계): 바뀐 막대와 견주는 옅은 눈금 */
+.bar-ref {
+  stroke: var(--iso-ink-2);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+/* 틀린 후보(3강 7단계): 이름·값·막대가 빨강 */
+.stage-svg .card-bars.is-rich .bar.is-bad .bar-label,
+.stage-svg .card-bars.is-rich .bar.is-bad .bar-pct {
+  fill: var(--pk-bad);
+}
+.card-bars.is-rich .bar.is-bad .bar-fill,
+.card-bars.is-rich .bar.is-bad.is-picked .bar-fill-strong {
+  fill: var(--pk-bad);
+}
+/* 정산표의 작은 막대 그림(3강 9단계) */
+.spark-bar {
+  fill: var(--iso-bar-soft);
+}
+.spark-bar.is-top {
+  fill: var(--iso-bar);
+}
+.spark-base {
+  stroke: var(--iso-line);
+  stroke-width: 1.5;
 }
 .pick-badge {
   fill: var(--iso-model-ink);
@@ -799,7 +839,8 @@
   /* 뽑기: 멈춘 그림(띠는 고른 줄에, 그 줄은 처음부터 짙게) — Bars.tsx가 움직임을 걸지 않는다 */
   .card-bars.is-rich .bar.is-landing .bar-text-plain,
   .card-bars.is-rich .bar.is-landing .bar-text-strong,
-  .card-bars.is-rich .bar.is-landing .bar-fill-strong {
+  .card-bars.is-rich .bar.is-landing .bar-fill-strong,
+  .pick-band.is-spinning .pick-band-line {
     animation: none;
   }
 }

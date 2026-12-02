@@ -31,6 +31,11 @@ type EntityBase = {
   ghost?: true
   /** 이 배치에서만 그린다. 넓은 배치에만 자리가 있는 말풍선(2강 8단계의 "대화 맨 처음")처럼, 좁은 배치에 두면 그림 전체가 줄어들 때 */
   only?: Mode
+  /**
+   * 카드가 들어오는 움직임을 이만큼(ms) 늦춘다. 3강 7단계의 틀린 답 말풍선은 뽑기가 "14"에 멈춘 뒤에 나타난다
+   * (글이 그림보다 앞서지 않게). 동작 줄이기면 늦추지 않는다
+   */
+  enterDelay?: number
 }
 
 /** 넓은 배치와 좁은 배치에서 다를 수 있는 값 */
@@ -98,6 +103,8 @@ export type StripSegment = {
   mark?: Text
   /** 같은 역할의 이웃 구간과 갈리게 한 단계 옅은 면으로 그린다(범례 칸도 옅다). 2강의 "처음 주고받기" */
   tone?: 'light'
+  /** false면 범례 칸을 두지 않는다(띠 제목이 그 수를 말할 때 — 3강 4단계의 "+ 답 1") */
+  legend?: false
 }
 
 export type StripEntity = EntityBase & {
@@ -165,7 +172,16 @@ export type TokensEntity = EntityBase & {
  * 후보 하나. p는 0~1. text가 있으면 % 대신 그 글자를 적는다(3강: 반올림 규칙을 거친 "거의 100%", 셈판의 "74번").
  * cut: 잘라 내기로 빠진 후보 — 막대를 옅게, 이름에 줄을 긋고 "빠짐"을 붙인다(3강)
  */
-export type BarItem = { label: Text; p: number; text?: Text; cut?: true }
+export type BarItem = {
+  label: Text
+  p: number
+  text?: Text
+  cut?: true
+  /** 기준 자리(0~1): 막대 위에 옅은 눈금을 긋는다 — 무작위 정도로 모양이 바뀐 막대를 모델이 매긴 원래 값과 견주게(3강 5·6단계) */
+  ref?: number
+  /** 'bad': 틀린 후보(3강 7단계의 틀린 숫자) — 이름·값을 빨간 글자로, 막대도 빨강 */
+  tone?: 'bad'
+}
 
 /**
  * 뽑기(3강): 강조 띠가 그 줄에 놓인다. spin이면 후보들 위를 오가다가 그 줄에 멈춘다(pick.ts — 멈추는 자리는 데이터다).
@@ -200,6 +216,8 @@ export type PanelEntity = EntityBase & {
   lines: PanelLine[]
   note?: Text
   width?: PerMode<number>
+  /** 작은 막대 그림(0~1 값들): 줄 아래에 세로 막대로 그린다 — 3강 9단계 표의 뽑힐 가능성 모양(첫 막대가 1등) */
+  spark?: number[]
 }
 
 export type Entity =

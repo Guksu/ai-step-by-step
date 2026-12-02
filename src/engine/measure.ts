@@ -82,11 +82,13 @@ export const clampLines = ({ lines, maxLines, size, maxWidth }: { lines: string[
 
 export const CARD_R = 18
 export const TAG = { h: 20, padX: 8, gap: 6, top: 6 }
-export const BUBBLE = { padX: 16, padY: 12, nameH: 18, barH: 8, barGap: 8, moreH: 18 }
+export const BUBBLE = { padX: 16, padY: 12, nameH: 18, nameLineH: 16, barH: 8, barGap: 8, moreH: 18 }
 export const TILE = { h: 28, padX: 9, gap: 6, captionH: 18, captionGap: 8, pad: 14 }
 export const LEGEND = { pad: 12, titleH: 18, titleGap: 6, rowH: 20, swatch: 12, swatchGap: 6, itemGap: 12, valueGap: 5 }
 export const BARS = { pad: 16, titleH: 16, titleGap: 10, rowH: 24, barW: 74, barH: 11, pctW: 36, colGap: 12 }
 export const PANEL = { pad: 16, titleH: 18, titleGap: 10, legendH: 22, labelH: 20, detailH: 18, barH: 10, barGap: 6, caseGap: 12, noteGap: 8 }
+/** 정산표의 작은 막대 그림(3강 9단계): 세로 막대 높이·폭·틈, 줄과의 틈 */
+export const SPARK = { h: 30, w: 12, gap: 5, top: 8 }
 
 /** 한 조각이 대략 몇 글자인가 — 2단계의 설명(한글은 흔히 한두 글자)과 맞춘 견본 */
 export const CHARS_PER_PIECE: Record<Lang, number> = { ko: 1.5, en: 3.5 }
@@ -112,6 +114,8 @@ export type BubbleLayout = {
   w: number
   h: number
   name?: string
+  /** 이름이 말풍선 폭보다 길면 줄을 바꾼다(3강: 좁은 무대의 "1.5였다면 · 틀린 답"). 한 줄이면 [name] */
+  nameLines: string[]
   lines: string[]
   /** 아직 다 쓰지 않았다(끝에 …) */
   pending: boolean
@@ -220,7 +224,9 @@ export const measureBubble = ({
     if (left > 0) more = MORE[lang](left)
   }
   const name = entity.name ? pick({ text: entity.name, lang }) : undefined
-  const nameW = name ? textWidth({ text: name, size: FONT_SMALL, bold: true }) : 0
+  const nameFull = name ? textWidth({ text: name, size: FONT_SMALL, bold: true }) : 0
+  const nameLines = !name ? [] : nameFull > inner ? wrapText({ text: name, size: FONT_SMALL, maxWidth: inner, bold: true }) : [name]
+  const nameW = Math.max(0, ...nameLines.map((l) => textWidth({ text: l, size: FONT_SMALL, bold: true })))
   const moreW = more ? textWidth({ text: more, size: FONT_SMALL, bold: true }) : 0
   const textW = Math.max(nameW, moreW, ...lines.map((l) => textWidth({ text: l, size: font })))
   // 조각 수 막대가 있으면 폭을 값과 상관없이 고정한다(막대의 길이로 값을 견줄 수 있게)
@@ -228,11 +234,11 @@ export const measureBubble = ({
   const bar = entity.pieces ? Math.max(0, Math.min(1, entity.pieces.total / Math.max(1, entity.pieces.max))) : undefined
   const h =
     BUBBLE.padY * 2 +
-    (name ? BUBBLE.nameH : 0) +
+    (name ? BUBBLE.nameH + (nameLines.length - 1) * BUBBLE.nameLineH : 0) +
     (bar !== undefined ? BUBBLE.barH + BUBBLE.barGap : 0) +
     lines.length * lineH +
     (more ? BUBBLE.moreH : 0)
-  return { kind: 'bubble', w, h, name, lines, pending, more, bar, font, lineH }
+  return { kind: 'bubble', w, h, name, nameLines, lines, pending, more, bar, font, lineH }
 }
 
 const measureTokens = ({ entity, lang, mode, maxWidth }: { entity: TokensEntity; lang: Lang; mode: Mode; maxWidth: number }): TokensLayout => {
@@ -315,16 +321,19 @@ const measureRichBars = ({ entity, lang, compact, tight, tall }: { entity: BarsE
   const large = entity.size === 'large'
   const pad = tight ? 9 : tall ? 12 : compact ? 14 : large ? 18 : BARS.pad
   // 좁은 배치(세로)의 큰 카드는 무대 폭의 반쯤에 들어가야 한다 — 옆 칸에 셈판·말풍선이 나란히 놓인다
-  const barW = large ? (tight ? 30 : tall ? 48 : compact ? 84 : 130) : tight ? 26 : compact ? 40 : BARS.barW
-  const colGap = tight ? 6 : tall ? 8 : compact ? 10 : BARS.colGap
-  const rowH = large ? (tall ? 26 : 28) : compact ? 22 : BARS.rowH
+  const barW = large ? (tight ? 24 : tall ? 36 : compact ? 84 : 130) : tight ? 26 : compact ? 40 : BARS.barW
+  const colGap = tight ? 5 : tall ? (large ? 7 : 8) : compact ? 10 : BARS.colGap
+  const rowH = large ? (tall ? 25 : 28) : compact ? 22 : BARS.rowH
   const titleFont = large ? FONT : FONT_SMALL
-  const pctFont = large ? FONT : FONT_SMALL
+  const pctFont = large && !tight ? FONT : FONT_SMALL
   const title = entity.title ? pick({ text: entity.title, lang }) : undefined
   const labelW = Math.max(...entity.items.map((it) => textWidth({ text: pick({ text: it.label, lang }), size: FONT_BODY, bold: true })))
-  const pctW = Math.max(...entity.items.map((it) => textWidth({ text: barValueText({ item: it, lang }), size: pctFont, mono: true, bold: true })))
-  const cutW = entity.items.some((it) => it.cut) ? textWidth({ text: CUT_TEXT[lang], size: FONT_SMALL, bold: true }) : 0
-  const noteW = Math.max(cutW, entity.picks?.some((p) => p.who) ? PICK_BADGE : 0)
+  // 큰 카드는 값 칸("100%")과 맨 오른쪽 칸(빠짐·A/B)을 늘 비워 둔다 — 단계가 바뀌거나 조절 막대를 움직여도 카드 폭이 흔들리지 않게
+  const reserve = large ? textWidth({ text: '100%', size: pctFont, mono: true, bold: true }) : 0
+  const pctW = Math.max(reserve, ...entity.items.map((it) => textWidth({ text: barValueText({ item: it, lang }), size: pctFont, mono: true, bold: true })))
+  const cutText = textWidth({ text: CUT_TEXT[lang], size: FONT_SMALL, bold: true })
+  const cutW = large || entity.items.some((it) => it.cut) ? cutText : 0
+  const noteW = Math.max(cutW, large || entity.picks?.some((p) => p.who) ? PICK_BADGE : 0)
   const w = pad * 2 + labelW + colGap + barW + colGap + pctW + (noteW ? colGap + noteW : 0)
   const titleW = title ? textWidth({ text: title, size: titleFont, bold: true }) + pad * 2 : 0
   const titleH = large ? 18 : BARS.titleH
@@ -389,7 +398,8 @@ const measurePanel = ({
     (entity.splitParts && !compact ? d.legendH : 0) +
     entity.lines.length * caseH +
     (entity.lines.length - 1) * d.caseGap +
-    (noteLines.length ? d.noteGap + noteLines.length * 16 : 0)
+    (noteLines.length ? d.noteGap + noteLines.length * 16 : 0) +
+    (entity.spark ? SPARK.top + SPARK.h : 0)
   return { kind: 'panel', w, h, noteLines, caseH, compact, labelW, valueW }
 }
 
