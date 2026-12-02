@@ -328,7 +328,7 @@ const problemsOf = ({ l, scene, where }: { l: SceneLayout; scene: Scene; where: 
       for (let i = 1; i < g.floor.length; i += 1) if (segmentHitsBox({ a: g.floor[i - 1], b: g.floor[i], box, inset: 0.5 })) problems.push(`${where}: 선 ${g.id}가 ${t.id}의 바닥을 지난다`)
     }
     if (g.visible < 0.6) problems.push(`${where}: 선 ${g.id}가 ${Math.round(g.visible * 100)}%만 보인다`)
-    if (!['bottom', 'right'].includes(g.toSide)) problems.push(`${where}: 선 ${g.id}의 화살촉이 보이지 않는 변(${g.toSide})에 닿는다`)
+    if (!g.over && !['bottom', 'right'].includes(g.toSide)) problems.push(`${where}: 선 ${g.id}의 화살촉이 보이지 않는 변(${g.toSide})에 닿는다`)
     // 화살촉(끝 12px)은 물건에도, 카드·알약에도 가리지 않는다
     for (let d = g.length - ARROW; d <= g.length; d += 2) {
       if (isHiddenAt(g, d)) {

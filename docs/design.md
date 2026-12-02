@@ -112,6 +112,7 @@ type Link = {
   fromAnchor?: Anchor | { wide: Anchor; tall: Anchor }   // 기본 'auto' — 상대 쪽을 향한 변
   toAnchor?: Anchor | { wide: Anchor; tall: Anchor }
   bend?: number | { wide: number; tall: number }        // 꺾은선의 가운데 마디가 놓이는 바닥 좌표(Z자는 그 축의 값, ㄷ자는 돌아 나가는 곳)
+  over?: number | { wide: number; tall: number }        // 다리 선: 바닥 대신 출발 지붕 → 위로 → 건너가기 → 도착 지붕으로 내려앉는다. 값은 두 지붕 중 높은 쪽에서 더 올라가는 높이. 물건 위에 그린다
   via?: { wide?: [x, y][]; tall?: [x, y][] }            // 지나는 바닥 점(그 배치에서만). 이웃한 점이 축에 나란하지 않으면 ㄱ자로 잇는다
   label?: Text
   style?: 'solid' | 'dashed' | 'off'
@@ -121,7 +122,9 @@ type Link = {
 // 화면에서 보이는 변은 bottom(왼쪽 앞)과 right(오른쪽 앞)뿐이다 — 화살촉은 이 두 변에 닿는다(뒤 변에 닿으면 물건 몸에 가린다).
 // auto: 상대 쪽을 향한 변(도착 쪽은 보이는 변 가운데서). 변 위의 자리는 곧은 선이 되면 상대 끝에 맞추고, 아니면 가운데.
 // { side, at }: 그 변의 at(0~1) 자리. content-end: 띠의 끝 변(right)의 앞쪽(0.76) — "끝에 붙는다". { segment }: 그 구간의 앞 변(bottom) 가운데
-type Anchor = 'auto' | 'top' | 'bottom' | 'left' | 'right' | 'content-end' | { side: Side; at: number } | { segment: string }
+type Anchor = 'auto' | 'top' | 'bottom' | 'left' | 'right' | 'content-end' | { side: Side; at: number } | { segment: string } | { roof: number }
+// { roof }는 다리 선에서 지붕 위의 자리(바닥 x를 따라 0~1). 다리 선에서는 { segment }·'content-end'도 그 구간의 지붕이다
+// 언제 다리 선을 쓰나: 뒤에 있는 물건에서 앞에 있는 물건으로 갈 때. 바닥 선은 화살촉이 보이는 변(앞쪽 두 변)에 닿아야 하므로 멀리 돌아야 한다(2026-12-02 3차 결과에서 선이 무대 오른쪽으로 크게 돌아 회로도처럼 보였다)
 
 type Flow = {
   id: string                    // 단계 사이에 같은 id·같은 내용이면 패킷을 지우지 않고 이어 간다
@@ -367,9 +370,9 @@ prefillFlows({ state, flows, lengths, paused }) => state
 | 선 | 뜻 | 흐름 |
 |---|---|---|
 | `ask`: phone → window(`toAnchor: { segment: 'question' }`) | 질문이 받는 글의 끝에 붙는다 | 3단계: 짧은 burst 한 번 |
-| `read`: window → model | 모델이 받는 글 전체를 읽는다 | 4단계: 촘촘한 burst 한 번. 8단계: 훨씬 긴 burst(같은 속도) |
+| `read`: window → model, 다리 선(띠 몸통의 지붕 → 모델 지붕) | 모델이 받는 글 전체를 읽는다 | 4단계: 촘촘한 burst 한 번. 8단계: 훨씬 긴 burst(같은 속도) |
 | `write`: model → phone | 답 조각이 하나씩 간다 | 6·9단계: `follow: 'append'` — 한 바퀴에 한 조각. 8단계: 여기에 `after: 'read'` — 읽기 묶음이 다 도착한 뒤에야 흐르기 시작한다. 7·10단계(답이 끝남)에는 흐름이 없다(선은 남는다) |
-| `append`: model → window(`content-end`) | 뽑은 조각이 받는 글 끝에 붙고, 늘어난 글이 다시 모델로 간다 | 6·9단계: 조각 하나가 `append`를 지나 `read`로 돌아오는 stream(`route: ['append', 'read']`, `max: 1`). 8단계는 `write`와 같이 `after: 'read'`. 7·10단계에는 선이 없다 |
+| `append`: model → window(`content-end`), 다리 선(모델 지붕 → 띠 끝 구간의 지붕) | 뽑은 조각이 받는 글 끝에 붙고, 늘어난 글이 다시 모델로 간다 | 6·9단계: 조각 하나가 `append`를 지나 `read`로 돌아오는 stream(`route: ['append', 'read']`, `max: 1`). 8단계는 `write`와 같이 `after: 'read'`. 7·10단계에는 선이 없다 |
 
 단계별로 지킬 것:
 

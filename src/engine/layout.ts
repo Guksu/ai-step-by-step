@@ -20,6 +20,7 @@ import {
   type FitShape,
   type Point,
   type Solid,
+  type P3,
 } from './iso'
 import { COMPACT_BELOW, FONT, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
 import {
@@ -218,6 +219,8 @@ const resolve = ({ g, anchor, toward, arriving }: { g: ThingGeom; anchor: Anchor
     if (part) return { side: 'bottom', p: { x: (part.x0 + part.x1) / 2, y: g.foot.y1 }, fixed: true }
     return { side: 'bottom', p: null, fixed: false }
   }
+  // 지붕 자리는 다리 선에서만 뜻이 있다. 바닥 선에서는 상대 쪽 변으로 본다
+  if (typeof anchor === 'object' && 'roof' in anchor) return { side: facingSide({ f: g.foot, toward, arriving }), p: null, fixed: false }
   if (typeof anchor === 'object') return { side: anchor.side, p: sidePoint(g.foot, anchor.side, anchor.at), fixed: true }
   const side = anchor === 'auto' ? facingSide({ f: g.foot, toward, arriving }) : anchor
   return { side, p: null, fixed: false }
@@ -233,6 +236,34 @@ const settle = ({ g, r, other, straight }: { g: ThingGeom; r: Resolved; other: P
     return other.x >= g.foot.x0 + m && other.x <= g.foot.x1 - m ? { x: other.x, y: mid.y } : mid
   }
   return other.y >= g.foot.y0 + m && other.y <= g.foot.y1 - m ? { x: mid.x, y: other.y } : mid
+}
+
+/** 다리 선의 끝점(지붕 위, 바닥 단위 + 높이) */
+const roofPoint = ({ g, anchor }: { g: ThingGeom; anchor: Anchor | undefined }): Required<P3> => {
+  const f = g.foot
+  const cy = (f.y0 + f.y1) / 2
+  if (anchor && typeof anchor === 'object' && 'roof' in anchor) return { x: f.x0 + (f.x1 - f.x0) * anchor.roof, y: cy, z: g.h }
+  const parts = g.parts ?? []
+  const part =
+    anchor === 'content-end'
+      ? parts[parts.length - 1]
+      : anchor && typeof anchor === 'object' && 'segment' in anchor
+        ? parts.find((p) => p.id === anchor.segment)
+        : undefined
+  if (part) return { x: (part.x0 + part.x1) / 2, y: cy, z: g.h }
+  return { x: (f.x0 + f.x1) / 2, y: cy, z: g.h }
+}
+
+/**
+ * 다리 선의 네 점: 출발 지붕 → 곧게 위로 → 건너가기 → 곧게 아래로 도착 지붕.
+ * 끝은 도착 물건의 둥근 테두리(stop, 바닥 단위)만큼 위에서 멈춘다
+ */
+export const bridgePoints = ({ link, from, to, mode, stop = 0 }: { link: Link; from: ThingGeom; to: ThingGeom; mode: Mode; stop?: number }): Required<P3>[] => {
+  const pick = (a: Link['fromAnchor']) => (isPerMode(a) ? a[mode] : a)
+  const a = roofPoint({ g: from, anchor: pick(link.fromAnchor) })
+  const b = roofPoint({ g: to, anchor: pick(link.toAnchor) })
+  const top = Math.max(a.z, b.z) + (pickMode(link.over, mode) ?? 40)
+  return [a, { ...a, z: top }, { ...b, z: top }, { ...b, z: b.z + stop }]
 }
 
 /** 선 하나의 바닥 꺾은선 */
@@ -311,6 +342,8 @@ export type LinkLayout = {
   hidden: [number, number][]
   /** 보이는 비율 */
   visible: number
+  /** 다리 선(물건 위에 그린다). 바닥 꺾은선(floor)은 비어 있고 가려진 구간도 없다 */
+  over: boolean
   fromSide: Side
   toSide: Side
   label?: { box: Box; text: string }
@@ -472,7 +505,8 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       const from = geoms[link.from]
       const to = geoms[link.to]
       if (!from || !to) continue
-      mine.add(add(`link:${id}`, { kind: 'line', pts: linkFloor({ link, from, to, mode }).pts.map((p) => unitProject(p)) }))
+      const pts = link.over !== undefined ? bridgePoints({ link, from, to, mode }).map((p) => unitProject(p)) : linkFloor({ link, from, to, mode }).pts.map((p) => unitProject(p))
+      mine.add(add(`link:${id}`, { kind: 'line', pts }))
     }
     const cards: { name: string; box: Box }[] = []
     for (const lang of LANGS) for (const c of layoutCards({ scene, lang, mode, width, height })) cards.push({ name: c.id, box: c.box })
@@ -616,6 +650,13 @@ export const layoutScene = ({
     const from = things[link.from]
     const to = things[link.to]
     if (!from || !to) continue
+    if (link.over !== undefined) {
+      const stop = outlineBulge({ entity: to.entity, k: fit.k }) / fit.k
+      const pts = bridgePoints({ link, from: from.geom, to: to.geom, mode, stop }).map((p) => project(p, fit))
+      const cum = cumulative(pts)
+      links[id] = { id, floor: [], pts, cum, length: cum[cum.length - 1], hidden: [], visible: 1, fromSide: 'top', toSide: 'top', over: true }
+      continue
+    }
     const routed = linkFloor({ link, from: from.geom, to: to.geom, mode })
     const { fromSide, toSide } = routed
     // 물건은 둥근 모서리를 내려고 외곽선을 굵게 부풀려 그린다. 화살촉 끝이 그 부푼 테두리에 닿게 그만큼 앞에서 멈춘다
@@ -625,7 +666,7 @@ export const layoutScene = ({
     const length = cum[cum.length - 1]
     const hidden = hiddenIntervals({ pts: floor, solids, k: fit.k })
     const covered = hidden.reduce((a, [p, q]) => a + (q - p), 0)
-    links[id] = { id, floor, pts, cum, length, hidden, visible: length > 0 ? 1 - covered / length : 0, fromSide, toSide }
+    links[id] = { id, floor, pts, cum, length, hidden, visible: length > 0 ? 1 - covered / length : 0, fromSide, toSide, over: false }
   }
 
   // 라벨은 물건·카드·이름 알약·다른 라벨·선을 피한다

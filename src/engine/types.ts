@@ -176,7 +176,11 @@ export type Side = 'top' | 'bottom' | 'left' | 'right'
  * - content-end: 띠의 끝 변(right)의 앞쪽 — "끝에 붙는다"
  * - { segment }: 띠의 그 구간의 앞 변(bottom) 가운데
  */
-export type Anchor = 'auto' | Side | 'content-end' | { side: Side; at: number } | { segment: string }
+/**
+ * 선의 끝점. `{ roof }`는 다리 선(over)에서 지붕 위의 자리(바닥 x를 따라 0~1, y는 가운데).
+ * 다리 선에서는 `{ segment }`·'content-end'도 그 구간의 지붕을 뜻한다
+ */
+export type Anchor = 'auto' | Side | 'content-end' | { side: Side; at: number } | { segment: string } | { roof: number }
 
 export type Link = {
   from: string
@@ -187,7 +191,13 @@ export type Link = {
   bend?: PerMode<number>
   /** 지나는 바닥 점들(그 배치에서만). 점과 점 사이가 축에 나란하지 않으면 ㄱ자로 잇는다 — 첫 마디는 나가는 방향, 끝 마디는 들어오는 방향을 따른다 */
   via?: { wide?: [number, number][]; tall?: [number, number][] }
-  label?: Text
+  /**
+   * 다리 선: 바닥을 지나지 않고 출발 물건의 지붕에서 올라가 건너간 뒤 도착 물건의 지붕에 내려앉는다.
+   * 값은 두 지붕 가운데 높은 쪽에서 더 올라가는 높이(바닥 단위). 다리 선은 물건 위에 그린다.
+   * 뒤에 있는 물건에서 앞에 있는 물건으로 갈 때 바닥 선은 보이는 변까지 멀리 돌아야 하므로 이것을 쓴다
+   */
+  over?: PerMode<number>
+ label?: Text
   style?: 'solid' | 'dashed' | 'off'
   heads?: 'end' | 'both' | 'none'
 }

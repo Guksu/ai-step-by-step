@@ -52,7 +52,7 @@ const metrics = ({ read, first, speed, total, bad = [] }: { read?: number; first
 const AT: Record<string, Placement> = {
   phone: { wide: [-190, 240], tall: [0, 166] },
   model: { wide: [240, 240], tall: [162, 86] },
-  window: { wide: [-80, -10], tall: [-201, -66] },
+  window: { wide: [10, -10], tall: [-110, -66] },
   legend: { wide: [8.4, 0.15], tall: [0.12, 0.12] },
   ask: { wide: [0.2, 3.4], tall: [0.12, 6.3] },
   answer: { wide: [0.2, 4.72], tall: [0.12, 7.85] },
@@ -197,9 +197,11 @@ const askLink: Link = {
 const readLink: Link = {
   from: 'window',
   to: 'model',
-  fromAnchor: { side: 'right', at: 0.08 },
-  toAnchor: { side: 'right', at: 0.42 },
-  bend: { wide: 390, tall: 292 },
+  // 띠는 모델 뒤에 있다. 바닥으로 가면 모델의 보이는 변까지 멀리 돌아야 하므로 지붕 위로 건너간다
+  // 받는 글 전체를 읽으므로 띠의 몸통에서 나간다(끝은 '끝에 붙이기'가 내려앉는 자리라 비워 둔다)
+  fromAnchor: { wide: { roof: 0.7 }, tall: { roof: 0.5 } },
+  toAnchor: { roof: 0.2 },
+  over: { wide: 40, tall: 18 },
   label: T('한꺼번에 읽기', 'read all at once'),
 }
 /** 답 조각이 휴대폰으로 */
@@ -214,8 +216,9 @@ const writeLink: Link = {
 const appendLink: Link = {
   from: 'model',
   to: 'window',
-  fromAnchor: { wide: { side: 'top', at: 0.8 }, tall: { side: 'top', at: 0.75 } },
+  fromAnchor: { roof: 0.72 },
   toAnchor: 'content-end',
+  over: { wide: 40, tall: 18 },
   label: T('끝에 붙이기', 'added to the end'),
 }
 

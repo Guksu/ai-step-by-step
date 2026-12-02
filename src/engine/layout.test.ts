@@ -172,6 +172,57 @@ describe('layoutScene', () => {
   })
 })
 
+describe('다리 선(over) — 물건 위로 넘어가 지붕에 내려앉는다', () => {
+  const bridged: Scene = {
+    entities: { window: strip(), model },
+    links: {
+      read: { from: 'window', to: 'model', fromAnchor: { roof: 0.9 }, toAnchor: { roof: 0.3 }, over: 40 },
+      append: { from: 'model', to: 'window', fromAnchor: { roof: 0.75 }, toAnchor: { segment: 'question' }, over: 40 },
+    },
+    flows: [],
+  }
+  const fit = fitScenes({ scenes: [bridged], width: 900, height: 540 })
+  const l = layoutScene({ scene: bridged, lang: 'ko', width: 900, height: 540, fit })
+
+  it('올라가고 · 건너고 · 내려가는 네 점이다. 오르고 내리는 마디는 화면에서 곧게 세로다', () => {
+    const r = l.links.read
+    expect(r.over).toBe(true)
+    expect(r.pts).toHaveLength(4)
+    expect(r.pts[1].x).toBeCloseTo(r.pts[0].x, 6)
+    expect(r.pts[1].y).toBeLessThan(r.pts[0].y)
+    expect(r.pts[3].x).toBeCloseTo(r.pts[2].x, 6)
+    expect(r.pts[3].y).toBeGreaterThan(r.pts[2].y)
+  })
+
+  it('물건 위에 그리므로 가려진 구간이 없고 바닥 꺾은선도 없다', () => {
+    expect(l.links.read.hidden).toEqual([])
+    expect(l.links.read.visible).toBe(1)
+    expect(l.links.read.floor).toEqual([])
+  })
+
+  it('끝점은 지붕이다: 모델 지붕(높이 70)과 띠 질문 구간의 지붕(높이 26) 바로 위', () => {
+    const m = l.things.model.geom.foot
+    const roof = { x: m.x0 + (m.x1 - m.x0) * 0.3, y: (m.y0 + m.y1) / 2, z: THING.card.h }
+    const P = (q: { x: number; y: number; z: number }) => ({ x: fit.ox + (q.x - q.y) * 0.866 * fit.k, y: fit.oy + (q.x + q.y) * 0.5 * fit.k - q.z * fit.k })
+    const end = l.links.read.pts[3]
+    expect(end.x).toBeCloseTo(P(roof).x, 4)
+    // 둥근 테두리만큼 조금 위에서 멈춘다
+    expect(P(roof).y - end.y).toBeGreaterThan(0)
+    expect(P(roof).y - end.y).toBeLessThan(12)
+    const q = l.things.window.geom.parts!.find((p) => p.id === 'question')!
+    const s = l.things.window.geom.foot
+    const qRoof = P({ x: (q.x0 + q.x1) / 2, y: (s.y0 + s.y1) / 2, z: THING.strip.h })
+    expect(l.links.append.pts[3].x).toBeCloseTo(qRoof.x, 4)
+  })
+
+  it('다리의 높이는 두 끝 가운데 높은 쪽 + over', () => {
+    const r = l.links.read
+    const rise = (r.pts[3].y - r.pts[2].y) / fit.k
+    expect(rise).toBeGreaterThan(40 - 12 / fit.k)
+    expect(rise).toBeLessThanOrEqual(40.01)
+  })
+})
+
 describe('layoutCards — 카드끼리 겹치지 않게 쌓는다', () => {
   it('같은 세로 줄의 카드는 밀려 내려가고, 무대 아래로 넘치면 위로 당겨진다', () => {
     const tall: Scene = {

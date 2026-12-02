@@ -544,17 +544,30 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                 ))}
             </g>
             <g key={`links-${replayKey}`} className="layer-links">
-              {goneLinks.map(([link, geom]) => (
-                <LinkView key={`leaving-${geom.id}`} link={link} geom={geom} exiting />
-              ))}
+              {goneLinks
+                .filter(([, geom]) => !geom.over)
+                .map(([link, geom]) => (
+                  <LinkView key={`leaving-${geom.id}`} link={link} geom={geom} exiting />
+                ))}
               {Object.entries(scene.links).map(([id, link]) =>
-                layout.links[id] ? <LinkView key={id} link={link} geom={layout.links[id]} exiting={false} /> : null,
+                layout.links[id] && !layout.links[id].over ? <LinkView key={id} link={link} geom={layout.links[id]} exiting={false} /> : null,
               )}
             </g>
             <g key={`things-${replayKey}`} className="layer-things">
               {drawThings.map(({ t, exiting }) => (
                 <ThingView key={exiting ? `leaving-${t.id}` : t.id} t={t} fit={fit} exiting={exiting} snap={snap} />
               ))}
+            </g>
+            {/* 다리 선은 물건 위로 넘어가므로 물건 다음에 그린다 */}
+            <g key={`over-links-${replayKey}`} className="layer-links layer-links--over">
+              {goneLinks
+                .filter(([, geom]) => geom.over)
+                .map(([link, geom]) => (
+                  <LinkView key={`leaving-${geom.id}`} link={link} geom={geom} exiting />
+                ))}
+              {Object.entries(scene.links).map(([id, link]) =>
+                layout.links[id]?.over ? <LinkView key={id} link={link} geom={layout.links[id]} exiting={false} /> : null,
+              )}
             </g>
             <g key={`pills-${replayKey}`} className="layer-pills" filter="url(#iso-soft)">
               {things.map((t) =>
