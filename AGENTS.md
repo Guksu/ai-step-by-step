@@ -5,7 +5,7 @@
 ## 먼저 읽을 것
 
 - `docs/design.md` — 무엇을 어떻게 만드는지(설계의 단일 출처)
-- `docs/research/2026-11-30-reference-and-curriculum.md` — 레퍼런스 분석, 40레슨 커리큘럼, "모두" 레슨의 내용 규칙
+- `docs/research/2026-11-30-reference-and-curriculum.md` — 레퍼런스 분석, 40레슨 커리큘럼, "누구나" 레슨의 내용 규칙
 - `docs/writing.md` — 레슨 글쓰기 안내(말투, 문장과 문단의 이어짐, 쓰지 않는 말, 개념마다 하나로 정한 이름). 레슨 글을 쓰거나 고칠 때 먼저 읽는다
 
 ## 명령
@@ -22,7 +22,7 @@ npm test         # vitest run
 
 1. 레슨은 데이터다(`src/course/lessons/`). 레슨을 더할 때 엔진 코드를 고치지 않는 것이 기본이다. 새 부품이 필요하면 `src/engine/entities/`에 더하고 설계 문서의 부품 표에 적는다.
 2. 글은 한국어·영어 두 벌이다. 영어 칸에 한글이 남으면 테스트가 막는다.
-3. "모두" 레슨의 본문에는 코드·API 이름·영어 약어를 쓰지 않는다. 개발자용 내용은 `forBuilders`에 둔다.
+3. "누구나" 레슨의 본문에는 코드·API 이름·영어 약어를 쓰지 않는다. 개발자용 내용은 `forBuilders`에 둔다.
 4. 숫자는 견본이다. 특정 모델 이름·가격을 본문에 넣지 않는다.
 5. 애니메이션은 `transform`·`opacity`만. `prefers-reduced-motion`을 지킨다.
 6. 그림은 인라인 SVG다. 레슨용 이미지·GIF 파일을 더하지 않는다.

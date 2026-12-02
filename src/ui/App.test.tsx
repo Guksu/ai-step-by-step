@@ -137,7 +137,7 @@ describe('레슨 화면', () => {
     expect(metric('전체')).toBe('0.8초')
     expect(metric('첫 글자까지')).toBe('0.4초')
     expect(screen.getByText('한 문장 · 20조각')).toBeInTheDocument()
-    const svg = screen.getByRole('img', { name: '"환불 규정 전부 알려 줘"라고 하면' })
+    const svg = screen.getByRole('img', { name: '"환불 규정 전부 알려 주세요"라고 하면' })
     expect(svg.textContent).toContain('챗봇 · 20조각')
   })
 
@@ -214,7 +214,7 @@ describe('첫 화면', () => {
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {
     const user = userEvent.setup()
     await open('#/')
-    await user.click(screen.getByRole('radio', { name: /쓰는 사람/ }))
+    await user.click(screen.getByRole('radio', { name: /누구나/ }))
     expect(JSON.parse(window.localStorage.getItem(SETTINGS_KEY)!).track).toBe('everyone')
     expect(document.querySelectorAll('.map .lesson-row.is-faded')).toHaveLength(22)
   })

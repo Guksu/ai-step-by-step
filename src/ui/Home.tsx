@@ -14,7 +14,7 @@ const moduleAudience = ({ lessons, lang }: { lessons: { track: Track }[]; lang: 
   const everyone = lessons.filter((l) => l.track === 'everyone').length
   if (everyone === lessons.length) return COPY[lang].track.everyone
   if (everyone === 0) return COPY[lang].track.builder
-  return lang === 'ko' ? `앞 ${everyone}개는 모두` : `First ${everyone} for everyone`
+  return lang === 'ko' ? `앞 ${everyone}개는 누구나` : `First ${everyone} for everyone`
 }
 
 export const Home = ({

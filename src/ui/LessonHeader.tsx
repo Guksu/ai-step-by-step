@@ -15,7 +15,7 @@ export const LessonHeader = ({ lesson, lang }: { lesson: Lesson; lang: Lang }) =
           <span>
             {where.module.number} {where.module.title[lang]}
           </span>
-          <span aria-hidden="true"> / </span>
+          <span aria-hidden="true"> · </span>
           <span>{copy.crumb(where.index + 1, where.module.lessons.length)}</span>
         </p>
       )}

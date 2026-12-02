@@ -1,5 +1,5 @@
 // 9모듈·40레슨 목록. 준비된 레슨만 lessons/에 데이터가 있고, 나머지는 목록에 "준비 중"으로 보인다.
-// 길: "모두"(everyone) 18레슨 = 01·02·03 전부 + 05의 앞 2개 + 08의 앞 2개. 나머지는 "만드는 사람"(builder).
+// 길: "누구나"(everyone) 18레슨 = 01·02·03 전부 + 05의 앞 2개 + 08의 앞 2개. 나머지는 "만드는 사람"(builder).
 import type { CourseModule, LessonMeta, Level, Track } from './types'
 
 const L = (
@@ -34,8 +34,8 @@ export const MODULES: CourseModule[] = [
     number: '02',
     title: { ko: '모델 안쪽', en: 'Inside the model' },
     line: {
-      ko: '글이 들어가서 다음 조각이 나오기까지',
-      en: 'What happens between text going in and the next token coming out',
+      ko: '글이 들어가 다음 조각이 나오기까지 모델 안에서 일어나는 일',
+      en: 'What happens inside the model between text going in and the next token coming out',
     },
     lessons: [
       L('words-as-numbers', '낱말이 숫자가 되는 법', 'How words become numbers', everyone),
@@ -50,7 +50,7 @@ export const MODULES: CourseModule[] = [
     title: { ko: '잘 시키기', en: 'Asking well' },
     line: {
       ko: '내가 준 글만 보는 모델에게 일을 잘 맡기는 법',
-      en: 'The model sees only the text you give it',
+      en: 'Handing work to a model that sees only the text you give it',
     },
     lessons: [
       L('what-the-model-receives', '모델이 받는 글의 구조', 'The shape of what the model receives', everyone),
@@ -99,7 +99,7 @@ export const MODULES: CourseModule[] = [
     title: { ko: '평가', en: 'Evaluation' },
     line: {
       ko: '좋아졌는지 느낌이 아니라 숫자로 알기',
-      en: 'Knowing from numbers, not a hunch, that it got better',
+      en: 'Using numbers, not a hunch, to tell whether it got better',
     },
     lessons: [
       L('building-evals', '평가 세트 만들기', 'Building an eval set', builder),
@@ -128,8 +128,8 @@ export const MODULES: CourseModule[] = [
     number: '08',
     title: { ko: '안전', en: 'Safety' },
     line: {
-      ko: '모델이 속거나 정보를 흘리거나 멋대로 움직이지 않게',
-      en: 'Stopping the model from being tricked, leaking data or acting on its own',
+      ko: '모델이 볼 것과 할 일의 경계 정하기',
+      en: 'Setting limits on what the model sees and does',
     },
     lessons: [
       L('what-not-to-share', '무엇을 넣으면 안 되나', 'What not to put in', everyone),
