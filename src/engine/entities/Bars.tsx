@@ -1,8 +1,13 @@
-// 후보 막대: 다음 조각이 될 후보와 가능성. 뽑힌 것은 짙은 막대 + 굵은 글자 + 굵은 % — 색만이 아니라 굵기로도 갈린다
-import { BARS, CARD_R, FONT_BODY, FONT_SMALL, type BarsLayout } from '../measure'
-import type { BarsEntity, Lang } from '../types'
+// 후보 막대: 다음 조각이 될 후보와 가능성. 뽑힌 것은 짙은 막대 + 굵은 글자 + 굵은 % — 색만이 아니라 굵기로도 갈린다.
+// 3강의 꼴(rich)은 따로 그린다: 큰 카드, 100%가 꽉 차는 막대, 반올림 규칙을 거친 글자 값, 잘린 후보, 뽑기의 강조 띠, 셈판의 칸 금.
+// 1·2강의 카드는 rich가 아니므로 예전과 똑같은 요소를 같은 순서로 그린다.
+import type React from 'react'
+import { useLayoutEffect, useRef } from 'react'
+import { BARS, barValueText, CARD_R, CUT_TEXT, FONT_BODY, FONT_SMALL, PICK_BADGE, type BarsLayout } from '../measure'
+import { PICK, pickFrames } from '../pick'
+import type { BarPick, BarsEntity, Lang } from '../types'
 
-export const Bars = ({ entity, body, lang }: { entity: BarsEntity; body: BarsLayout; lang: Lang }) => {
+const PlainBars = ({ entity, body, lang }: { entity: BarsEntity; body: BarsLayout; lang: Lang }) => {
   const top = body.pad + (body.title ? BARS.titleH + BARS.titleGap : 0)
   const barX = body.pad + body.labelW + body.colGap
   const max = Math.max(...entity.items.map((it) => it.p), 1e-9)
@@ -41,3 +46,182 @@ export const Bars = ({ entity, body, lang }: { entity: BarsEntity; body: BarsLay
     </g>
   )
 }
+
+/**
+ * 강조 띠 하나. spin이면 마운트될 때 후보들 위를 오가다가 제 줄에 멈춘다(Web Animations, transform만).
+ * CSS에 적힌 자리가 곧 멈춘 자리라서, 움직임이 없으면(동작 줄이기·jsdom) 처음부터 고른 줄에 있다
+ */
+const PickBand = ({
+  pick,
+  count,
+  rowH,
+  width,
+  inset,
+  badgeX,
+  mid,
+  lang,
+  reducedMotion,
+}: {
+  pick: BarPick
+  count: number
+  rowH: number
+  width: number
+  inset: number
+  badgeX: number
+  mid: number
+  lang: Lang
+  reducedMotion: boolean
+}) => {
+  const ref = useRef<SVGGElement>(null)
+  useLayoutEffect(
+    function spinOnEnter() {
+      const el = ref.current
+      if (!pick.spin || reducedMotion || !el || typeof el.animate !== 'function') return
+      const frames = pickFrames({ count, landing: pick.index, rowH }).map((f) => ({ offset: f.offset, transform: `translateY(${f.y}px)` }))
+      const a = el.animate(frames, { duration: PICK.ms, delay: PICK.delay, easing: 'linear', fill: 'backwards' })
+      return () => a.cancel()
+    },
+    // 마운트될 때 한 번(다시 재생은 카드 층을 새로 그려 다시 마운트한다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+  const h = rowH - 2
+  return (
+    <g ref={ref} className="pick-band" style={{ transform: `translateY(${pick.index * rowH}px)` }} data-pick={pick.index}>
+      <rect className="pick-band-face" x={inset} y={mid - h / 2} width={width - inset * 2} height={h} rx={h / 2} />
+      {pick.who && (
+        <g transform={`translate(${badgeX} ${mid})`}>
+          <circle className="pick-badge" r={PICK_BADGE / 2} />
+          <text className="pick-badge-text" y={4} fontSize={FONT_SMALL} textAnchor="middle">
+            {pick.who[lang]}
+          </text>
+        </g>
+      )}
+    </g>
+  )
+}
+
+const RichBars = ({ entity, body, lang, reducedMotion }: { entity: BarsEntity; body: BarsLayout; lang: Lang; reducedMotion: boolean }) => {
+  const r = body.rich!
+  const top = body.pad + (body.title ? r.titleH + BARS.titleGap : 0)
+  const barX = body.pad + body.labelW + body.colGap
+  const pctX = barX + body.barW + body.colGap + r.pctW
+  const noteX = pctX + body.colGap
+  const max = entity.scale === 'whole' ? 1 : Math.max(...entity.items.map((it) => it.p), 1e-9)
+  const barH = BARS.barH
+  const barY = r.mid - barH / 2
+  const base = r.mid + 5
+  // 띠가 놓인 줄은 짙게. 오가다 멈추는 띠의 줄은 멈춘 뒤에 짙어진다(--land: 그때까지의 시간)
+  const picks = entity.picks ?? []
+  const landing = new Map<number, boolean>()
+  for (const p of picks) landing.set(p.index, (landing.get(p.index) ?? false) || (!!p.spin && !reducedMotion))
+  if (entity.picked !== undefined && !landing.has(entity.picked)) landing.set(entity.picked, false)
+  // 잘라 낸 경계: 남은 후보와 빠진 후보 사이에 금을 긋는다(후보는 큰 것부터 놓여 있다)
+  const firstCut = entity.items.findIndex((it) => it.cut)
+  // 아주 작은 값도 보이게 바닥을 둔다. 100%가 꽉 차는 막대(whole)는 길이로 값을 견주므로 바닥을 3px로 낮춘다(1·2강의 바닥은 막대 높이)
+  const floor = entity.scale === 'whole' ? 3 / body.barW : barH / body.barW
+  const scaleOf = (p: number) => (p <= 0 ? 0 : Math.max(floor, p / max))
+  return (
+    <g className={`card-bars is-rich${entity.size === 'large' ? ' is-large' : ''}`}>
+      <rect className="card-face" width={body.w} height={body.h} rx={CARD_R} />
+      {body.title && (
+        <text className="card-title" x={body.pad} y={body.pad + r.titleFont} fontSize={r.titleFont}>
+          {body.title}
+        </text>
+      )}
+      <g transform={`translate(0 ${top})`}>
+        {picks.map((p, i) => (
+          <PickBand
+            key={`${p.index}-${p.who?.en ?? ''}-${i}`}
+            pick={p}
+            count={entity.items.length}
+            rowH={body.rowH}
+            width={body.w}
+            inset={body.pad - 8}
+            badgeX={noteX + r.noteW / 2}
+            mid={r.mid}
+            lang={lang}
+            reducedMotion={reducedMotion}
+          />
+        ))}
+        {firstCut > 0 && (
+          // 빠진 후보들은 한 칸(옅은 면)에 모으고 그 위에 금을 긋는다 — 어디서 잘렸는지 한눈에
+          <g className="bar-cut">
+            <rect
+              className="bar-cutzone"
+              x={body.pad - 8}
+              y={firstCut * body.rowH - 4}
+              width={body.w - (body.pad - 8) * 2}
+              height={(entity.items.length - firstCut) * body.rowH}
+              rx={10}
+            />
+            <path className="bar-cutline" d={`M${body.pad - 8} ${firstCut * body.rowH - 4}H${body.w - body.pad + 8}`} />
+          </g>
+        )}
+        {entity.items.map((item, i) => {
+          const strong = landing.has(i)
+          const late = landing.get(i) === true
+          const cls = ['bar', strong ? 'is-picked' : '', late ? 'is-landing' : '', item.cut ? 'is-cut' : ''].filter(Boolean).join(' ')
+          const style = late ? ({ '--land': `${PICK.delay + PICK.ms}ms` } as React.CSSProperties) : undefined
+          const value = barValueText({ item, lang })
+          const scale = scaleOf(item.p)
+          return (
+            <g key={i} className={cls} transform={`translate(0 ${i * body.rowH})`} style={style} data-bar={i}>
+              <rect className="bar-track" x={barX} y={barY} width={body.barW} height={barH} rx={barH / 2} />
+              <rect
+                className="bar-fill"
+                x={0}
+                y={barY}
+                width={body.barW}
+                height={barH}
+                rx={barH / 2}
+                style={{ transform: `translate(${barX}px, 0) scaleX(${scale})` }}
+                data-scale={scale.toFixed(4)}
+              />
+              {strong && (
+                <rect
+                  className="bar-fill bar-fill-strong"
+                  x={0}
+                  y={barY}
+                  width={body.barW}
+                  height={barH}
+                  rx={barH / 2}
+                  style={{ transform: `translate(${barX}px, 0) scaleX(${scale})` }}
+                />
+              )}
+              {entity.ticks &&
+                Array.from({ length: entity.ticks - 1 }, (_, t) => {
+                  const x = barX + ((t + 1) * body.barW) / entity.ticks!
+                  return <path key={t} className="bar-tick" d={`M${x.toFixed(1)} ${barY - 1}V${barY + barH + 1}`} />
+                })}
+              <text className="bar-label bar-text-plain" x={body.pad} y={base} fontSize={FONT_BODY}>
+                {item.label[lang]}
+              </text>
+              <text className="bar-pct mono bar-text-plain" x={pctX} y={base} fontSize={r.pctFont} textAnchor="end">
+                {value}
+              </text>
+              {strong && (
+                <>
+                  <text className="bar-label bar-text-strong" x={body.pad} y={base} fontSize={FONT_BODY}>
+                    {item.label[lang]}
+                  </text>
+                  <text className="bar-pct mono bar-text-strong" x={pctX} y={base} fontSize={r.pctFont} textAnchor="end">
+                    {value}
+                  </text>
+                </>
+              )}
+              {item.cut && (
+                <text className="bar-note" x={noteX} y={base} fontSize={FONT_SMALL}>
+                  {CUT_TEXT[lang]}
+                </text>
+              )}
+            </g>
+          )
+        })}
+      </g>
+    </g>
+  )
+}
+
+export const Bars = ({ entity, body, lang, reducedMotion = false }: { entity: BarsEntity; body: BarsLayout; lang: Lang; reducedMotion?: boolean }) =>
+  body.rich ? <RichBars entity={entity} body={body} lang={lang} reducedMotion={reducedMotion} /> : <PlainBars entity={entity} body={body} lang={lang} />

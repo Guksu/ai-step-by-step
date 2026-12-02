@@ -50,6 +50,7 @@ export const strip = ({
   capacity,
   hideRoom = false,
   baseCapacity,
+  unit = { ko: '조각', en: ' tokens' },
 }: {
   name: Text
   segments: StripSegment[]
@@ -62,6 +63,8 @@ export const strip = ({
   capacity?: number
   hideRoom?: boolean
   baseCapacity?: number
+  /** 창이 없는 띠의 제목 단위. 1강 본문은 "조각", 3강부터는 "토큰"(영어는 늘 tokens) */
+  unit?: Text
 }): StripEntity => {
   const sum = (lang: 'ko' | 'en', pick: (s: StripSegment) => boolean) =>
     segments.filter(pick).reduce((a, s) => a + sizeIn(s, lang), 0)
@@ -75,9 +78,8 @@ export const strip = ({
     if (capacity) return capped(lang)
     const read = fmt(sum(lang, (s) => !isAnswer(s)))
     const answer = sum(lang, isAnswer)
-    const unit = lang === 'ko' ? '조각' : ' tokens'
-    if (!segments.some(isAnswer)) return `${name[lang]} · ${read}${unit}`
-    return `${name[lang]} · ${read} + ${(answerName ?? { ko: '답', en: 'answer' })[lang]} ${fmt(answer)}${unit}`
+    if (!segments.some(isAnswer)) return `${name[lang]} · ${read}${unit[lang]}`
+    return `${name[lang]} · ${read} + ${(answerName ?? { ko: '답', en: 'answer' })[lang]} ${fmt(answer)}${unit[lang]}`
   }
   return {
     kind: 'strip',

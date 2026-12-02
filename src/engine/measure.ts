@@ -137,7 +137,29 @@ export type LegendLayout = {
   title?: string
   items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch }[]
 }
-export type BarsLayout = { kind: 'bars'; w: number; h: number; title?: string; labelW: number; pad: number; barW: number; colGap: number; rowH: number }
+export type BarsLayout = {
+  kind: 'bars'
+  w: number
+  h: number
+  title?: string
+  labelW: number
+  pad: number
+  barW: number
+  colGap: number
+  rowH: number
+  /** 3강의 꼴(큰 카드·글자 값·잘린 후보·뽑기 띠·셈판)을 쓰는가. 아니면 1·2강과 똑같이 그린다 */
+  rich?: {
+    /** 값 칸(%·횟수)의 폭 */
+    pctW: number
+    /** 맨 오른쪽 칸(빠짐·누구의 뽑기)의 폭. 없으면 0 */
+    noteW: number
+    /** 줄 안의 가운데(세로) */
+    mid: number
+    titleFont: number
+    titleH: number
+    pctFont: number
+  }
+}
 export type PanelLayout = {
   kind: 'panel'
   w: number
@@ -277,8 +299,42 @@ export const measureLegend = ({
   return { kind: 'legend', w, h, title, items }
 }
 
+/** 3강의 꼴을 쓰는 후보 막대인가(아니면 1·2강과 똑같이 잰다 — 그림이 한 픽셀도 바뀌지 않게) */
+export const richBars = (entity: BarsEntity) =>
+  !!(entity.size || entity.scale || entity.picks || entity.ticks || entity.items.some((it) => it.text || it.cut))
+
+/** 잘린 후보 옆의 글자 */
+export const CUT_TEXT = { ko: '빠짐', en: 'cut' }
+/** 뽑기 띠 끝의 동그라미(누구의 뽑기인지 — A·B) */
+export const PICK_BADGE = 20
+
+/** 막대의 값 글자: text가 있으면 그것, 아니면 반올림한 % */
+export const barValueText = ({ item, lang }: { item: BarsEntity['items'][number]; lang: Lang }) => (item.text ? item.text[lang] : `${Math.round(item.p * 100)}%`)
+
+const measureRichBars = ({ entity, lang, compact, tight, tall }: { entity: BarsEntity; lang: Lang; compact: boolean; tight: boolean; tall: boolean }): BarsLayout => {
+  const large = entity.size === 'large'
+  const pad = tight ? 9 : tall ? 12 : compact ? 14 : large ? 18 : BARS.pad
+  // 좁은 배치(세로)의 큰 카드는 무대 폭의 반쯤에 들어가야 한다 — 옆 칸에 셈판·말풍선이 나란히 놓인다
+  const barW = large ? (tight ? 30 : tall ? 48 : compact ? 84 : 130) : tight ? 26 : compact ? 40 : BARS.barW
+  const colGap = tight ? 6 : tall ? 8 : compact ? 10 : BARS.colGap
+  const rowH = large ? (tall ? 26 : 28) : compact ? 22 : BARS.rowH
+  const titleFont = large ? FONT : FONT_SMALL
+  const pctFont = large ? FONT : FONT_SMALL
+  const title = entity.title ? pick({ text: entity.title, lang }) : undefined
+  const labelW = Math.max(...entity.items.map((it) => textWidth({ text: pick({ text: it.label, lang }), size: FONT_BODY, bold: true })))
+  const pctW = Math.max(...entity.items.map((it) => textWidth({ text: barValueText({ item: it, lang }), size: pctFont, mono: true, bold: true })))
+  const cutW = entity.items.some((it) => it.cut) ? textWidth({ text: CUT_TEXT[lang], size: FONT_SMALL, bold: true }) : 0
+  const noteW = Math.max(cutW, entity.picks?.some((p) => p.who) ? PICK_BADGE : 0)
+  const w = pad * 2 + labelW + colGap + barW + colGap + pctW + (noteW ? colGap + noteW : 0)
+  const titleW = title ? textWidth({ text: title, size: titleFont, bold: true }) + pad * 2 : 0
+  const titleH = large ? 18 : BARS.titleH
+  const h = pad * 2 + (title ? titleH + BARS.titleGap : 0) + entity.items.length * rowH - 4
+  return { kind: 'bars', w: Math.max(w, titleW), h, title, labelW, pad, barW, colGap, rowH, rich: { pctW, noteW, mid: (rowH - 4) / 2, titleFont, titleH, pctFont } }
+}
+
 /** 좁은 배치에서는 오른쪽 반 칸에 들어가게 막대와 여백을 줄인다 */
-const measureBars = ({ entity, lang, compact, tight }: { entity: BarsEntity; lang: Lang; compact: boolean; tight: boolean }): BarsLayout => {
+const measureBars = ({ entity, lang, compact, tight, vertical = compact }: { entity: BarsEntity; lang: Lang; compact: boolean; tight: boolean; vertical?: boolean }): BarsLayout => {
+  if (richBars(entity)) return measureRichBars({ entity, lang, compact, tight, tall: vertical })
   const tall = compact
   const pad = tight ? 9 : tall ? 12 : BARS.pad
   const barW = tight ? 26 : tall ? 40 : BARS.barW
@@ -370,7 +426,7 @@ export const measureCard = ({
     case 'tokens':
       return measureTokens({ entity, lang, mode, maxWidth: Math.min(maxWidth, limit) })
     case 'bars':
-      return measureBars({ entity, lang, compact, tight })
+      return measureBars({ entity, lang, compact, tight, vertical: mode === 'tall' })
     case 'panel':
       return measurePanel({ entity, lang, mode, maxWidth: narrowWide ? Math.min(maxWidth, 270) : Math.min(maxWidth, limit), compact, stretchTo: stageWidth ? stageWidth - 24 : undefined })
   }

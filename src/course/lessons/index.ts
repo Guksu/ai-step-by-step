@@ -5,6 +5,7 @@ import type { Lesson } from '../types'
 const LOADERS: Record<string, () => Promise<Lesson>> = {
   'question-journey': () => import('./question-journey').then((m) => m.questionJourney),
   'tokens-and-memory': () => import('./tokens-and-memory').then((m) => m.tokensAndMemory),
+  'why-answers-differ': () => import('./why-answers-differ').then((m) => m.whyAnswersDiffer),
 }
 
 export const READY_LESSON_IDS = Object.keys(LOADERS)

@@ -423,6 +423,15 @@
   fill: var(--iso-card);
   stroke: var(--c3);
 }
+/* 틀린 답(3강 7단계): 빨간 테두리 + 빨간 이름 줄. 이름이 글로도 틀렸다고 말한다 */
+.card-bubble.is-bad .card-face {
+  fill: var(--iso-card);
+  stroke: var(--pk-bad);
+  stroke-width: 2.5;
+}
+.stage-svg .card-bubble.is-bad .card-name {
+  fill: var(--pk-bad);
+}
 .stage-svg .card-name {
   fill: var(--ci);
   font-weight: 800;
@@ -495,6 +504,95 @@
 .stage-svg .bar.is-picked .bar-pct {
   fill: var(--iso-ink);
   font-weight: 800;
+}
+
+/* 3강의 후보 막대(rich): 띠가 놓인 줄의 짙은 막대·굵은 글자는 겹쳐 그린 위 겹(strong)이 맡는다 —
+   오가다 멈추는 띠는 멈춘 뒤에야 위 겹이 나타난다(불투명도만, --land 뒤) */
+.card-bars.is-rich .bar.is-picked .bar-fill {
+  fill: var(--iso-bar-soft);
+}
+.card-bars.is-rich .bar.is-picked .bar-fill-strong {
+  fill: var(--iso-bar);
+}
+.stage-svg .card-bars.is-rich .bar-text-plain.bar-label {
+  font-weight: 600;
+}
+.stage-svg .card-bars.is-rich .bar-text-plain.bar-pct {
+  font-weight: 600;
+  fill: var(--iso-ink-2);
+}
+.stage-svg .card-bars.is-rich .bar-text-strong.bar-label,
+.stage-svg .card-bars.is-rich .bar-text-strong.bar-pct {
+  font-weight: 800;
+  fill: var(--iso-ink);
+}
+.card-bars.is-rich .bar.is-picked .bar-text-plain {
+  opacity: 0;
+}
+.card-bars.is-rich .bar.is-landing .bar-text-plain {
+  animation: land-out 160ms linear var(--land) both;
+}
+.card-bars.is-rich .bar.is-landing .bar-text-strong,
+.card-bars.is-rich .bar.is-landing .bar-fill-strong {
+  animation: land-in 160ms linear var(--land) both;
+}
+.stage-svg .card-bars.is-large .card-title {
+  fill: var(--iso-ink);
+}
+.pick-band-face {
+  fill: var(--iso-pick);
+  stroke: var(--iso-bar);
+  stroke-width: 2;
+}
+.pick-badge {
+  fill: var(--iso-model-ink);
+}
+.stage-svg .pick-badge-text {
+  fill: var(--iso-card);
+  font-weight: 800;
+}
+/* 잘린 후보: 옅은 막대, 이름과 값에 줄, 오른쪽에 "빠짐". 남은 후보와 빠진 후보 사이에 금 */
+.card-bars.is-rich .bar.is-cut .bar-fill {
+  opacity: 0.35;
+}
+.stage-svg .card-bars.is-rich .bar.is-cut .bar-label,
+.stage-svg .card-bars.is-rich .bar.is-cut .bar-pct {
+  fill: var(--iso-ink-2);
+  text-decoration: line-through;
+}
+.stage-svg .bar-note {
+  fill: var(--iso-ink-2);
+  font-weight: 700;
+}
+.bar-cutzone {
+  fill: var(--iso-track);
+}
+.bar-cutline {
+  stroke: var(--iso-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* 셈판: 막대 칸을 10칸으로 나누는 금(카드 면 색) */
+.bar-tick {
+  stroke: var(--iso-card);
+  stroke-width: 2;
+}
+
+@keyframes land-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes land-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 .legend-swatch {
@@ -696,6 +794,12 @@
   .move-lift,
   .move-slide,
   .move-settle {
+    animation: none;
+  }
+  /* 뽑기: 멈춘 그림(띠는 고른 줄에, 그 줄은 처음부터 짙게) — Bars.tsx가 움직임을 걸지 않는다 */
+  .card-bars.is-rich .bar.is-landing .bar-text-plain,
+  .card-bars.is-rich .bar.is-landing .bar-text-strong,
+  .card-bars.is-rich .bar.is-landing .bar-fill-strong {
     animation: none;
   }
 }
