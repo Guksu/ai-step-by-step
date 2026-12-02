@@ -1,5 +1,5 @@
 // 지표 칩: 이름 + 값. 값이 없으면 —, 값이 바뀌면 테두리가 한 번 번쩍인다(600ms).
-// 나쁜 값은 빨강 글자 + 왼쪽 띠, 그리고 글자로도 "나빠짐"을 알린다
+// 나쁜 값은 빨강 글자 + 왼쪽 띠, 그리고 글자로도 "나빠짐"을 알린다. 표식은 방향이 없는 "!"(CSS) — 값이 줄어든 칩에 ▲가 붙으면 늘었다고 읽힌다
 import { useEffect, useRef, useState } from 'react'
 import type { MetricDef, Metrics } from '../course/types'
 import { STAGE_ICON_PATHS } from '../engine/entities/StageIcon'
@@ -17,50 +17,54 @@ const ChipIcon = ({ name }: { name: IconName }) => (
 )
 
 /**
- * 가로로 넘치는 줄 안에서 그 칩이 보이게 줄을 옮긴다(화면 전체는 움직이지 않는다).
- * 부드럽게 넘기면 같은 때 일어나는 화면 스크롤(무대를 보이게 하는)에 끊겨 멈추므로 바로 옮긴다
+ * 값이 바뀐 칩들이 보이게 줄을 옮긴다. 줄 폭 안에 가장 많은 바뀐 칩이 들어오는 자리를 고른다(나빠진 칩은 두 몫으로 센다).
+ * 칩의 왼쪽에 맞춰 멈춘다 — 잘린 칩의 값이 다른 값처럼 읽히지 않게. 이미 다 보이면 옮기지 않는다.
+ * 칩마다 따로 옮기면 마지막 칩만 보이고 앞의 바뀐 칩이 줄 밖으로 밀린다(2강 7단계: 채운 양·남은 자리·밀려난 양이 함께 바뀐다)
  */
-const revealInRow = (li: HTMLElement) => {
-  const row = li.parentElement
-  if (!row || row.scrollWidth <= row.clientWidth + 1) return
+const revealChanged = ({ row, changed }: { row: HTMLElement; changed: HTMLElement[] }) => {
+  if (!changed.length || row.scrollWidth <= row.clientWidth + 1) return
   const r = row.getBoundingClientRect()
   const offset = (el: Element) => el.getBoundingClientRect().left - r.left + row.scrollLeft
-  const left = offset(li)
-  const right = left + li.getBoundingClientRect().width
-  if (left >= row.scrollLeft && right <= row.scrollLeft + row.clientWidth) return
-  // 칩의 왼쪽 끝에 맞춰 멈춘다 — 중간에서 멈추면 잘린 칩의 값이 다른 값처럼 읽힌다("0.4초"가 "4초"로)
-  const need = left < row.scrollLeft ? left : right - row.clientWidth
-  const starts = [...row.children].map(offset).filter((x) => x >= need - 0.5)
-  row.scrollLeft = Math.max(0, Math.min(...starts, left))
+  const span = (el: Element) => ({ left: offset(el), right: offset(el) + el.getBoundingClientRect().width })
+  const weight = (el: Element) => (el.classList.contains('tone-bad') ? 2 : 1)
+  const max = row.scrollWidth - row.clientWidth
+  const scoreAt = (start: number) =>
+    changed.reduce((a, el) => {
+      const s = span(el)
+      return a + (s.left >= start - 0.5 && s.right <= start + row.clientWidth + 0.5 ? weight(el) : 0)
+    }, 0)
+  const now = scoreAt(row.scrollLeft)
+  let best = { start: row.scrollLeft, score: now }
+  for (const el of changed) {
+    const start = Math.min(span(el).left, max)
+    const score = scoreAt(start)
+    if (score > best.score) best = { start, score }
+  }
+  if (best.score > now) row.scrollLeft = best.start
 }
 
 const Chip = ({ def, value, tone, lang }: { def: MetricDef; value: string | null; tone?: 'good' | 'bad'; lang: Lang }) => {
   const prev = useRef(value)
-  const ref = useRef<HTMLLIElement>(null)
   const [flash, setFlash] = useState(0)
   useEffect(
     function flashOnChange() {
       if (prev.current !== value) {
         prev.current = value
-        if (value !== null) {
-          setFlash((n) => n + 1)
-          // 값이 바뀐 칩은 스스로 보이는 자리로 넘어온다(좁은 화면에서 줄 밖에 있으면 바뀐 것을 못 본다)
-          if (ref.current) revealInRow(ref.current)
-        }
+        if (value !== null) setFlash((n) => n + 1)
       }
     },
     [value],
   )
   return (
-    <li ref={ref} className={`metric${tone ? ` tone-${tone}` : ''}${value === null ? ' is-empty' : ''}`}>
+    <li data-metric={def.id} className={`metric${tone ? ` tone-${tone}` : ''}${value === null ? ' is-empty' : ''}`}>
       <span className="metric-label">
         <ChipIcon name={def.icon} />
         {def.label[lang]}
       </span>
       <span className="metric-value">
         <span className="mono">{value ?? '—'}</span>
-        {/* 나쁜 값은 색만이 아니라 글자로도 알린다 */}
-        {tone === 'bad' && <span className="metric-flag">▲ {BAD[lang]}</span>}
+        {/* 나쁜 값은 색만이 아니라 글자로도 알린다. 앞의 "!"는 CSS(읽지 않는다) */}
+        {tone === 'bad' && <span className="metric-flag">{BAD[lang]}</span>}
       </span>
       {flash > 0 && <span key={flash} className="metric-flash" aria-hidden="true" />}
     </li>
@@ -94,6 +98,27 @@ const useOverflowsX = () => {
 
 export const MetricChips = ({ defs, metrics, lang }: { defs: MetricDef[]; metrics: Metrics; lang: Lang }) => {
   const { ref, overflows } = useOverflowsX()
+  const values = defs.map((def) => {
+    const m = metrics[def.id]
+    return m ? (typeof m.value === 'string' ? m.value : m.value[lang]) : null
+  })
+  const valuesKey = JSON.stringify(values)
+  const before = useRef(values)
+  useEffect(
+    function revealChangedChips() {
+      const prev = before.current
+      before.current = values
+      const row = ref.current
+      if (!row) return
+      const changed = defs
+        .map((def, i) => (values[i] !== null && values[i] !== prev[i] ? row.querySelector<HTMLElement>(`[data-metric="${def.id}"]`) : null))
+        .filter((el): el is HTMLElement => !!el)
+      revealChanged({ row, changed })
+    },
+    // 값이 바뀔 때만(언어가 바뀌어도 값 글자가 바뀌지만 그때도 보이게 옮기면 된다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [valuesKey],
+  )
   return (
     <ul
       className="metrics"

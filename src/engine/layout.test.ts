@@ -13,6 +13,7 @@ import {
   stripParts,
   thingGeom,
 } from './layout'
+import { boxPolygons, polygonHitsBox, polygonsOverlap } from './iso'
 import { textWidth, wrapText } from './measure'
 import type { BubbleEntity, CardEntity, DeviceEntity, Link, Scene, StripEntity } from './types'
 
@@ -248,5 +249,119 @@ describe('글 너비 어림', () => {
     const lines = wrapText({ text: '받은 날부터 7일 안에 신청하면 돼요.', size: 13, maxWidth: 80 })
     expect(lines.length).toBeGreaterThan(1)
     for (const line of lines) expect(textWidth({ text: line, size: 13 })).toBeLessThanOrEqual(80)
+  })
+})
+
+describe('창이 있는 띠(2강) — 물건의 몸·끝점·표시', () => {
+  const capped = (over: Partial<StripEntity> = {}): StripEntity =>
+    strip({
+      width: 340,
+      capacity: 4000,
+      segments: [
+        { id: 'notes', label: T('안내', 'Notes'), size: 820, role: 'system' },
+        { id: 'first', label: T('처음', 'First'), size: 64, role: 'data', mark: T('사이즈 270', 'Size 270 mm') },
+        { id: 'later', label: T('그 뒤', 'Later'), size: 2607, role: 'data' },
+        { id: 'question', label: T('질문', 'Question'), size: 12, role: 'user' },
+        { id: 'reserved', label: T('답 자리', 'Answer room'), size: 500, role: 'model', reserved: true },
+      ],
+      ...over,
+    })
+  const dropFirst = (e: StripEntity): StripEntity => ({ ...e, segments: e.segments.map((s) => (s.id === 'first' ? { ...s, dropped: true as const } : s)) })
+
+  it('창이 없는 띠는 1강 그대로다(구간 = stripParts, 넘침·밀려남·표시 없음)', () => {
+    const g = thingGeom({ entity: strip(), mode: 'wide', lang: 'ko' })
+    expect(g.parts).toEqual(stripParts({ entity: strip(), lang: 'ko', length: 380 }).map((p) => ({ ...p, x0: p.x0, x1: p.x1 })))
+    expect(g.solids).toHaveLength(1)
+    expect(g.strip).toBeUndefined()
+  })
+
+  it('넘치면 띠 끝 너머의 넘친 조각도 몸이다(맞춤과 가림에 든다). 바닥(foot)은 창 길이 그대로', () => {
+    const g = thingGeom({ entity: capped(), mode: 'wide', lang: 'ko' })
+    expect(g.foot.x1 - g.foot.x0).toBeCloseTo(340)
+    expect(g.strip!.over!.x0).toBeCloseTo(g.foot.x1)
+    expect(g.solids).toHaveLength(2)
+  })
+
+  it('밀려난 구간은 띠 앞(−x) 바닥의 몸이고, 띠 시작에 붙은 바닥 좌표로 옮겨진다', () => {
+    const e = dropFirst(capped())
+    const g = thingGeom({ entity: e, mode: 'wide', lang: 'ko' })
+    const d = g.strip!.dropped[0]
+    expect(d.x1).toBeLessThan(g.foot.x0)
+    expect(d.home).toBeGreaterThan(g.foot.x0)
+    expect(g.solids).toHaveLength(2)
+    expect(g.parts!.some((p) => p.id === 'first')).toBe(false)
+  })
+
+  it('hideRoom이면 바닥은 구간이 끝나는 곳까지다(빈 창을 아직 그리지 않는다)', () => {
+    const e = capped({ segments: capped().segments.slice(0, 1), hideRoom: true })
+    const g = thingGeom({ entity: e, mode: 'wide', lang: 'ko' })
+    expect(g.foot.x1).toBeCloseTo(g.parts![0].x1)
+  })
+
+  it('창이 있는 띠의 { roof }는 내용(구간) 위에서 잰다 — 남은 자리(빈 칸)에서 읽기가 나가지 않게', () => {
+    const e = capped({ segments: capped().segments.slice(0, 1) })
+    const scene2: Scene = { entities: { window: e, model }, links: { read: { from: 'window', to: 'model', fromAnchor: { roof: 1 }, toAnchor: { roof: 0.3 }, over: 40 } }, flows: [] }
+    const fit = fitScenes({ scenes: [scene2], width: 900, height: 540 })
+    const l = layoutScene({ scene: scene2, lang: 'ko', width: 900, height: 540, fit })
+    const g = l.things.window.geom
+    const end = { x: g.parts![0].x1, y: (g.foot.y0 + g.foot.y1) / 2, z: THING.strip.h }
+    const P = (q: { x: number; y: number; z: number }) => ({ x: fit.ox + (q.x - q.y) * 0.866 * fit.k, y: fit.oy + (q.x + q.y) * 0.5 * fit.k - q.z * fit.k })
+    expect(l.links.read.pts[0].x).toBeCloseTo(P(end).x, 4)
+  })
+
+  it('표시(mark)는 구간 지붕 위에 뜨고, 짧은 세로 선이 그 구간 지붕 가운데를 가리킨다', () => {
+    const scene2: Scene = { entities: { window: capped() }, links: {}, flows: [] }
+    const fit = fitScenes({ scenes: [scene2], width: 900, height: 540 })
+    const l = layoutScene({ scene: scene2, lang: 'ko', width: 900, height: 540, fit })
+    const marks = l.things.window.marks!
+    expect(marks).toHaveLength(1)
+    const m = marks[0]
+    expect(m.text).toBe('사이즈 270')
+    expect(m.dropped).toBe(false)
+    const g = l.things.window.geom
+    const p = g.parts!.find((x) => x.id === 'first')!
+    const P = (q: { x: number; y: number; z: number }) => ({ x: fit.ox + (q.x - q.y) * 0.866 * fit.k, y: fit.oy + (q.x + q.y) * 0.5 * fit.k - q.z * fit.k })
+    const roof = P({ x: (p.x0 + p.x1) / 2, y: (g.foot.y0 + g.foot.y1) / 2, z: THING.strip.h })
+    expect(m.tip.x).toBeCloseTo(roof.x, 4)
+    expect(m.tip.y).toBeCloseTo(roof.y, 4)
+    expect(m.box.y + m.box.h).toBeLessThan(m.tip.y - 10)
+    expect(m.box.x).toBeLessThanOrEqual(m.tip.x)
+    expect(m.box.x + m.box.w).toBeGreaterThanOrEqual(m.tip.x)
+    // 자기 띠의 몸과 겹치지 않는다
+    for (const o of l.things.window.outlines) expect(polygonHitsBox(o, m.box)).toBe(false)
+  })
+
+  it('밀려난 구간의 표시는 함께 옮겨지고, 띠 안의 떠난 자리에서 온 거리(from)를 안다', () => {
+    const scene2: Scene = { entities: { window: dropFirst(capped()) }, links: {}, flows: [] }
+    const fit = fitScenes({ scenes: [scene2], width: 900, height: 540 })
+    const l = layoutScene({ scene: scene2, lang: 'ko', width: 900, height: 540, fit })
+    const m = l.things.window.marks![0]
+    const d = l.things.window.geom.strip!.dropped[0]
+    expect(m.dropped).toBe(true)
+    // 바닥 x로만 옮겨졌다: 화면에서 (0.866, 0.5)·k 방향
+    const dist = d.home - d.x0
+    expect(m.from!.dx).toBeCloseTo(dist * 0.866 * fit.k, 4)
+    expect(m.from!.dy).toBeCloseTo(dist * 0.5 * fit.k, 4)
+  })
+
+  it('밀려난 구간은 화면에서 띠의 첫 구간과 겹치지 않는다(앞 물건의 윗면이 제 뒤 바닥을 높이만큼 덮는다)', () => {
+    const e = dropFirst(capped())
+    const g = thingGeom({ entity: e, mode: 'wide', lang: 'ko' })
+    const fit = { ox: 400, oy: 200, k: 0.8 }
+    const box = (x0: number, x1: number) => boxPolygons({ x0, x1, y0: g.foot.y0, y1: g.foot.y1, z0: 0, z1: THING.strip.h }, fit).silhouette
+    const d = g.strip!.dropped[0]
+    const first = g.parts![0]
+    // 둥근 테두리가 양쪽으로 3~4px 부푼다
+    expect(polygonsOverlap(box(d.x0, d.x1), box(first.x0, first.x1), 8)).toBe(false)
+  })
+
+  it('맞춤은 표시 알약도 무대 안에 넣는다', () => {
+    const scene2: Scene = { entities: { window: dropFirst(capped()), model }, links: {}, flows: [] }
+    const fit = fitScenes({ scenes: [scene2], width: 700, height: 500 })
+    const l = layoutScene({ scene: scene2, lang: 'en', width: 700, height: 500, fit })
+    const b = l.things.window.marks![0].box
+    expect(b.x).toBeGreaterThanOrEqual(0)
+    expect(b.y).toBeGreaterThanOrEqual(0)
+    expect(b.x + b.w).toBeLessThanOrEqual(700)
   })
 })

@@ -42,6 +42,11 @@ export const StageDefs = ({ k }: { k: number }) => {
         <stop offset="0.35" style={{ ...v('iso-floor-shadow'), stopOpacity: 1 }} />
         <stop offset="1" style={{ ...v('iso-floor-shadow'), stopOpacity: 0 }} />
       </radialGradient>
+      {/* 답 자리: 모델 색의 옅은 면 위 빗금(아직 글이 아니라 비워 둔 자리) */}
+      <pattern id="iso-hatch" width={7} height={7} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width={7} height={7} className="iso-hatch-bg" />
+        <path d="M0 0V7" className="iso-hatch-line" />
+      </pattern>
       <filter id="iso-soft" x="-20%" y="-30%" width="140%" height="180%">
         <feDropShadow dx="0" dy="8" stdDeviation="10" className="iso-soft-shadow" />
       </filter>

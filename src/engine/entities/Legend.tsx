@@ -1,4 +1,5 @@
-// 띠의 범례 카드: 제목(합계) + 구간마다 색 조각·이름·수. 띠 막대 위에는 글자를 두지 않는다(눕지 않은 글자만)
+// 띠의 범례 카드: 제목(합계) + 구간마다 색 조각·이름·수. 띠 막대 위에는 글자를 두지 않는다(눕지 않은 글자만).
+// 색 조각은 띠의 꼴을 따른다: 답 자리는 빗금, 남은 자리는 점선 윤곽, 넘침은 빨간 윤곽, 밀려남은 옅게
 import { CARD_R, FONT, FONT_SMALL, LEGEND, type LegendLayout } from '../measure'
 
 export const Legend = ({ body, ghost }: { body: LegendLayout; ghost: boolean }) => (
@@ -11,7 +12,7 @@ export const Legend = ({ body, ghost }: { body: LegendLayout; ghost: boolean }) 
     )}
     {body.items.map((it, i) => (
       <g key={i} transform={`translate(${it.x} ${it.y})`}>
-        <rect className={`legend-swatch ramp-${it.role}`} y={3} width={LEGEND.swatch} height={LEGEND.swatch} rx={3} />
+        <rect className={`legend-swatch ramp-${it.role} swatch-${it.swatch}`} y={3} width={LEGEND.swatch} height={LEGEND.swatch} rx={3} />
         <text className="card-text legend-label" x={LEGEND.swatch + LEGEND.swatchGap} y={13} fontSize={FONT_SMALL}>
           {it.label}
           <tspan className="card-sub mono" dx={LEGEND.valueGap}>

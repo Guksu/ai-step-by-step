@@ -1,0 +1,192 @@
+// 창(capacity)이 있는 띠의 수와 기하(docs/design.md 5.2). 화면을 모르는 순수 함수다.
+// - 띠 전체 길이가 창이다. 구간은 창 기준 비율로 놓이고, 그 뒤의 빈 칸이 남은 자리다
+// - 구간 합이 창보다 크면 넘친 만큼이 띠 끝 너머로 삐져나온다(작은 수도 보이게 최소 길이)
+// - 밀려난 구간은 띠에서 빠져 시작점 앞(−x) 바닥에 놓인다. 떠난 자리(home)를 알아야 빠져나오는 움직임을 그린다
+// 창이 없는 띠(1강)는 layout.ts의 stripParts가 그대로 맡는다 — 이 파일은 그 꼴을 바꾸지 않는다.
+import type { Lang, PerLang, Role, StripEntity, StripSegment, Text } from './types'
+
+export const sizeOf = (v: PerLang<number>, lang: Lang) => (typeof v === 'number' ? v : v[lang])
+
+/**
+ * min: 작은 구간의 최소 길이(바닥 단위). 창이 있는 띠는 구간이 대여섯 개라 1강의 48보다 짧게 둔다 —
+ *   48이면 작은 구간 넷이 띠의 절반을 먹어 큰 구간의 비율이 무너진다
+ * minFloor: 창이 커져(baseCapacity보다) 최소 길이를 줄일 때의 바닥(띠 길이에 대한 몫 — 넓은 배치 400이면 12)
+ * over: 넘친 조각의 최소 길이, overMax: 그 상한(띠 길이에 대한 몫 — 아주 많이 넘쳐도 띠 끝 너머로 끝없이 늘지 않게. 수는 범례가 말한다)
+ * dropMax: 밀려난 구간 더미가 쓰는 길이의 상한(띠 길이에 대한 몫)
+ * dropGap: 띠 시작점과 밀려난 구간 사이. 띠 높이(26)보다 넓어야 한다 — 아이소메트릭에서는 앞 물건의 윗면이 제 뒤 바닥을
+ *   높이만큼 덮으므로, 그보다 가까우면 밀려난 구간이 안내 구간의 윗면과 화면에서 겹친다(둥근 테두리와 틈까지 40)
+ */
+export const CAP = { min: 30, minFloor: 0.03, over: 26, overMax: 0.3, dropGap: 40, dropMax: 0.2 } as const
+
+export type StripPart = {
+  id?: string
+  x0: number
+  x1: number
+  role: Role
+  label: string
+  size: number
+  reserved?: boolean
+  /** 구간 위 알약의 글 */
+  mark?: string
+  tone?: 'light'
+}
+
+export type DroppedPart = StripPart & {
+  /** 띠 안에 있었을 때의 시작 x(띠 시작에서 잰 바닥 길이) — 빠져나오는 움직임의 출발점 */
+  home: number
+  /** 더미의 상한 때문에 띠 안에 있을 때보다 짧게 그렸다 — 빠져나오는 움직임 대신 제자리에 내려놓는다 */
+  shrunk?: boolean
+}
+
+export type Span = { x0: number; x1: number; size: number }
+
+export type CapacityLayout = {
+  parts: StripPart[]
+  /** 남은 자리(창 − 쓴 양 > 0이고 hideRoom이 아닐 때) */
+  room?: Span
+  /** 넘친 조각(쓴 양 > 창일 때). 띠 끝(length)에서 시작한다 */
+  over?: Span
+  dropped: DroppedPart[]
+  /** 밀려난 구간 더미가 상한에 걸려 실제 비율보다 짧다 — 더미 옆에 양("밀려남 2,040")을 글로 붙인다 */
+  dropCapped: boolean
+  /** 구간이 끝나는 곳 */
+  contentEnd: number
+}
+
+export type StripTotals = { used: number; capacity?: number; room: number; over: number; dropped: number }
+
+const kept = (e: StripEntity) => e.segments.filter((s) => !s.dropped)
+
+/** 띠의 수: 쓴 양 = 밀려나지 않은 구간의 합(답 자리 포함). 지표 칩·범례·본문이 같은 수를 쓴다 */
+export const stripTotals = ({ entity, lang }: { entity: StripEntity; lang: Lang }): StripTotals => {
+  const used = kept(entity).reduce((a, s) => a + sizeOf(s.size, lang), 0)
+  const dropped = entity.segments.filter((s) => s.dropped).reduce((a, s) => a + sizeOf(s.size, lang), 0)
+  const cap = entity.capacity
+  if (!cap) return { used, room: 0, over: 0, dropped }
+  return { used, capacity: cap, room: Math.max(0, cap - used), over: Math.max(0, used - cap), dropped }
+}
+
+/**
+ * 작은 구간의 최소 길이: 창이 baseCapacity보다 크면 줄인다(바닥 minFloor) — 큰 창에서 작은 구간 서넛이 최소 길이를 받아
+ * 내용이 실제 몫보다 길어 보이지 않게. 비율의 1.25제곱(창이 두 배면 0.42배)이다: 그냥 비율이면 좁은 배치(띠 280)의 창 8,000에서
+ * 내용이 56%로 보인다(실제 50%)
+ */
+export const minLength = ({ entity, length }: { entity: StripEntity; length: number }) => {
+  const cap = entity.capacity ?? 1
+  const base = entity.baseCapacity ?? cap
+  return Math.max(Math.min(CAP.min, CAP.minFloor * length), CAP.min * Math.min(1, base / cap) ** 1.25)
+}
+
+/**
+ * 길이를 나눈다: 몫(share)이 최소 길이의 1.5배보다 작은 것은 최소 길이 + 몫의 1/3(아주 작아도 보이고, 수가 늘면 함께 자란다),
+ * 나머지 큰 것은 남은 길이를 수의 비율대로. 0인 것은 길이도 0이다.
+ * 모두 작거나 작은 것만으로 길이를 넘으면, 바라는 길이(작은 것 = 최소 + 몫/3, 큰 것 = 몫)의 비율대로 띠를 꼭 채운다
+ */
+export const allocate = ({ sizes, total, length, min }: { sizes: number[]; total: number; length: number; min: number }) => {
+  const share = sizes.map((s) => (s > 0 ? (s / Math.max(1, total)) * length : 0))
+  const small = share.map((v, i) => sizes[i] > 0 && v < min * 1.5)
+  const want = share.map((v, i) => (sizes[i] <= 0 ? 0 : small[i] ? min + v / 3 : v))
+  const smallW = want.reduce((a, v, i) => a + (small[i] ? v : 0), 0)
+  const bigSum = sizes.reduce((a, s, i) => a + (small[i] || s <= 0 ? 0 : s), 0)
+  if (bigSum === 0 || smallW >= length) {
+    const all = want.reduce((a, b) => a + b, 0)
+    return want.map((v) => (all > 0 ? (v / all) * length : 0))
+  }
+  return sizes.map((s, i) => (s <= 0 ? 0 : small[i] ? want[i] : (s / bigSum) * (length - smallW)))
+}
+
+/** 창이 있는 띠의 구간·남은 자리·넘침·밀려난 구간(바닥 x, 띠 시작이 0) */
+export const capacityLayout = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): CapacityLayout => {
+  const cap = entity.capacity ?? 1
+  const { used, room, over, dropped: droppedSum } = stripTotals({ entity, lang })
+  const min = minLength({ entity, length })
+  const keep = kept(entity)
+  // 남은 자리도 한 칸으로 함께 나눈다(hideRoom이어도 — 창이 나오기 전후로 구간 길이가 같게)
+  const sizes = [...keep.map((s) => sizeOf(s.size, lang)), ...(room > 0 ? [room] : [])]
+  const w = allocate({ sizes, total: Math.max(cap, used), length, min })
+  const toPart = (s: StripSegment, x0: number, x1: number): StripPart => ({
+    id: s.id,
+    x0,
+    x1,
+    role: s.role,
+    label: s.label[lang],
+    size: sizeOf(s.size, lang),
+    ...(s.reserved ? { reserved: true } : {}),
+    ...(s.mark ? { mark: s.mark[lang] } : {}),
+    ...(s.tone ? { tone: s.tone } : {}),
+  })
+  let x = 0
+  const parts = keep.map((s, i) => {
+    const p = toPart(s, x, x + w[i])
+    x += w[i]
+    return p
+  })
+  const contentEnd = x
+  const roomSpan = room > 0 && !entity.hideRoom ? { x0: x, x1: x + w[w.length - 1], size: room } : undefined
+  const overLen = Math.min(length * CAP.overMax, Math.max(CAP.over, (length * over) / cap))
+  const overSpan = over > 0 ? { x0: length, x1: length + overLen, size: over } : undefined
+
+  // 밀려난 구간: 빼기 전의 띠(모든 구간이 들어 있던 띠)에서 재 길이와 자리를 쓴다 — 빠져나오는 움직임이 옮기기만 하게.
+  // 더미의 합이 상한을 넘으면 큰 것부터 줄이고, 그래도 넘으면 모두 같은 비율로 줄인다(상한은 넘지 않는다)
+  const all = entity.segments.map((s) => sizeOf(s.size, lang))
+  const whole = used + droppedSum
+  const wholeRoom = Math.max(0, cap - whole)
+  const wAll = allocate({ sizes: [...all, ...(wholeRoom > 0 ? [wholeRoom] : [])], total: Math.max(cap, whole), length, min })
+  const goneIdx = entity.segments.map((s, i) => (s.dropped ? i : -1)).filter((i) => i >= 0)
+  const homeOf = (i: number) => wAll.slice(0, i).reduce((a, b) => a + b, 0)
+  const natural = goneIdx.map((i) => wAll[i])
+  let gw = [...natural]
+  const limit = length * CAP.dropMax
+  const sum = gw.reduce((a, b) => a + b, 0)
+  const dropCapped = sum > limit + 1e-6
+  if (dropCapped) {
+    const isSmall = gw.map((v) => v <= min * 2)
+    const smallSum = gw.reduce((a, v, i) => a + (isSmall[i] ? v : 0), 0)
+    const bigSum = sum - smallSum
+    const scale = bigSum > 0 ? Math.max(0, limit - smallSum) / bigSum : 1
+    gw = gw.map((v, i) => (isSmall[i] ? v : Math.max(min, v * scale)))
+    const after = gw.reduce((a, b) => a + b, 0)
+    if (after > limit) gw = gw.map((v) => (v * limit) / after)
+  }
+  const goneTotal = gw.reduce((a, b) => a + b, 0)
+  let dx = -CAP.dropGap - goneTotal
+  const dropped = goneIdx.map((i, j) => {
+    const s = entity.segments[i]
+    const p: DroppedPart = { ...toPart(s, dx, dx + gw[j]), home: homeOf(i), ...(Math.abs(gw[j] - natural[j]) > 0.5 ? { shrunk: true } : {}) }
+    dx += gw[j]
+    return p
+  })
+  return { parts, room: roomSpan, over: overSpan, dropped, dropCapped, contentEnd }
+}
+
+// ── 범례 ──────────────────────────────────────────────────
+
+export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dropped'
+export type LegendEntry = { label: string; value: string; role: string; swatch: LegendSwatch }
+
+export const LEGEND_TEXT: Record<'room' | 'over' | 'dropped', Text> = {
+  room: { ko: '남은 자리', en: 'Room left' },
+  over: { ko: '넘침', en: 'Overflow' },
+  dropped: { ko: '밀려남', en: 'Dropped' },
+}
+
+const num = (n: number) => n.toLocaleString('en-US')
+
+/** 범례 카드의 칸: 띠 안 구간 → 남은 자리 또는 넘침 → 밀려남(합). 창이 없는 띠는 구간만이다 */
+export const legendEntries = ({ entity, lang }: { entity: StripEntity; lang: Lang }): LegendEntry[] => {
+  const out: LegendEntry[] = kept(entity).map((s) => ({
+    label: s.label[lang],
+    value: num(sizeOf(s.size, lang)),
+    role: s.role,
+    swatch: s.reserved ? 'reserved' : s.tone === 'light' ? 'light' : 'role',
+  }))
+  if (!entity.capacity) return out
+  const t = stripTotals({ entity, lang })
+  if (t.over > 0) out.push({ label: LEGEND_TEXT.over[lang], value: num(t.over), role: 'user', swatch: 'over' })
+  else if (!entity.hideRoom) out.push({ label: LEGEND_TEXT.room[lang], value: num(t.room), role: 'slab', swatch: 'room' })
+  if (t.dropped > 0) {
+    const first = entity.segments.find((s) => s.dropped)!
+    out.push({ label: LEGEND_TEXT.dropped[lang], value: num(t.dropped), role: first.role, swatch: 'dropped' })
+  }
+  return out
+}

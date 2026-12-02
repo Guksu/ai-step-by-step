@@ -1,5 +1,6 @@
 // 부품의 크기를 글자 수로 어림한다. 그리기 전에 크기를 알아야 배치·선·라벨 자리를 정할 수 있고,
 // 같은 함수를 테스트에서도 돌려 겹침을 미리 잡을 수 있다. 어림은 실제보다 조금 넓게 잡는다(겹침보다 여백이 낫다).
+import { legendEntries, type LegendSwatch } from './strip'
 import type { BarsEntity, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PerMode, StripEntity, Tag, TokensEntity } from './types'
 
 export const FONT = 13
@@ -134,7 +135,7 @@ export type LegendLayout = {
   w: number
   h: number
   title?: string
-  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean }[]
+  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch }[]
 }
 export type BarsLayout = { kind: 'bars'; w: number; h: number; title?: string; labelW: number; pad: number; barW: number; colGap: number; rowH: number }
 export type PanelLayout = {
@@ -249,12 +250,10 @@ export const measureLegend = ({
   const ghost = !!entity.ghost
   const titleW = title ? textWidth({ text: title, size: FONT, bold: true }) : 0
   const top = LEGEND.pad + (title ? LEGEND.titleH + LEGEND.titleGap : 0)
-  const segs = ghost ? [] : entity.segments
-  const cells = segs.map((s) => {
-    const label = pick({ text: s.label, lang })
-    const value = (typeof s.size === 'number' ? s.size : s.size[lang]).toLocaleString('en-US')
-    const w = LEGEND.swatch + LEGEND.swatchGap + textWidth({ text: label, size: FONT_SMALL, bold: true }) + LEGEND.valueGap + textWidth({ text: value, size: FONT_SMALL, mono: true })
-    return { label, value, role: s.role, w }
+  // 칸: 띠 안 구간, 창이 있으면 남은 자리(또는 넘침)와 밀려남(strip.ts)
+  const cells = (ghost ? [] : legendEntries({ entity, lang })).map((c) => {
+    const w = LEGEND.swatch + LEGEND.swatchGap + textWidth({ text: c.label, size: FONT_SMALL, bold: true }) + LEGEND.valueGap + textWidth({ text: c.value, size: FONT_SMALL, mono: true })
+    return { ...c, w }
   })
   // 네 칸까지 두 열(가게 안내·지난 대화 / 질문·답), 넓이가 모자라면 한 열
   let cols = Math.min(2, Math.max(1, cells.length))
@@ -269,7 +268,7 @@ export const measureLegend = ({
     const col = i % cols
     const row = Math.floor(i / cols)
     const x = LEGEND.pad + widths.slice(0, col).reduce((a, b) => a + b + LEGEND.itemGap, 0)
-    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost }
+    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost, swatch: c.swatch }
   })
   const rows = Math.ceil(cells.length / cols)
   const gridW = widths.reduce((a, b) => a + b, 0) + LEGEND.itemGap * (cols - 1)
@@ -300,9 +299,26 @@ export const panelDims = (compact: boolean) =>
     ? { ...PANEL, pad: 12, titleH: 16, titleGap: 6, legendH: 0, labelH: 18, detailH: 15, barH: 8, barGap: 0, caseGap: 6 }
     : PANEL
 
-const measurePanel = ({ entity, lang, mode, maxWidth, compact }: { entity: PanelEntity; lang: Lang; mode: Mode; maxWidth: number; compact: boolean }): PanelLayout => {
+const measurePanel = ({
+  entity,
+  lang,
+  mode,
+  maxWidth,
+  compact,
+  stretchTo = maxWidth,
+}: {
+  entity: PanelEntity
+  lang: Lang
+  mode: Mode
+  maxWidth: number
+  compact: boolean
+  /** 설명 줄이 잘리지 않게 늘릴 수 있는 폭의 끝(무대 폭 − 여백). 배치가 카드를 왼쪽으로 당겨 무대 안에 둔다 */
+  stretchTo?: number
+}): PanelLayout => {
   const d = panelDims(compact)
-  const w = Math.min(pickMode(entity.width, mode) ?? 300, maxWidth)
+  // 설명 줄(detail)은 한 줄이라 잘리지 않게 폭을 그만큼 늘린다(무대 폭까지). 굵기 600 — 잰 값에 여유 8%
+  const detailW = Math.max(0, ...entity.lines.map((l) => (l.detail ? textWidth({ text: pick({ text: l.detail, lang }), size: FONT_SMALL, bold: true }) * 1.08 + d.pad * 2 : 0)))
+  const w = Math.min(Math.max(Math.min(pickMode(entity.width, mode) ?? 300, maxWidth), detailW), Math.max(maxWidth, stretchTo))
   const noteLines = entity.note ? wrapText({ text: pick({ text: entity.note, lang }), size: FONT_SMALL, maxWidth: w - d.pad * 2 }) : []
   const hasSplit = entity.lines.some((l) => l.split)
   const hasDetail = entity.lines.some((l) => l.detail)
@@ -356,6 +372,6 @@ export const measureCard = ({
     case 'bars':
       return measureBars({ entity, lang, compact, tight })
     case 'panel':
-      return measurePanel({ entity, lang, mode, maxWidth: narrowWide ? Math.min(maxWidth, 270) : Math.min(maxWidth, limit), compact })
+      return measurePanel({ entity, lang, mode, maxWidth: narrowWide ? Math.min(maxWidth, 270) : Math.min(maxWidth, limit), compact, stretchTo: stageWidth ? stageWidth - 24 : undefined })
   }
 }

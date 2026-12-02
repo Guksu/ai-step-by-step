@@ -59,3 +59,83 @@ describe('Stage — 단계 사이', () => {
     expect(container.querySelectorAll('.packet:not(.is-static)')).toHaveLength(0)
   })
 })
+
+describe('Stage — 창이 있는 띠(2강)', () => {
+  const seg = (id: string, size: number, over: object = {}) => ({ id, label: T(id, id), size, role: 'data' as const, ...over })
+  const win = (segments: ReturnType<typeof seg>[]): Scene['entities'][string] => ({
+    kind: 'strip',
+    segments,
+    capacity: 4000,
+    width: 400,
+    at: { wide: [10, -10], tall: [-110, -66] },
+    legendAt: { wide: [8, 4.3], tall: [0.1, 0.1] },
+  })
+  const full = [seg('notes', 820), seg('first', 64, { mark: T('사이즈 270', 'Size 270') }), seg('later', 2616), seg('q', 12), seg('room', 500, { reserved: true })]
+  const over: Scene = { entities: { ...base, window: win(full) }, links: {}, flows: [] }
+  const dropped: Scene = { entities: { ...base, window: win(full.map((s) => (s.id === 'first' ? { ...s, dropped: true } : s))) }, links: {}, flows: [] }
+  // 창 2,000: 처음 주고받기와 그 뒤 대화 앞부분이 함께 빠진다(더미가 상한에 걸린다)
+  const small: Scene = {
+    entities: {
+      ...base,
+      window: {
+        ...(win([seg('notes', 820), seg('first', 64, { mark: T('사이즈 270', 'Size 270'), dropped: true }), seg('gone', 1976, { dropped: true }), seg('later', 640), seg('q', 12), seg('room', 500, { reserved: true })]) as object),
+        capacity: 2000,
+      } as Scene['entities'][string],
+    },
+    links: {},
+    flows: [],
+  }
+  const p = { ...props, fitScenes: [over, dropped, small] }
+  const moveOf = (el: Element | null) => [...(el?.querySelectorAll('[class*="move-"]') ?? [])].map((x) => x.getAttribute('class'))[0] ?? null
+
+  it('넘침은 띠 끝 너머의 빨간 칸, 답 자리는 빗금, 범례에 넘침 12', () => {
+    const { container } = render(<Stage scene={over} {...p} />)
+    expect(container.querySelector('.strip-over')?.getAttribute('data-over')).toBe('12')
+    expect(container.querySelector('.is-reserved')).not.toBeNull()
+    expect(container.querySelector('[data-legend="window"]')?.textContent).toContain('넘침12')
+    expect(container.querySelector('[data-mark="window:first"]')?.textContent).toBe('사이즈 270')
+  })
+
+  it('밀려난 구간은 떠난 자리(--dx·--dy)에서 들려 나오고, 표시 알약도 같은 움직임으로 따라온다. 옛 꼴에는 그 구간이 없다', () => {
+    const { container, rerender } = render(<Stage scene={over} {...p} />)
+    rerender(<Stage scene={dropped} {...p} />)
+    const box = container.querySelector<SVGGElement>('.layer-things .entity-motion [data-dropped="first"]')!
+    expect(box.getAttribute('class')).toContain('move-lift')
+    const dx = parseFloat(box.style.getPropertyValue('--dx'))
+    expect(dx).toBeGreaterThan(0)
+    const mark = container.querySelector('[data-mark="window:first"]')!
+    expect(mark.getAttribute('data-dropped')).toBe('true')
+    const inner = mark.querySelector<SVGGElement>('.move-lift')!
+    expect(parseFloat(inner.style.getPropertyValue('--dx'))).toBeCloseTo(dx, 0)
+    // 겹쳐 바꾸는 옛 꼴(넘친 띠)에는 처음 주고받기가 그려지지 않는다 — 같은 덩어리가 두 번 보이지 않게
+    const old = container.querySelector('.thing-crossfade')
+    expect(old).not.toBeNull()
+    expect(old!.querySelector('[data-segment="first"]')).toBeNull()
+    expect(container.querySelector('.strip-room')).not.toBeNull()
+    expect(container.querySelector('[data-legend="window"]')?.textContent).toContain('밀려남64')
+  })
+
+  it('되돌아가면 밀려난 구간이 더미에서 들려 제자리로 돌아온다', () => {
+    const { container, rerender } = render(<Stage scene={dropped} {...p} />)
+    rerender(<Stage scene={over} {...p} />)
+    const part = container.querySelector<SVGGElement>('.layer-things .entity-motion [data-segment="first"]')!
+    expect(part.getAttribute('class')).toContain('move-lift')
+    expect(parseFloat(part.style.getPropertyValue('--dx'))).toBeLessThan(0)
+  })
+
+  it('창을 줄이면 이미 밀려난 구간은 바닥 위로 미끄러지고(들지 않는다), 짧게 그린 새 구간은 제자리에 내려놓인다. 더미에 양 알약', () => {
+    const { container, rerender } = render(<Stage scene={dropped} {...p} />)
+    rerender(<Stage scene={small} {...p} />)
+    const first = container.querySelector('.layer-things .entity-motion [data-dropped="first"]')!
+    expect(first.getAttribute('class')).toContain('move-slide')
+    const gone = container.querySelector('.layer-things .entity-motion [data-dropped="gone"]')!
+    expect(gone.getAttribute('class')).toContain('move-settle')
+    expect(moveOf(container.querySelector('[data-mark="window:first"]'))).toContain('move-slide')
+    expect(container.querySelector('[data-droptag="window"]')?.textContent).toBe('밀려남 2,040')
+  })
+
+  it('처음 그릴 때(바로 들어온 단계)는 밀려난 구간이 떠난 자리에서 들려 나온다', () => {
+    const { container } = render(<Stage scene={dropped} {...p} />)
+    expect(container.querySelector('[data-dropped="first"]')?.getAttribute('class')).toContain('move-lift')
+  })
+})

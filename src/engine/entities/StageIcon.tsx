@@ -19,6 +19,11 @@ const PATHS: Record<IconName, string[]> = {
   timer: ['M12 6a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15z', 'M10 2.5h4', 'M12 10v3.5', 'M18 6.5l1.5-1.5'],
   // 펜: 쓰는 속도
   pen: ['M4 20l1-4L16 5l3 3L8 19z', 'M14 7l3 3'],
+  // 2강의 띠 칩: 창 크기(긴 칸) · 채운 양(칸 안을 채운 줄) · 남은 자리(칸 끝의 빈 곳) · 밀려난 양(칸 밖으로 나간 조각)
+  window: ['M3 8.5h18v7H3z', 'M3 6v12M21 6v12'],
+  fill: ['M3 8.5h18v7H3z', 'M6.5 11v2M9.5 11v2M12.5 11v2'],
+  room: ['M3 8.5h18v7H3z', 'M13 8.5v7', 'M15.5 12h3'],
+  drop: ['M10 8.5h11v7H10z', 'M2.5 15.5h5v-4h-5z', 'M7.5 9.5L10 7'],
 }
 
 export const STAGE_ICON_PATHS = PATHS

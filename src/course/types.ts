@@ -62,6 +62,8 @@ export type Lesson = {
   track: Track
   metrics: MetricDef[]
   legend: PacketKind[]
+  /** 무대 아래 범례의 이름을 이 레슨에서만 바꾼다(2강부터 본문이 "조각" 대신 "토큰"을 쓴다) */
+  legendNames?: Partial<Record<PacketKind, Text>>
   /** step(1부터)을 지나면 체크 */
   goals: { text: Text; step: number }[]
   steps: Step[]

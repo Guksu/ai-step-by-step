@@ -144,7 +144,7 @@ export const StageFrame = ({
             <svg width={16} height={16} viewBox="-8 -8 16 16" aria-hidden="true" className="legend-shape">
               <PacketShape kind={kind} />
             </svg>
-            {copy.packet[kind]}
+            {lesson.legendNames?.[kind]?.[lang] ?? copy.packet[kind]}
           </li>
         ))}
       </ul>
