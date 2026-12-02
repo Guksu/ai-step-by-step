@@ -1,0 +1,24 @@
+// 띠의 범례 카드: 제목(합계) + 구간마다 색 조각·이름·수. 띠 막대 위에는 글자를 두지 않는다(눕지 않은 글자만)
+import { CARD_R, FONT, FONT_SMALL, LEGEND, type LegendLayout } from '../measure'
+
+export const Legend = ({ body, ghost }: { body: LegendLayout; ghost: boolean }) => (
+  <g className={ghost ? 'card-legend is-ghost' : 'card-legend'}>
+    {!ghost && <rect className="card-face" width={body.w} height={body.h} rx={CARD_R} />}
+    {body.title && (
+      <text className={ghost ? 'ghost-label' : 'card-heading'} x={LEGEND.pad} y={LEGEND.pad + 13} fontSize={FONT}>
+        {body.title}
+      </text>
+    )}
+    {body.items.map((it, i) => (
+      <g key={i} transform={`translate(${it.x} ${it.y})`}>
+        <rect className={`legend-swatch ramp-${it.role}`} y={3} width={LEGEND.swatch} height={LEGEND.swatch} rx={3} />
+        <text className="card-text legend-label" x={LEGEND.swatch + LEGEND.swatchGap} y={13} fontSize={FONT_SMALL}>
+          {it.label}
+          <tspan className="card-sub mono" dx={6}>
+            {it.value}
+          </tspan>
+        </text>
+      </g>
+    ))}
+  </g>
+)

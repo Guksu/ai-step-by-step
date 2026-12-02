@@ -73,6 +73,7 @@ export const StageFrame = ({
   lesson,
   metrics,
   scene,
+  fitScenes,
   title,
   lang,
   paused,
@@ -87,6 +88,7 @@ export const StageFrame = ({
   lesson: Lesson
   metrics: ReactNode
   scene: Scene
+  fitScenes: Scene[]
   title: string
   lang: Lang
   paused: boolean
@@ -125,6 +127,7 @@ export const StageFrame = ({
       <div className="stage-box">
         <Stage
           scene={scene}
+          fitScenes={fitScenes}
           lang={lang}
           label={title}
           paused={paused}

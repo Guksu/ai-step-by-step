@@ -6,8 +6,8 @@ const L = (
   id: string,
   ko: string,
   en: string,
-  { track, level, ready = false }: { track: Track; level: Level; ready?: boolean },
-): LessonMeta => ({ id, title: { ko, en }, track, level, ready })
+  { track, level, ready = false, steps }: { track: Track; level: Level; ready?: boolean; steps?: number },
+): LessonMeta => ({ id, title: { ko, en }, track, level, ready, ...(steps ? { steps } : {}) })
 
 const everyone = { track: 'everyone', level: 'beginner' } as const
 const builder = { track: 'builder', level: 'intermediate' } as const
@@ -23,7 +23,7 @@ export const MODULES: CourseModule[] = [
       en: 'How one question becomes an answer, and why it is sometimes wrong',
     },
     lessons: [
-      L('question-journey', '질문 하나의 여행', "A question's journey", { ...everyone, ready: true }),
+      L('question-journey', '질문 하나의 여행', "A question's journey", { ...everyone, ready: true, steps: 10 }),
       L('tokens-and-memory', '토큰과 기억의 한계', 'Tokens and the limits of memory', everyone),
       L('why-answers-differ', '왜 매번 답이 다른가', 'Why the answer changes every time', everyone),
       L('why-it-makes-things-up', '왜 지어내는가', 'Why it makes things up', everyone),
@@ -156,6 +156,13 @@ export const MODULES: CourseModule[] = [
 ]
 
 export const ALL_LESSONS: LessonMeta[] = MODULES.flatMap((m) => m.lessons)
+
+/** 준비된 레슨 id → 단계 수(주소 읽기에 쓴다) */
+export const LESSON_STEPS: Record<string, number> = Object.fromEntries(
+  ALL_LESSONS.filter((l) => l.ready && l.steps).map((l) => [l.id, l.steps as number]),
+)
+
+export const lessonMeta = (id: string) => ALL_LESSONS.find((l) => l.id === id) ?? null
 
 export const findModuleOf = (lessonId: string) => {
   const module = MODULES.find((m) => m.lessons.some((l) => l.id === lessonId))

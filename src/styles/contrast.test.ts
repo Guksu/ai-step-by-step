@@ -28,6 +28,7 @@ export const contrast = (a: string, b: string) => {
 
 const ROLES = ['user', 'model', 'system', 'data', 'tool', 'dead']
 const SURFACES = ['bg', 'surface', 'canvas', 'stage']
+const ISO_ROLES = ['user', 'model', 'system', 'data', 'tool', 'slab', 'dead']
 
 const pairs = () => {
   const text: [string, string][] = []
@@ -44,6 +45,23 @@ const pairs = () => {
   text.push(['color-disabled-text', 'color-disabled-bg'])
   graphic.push(['color-text-3', 'color-stage']) // 선과 화살촉
   for (const s of SURFACES) graphic.push(['color-line-graphic', `color-${s}`]) // 띠 테두리·글 상자·자리 표시
+  // 무대(아이소메트릭) — 글자는 카드·알약·바탕·말풍선 면 위에서, 외곽선·선·패킷은 바탕 위에서
+  const canvas = ['iso-canvas', 'iso-canvas-edge']
+  for (const bg of [...canvas, 'iso-pill', 'iso-card']) {
+    text.push(['iso-ink', bg])
+    text.push(['iso-ink-2', bg])
+  }
+  for (const r of ISO_ROLES) {
+    for (const c of canvas) graphic.push([`iso-${r}-5`, c]) // 물건·띠 구간의 외곽선
+    for (const face of ['1', '2']) {
+      text.push([`iso-${r}-ink`, `iso-${r}-${face}`]) // 말풍선의 이름·조각 글자·이름 알약
+      text.push(['iso-ink', `iso-${r}-${face}`]) // 말풍선 본문
+    }
+  }
+  for (const pk of ['prompt', 'token', 'tool', 'chunk', 'bad']) for (const c of canvas) graphic.push([`pk-${pk}`, c])
+  for (const c of canvas) graphic.push(['iso-line', c]) // 선과 화살촉
+  graphic.push(['iso-bar', 'iso-card'], ['iso-bar', 'iso-track']) // 뽑힌 후보 막대
+  graphic.push(['iso-user-5', 'iso-card'], ['iso-model-5', 'iso-card']) // 정산표의 나뉜 막대(읽기는 채움, 쓰기는 테두리)
   return { text, graphic }
 }
 
@@ -56,7 +74,7 @@ describe.each([
   it('검사하는 색이 모두 tokens.css에 있다', () => {
     const missing = [...text, ...graphic].flat().filter((name) => !/^#[0-9a-f]{6}$/.test(tokens[name] ?? ''))
     expect(missing).toEqual([])
-    expect(text.length + graphic.length).toBeGreaterThan(80)
+    expect(text.length + graphic.length).toBeGreaterThan(150)
   })
 
   it('글자는 바탕과 4.5:1 이상', () => {

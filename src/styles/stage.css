@@ -1,12 +1,25 @@
-/* 무대 SVG. 부품 색은 역할(role-*)에서 오고, 움직이는 속성은 transform과 opacity뿐이다 */
+/* 무대 SVG(docs/design.md 5.0). 색은 tokens.css의 --iso-* 변수에서 오고, 움직이는 속성은 transform과 opacity뿐이다 */
 
-.stage-svg {
+.stage-canvas {
+  position: relative;
+}
+
+.stage-svg,
+.stage-packets {
+  display: block;
   font-family: var(--font-sans);
-  overflow: visible;
+}
+
+/* 패킷 층은 따로 합성한다 — 매 프레임 바뀌어도 아래 그림(필터)을 다시 그리지 않게 */
+.stage-packets {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
 }
 
 .stage-svg text {
-  fill: var(--color-text);
+  fill: var(--iso-ink);
 }
 
 .stage-svg .mono {
@@ -14,293 +27,377 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 역할 색 */
-.role-user {
-  --part-bg: var(--role-user-bg);
-  --part-ink: var(--role-user-ink);
+/* 역할 색 다섯 단계를 짧은 이름으로 */
+.ramp-user {
+  --c1: var(--iso-user-1);
+  --c2: var(--iso-user-2);
+  --c3: var(--iso-user-3);
+  --c4: var(--iso-user-4);
+  --c5: var(--iso-user-5);
+  --ci: var(--iso-user-ink);
 }
-.role-model {
-  --part-bg: var(--role-model-bg);
-  --part-ink: var(--role-model-ink);
+.ramp-model {
+  --c1: var(--iso-model-1);
+  --c2: var(--iso-model-2);
+  --c3: var(--iso-model-3);
+  --c4: var(--iso-model-4);
+  --c5: var(--iso-model-5);
+  --ci: var(--iso-model-ink);
 }
-.role-system {
-  --part-bg: var(--role-system-bg);
-  --part-ink: var(--role-system-ink);
+.ramp-system {
+  --c1: var(--iso-system-1);
+  --c2: var(--iso-system-2);
+  --c3: var(--iso-system-3);
+  --c4: var(--iso-system-4);
+  --c5: var(--iso-system-5);
+  --ci: var(--iso-system-ink);
 }
-.role-data {
-  --part-bg: var(--role-data-bg);
-  --part-ink: var(--role-data-ink);
+.ramp-data {
+  --c1: var(--iso-data-1);
+  --c2: var(--iso-data-2);
+  --c3: var(--iso-data-3);
+  --c4: var(--iso-data-4);
+  --c5: var(--iso-data-5);
+  --ci: var(--iso-data-ink);
 }
-.role-tool {
-  --part-bg: var(--role-tool-bg);
-  --part-ink: var(--role-tool-ink);
+.ramp-tool {
+  --c1: var(--iso-tool-1);
+  --c2: var(--iso-tool-2);
+  --c3: var(--iso-tool-3);
+  --c4: var(--iso-tool-4);
+  --c5: var(--iso-tool-5);
+  --ci: var(--iso-tool-ink);
 }
-.role-dead {
-  --part-bg: var(--role-dead-bg);
-  --part-ink: var(--role-dead-ink);
+.ramp-slab {
+  --c1: var(--iso-slab-1);
+  --c2: var(--iso-slab-2);
+  --c3: var(--iso-slab-3);
+  --c4: var(--iso-slab-4);
+  --c5: var(--iso-slab-5);
+  --ci: var(--iso-slab-ink);
+}
+.ramp-dead {
+  --c1: var(--iso-dead-1);
+  --c2: var(--iso-dead-2);
+  --c3: var(--iso-dead-3);
+  --c4: var(--iso-dead-4);
+  --c5: var(--iso-dead-5);
+  --ci: var(--iso-dead-ink);
 }
 
-.part-face {
-  fill: var(--part-bg);
-  stroke: var(--part-ink);
-  stroke-width: 1.25;
-}
-
-.part-line {
+/* 바탕 */
+.iso-grid-line {
   fill: none;
-  stroke: var(--part-ink);
-  stroke-width: 1.25;
+  stroke: var(--iso-grid);
+  stroke-width: 1;
 }
 
-.stage-svg .part-ink {
-  fill: var(--part-ink);
+.iso-floor-shadow {
+  fill: var(--iso-floor-shadow);
 }
 
-.stage-svg .part-name {
-  font-weight: 700;
+.iso-soft-shadow {
+  flood-color: var(--iso-card-shadow);
+  flood-opacity: 0.16;
 }
 
-.stage-svg .part-label {
-  fill: var(--color-text-2);
-  font-weight: 600;
+/* 입체 상자: 실루엣(외곽선 색, 가장 굵게) → 앞면 → 옆면 → 윗면 → 윗면 앞 모서리의 흰 선 */
+.iso-box polygon,
+.iso-store path,
+.iso-store ellipse {
+  stroke-linejoin: round;
 }
-
-.has-shadow {
-  filter: var(--shadow-part);
+.iso-sil {
+  fill: var(--c5);
+  stroke: var(--c5);
 }
-
-.part-dead {
-  stroke: var(--color-bad);
+.iso-front {
+  stroke: var(--c3);
+}
+.iso-side {
+  fill: var(--c4);
+  stroke: var(--c4);
+}
+.iso-top {
+  stroke: var(--c1);
+}
+.iso-top-line {
+  stroke: var(--c5);
+  stroke-width: 1.6;
+}
+.iso-edge {
+  fill: none;
+  stroke: #ffffff;
   stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
+}
+
+/* 휴대폰 화면 */
+.iso-screen {
+  fill: #ffffff;
+  stroke: #ffffff;
+  stroke-linejoin: round;
+}
+.iso-chat {
+  stroke: var(--c3);
   stroke-linecap: round;
 }
 
-.stage-icon path {
+/* 모델 칩·눕힌 아이콘 */
+.iso-chip-legs {
   fill: none;
-  stroke: var(--part-ink);
+  stroke: var(--iso-model-5);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.iso-chip-face {
+  fill: #ffffff;
+  stroke: var(--iso-model-3);
+  stroke-width: 2;
+}
+.iso-chip-core {
+  fill: var(--pk-token);
+}
+.iso-flat-icon path {
+  fill: none;
+  stroke: var(--c5);
   stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-/* 휴대폰 */
-.device-body {
-  fill: var(--color-surface);
-  stroke: var(--part-ink);
-  stroke-width: 1.5;
-}
-
-.device-detail {
-  stroke: var(--part-ink);
-  stroke-width: 2;
+/* 아직 나오지 않은 물건의 자리 — 점선은 이 뜻 하나뿐이다 */
+.iso-ghost polygon {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-width: 1.6;
+  stroke-dasharray: 2 7;
   stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+.stage-svg .ghost-label {
+  fill: var(--iso-ink-2);
+  font-weight: 600;
 }
 
-/* 말풍선 */
-.bubble-tail {
+/* 선: 바닥 위의 꺾은선 */
+.link-line {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.link-dashed .link-line {
+  stroke-dasharray: 2 8;
+}
+.link-off .link-line {
+  stroke-dasharray: 2 8;
+  opacity: 0.6;
+}
+.link-head {
+  fill: var(--iso-line);
+  stroke: var(--iso-line);
+  stroke-width: 2;
   stroke-linejoin: round;
 }
 
-.stage-svg .bubble-text {
-  fill: var(--color-text);
-}
-
-/* 띠 */
-.stage-svg .strip-title {
-  font-weight: 700;
-}
-
-.strip-track {
-  fill: var(--color-surface);
-}
-
-/* 구간: 역할 색 면 + 1px 역할 잉크 테두리. 늘어나도 테두리가 굵어지지 않게 non-scaling-stroke */
-.strip-seg {
-  fill: var(--part-bg);
-  stroke: var(--part-ink);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  transform-box: fill-box;
-  transform-origin: 0 0;
-  transition: transform var(--motion-enter) var(--ease-out);
-}
-
-/* 범례는 막대와 같은 시간·같은 곡선으로 자리를 옮긴다 */
-.strip-legend {
-  transition: transform var(--motion-enter) var(--ease-out);
-}
-
-.strip-outline {
-  fill: none;
-  stroke: var(--color-line-graphic);
-  stroke-width: 1;
-}
-
-.strip-swatch {
-  stroke-width: 1;
-}
-
-/* 후보 막대·정산표 */
-.panel-face {
-  fill: var(--color-surface);
-  stroke: var(--color-line-graphic);
-  stroke-width: 1;
-}
-
-.bar-track {
-  fill: var(--color-canvas);
-}
-
-.bar-fill {
-  fill: var(--part-bg);
-  stroke: var(--part-ink);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  transform-box: fill-box;
-  transform-origin: 0 0;
-  transition: transform var(--motion-enter) var(--ease-out);
-}
-
-.bar.is-picked .bar-fill {
-  fill: var(--part-ink);
-}
-
-.stage-svg .bar.is-picked .bar-label {
-  font-weight: 700;
-}
-
-.stage-svg .bar-pct {
-  fill: var(--color-text-2);
-}
-
-.stage-svg .bar.is-picked .bar-pct {
-  fill: var(--color-text);
-  font-weight: 700;
-}
-
-.stage-svg .panel-title {
-  font-weight: 700;
-}
-
-.panel-line text {
-  fill: var(--color-text-2);
-}
-
-.stage-svg .panel-line.is-strong text {
-  fill: var(--color-text);
-  font-weight: 700;
-}
-
-.panel-rule {
-  stroke: var(--color-line);
-}
-
-.split-track {
-  fill: var(--color-canvas);
-}
-
-.split-part,
-.split-swatch {
-  fill: var(--part-bg);
-  stroke: var(--part-ink);
-  stroke-width: 1;
-}
-
-/* 앞 부분(읽기)은 잉크로 채운다 — 옅은 면끼리는 구분이 안 된다 */
-.split-part.is-solid,
-.split-swatch.is-solid {
-  fill: var(--part-ink);
-}
-
-/* 아직 나오지 않은 부품의 자리 */
-.ghost-outline {
-  fill: none;
-  stroke: var(--color-line-graphic);
-  stroke-width: 1.25;
-  stroke-dasharray: 5 4;
-}
-
-.stage-svg .ghost-label {
-  fill: var(--color-text-3);
-  font-weight: 600;
-}
-
-/* 꼬리표 */
-.tag rect {
-  fill: var(--color-canvas);
-}
-.stage-svg .tag text {
-  fill: var(--color-text-2);
-  font-weight: 600;
-}
-.stage-svg .tag.tone-bad text {
-  fill: var(--color-bad);
-}
-.stage-svg .tag.tone-good text {
-  fill: var(--color-good);
-}
-
-/* 선 */
-.link-line {
-  stroke: var(--color-text-3);
+/* 알약 */
+.pill rect {
+  fill: var(--iso-pill);
+  stroke: var(--iso-pill-line);
   stroke-width: 1.5;
+}
+.stage-svg .pill text {
+  font-weight: 700;
+  fill: var(--iso-ink);
+}
+.pill-model rect {
+  fill: var(--iso-model-1);
+  stroke: var(--iso-model-3);
+}
+.stage-svg .pill-model text {
+  fill: var(--iso-model-ink);
+}
+.pill.is-ghost rect {
   fill: none;
+  stroke: var(--iso-line);
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+  opacity: 0.7;
 }
-
-.link-dashed .link-line {
-  stroke-dasharray: 5 4;
-}
-
-.link-off .link-line {
-  stroke: var(--color-line-graphic);
-  stroke-dasharray: 2 4;
-}
-
-.link-head {
-  fill: var(--color-text-3);
-}
-
-.link-label rect {
-  fill: var(--color-stage);
-}
-
-.stage-svg .link-label text {
-  fill: var(--color-text-2);
+.stage-svg .pill.is-ghost text {
+  fill: var(--iso-ink-2);
   font-weight: 600;
 }
 
-/* 패킷 — 색만이 아니라 모양이 다르다 */
+/* 떠 있는 카드 */
+.card-face {
+  fill: var(--iso-card);
+  stroke: var(--iso-card-line);
+  stroke-width: 1.5;
+}
+.card-face-role {
+  stroke: var(--c3);
+}
+.stage-svg .card-name {
+  fill: var(--ci);
+  font-weight: 800;
+}
+.stage-svg .card-title {
+  fill: var(--iso-ink-2);
+  font-weight: 800;
+}
+.stage-svg .card-heading {
+  font-weight: 800;
+}
+.stage-svg .card-text {
+  fill: var(--iso-ink);
+  font-weight: 600;
+}
+.stage-svg .card-sub {
+  fill: var(--iso-ink-2);
+  font-weight: 600;
+}
+.stage-svg .card-more {
+  fill: var(--ci);
+  font-weight: 700;
+}
+
+.bubble-track {
+  fill: var(--iso-card);
+  opacity: 0.7;
+}
+.bubble-bar {
+  fill: var(--c5);
+  transform-box: fill-box;
+  transform-origin: 0 0;
+  transition: transform var(--motion-enter) var(--ease-out);
+}
+
+.tile-face {
+  fill: var(--iso-card);
+  stroke: var(--c3);
+  stroke-width: 1.25;
+}
+.tile.is-ghost {
+  opacity: 0.35;
+}
+.stage-svg .tile.is-strong text {
+  font-weight: 800;
+}
+
+.bar-track,
+.split-track {
+  fill: var(--iso-track);
+}
+.bar-fill {
+  fill: var(--iso-bar-soft);
+  transform-box: fill-box;
+  transform-origin: 0 0;
+  transition: transform var(--motion-enter) var(--ease-out);
+}
+.bar.is-picked .bar-fill {
+  fill: var(--iso-bar);
+}
+.stage-svg .bar-label {
+  font-weight: 600;
+}
+.stage-svg .bar.is-picked .bar-label {
+  font-weight: 800;
+}
+.stage-svg .bar-pct {
+  fill: var(--iso-ink-2);
+}
+.stage-svg .bar.is-picked .bar-pct {
+  fill: var(--iso-ink);
+  font-weight: 800;
+}
+
+.legend-swatch {
+  fill: var(--c3);
+  stroke: var(--c5);
+  stroke-width: 1.5;
+}
+.stage-svg .legend-label {
+  font-weight: 700;
+}
+
+/* 정산표: 앞 부분(읽기)은 짙게 채우고, 뒷 부분(쓰기)은 옅은 면 + 짙은 테두리 */
+.split-part {
+  fill: var(--c2);
+  stroke: var(--c5);
+  stroke-width: 1.5;
+}
+.split-part.is-solid {
+  fill: var(--c5);
+}
+.stage-svg .panel-label {
+  font-weight: 700;
+}
+.stage-svg .panel-value {
+  font-weight: 800;
+}
+.stage-svg .panel-case.is-strong .panel-label {
+  font-weight: 800;
+}
+
+/* 패킷 — 색만이 아니라 모양이 다르다. 흰 테(어두운 테마는 바탕색 테)가 낱개를 갈라 준다 */
+.pk {
+  stroke: var(--pk-ring, #ffffff);
+  stroke-width: 2;
+}
+.pk-small {
+  stroke-width: 1.2;
+}
 .pk-prompt {
-  fill: var(--role-user-ink);
+  fill: var(--pk-prompt);
 }
 .pk-token {
-  fill: var(--role-model-ink);
+  fill: var(--pk-token);
 }
-.pk-call {
-  fill: var(--color-stage);
-  stroke: var(--role-tool-ink);
-  stroke-width: 2;
-}
+.pk-call,
 .pk-result {
-  fill: var(--color-stage);
-  stroke: var(--role-tool-ink);
-  stroke-width: 2;
+  fill: var(--iso-card);
+  stroke: var(--pk-tool);
 }
 .pk-chunk {
-  fill: var(--role-data-ink);
+  fill: var(--pk-chunk);
 }
 .pk-bad {
-  fill: var(--color-bad);
+  fill: var(--pk-bad);
+}
+.pk-glow-prompt {
+  fill: url(#pk-glow-prompt);
+}
+.pk-glow-token {
+  fill: url(#pk-glow-token);
+}
+.pk-glow-call,
+.pk-glow-result,
+.pk-glow-chunk,
+.pk-glow-bad {
+  display: none;
 }
 
+.legend .pk {
+  stroke: var(--color-bg);
+}
 .legend .pk-call,
 .legend .pk-result {
   fill: var(--color-bg);
 }
 
+.packet.is-fading {
+  animation: part-out var(--motion-fast) linear forwards;
+}
+
 .burst {
   fill: none;
-  stroke: var(--color-text-3);
+  stroke: var(--iso-line);
   stroke-width: 1.5;
   transform-box: fill-box;
   transform-origin: center;
@@ -308,7 +405,7 @@
 }
 
 .burst-fail {
-  stroke: var(--color-bad);
+  stroke: var(--pk-bad);
   stroke-width: 2.5;
   stroke-linecap: round;
 }
@@ -324,8 +421,8 @@
   }
 }
 
-/* 단계 사이: 들어옴 · 남음(자리 이동) · 나감 */
-.entity {
+/* 단계 사이: 들어옴 · 남음(자리 이동) · 나감 · 꼴이 바뀜(겹쳐 바꿈) */
+.card {
   transition: transform var(--motion-enter) var(--ease-out);
 }
 
@@ -334,18 +431,27 @@
 }
 
 .entity-motion.is-exiting,
-.link.is-exiting,
-.link-label.is-exiting {
+.link.is-exiting {
   animation: part-out var(--motion-base) var(--ease-out) forwards;
 }
 
-.link,
-.link-label {
+.link {
   animation: fade-in var(--motion-enter) var(--ease-out) both;
+}
+
+.thing-crossfade {
+  animation: part-out var(--motion-base) linear forwards;
 }
 
 .tile-motion {
   animation: part-in var(--motion-enter) var(--ease-out) both;
+}
+
+/* 크기·언어가 바뀐 그 순간에는 아무것도 미끄러지지 않는다 — 모두 함께 새 자리로 */
+.stage-svg.is-snapping .card,
+.stage-svg.is-snapping .bar-fill,
+.stage-svg.is-snapping .bubble-bar {
+  transition: none;
 }
 
 @keyframes part-in {
@@ -366,24 +472,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .entity,
-  .strip-seg,
-  .strip-legend,
-  .bar-fill {
+  .card,
+  .bar-fill,
+  .bubble-bar {
     transition: none;
   }
   .entity-motion,
-  .tile-motion {
+  .tile-motion,
+  .link {
     animation: fade-in 150ms linear both;
   }
   .entity-motion.is-exiting,
   .link.is-exiting,
-  .link-label.is-exiting {
+  .thing-crossfade {
     animation: part-out 150ms linear forwards;
-  }
-  .link,
-  .link-label {
-    animation: fade-in 150ms linear both;
   }
   .burst {
     animation: none;

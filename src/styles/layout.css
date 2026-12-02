@@ -1,3 +1,8 @@
+/* 포커스를 받은 것이 위 줄이나 아래 고정 바에 가리지 않게(5.7) */
+html {
+  scroll-padding-top: 72px;
+}
+
 /* 화면 틀: 위 줄 + 세 칸(1200 이상) · 두 칸(768~1199, 목록은 서랍) · 한 열(767 이하, 아래 고정 바) */
 
 .topbar {
@@ -16,6 +21,8 @@
 
 .brand {
   display: inline-flex;
+  min-width: 0;
+  overflow: hidden;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--tap-min);
@@ -25,11 +32,18 @@
   white-space: nowrap;
 }
 
+.brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .brand-mark {
+  flex: 0 0 auto;
   fill: var(--color-accent);
 }
 
 .topbar-tools {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -138,6 +152,9 @@
 }
 
 @media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
   .lesson-layout {
     display: block;
     padding-bottom: calc(72px + env(safe-area-inset-bottom));

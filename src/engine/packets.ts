@@ -61,13 +61,17 @@ const burstPackets = ({ flow, nextId, head }: { flow: Flow; nextId: number; head
       wait: 0,
       hold: 0,
       last: i === count - 1,
+      burst: true,
     }),
   )
 }
 
+/** 시작을 기다리는 흐름(after·delay·follow)은 미리 채우지 않는다 — 그 흐름의 뜻이 "나중에"다 */
+const gated = (flow: Flow) => flow.after !== undefined || (flow.delay ?? 0) > 0 || flow.follow !== undefined
+
 /**
  * 아직 시작하지 않은 흐름을 시작한다.
- * stream은 선을 따라 미리 채워 둔다 — 빈 선에서 1초 넘게 기다리지 않게.
+ * stream은 선을 따라 미리 채워 둔다 — 빈 선에서 1초 넘게 기다리지 않게. max가 있으면 그 수까지만.
  * burst는 출발점 뒤에 줄을 세운다. 멈춘 상태라면 선 위(머리가 선의 70%)에 보이게 둔다.
  */
 export const prefillFlows = ({
@@ -83,7 +87,7 @@ export const prefillFlows = ({
 }): PacketState => {
   let next = state
   for (const flow of flows) {
-    if (next.flows[flow.id]) continue
+    if (next.flows[flow.id] || gated(flow)) continue
     const length = lengths[flow.route[0]]
     if (length === undefined) continue
     let added: Packet[] = []
@@ -91,12 +95,13 @@ export const prefillFlows = ({
       added = burstPackets({ flow, nextId: next.nextId, head: paused ? length * 0.7 : 0 })
     } else if ((flow.rate ?? 0) > 0) {
       const spacing = speedOf(flow.kind) / (flow.rate ?? 1)
-      const n = Math.floor(length / spacing)
+      const n = flow.max !== undefined ? Math.min(flow.max, 1) : Math.floor(length / spacing)
       added = Array.from({ length: n }, (_, k) => ({
         id: next.nextId + k,
         flow: flow.id,
         leg: 0,
-        dist: (k + 0.5) * spacing,
+        // 한 바퀴에 하나인 흐름은 첫 선의 40%에 하나만 둔다
+        dist: flow.max !== undefined ? length * 0.4 : (k + 0.5) * spacing,
         back: false,
         kind: flow.kind,
         wait: 0,
@@ -163,7 +168,7 @@ export const stepPackets = ({
     const routeEnd = !p.back && nextLeg >= flow.route.length
 
     if (routeEnd && flow.fail !== undefined && random() < flow.fail) {
-      events.push({ type: 'fail', link: linkId, back: false, ring })
+      events.push({ type: 'fail', link: linkId, back: false, ring, flow: flow.id, end: true })
       continue
     }
     if (nextLeg >= 0 && nextLeg < flow.route.length) {
@@ -174,7 +179,7 @@ export const stepPackets = ({
       continue
     }
     if (routeEnd && flow.bounce) {
-      events.push({ type: 'arrive', link: linkId, back: false, ring })
+      events.push({ type: 'arrive', link: linkId, back: false, ring, flow: flow.id, end: false })
       p.back = true
       p.kind = flow.returnKind ?? p.kind
       p.dist = 0
@@ -182,33 +187,73 @@ export const stepPackets = ({
       packets.push(p)
       continue
     }
-    events.push({ type: 'arrive', link: linkId, back: p.back, ring })
+    events.push({ type: 'arrive', link: linkId, back: p.back, ring, flow: flow.id, end: true })
   }
 
-  // 새 패킷은 이동이 끝난 뒤에 만든다 — 만들어진 프레임에는 출발점에 있다
-  const flowStates: Record<string, FlowState> = { ...state.flows }
+  // 새 패킷은 이동이 끝난 뒤에 만든다 — 만들어진 프레임에는 출발점에 있다.
+  // follow 흐름은 따르는 흐름이 이번 프레임에 낸 수를 읽으므로 뒤에 돈다
+  const flowStates: Record<string, FlowState> = {}
+  for (const [id, fs] of Object.entries(state.flows)) flowStates[id] = { ...fs, emitted: 0 }
   let nextId = state.nextId
+  const inFlight = (id: string) => packets.reduce((n, p) => n + (p.flow === id ? 1 : 0), 0)
+
+  // 묶음이 다 지나갔는지(after가 읽는다)
   for (const flow of flows) {
+    const fs = flowStates[flow.id]
+    if (flow.mode === 'burst' && fs?.started && !fs.done && inFlight(flow.id) === 0) flowStates[flow.id] = { ...fs, done: true }
+  }
+
+  const ordered = [...flows.filter((f) => f.follow === undefined), ...flows.filter((f) => f.follow !== undefined)]
+  for (const flow of ordered) {
     // 그려지지 않은 선(길이를 모르는 선)에서 시작하는 흐름은 패킷을 만들지 않는다
     if (lengths[flow.route[0]] === undefined) continue
-    const fs = flowStates[flow.id] ?? { acc: 0, started: false }
+    const fs: FlowState = flowStates[flow.id] ?? { acc: 0, started: false, emitted: 0 }
+    // 먼저 끝나야 하는 묶음이 아직이면 기다린다
+    if (flow.after !== undefined && !flowStates[flow.after]?.done) {
+      flowStates[flow.id] = { acc: 0, started: false, emitted: 0 }
+      continue
+    }
+    // 늦춤: 문이 열린 순간부터 delay초
+    const wait = fs.started ? (fs.wait ?? 0) : (flow.delay ?? 0)
+    if (wait > EPS) {
+      flowStates[flow.id] = { ...fs, acc: 0, started: true, wait: wait - step, emitted: 0 }
+      continue
+    }
+    const emit = () => {
+      packets.push({ id: nextId, flow: flow.id, leg: 0, dist: 0, back: false, kind: flow.kind, wait: 0, hold: 0 })
+      nextId += 1
+    }
     if (flow.mode === 'burst') {
+      let emitted = 0
       if (!fs.started) {
         const added = burstPackets({ flow, nextId, head: 0 })
         packets.push(...added.slice(0, Math.max(0, MAX_PACKETS - packets.length)))
         nextId += added.length
+        emitted = added.length
       }
-      flowStates[flow.id] = { acc: 0, started: true }
+      flowStates[flow.id] = { ...fs, acc: 0, started: true, wait: 0, emitted }
+      continue
+    }
+    if (flow.follow !== undefined) {
+      const n = flowStates[flow.follow]?.emitted ?? 0
+      for (let i = 0; i < n && packets.length < MAX_PACKETS; i += 1) emit()
+      flowStates[flow.id] = { acc: 0, started: true, wait: 0, emitted: n }
       continue
     }
     let acc = fs.acc + step * (flow.rate ?? 0)
+    let emitted = 0
     while (acc >= 1 - EPS) {
+      // 동시에 있을 수 있는 수가 찼으면 쌓인 발생량을 하나로 묶어 둔다(자리가 나면 바로 나간다)
+      if (flow.max !== undefined && inFlight(flow.id) >= flow.max) {
+        acc = 1
+        break
+      }
       acc -= 1
       if (packets.length >= MAX_PACKETS) continue
-      packets.push({ id: nextId, flow: flow.id, leg: 0, dist: 0, back: false, kind: flow.kind, wait: 0, hold: 0 })
-      nextId += 1
+      emit()
+      emitted += 1
     }
-    flowStates[flow.id] = { acc, started: true }
+    flowStates[flow.id] = { acc, started: true, wait: 0, emitted }
   }
 
   return { state: { packets, flows: flowStates, nextId }, events }

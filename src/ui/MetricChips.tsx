@@ -16,20 +16,38 @@ const ChipIcon = ({ name }: { name: IconName }) => (
   </svg>
 )
 
+/** 가로로 넘치는 줄 안에서 그 칩이 보이게 줄을 옮긴다(화면 전체는 움직이지 않는다) */
+const revealInRow = (li: HTMLElement) => {
+  const row = li.parentElement
+  if (!row || row.scrollWidth <= row.clientWidth + 1) return
+  const left = li.offsetLeft - row.offsetLeft
+  const right = left + li.offsetWidth
+  if (left >= row.scrollLeft && right <= row.scrollLeft + row.clientWidth) return
+  const target = left < row.scrollLeft ? left - 8 : right - row.clientWidth + 8
+  const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (typeof row.scrollTo === 'function') row.scrollTo({ left: Math.max(0, target), behavior: reduced ? 'auto' : 'smooth' })
+  else row.scrollLeft = Math.max(0, target)
+}
+
 const Chip = ({ def, value, tone, lang }: { def: MetricDef; value: string | null; tone?: 'good' | 'bad'; lang: Lang }) => {
   const prev = useRef(value)
+  const ref = useRef<HTMLLIElement>(null)
   const [flash, setFlash] = useState(0)
   useEffect(
     function flashOnChange() {
       if (prev.current !== value) {
         prev.current = value
-        if (value !== null) setFlash((n) => n + 1)
+        if (value !== null) {
+          setFlash((n) => n + 1)
+          // 값이 바뀐 칩은 스스로 보이는 자리로 넘어온다(좁은 화면에서 줄 밖에 있으면 바뀐 것을 못 본다)
+          if (ref.current) revealInRow(ref.current)
+        }
       }
     },
     [value],
   )
   return (
-    <li className={`metric${tone ? ` tone-${tone}` : ''}${value === null ? ' is-empty' : ''}`}>
+    <li ref={ref} className={`metric${tone ? ` tone-${tone}` : ''}${value === null ? ' is-empty' : ''}`}>
       <span className="metric-label">
         <ChipIcon name={def.icon} />
         {def.label[lang]}
@@ -72,7 +90,13 @@ const useOverflowsX = () => {
 export const MetricChips = ({ defs, metrics, lang }: { defs: MetricDef[]; metrics: Metrics; lang: Lang }) => {
   const { ref, overflows } = useOverflowsX()
   return (
-    <ul className="metrics" aria-label={COPY[lang].metrics} ref={ref} tabIndex={overflows ? 0 : undefined}>
+    <ul
+      className="metrics"
+      aria-label={COPY[lang].metrics}
+      ref={ref}
+      tabIndex={overflows ? 0 : undefined}
+      data-scroll-x={overflows ? 'true' : undefined}
+    >
       {defs.map((def) => {
         const m = metrics[def.id]
         const value = m ? (typeof m.value === 'string' ? m.value : m.value[lang]) : null

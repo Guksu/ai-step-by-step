@@ -1,347 +1,575 @@
-// 격자 칸 → 픽셀, 부품의 상자, 선의 경로와 끝점(anchor), 선 라벨의 자리.
+// 장면 → 화면 배치(docs/design.md 5.1~5.2).
+// - 물건은 바닥 좌표에 서고, 레슨 전체에 한 번 정한 맞춤(ox·oy·k)으로 화면에 옮긴다
+// - 떠 있는 카드와 띠의 범례는 화면 격자 칸에 놓는다
+// - 선은 바닥 위의 꺾은선이고, 물건 뒤로 지나는 구간(가려진 구간)을 미리 잰다 — 패킷도 거기서 숨는다
 // 무대의 viewBox는 그려지는 픽셀 크기와 같으므로 여기서 낸 숫자가 곧 화면의 px이다.
-import { FONT_SMALL, measureBody, tagRow, textWidth, type BodyLayout } from './measure'
-import type { Anchor, Cell, Entity, Lang, Mode, Scene } from './types'
+import {
+  boxesOverlap,
+  cylinderShape,
+  fitDrawing,
+  hiddenIntervals,
+  polygonHitsBox,
+  project,
+  route,
+  routeVia,
+  segmentHitsBox,
+  sideNormal,
+  unitProject,
+  type Box,
+  type Fit,
+  type FitShape,
+  type Point,
+  type Solid,
+} from './iso'
+import { COMPACT_BELOW, FONT, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
+import {
+  isThing,
+  type Anchor,
+  type Entity,
+  type FloatEntity,
+  type Lang,
+  type Link,
+  type Mode,
+  type PerLang,
+  type Role,
+  type Scene,
+  type Side,
+  type StripEntity,
+  type ThingEntity,
+} from './types'
+
+export { boxesOverlap, segmentHitsBox, polygonHitsBox, type Box, type Point, type Fit }
 
 export const GRID: Record<Mode, { cols: number; rows: number }> = {
   wide: { cols: 12, rows: 6 },
   tall: { cols: 6, rows: 10 },
 }
 
-/** 이 폭부터 넓은 배치. 그보다 좁으면 말풍선·모델·후보 막대가 한 줄에 들어가지 않는다 */
+/** 이 폭부터 넓은 배치. 무대 높이를 정하는 CSS 컨테이너 쿼리와 같은 선이다 */
 export const WIDE_MIN = 600
-/** 무대 가장자리 여백 */
-export const PAD = 8
-/** 선이 출발하는 부품 가장자리에서 떨어지는 거리. 도착 쪽은 0 — 화살촉 끝이 부품의 변에 닿는다 */
-export const LINK_GAP = 3
-/** 마주 보는 두 선이 비켜 서는 거리(한쪽) */
-export const PAIR_OFFSET = 7
-export const LABEL_H = 18
-const LABEL_PAD_X = 6
-
-export type Box = { x: number; y: number; w: number; h: number }
-export type Point = { x: number; y: number }
+/** 카드가 무대 가장자리에서 떨어지는 거리 */
+export const PAD = 12
+/** 알약(이름표·선 라벨)의 높이와 좌우 여백 */
+export const PILL = { h: 28, padX: 14, gap: 16 }
 
 export const modeFor = (width: number): Mode => (width >= WIDE_MIN ? 'wide' : 'tall')
 
-const cellSize = ({ mode, width, height }: { mode: Mode; width: number; height: number }) => ({
-  cw: width / GRID[mode].cols,
-  ch: height / GRID[mode].rows,
+export const cellCorner = ({ cell, mode, width, height }: { cell: [number, number]; mode: Mode; width: number; height: number }): Point => ({
+  x: (cell[0] * width) / GRID[mode].cols,
+  y: (cell[1] * height) / GRID[mode].rows,
 })
-
-export const cellCenter = ({ cell, mode, width, height }: { cell: Cell; mode: Mode; width: number; height: number }): Point => {
-  const { cw, ch } = cellSize({ mode, width, height })
-  return { x: (cell[0] + 0.5) * cw, y: (cell[1] + 0.5) * ch }
-}
-
-export const cellCorner = ({ cell, mode, width, height }: { cell: Cell; mode: Mode; width: number; height: number }): Point => {
-  const { cw, ch } = cellSize({ mode, width, height })
-  return { x: cell[0] * cw, y: cell[1] * ch }
-}
-
-export const boxesOverlap = (a: Box, b: Box, margin = 0) =>
-  a.x < b.x + b.w + margin && b.x < a.x + a.w + margin && a.y < b.y + b.h + margin && b.y < a.y + a.h + margin
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
-/** 선분이 사각형(안쪽으로 inset만큼 줄인)을 지나는지 — Liang–Barsky 자르기 */
-export const segmentHitsBox = ({ a, b, box, inset = 0 }: { a: Point; b: Point; box: Box; inset?: number }) => {
-  const x0 = box.x + inset
-  const x1 = box.x + box.w - inset
-  const y0 = box.y + inset
-  const y1 = box.y + box.h - inset
-  if (x1 <= x0 || y1 <= y0) return false
-  const dx = b.x - a.x
-  const dy = b.y - a.y
-  let t0 = 0
-  let t1 = 1
-  const clip = (p: number, q: number) => {
-    if (p === 0) return q >= 0
-    const r = q / p
-    if (p < 0) {
-      if (r > t1) return false
-      if (r > t0) t0 = r
-    } else {
-      if (r < t0) return false
-      if (r < t1) t1 = r
-    }
-    return true
+// ── 물건의 몸(바닥 단위) ──────────────────────────────────
+
+export const THING = {
+  card: { w: 110, d: 110, h: 70 },
+  device: { slab: { w: 100, d: 100, h: 10 }, body: { x: 34, y: 32, w: 16, d: 66, h: 112 } },
+  store: { r: 50, h: 80 },
+  strip: { d: 50, h: 26, wide: 380, tall: 260, minSeg: 36 },
+} as const
+
+export type Foot = { x0: number; y0: number; x1: number; y1: number }
+
+export type StripPart = { id?: string; x0: number; x1: number; role: Role; label: string; size: number }
+
+export type ThingGeom = {
+  foot: Foot
+  /** 가림을 계산하는 몸들(자리 표시는 몸이 없다) */
+  solids: Solid[]
+  /** 띠의 구간(바닥 x) */
+  parts?: StripPart[]
+  /** 가장 높은 곳 */
+  h: number
+}
+
+export const sizeOf = (v: PerLang<number>, lang: Lang) => (typeof v === 'number' ? v : v[lang])
+
+/** 띠 구간의 길이: 비율대로 나누되 아주 작은 구간은 최소 길이를 준다(질문 9조각도 보이게) */
+export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): StripPart[] => {
+  const segs = entity.segments.map((s) => ({ ...s, size: sizeOf(s.size, lang) }))
+  const min = THING.strip.minSeg
+  const sum = Math.max(1, segs.reduce((a, s) => a + s.size, 0))
+  const total = entity.capacity ? Math.max(entity.capacity, sum) : sum
+  const room = entity.capacity ? (length * sum) / total : length
+  const fixed = new Set<number>()
+  let w: number[] = []
+  // 최소 길이를 받은 구간을 빼고 남은 길이를 나머지에 비율대로 다시 나눈다(몇 번이면 굳는다)
+  for (let round = 0; round < segs.length; round += 1) {
+    const free = room - fixed.size * min
+    const freeSum = segs.reduce((a, s, i) => a + (fixed.has(i) ? 0 : s.size), 0) || 1
+    w = segs.map((s, i) => (fixed.has(i) ? min : (s.size / freeSum) * free))
+    const before = fixed.size
+    w.forEach((v, i) => {
+      if (v < min) fixed.add(i)
+    })
+    if (fixed.size === before) break
   }
-  return clip(-dx, a.x - x0) && clip(dx, x1 - a.x) && clip(-dy, a.y - y0) && clip(dy, y1 - a.y) && t0 < t1
+  let x = 0
+  return segs.map((s, i) => {
+    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size }
+    x += w[i]
+    return part
+  })
 }
 
-/** 점에서 사각형 테두리까지의 거리 */
-export const distanceToEdge = ({ p, box }: { p: Point; box: Box }) => {
-  const inside = p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h
-  if (inside) return Math.min(p.x - box.x, box.x + box.w - p.x, p.y - box.y, box.y + box.h - p.y)
-  const dx = Math.max(box.x - p.x, 0, p.x - (box.x + box.w))
-  const dy = Math.max(box.y - p.y, 0, p.y - (box.y + box.h))
-  return Math.hypot(dx, dy)
+export const stripLength = (entity: StripEntity, mode: Mode) => pickMode(entity.width, mode) ?? THING.strip[mode]
+
+export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: Mode; lang: Lang }): ThingGeom => {
+  const [x, y] = entity.at[mode]
+  const solid = (f: Foot, z0: number, z1: number): Solid => ({ kind: 'box', ...f, z0, z1 })
+  const ghost = !!entity.ghost
+  switch (entity.kind) {
+    case 'card': {
+      const { w, d, h } = THING.card
+      const foot = { x0: x, y0: y, x1: x + w, y1: y + d }
+      return { foot, solids: ghost ? [] : [solid(foot, 0, h)], h }
+    }
+    case 'device': {
+      const { slab, body } = THING.device
+      const foot = { x0: x, y0: y, x1: x + slab.w, y1: y + slab.d }
+      const bodyFoot = { x0: x + body.x, y0: y + body.y, x1: x + body.x + body.w, y1: y + body.y + body.d }
+      return { foot, solids: ghost ? [] : [solid(foot, 0, slab.h), solid(bodyFoot, slab.h, slab.h + body.h)], h: slab.h + body.h }
+    }
+    case 'store': {
+      const { r, h } = THING.store
+      const foot = { x0: x, y0: y, x1: x + r * 2, y1: y + r * 2 }
+      return { foot, solids: ghost ? [] : [{ kind: 'cylinder', cx: x + r, cy: y + r, r, z0: 0, z1: h }], h }
+    }
+    case 'strip': {
+      const length = stripLength(entity, mode)
+      const foot = { x0: x, y0: y, x1: x + length, y1: y + THING.strip.d }
+      const parts = stripParts({ entity, lang, length }).map((p) => ({ ...p, x0: p.x0 + x, x1: p.x1 + x }))
+      return { foot, solids: ghost ? [] : [solid(foot, 0, THING.strip.h)], parts, h: THING.strip.h }
+    }
+  }
 }
 
-// ── 선 ────────────────────────────────────────────────────
-
-export type LinkGeom = { x1: number; y1: number; x2: number; y2: number; length: number; nx: number; ny: number }
-
-const center = (b: Box): Point => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
-
-/** 상자 중심에서 (dx, dy) 방향으로 나가는 반직선이 가장자리와 만나는 거리 */
-const edgeDistance = ({ box, dx, dy }: { box: Box; dx: number; dy: number }) => {
-  const tx = dx === 0 ? Infinity : box.w / 2 / Math.abs(dx)
-  const ty = dy === 0 ? Infinity : box.h / 2 / Math.abs(dy)
-  return Math.min(tx, ty)
+/** 몸의 화면 실루엣(단위 좌표). 맞춤과 겹침 검사에 쓴다 */
+const solidOutline = (s: Solid, fit: Fit): Point[] => {
+  if (s.kind === 'box') {
+    const P = (x: number, y: number, z: number) => project({ x, y, z }, fit)
+    return [P(s.x0, s.y0, s.z1), P(s.x1, s.y0, s.z1), P(s.x1, s.y0, s.z0), P(s.x1, s.y1, s.z0), P(s.x0, s.y1, s.z0), P(s.x0, s.y1, s.z1)]
+  }
+  // 원기둥: 위·아래 타원을 감싸는 사각형(넉넉하게)
+  const c = cylinderShape(s, fit)
+  return [
+    { x: c.top.x - c.rx, y: c.top.y - c.ry },
+    { x: c.top.x + c.rx, y: c.top.y - c.ry },
+    { x: c.bottom.x + c.rx, y: c.bottom.y + c.ry },
+    { x: c.bottom.x - c.rx, y: c.bottom.y + c.ry },
+  ]
 }
 
-/** 상자 안의 점 origin에서 (dx, dy) 방향으로 나가 가장자리에 닿는 점 */
-const rayToEdge = ({ box, origin, dx, dy }: { box: Box; origin: Point; dx: number; dy: number }): Point => {
-  const tx = dx > 0 ? (box.x + box.w - origin.x) / dx : dx < 0 ? (box.x - origin.x) / dx : Infinity
-  const ty = dy > 0 ? (box.y + box.h - origin.y) / dy : dy < 0 ? (box.y - origin.y) / dy : Infinity
-  const t = Math.max(0, Math.min(tx, ty))
-  return { x: origin.x + dx * t, y: origin.y + dy * t }
+/** 물건의 실루엣(몸이 없는 자리 표시도 바닥 상자로 잡는다) */
+export const thingOutlines = (g: ThingGeom, fit: Fit): Point[][] => {
+  if (g.solids.length) return g.solids.map((s) => solidOutline(s, fit))
+  return [solidOutline({ kind: 'box', ...g.foot, z0: 0, z1: g.h }, fit)]
 }
 
-/** 정해진 끝점. auto면 null(상대 쪽을 보고 정한다) */
-const fixedPoint = ({ box, anchor, toward, contentEnd }: { box: Box; anchor: Anchor; toward: Point; contentEnd?: number }): Point | null => {
-  const c = center(box)
-  switch (anchor) {
+/** 이름 알약이 매달리는 점: 왼쪽 앞 변(+y 변)의 가운데 */
+const pillAnchor = (g: ThingGeom): Point => ({ x: (g.foot.x0 + g.foot.x1) / 2, y: g.foot.y1 })
+
+const thingLabel = (e: ThingEntity, lang: Lang): string | undefined => (e.kind === 'strip' ? undefined : e.label[lang])
+
+export const pillWidth = (text: string) => textWidth({ text, size: FONT, bold: true }) + PILL.padX * 2
+
+// ── 끝점 ──────────────────────────────────────────────────
+
+type Resolved = { side: Side; p: Point | null; fixed: boolean }
+
+const isPerMode = (a: unknown): a is { wide: Anchor; tall: Anchor } => !!a && typeof a === 'object' && 'wide' in (a as object)
+
+const sidePoint = (f: Foot, side: Side, at: number): Point => {
+  switch (side) {
     case 'top':
-      return { x: c.x, y: box.y }
+      return { x: f.x0 + (f.x1 - f.x0) * at, y: f.y0 }
     case 'bottom':
-      return { x: c.x, y: box.y + box.h }
+      return { x: f.x0 + (f.x1 - f.x0) * at, y: f.y1 }
     case 'left':
-      return { x: box.x, y: c.y }
+      return { x: f.x0, y: f.y0 + (f.y1 - f.y0) * at }
     case 'right':
-      return { x: box.x + box.w, y: c.y }
-    case 'content-end': {
-      // 채워진 부분의 끝. 상대가 아래에 있으면 아래 변, 위에 있으면 위 변
-      const x = box.x + clamp(contentEnd ?? box.w, 4, box.w - 4)
-      return { x, y: toward.y > c.y ? box.y + box.h : box.y }
-    }
-    default:
-      return null
+      return { x: f.x1, y: f.y0 + (f.y1 - f.y0) * at }
   }
 }
 
-/** auto 끝점: 상자 중심에서 target 쪽으로 나가 가장자리에 닿는 점 */
-const autoPoint = ({ box, target }: { box: Box; target: Point }): Point => {
-  const c = center(box)
-  const len = Math.hypot(target.x - c.x, target.y - c.y) || 1
-  const dx = (target.x - c.x) / len
-  const dy = (target.y - c.y) / len
-  const d = edgeDistance({ box, dx, dy })
-  return { x: c.x + dx * d, y: c.y + dy * d }
-}
+const centerOf = (f: Foot): Point => ({ x: (f.x0 + f.x1) / 2, y: (f.y0 + f.y1) / 2 })
 
-export const linkGeometry = ({
-  from,
-  to,
-  fromAnchor = 'auto',
-  toAnchor = 'auto',
-  fromContentEnd,
-  toContentEnd,
-  offset = 0,
-  gap = LINK_GAP,
-}: {
-  from: Box
-  to: Box
-  fromAnchor?: Anchor
-  toAnchor?: Anchor
-  fromContentEnd?: number
-  toContentEnd?: number
-  offset?: number
-  gap?: number
-}): LinkGeom => {
-  let a = fixedPoint({ box: from, anchor: fromAnchor, toward: center(to), contentEnd: fromContentEnd })
-  let b = fixedPoint({ box: to, anchor: toAnchor, toward: center(from), contentEnd: toContentEnd })
-  const bothAuto = !a && !b
-  if (!a) a = autoPoint({ box: from, target: b ?? center(to) })
-  if (!b) b = autoPoint({ box: to, target: a && !bothAuto ? a : center(from) })
-  if (bothAuto) {
-    // 두 끝이 모두 auto면 중심끼리 이은 선을 쓰고, 마주 보는 짝은 수직으로 비켜 세운다
-    const ca = center(from)
-    const cb = center(to)
-    const len = Math.hypot(cb.x - ca.x, cb.y - ca.y) || 1
-    const dx = (cb.x - ca.x) / len
-    const dy = (cb.y - ca.y) / len
-    const nx = -dy
-    const ny = dx
-    const sa = { x: ca.x + nx * offset, y: ca.y + ny * offset }
-    const sb = { x: cb.x + nx * offset, y: cb.y + ny * offset }
-    // 비켜 선 선도 끝점이 정확히 변 위에 오게, 옮긴 점에서 가장자리까지 잰다
-    a = rayToEdge({ box: from, origin: sa, dx, dy })
-    b = rayToEdge({ box: to, origin: sb, dx: -dx, dy: -dy })
-  }
-  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
-  const dx = (b.x - a.x) / len
-  const dy = (b.y - a.y) / len
-  const x1 = a.x + dx * gap
-  const y1 = a.y + dy * gap
-  return { x1, y1, x2: b.x, y2: b.y, length: Math.max(0, len - gap), nx: -dy, ny: dx }
-}
-
-export const pointOnLink = ({ geom, dist, back }: { geom: LinkGeom; dist: number; back: boolean }): Point => {
-  const d = clamp(dist, 0, geom.length)
-  const t = geom.length === 0 ? 0 : (back ? geom.length - d : d) / geom.length
-  return { x: geom.x1 + (geom.x2 - geom.x1) * t, y: geom.y1 + (geom.y2 - geom.y1) * t }
-}
-
-const T_CANDIDATES = [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78]
-
-/** 선 옆에 라벨 상자를 둔다. 부품·다른 라벨·다른 선·무대 밖을 피해 첫 번째로 맞는 자리를 고른다 */
-export const placeLabel = ({
-  geom,
-  size,
-  obstacles,
-  lines = [],
-  bounds,
-}: {
-  geom: LinkGeom
-  size: { w: number; h: number }
-  obstacles: Box[]
-  lines?: LinkGeom[]
-  bounds: { w: number; h: number }
-}): Box => {
-  // 수직 방향으로 라벨 상자가 선에 닿지 않을 거리
-  const away = (Math.abs(geom.nx) * size.w + Math.abs(geom.ny) * size.h) / 2 + 4
-  const candidates: Box[] = []
-  for (const side of [1, -1]) {
-    for (const t of T_CANDIDATES) {
-      const cx = geom.x1 + (geom.x2 - geom.x1) * t + geom.nx * away * side
-      const cy = geom.y1 + (geom.y2 - geom.y1) * t + geom.ny * away * side
-      candidates.push({ x: cx - size.w / 2, y: cy - size.h / 2, w: size.w, h: size.h })
+/** 상대 쪽을 향한 변. 도착 쪽은 보이는 변(bottom·right) 가운데서 고른다 */
+const facingSide = ({ f, toward, arriving }: { f: Foot; toward: Point; arriving: boolean }): Side => {
+  const c = centerOf(f)
+  const dx = toward.x - c.x
+  const dy = toward.y - c.y
+  const sides: Side[] = arriving ? ['bottom', 'right'] : ['top', 'bottom', 'left', 'right']
+  let best = sides[0]
+  let score = -Infinity
+  for (const s of sides) {
+    const n = sideNormal(s)
+    const v = n.x * dx + n.y * dy
+    if (v > score) {
+      score = v
+      best = s
     }
   }
-  const inside = (b: Box) => b.x >= PAD / 2 && b.y >= PAD / 2 && b.x + b.w <= bounds.w - PAD / 2 && b.y + b.h <= bounds.h - PAD / 2
-  const clearOfLines = (b: Box) =>
-    lines.every((l) => !segmentHitsBox({ a: { x: l.x1, y: l.y1 }, b: { x: l.x2, y: l.y2 }, box: b, inset: -2 }))
-  const free = candidates.find((b) => inside(b) && obstacles.every((o) => !boxesOverlap(b, o, 2)) && clearOfLines(b))
-  return free ?? candidates.find((b) => inside(b) && obstacles.every((o) => !boxesOverlap(b, o, 2))) ?? candidates.find(inside) ?? candidates[0]
+  return best
 }
 
-// ── 장면 ──────────────────────────────────────────────────
-
-export type EntityLayout = Box & {
-  body: BodyLayout
-  /** 상자 안에서 몸의 왼쪽 위 */
-  bodyX: number
-  bodyY: number
-  tags: ReturnType<typeof tagRow>
-  /** 선이 닿는 사각형(무대 좌표) — 띠는 막대, 휴대폰은 몸 */
-  anchor: Box
+const resolve = ({ g, anchor, toward, arriving }: { g: ThingGeom; anchor: Anchor; toward: Point; arriving: boolean }): Resolved => {
+  if (anchor === 'content-end') return { side: 'right', p: sidePoint(g.foot, 'right', 0.72), fixed: true }
+  if (typeof anchor === 'object' && 'segment' in anchor) {
+    const part = g.parts?.find((p) => p.id === anchor.segment)
+    if (part) return { side: 'bottom', p: { x: (part.x0 + part.x1) / 2, y: g.foot.y1 }, fixed: true }
+    return { side: 'bottom', p: null, fixed: false }
+  }
+  if (typeof anchor === 'object') return { side: anchor.side, p: sidePoint(g.foot, anchor.side, anchor.at), fixed: true }
+  const side = anchor === 'auto' ? facingSide({ f: g.foot, toward, arriving }) : anchor
+  return { side, p: null, fixed: false }
 }
 
-export type LinkLayout = LinkGeom & { label?: { box: Box; text: string } }
+/** 변 위의 자리: 곧은 선이 되면 상대 끝의 옆 좌표에 맞추고, 아니면 가운데 */
+const settle = ({ g, r, other, straight }: { g: ThingGeom; r: Resolved; other: Point | null; straight: boolean }): Point => {
+  if (r.p) return r.p
+  const mid = sidePoint(g.foot, r.side, 0.5)
+  if (!other || !straight) return mid
+  const m = 14
+  if (r.side === 'top' || r.side === 'bottom') {
+    return other.x >= g.foot.x0 + m && other.x <= g.foot.x1 - m ? { x: other.x, y: mid.y } : mid
+  }
+  return other.y >= g.foot.y0 + m && other.y <= g.foot.y1 - m ? { x: mid.x, y: other.y } : mid
+}
+
+/** 선 하나의 바닥 꺾은선 */
+export const linkFloor = ({ link, from, to, mode }: { link: Link; from: ThingGeom; to: ThingGeom; mode: Mode }) => {
+  const fa = (isPerMode(link.fromAnchor) ? link.fromAnchor[mode] : link.fromAnchor) ?? 'auto'
+  const ta = (isPerMode(link.toAnchor) ? link.toAnchor[mode] : link.toAnchor) ?? 'auto'
+  const a = resolve({ g: from, anchor: fa, toward: centerOf(to.foot), arriving: false })
+  const b = resolve({ g: to, anchor: ta, toward: a.p ?? centerOf(from.foot), arriving: true })
+  const out = sideNormal(a.side)
+  const inward = sideNormal(b.side)
+  // 나가는 방향과 들어오는 방향이 같은 축·같은 쪽이면(Z자) 옆 좌표를 맞춰 곧게 할 수 있다
+  const straight = out.x === -inward.x && out.y === -inward.y
+  const pb = settle({ g: to, r: b, other: a.p, straight })
+  const pa = settle({ g: from, r: a, other: pb, straight })
+  const pb2 = b.p ? pb : settle({ g: to, r: b, other: pa, straight })
+  const via = link.via?.[mode]
+  return {
+    pts: via?.length
+      ? routeVia({ start: { p: pa, side: a.side }, end: { p: pb2, side: b.side }, via: via.map(([x, y]) => ({ x, y })) })
+      : route({ start: { p: pa, side: a.side }, end: { p: pb2, side: b.side }, bend: pickMode(link.bend, mode) }),
+    fromSide: a.side,
+    toSide: b.side,
+  }
+}
+
+// ── 배치 결과 ─────────────────────────────────────────────
+
+export type ThingLayout = {
+  id: string
+  entity: ThingEntity
+  geom: ThingGeom
+  /** 화면 실루엣들 */
+  outlines: Point[][]
+  /** 그리는 순서의 열쇠: 앞 모서리의 x + y */
+  depth: number
+  /** 이름 알약(화면). 띠는 범례 카드가 이름을 맡는다 */
+  pill?: { box: Box; text: string }
+}
+
+export type CardLayout = {
+  id: string
+  /** 떠 있는 카드 또는 띠(범례 카드) */
+  entity: FloatEntity | StripEntity
+  box: Box
+  body: CardBody
+}
+
+export type LinkLayout = {
+  id: string
+  floor: Point[]
+  /** 화면 꺾은선 */
+  pts: Point[]
+  /** 꼭짓점까지의 누적 길이(px) */
+  cum: number[]
+  length: number
+  /** 물건에 가려진 구간(px) */
+  hidden: [number, number][]
+  /** 보이는 비율 */
+  visible: number
+  fromSide: Side
+  toSide: Side
+  label?: { box: Box; text: string }
+}
 
 export type SceneLayout = {
   mode: Mode
   width: number
   height: number
-  boxes: Record<string, EntityLayout>
+  fit: Fit
+  things: Record<string, ThingLayout>
+  cards: Record<string, CardLayout>
   links: Record<string, LinkLayout>
+  /** 물건을 그리는 순서(뒤 → 앞) */
+  order: string[]
 }
 
-const CENTERED = new Set<Entity['kind']>(['card', 'device', 'store'])
+export const pointAlong = ({ link, dist }: { link: Pick<LinkLayout, 'pts' | 'cum' | 'length'>; dist: number }): Point & { angle: number } => {
+  const d = clamp(dist, 0, link.length)
+  for (let i = 1; i < link.pts.length; i += 1) {
+    if (d <= link.cum[i] || i === link.pts.length - 1) {
+      const a = link.pts[i - 1]
+      const b = link.pts[i]
+      const seg = link.cum[i] - link.cum[i - 1] || 1
+      const t = clamp((d - link.cum[i - 1]) / seg, 0, 1)
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, angle: Math.atan2(b.y - a.y, b.x - a.x) }
+    }
+  }
+  const p = link.pts[0]
+  return { ...p, angle: 0 }
+}
 
-export const layoutEntity = ({
-  entity,
+export const isHiddenAt = (link: Pick<LinkLayout, 'hidden'>, dist: number) => link.hidden.some(([a, b]) => dist >= a - 0.5 && dist <= b + 0.5)
+
+const cumulative = (pts: Point[]) => {
+  const cum = [0]
+  for (let i = 1; i < pts.length; i += 1) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y))
+  return cum
+}
+
+// ── 카드 ──────────────────────────────────────────────────
+
+type CardInput = { id: string; entity: FloatEntity | StripEntity; at: [number, number] }
+
+const cardInputs = (scene: Scene, mode: Mode): CardInput[] => {
+  const out: CardInput[] = []
+  for (const [id, e] of Object.entries(scene.entities)) {
+    if (e.kind === 'strip') out.push({ id: `${id}:legend`, entity: e, at: e.legendAt[mode] })
+    else if (!isThing(e)) out.push({ id, entity: e as FloatEntity, at: e.at[mode] })
+  }
+  return out
+}
+
+const layoutCard = ({
+  input,
   lang,
   mode,
   width,
   height,
+  shown,
 }: {
-  entity: Entity
+  input: CardInput
   lang: Lang
   mode: Mode
   width: number
   height: number
-}): EntityLayout => {
-  const cell = entity.at[mode]
-  const centered = CENTERED.has(entity.kind)
-  const anchor = centered ? cellCenter({ cell, mode, width, height }) : cellCorner({ cell, mode, width, height })
-  // 글이 흐르는 부품(말풍선·조각 줄)은 놓인 자리에서 오른쪽 끝까지만 쓴다.
-  // 폭이 정해진 부품(띠·막대·정산표)은 무대 폭 안이면 되고, 넘치면 아래에서 왼쪽으로 당긴다
-  const flowing = entity.kind === 'bubble' || entity.kind === 'tokens'
-  const maxWidth = Math.max(80, flowing ? width - Math.max(PAD, anchor.x) - PAD : width - PAD * 2)
-  const body = measureBody({ entity, lang, mode, maxWidth })
-  const tags = tagRow({ tags: entity.tags, lang })
-  const w = Math.max(body.w, tags.w)
-  const h = body.h + tags.h
-  const rawX = centered ? anchor.x - w / 2 : anchor.x
-  // 가운데 놓는 부품은 몸의 중심이 칸 중심에 온다(꼬리표는 아래로 붙는다)
-  const rawY = centered ? anchor.y - body.h / 2 : anchor.y
-  const x = clamp(rawX, PAD, Math.max(PAD, width - PAD - w))
-  const y = clamp(rawY, PAD, Math.max(PAD, height - PAD - h))
-  const bodyX = centered ? (w - body.w) / 2 : 0
-  return {
-    x,
-    y,
-    w,
-    h,
-    body,
-    bodyX,
-    bodyY: 0,
-    tags,
-    anchor: { x: x + bodyX + body.anchor.x, y: y + body.anchor.y, w: body.anchor.w, h: body.anchor.h },
-  }
+  shown?: number
+}): CardLayout => {
+  const corner = cellCorner({ cell: input.at, mode, width, height })
+  const maxWidth = Math.max(120, width - Math.max(PAD, corner.x) - PAD)
+  const body =
+    input.entity.kind === 'strip'
+      ? measureLegend({ entity: input.entity, lang, maxWidth: width - PAD * 2 })
+      : measureCard({ entity: input.entity, lang, mode, maxWidth, shown, compact: mode === 'tall' || width < COMPACT_BELOW, stageWidth: width })
+  const x = clamp(corner.x, PAD, Math.max(PAD, width - PAD - body.w))
+  const y = clamp(corner.y, PAD, Math.max(PAD, height - PAD - body.h))
+  return { id: input.id, entity: input.entity, box: { x, y, w: body.w, h: body.h }, body }
 }
 
-export const layoutScene = ({ scene, lang, width, height }: { scene: Scene; lang: Lang; width: number; height: number }): SceneLayout => {
+// ── 레슨 단위 맞춤 ────────────────────────────────────────
+
+const LANGS: Lang[] = ['ko', 'en']
+
+/**
+ * 레슨의 모든 장면(단계·조작 값)을 합쳐 무대에 맞춘다. 두 언어의 카드를 함께 피하므로
+ * 단계를 넘겨도, 언어를 바꿔도 그림이 흔들리지 않는다.
+ */
+/**
+ * 맞춤에 넣는 그림 조각과 피할 카드(이름을 붙여 둔다 — 테스트와 진단이 쓴다).
+ * 카드는 같은 장면의 그림만 피하면 된다(groups) — 10단계의 정산표가 6단계의 선을 피할 까닭은 없다
+ */
+export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: number; height: number }) => {
   const mode = modeFor(width)
-  const boxes: Record<string, EntityLayout> = {}
-  for (const [id, entity] of Object.entries(scene.entities)) {
-    boxes[id] = layoutEntity({ entity, lang, mode, width, height })
-  }
-
-  // 같은 두 부품 사이의 선이 둘 이상이면 비켜 세운다
-  const pairCount = new Map<string, number>()
-  const pairKey = (a: string, b: string) => [a, b].sort().join('|')
-  const bothAuto = (l: { fromAnchor?: string; toAnchor?: string }) => (l.fromAnchor ?? 'auto') === 'auto' && (l.toAnchor ?? 'auto') === 'auto'
-  for (const link of Object.values(scene.links)) {
-    // 끝점을 정한 선은 이미 자리가 다르므로, 둘 다 auto인 선끼리만 짝으로 센다
-    if (!bothAuto(link)) continue
-    const k = pairKey(link.from, link.to)
-    pairCount.set(k, (pairCount.get(k) ?? 0) + 1)
-  }
-
-  const contentEndOf = (id: string) => {
-    const b = boxes[id]
-    return b && b.body.kind === 'strip' ? b.body.contentEnd : undefined
-  }
-
-  const geoms: Record<string, LinkGeom> = {}
-  for (const [id, link] of Object.entries(scene.links)) {
-    const from = boxes[link.from]
-    const to = boxes[link.to]
-    if (!from || !to) continue
-    const paired = bothAuto(link) && (pairCount.get(pairKey(link.from, link.to)) ?? 0) > 1
-    geoms[id] = linkGeometry({
-      from: from.anchor,
-      to: to.anchor,
-      fromAnchor: link.fromAnchor,
-      toAnchor: link.toAnchor,
-      fromContentEnd: contentEndOf(link.from),
-      toContentEnd: contentEndOf(link.to),
-      offset: paired ? PAIR_OFFSET : 0,
-    })
-  }
-
-  const links: Record<string, LinkLayout> = {}
-  const obstacles: Box[] = Object.values(boxes).map(({ x, y, w, h }) => ({ x, y, w, h }))
-  for (const [id, link] of Object.entries(scene.links)) {
-    const geom = geoms[id]
-    if (!geom) continue
-    let label: LinkLayout['label']
-    if (link.label) {
-      const text = link.label[lang]
-      const size = { w: textWidth({ text, size: FONT_SMALL, bold: true }) + LABEL_PAD_X * 2, h: LABEL_H }
-      const others = Object.entries(geoms)
-        .filter(([other]) => other !== id)
-        .map(([, g]) => g)
-      const box = placeLabel({ geom, size, obstacles, lines: others, bounds: { w: width, h: height } })
-      obstacles.push(box)
-      label = { box, text }
+  const shapes: { name: string; shape: FitShape }[] = []
+  const index = new Map<string, number>()
+  const add = (name: string, s: FitShape) => {
+    const key = JSON.stringify(s)
+    let i = index.get(key)
+    if (i === undefined) {
+      i = shapes.length
+      shapes.push({ name, shape: s })
+      index.set(key, i)
     }
-    links[id] = { ...geom, label }
+    return i
   }
-  return { mode, width, height, boxes, links }
+  const unit = { ox: 0, oy: 0, k: 1 }
+  const groups = new Map<string, { shapes: number[]; cards: { name: string; box: Box }[] }>()
+  for (const scene of scenes) {
+    const mine = new Set<number>()
+    const geoms: Record<string, ThingGeom> = {}
+    for (const [id, e] of Object.entries(scene.entities)) {
+      if (!isThing(e)) continue
+      const g = thingGeom({ entity: e, mode, lang: 'ko' })
+      geoms[id] = g
+      for (const o of thingOutlines(g, unit)) mine.add(add(id, { kind: 'poly', pts: o }))
+      const widest = Math.max(...LANGS.map((l) => thingLabel(e, l) ?? '').map((t) => (t ? pillWidth(t) : 0)))
+      if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(pillAnchor(g)), dx: -widest / 2, dy: PILL.gap, w: widest, h: PILL.h }))
+    }
+    for (const [id, link] of Object.entries(scene.links)) {
+      const from = geoms[link.from]
+      const to = geoms[link.to]
+      if (!from || !to) continue
+      mine.add(add(`link:${id}`, { kind: 'line', pts: linkFloor({ link, from, to, mode }).pts.map((p) => unitProject(p)) }))
+    }
+    const cards: { name: string; box: Box }[] = []
+    for (const lang of LANGS) for (const input of cardInputs(scene, mode)) cards.push({ name: input.id, box: layoutCard({ input, lang, mode, width, height }).box })
+    const group = { shapes: [...mine].sort((a, b) => a - b), cards }
+    groups.set(JSON.stringify(group), group)
+  }
+  return { shapes, groups: [...groups.values()] }
 }
+
+/**
+ * 레슨의 모든 장면(단계·조작 값)을 합쳐 무대에 맞춘다. 두 언어의 카드를 함께 피하므로
+ * 단계를 넘겨도, 언어를 바꿔도 그림이 흔들리지 않는다.
+ */
+export const fitScenes = ({ scenes, width, height }: { scenes: Scene[]; width: number; height: number }): Fit & { ok: boolean } => {
+  const { shapes, groups } = fitInputs({ scenes, width, height })
+  return fitDrawing({
+    width,
+    height,
+    shapes: shapes.map((s) => s.shape),
+    cards: [],
+    groups: groups.map((g) => ({ shapes: g.shapes, cards: g.cards.map((c) => c.box) })),
+  })
+}
+
+// ── 선 라벨 ───────────────────────────────────────────────
+
+/** tall에서 이보다 짧은 선은 라벨을 생략한다(설명 칸의 "바뀐 것"이 같은 말을 한다) */
+export const LABEL_MIN_TALL = 60
+
+const T_CANDIDATES = [0.5, 0.38, 0.62, 0.26, 0.74]
+
+const placeLabel = ({
+  link,
+  text,
+  polys,
+  boxes,
+  lines,
+  width,
+  height,
+}: {
+  link: LinkLayout
+  text: string
+  polys: Point[][]
+  boxes: Box[]
+  lines: Point[][]
+  width: number
+  height: number
+}): Box | null => {
+  const w = pillWidth(text)
+  const h = PILL.h
+  const segs = link.pts
+    .slice(1)
+    .map((b, i) => ({ a: link.pts[i], b, len: Math.hypot(b.x - link.pts[i].x, b.y - link.pts[i].y) }))
+    .sort((p, q) => q.len - p.len)
+  const inside = (b: Box) => b.x >= 6 && b.y >= 6 && b.x + b.w <= width - 6 && b.y + b.h <= height - 6
+  const clearOfLines = (b: Box) =>
+    lines.every((pts) => pts.slice(1).every((q, i) => !segmentHitsBox({ a: pts[i], b: q, box: b, inset: -3 })))
+  const candidates: Box[] = []
+  for (const s of segs) {
+    if (s.len < 1) continue
+    const nx = -(s.b.y - s.a.y) / s.len
+    const ny = (s.b.x - s.a.x) / s.len
+    const away = (Math.abs(nx) * w + Math.abs(ny) * h) / 2 + 6
+    for (const t of T_CANDIDATES) for (const side of [1, -1]) {
+      const cx = s.a.x + (s.b.x - s.a.x) * t + nx * away * side
+      const cy = s.a.y + (s.b.y - s.a.y) * t + ny * away * side
+      candidates.push({ x: cx - w / 2, y: cy - h / 2, w, h })
+    }
+  }
+  const free = (b: Box, withLines: boolean) =>
+    inside(b) && polys.every((p) => !polygonHitsBox(p, b, 4)) && boxes.every((o) => !boxesOverlap(b, o, 4)) && (!withLines || clearOfLines(b))
+  return candidates.find((b) => free(b, true)) ?? candidates.find((b) => free(b, false)) ?? null
+}
+
+// ── 장면 배치 ─────────────────────────────────────────────
+
+export const layoutScene = ({
+  scene,
+  lang,
+  width,
+  height,
+  fit,
+  shown = {},
+}: {
+  scene: Scene
+  lang: Lang
+  width: number
+  height: number
+  fit: Fit
+  /** 말풍선 id → 보일 조각 수(흐름의 도착으로 늘어나는 말풍선) */
+  shown?: Record<string, number | undefined>
+}): SceneLayout => {
+  const mode = modeFor(width)
+  const things: Record<string, ThingLayout> = {}
+  for (const [id, e] of Object.entries(scene.entities)) {
+    if (!isThing(e)) continue
+    const geom = thingGeom({ entity: e, mode, lang })
+    const text = thingLabel(e, lang)
+    const anchor = project(pillAnchor(geom), fit)
+    const pw = text ? pillWidth(text) : 0
+    things[id] = {
+      id,
+      entity: e,
+      geom,
+      outlines: thingOutlines(geom, fit),
+      depth: geom.foot.x1 + geom.foot.y1,
+      pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + PILL.gap, w: pw, h: PILL.h }, text } : undefined,
+    }
+  }
+  const order = Object.keys(things).sort((a, b) => things[a].depth - things[b].depth)
+
+  const cards: Record<string, CardLayout> = {}
+  for (const input of cardInputs(scene, mode)) {
+    const c = layoutCard({ input, lang, mode, width, height, shown: shown[input.id] })
+    cards[c.id] = c
+  }
+
+  const solids = Object.values(things).flatMap((t) => t.geom.solids)
+  const links: Record<string, LinkLayout> = {}
+  for (const [id, link] of Object.entries(scene.links)) {
+    const from = things[link.from]
+    const to = things[link.to]
+    if (!from || !to) continue
+    const { pts: floor, fromSide, toSide } = linkFloor({ link, from: from.geom, to: to.geom, mode })
+    const pts = floor.map((p) => project(p, fit))
+    const cum = cumulative(pts)
+    const length = cum[cum.length - 1]
+    const hidden = hiddenIntervals({ pts: floor, solids, k: fit.k })
+    const covered = hidden.reduce((a, [p, q]) => a + (q - p), 0)
+    links[id] = { id, floor, pts, cum, length, hidden, visible: length > 0 ? 1 - covered / length : 0, fromSide, toSide }
+  }
+
+  // 라벨은 물건·카드·이름 알약·다른 라벨·선을 피한다
+  const polys = Object.values(things).flatMap((t) => t.outlines)
+  const boxes: Box[] = [...Object.values(cards).map((c) => c.box), ...Object.values(things).flatMap((t) => (t.pill ? [t.pill.box] : []))]
+  const lines = Object.values(links).map((l) => l.pts)
+  for (const [id, link] of Object.entries(scene.links)) {
+    const l = links[id]
+    if (!l || !link.label) continue
+    const longest = Math.max(...l.pts.slice(1).map((p, i) => Math.hypot(p.x - l.pts[i].x, p.y - l.pts[i].y)))
+    if (mode === 'tall' && longest < LABEL_MIN_TALL) continue
+    const text = link.label[lang]
+    const box = placeLabel({ link: l, text, polys, boxes, lines, width, height })
+    if (!box) continue
+    boxes.push(box)
+    l.label = { box, text }
+  }
+  return { mode, width, height, fit, things, cards, links, order }
+}
+
+/** 장면의 모든 부품 id(물건·카드) */
+export const entityIds = (scene: Scene) => Object.keys(scene.entities)
+
+export type { Entity }

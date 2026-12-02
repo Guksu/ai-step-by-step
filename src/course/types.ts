@@ -73,6 +73,8 @@ export type LessonMeta = {
   track: Track
   level: Level
   ready: boolean
+  /** 준비된 레슨의 단계 수 — 레슨 데이터를 불러오기 전에 주소의 단계를 고칠 때 쓴다 */
+  steps?: number
 }
 
 export type CourseModule = {

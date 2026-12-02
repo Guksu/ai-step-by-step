@@ -1,6 +1,5 @@
 // 첫 화면: 한 줄 소개, 길 고르기, 이어 보기, 모듈 9개 지도
-import { getLesson } from '../course/lessons'
-import { ALL_LESSONS, MODULES } from '../course/modules'
+import { ALL_LESSONS, MODULES, lessonMeta } from '../course/modules'
 import type { Track } from '../course/types'
 import type { Lang } from '../engine/types'
 import { COPY } from '../i18n/ui'
@@ -32,7 +31,7 @@ export const Home = ({
   onTrack: (t: Track) => void
 }) => {
   const copy = COPY[lang]
-  const last = progress.last ? getLesson(progress.last.id) : null
+  const last = progress.last ? lessonMeta(progress.last.id) : null
   const doneCount = progress.completed.length
   return (
     <main className="home" id="main" tabIndex={-1}>

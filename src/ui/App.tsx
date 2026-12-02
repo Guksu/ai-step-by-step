@@ -1,9 +1,9 @@
 // 앱의 틀: 위 줄 + 첫 화면 또는 레슨 화면. 주소·설정·진도를 여기서 잇는다
 import { useEffect, useState } from 'react'
-import { getLesson } from '../course/lessons'
+import { lessonMeta } from '../course/modules'
 import { COPY } from '../i18n/ui'
 import { Home } from './Home'
-import { useMediaQuery, useProgress, useRoute, useSettings } from './hooks'
+import { useLesson, useMediaQuery, useProgress, useRoute, useSettings } from './hooks'
 import { LessonPage } from './LessonPage'
 import { TopBar } from './TopBar'
 
@@ -14,10 +14,12 @@ export const App = () => {
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const lang = settings.lang
-  const lesson = route.view === 'lesson' ? getLesson(route.id) : null
+  const lessonId = route.view === 'lesson' ? route.id : null
+  const { lesson, failed } = useLesson(lessonId)
+  const meta = lessonId ? lessonMeta(lessonId) : null
 
   // 화면이 바뀌면 맨 위에서 시작한다(단계 넘기기는 같은 레슨이라 그대로 둔다)
-  const page = lesson ? lesson.id : 'home'
+  const page = lessonId ?? 'home'
   useEffect(
     function scrollTopOnPage() {
       window.scrollTo?.(0, 0)
@@ -26,7 +28,7 @@ export const App = () => {
     [page],
   )
 
-  const title = lesson ? `${lesson.title[lang]} · ${COPY[lang].siteName}` : COPY[lang].siteName
+  const title = meta ? `${meta.title[lang]} · ${COPY[lang].siteName}` : COPY[lang].siteName
   useEffect(
     function setDocumentTitle() {
       document.title = title
@@ -47,7 +49,7 @@ export const App = () => {
         theme={theme}
         onLang={() => update({ lang: lang === 'ko' ? 'en' : 'ko' })}
         onTheme={() => update({ theme: theme === 'dark' ? 'light' : 'dark' })}
-        onMenu={lesson ? () => setDrawerOpen(true) : undefined}
+        onMenu={lessonId ? () => setDrawerOpen(true) : undefined}
       />
       {lesson && route.view === 'lesson' ? (
         <LessonPage
@@ -62,6 +64,11 @@ export const App = () => {
           onCloseDrawer={() => setDrawerOpen(false)}
           navigate={navigate}
         />
+      ) : lessonId && !failed ? (
+        // 레슨 데이터를 따로 불러오는 동안: 자리만 잡아 두고 알린다
+        <main className="lesson-loading" id="main" tabIndex={-1}>
+          <p role="status">{COPY[lang].loading}</p>
+        </main>
       ) : (
         <Home
           lang={lang}

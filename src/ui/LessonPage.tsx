@@ -1,6 +1,7 @@
 // 레슨 화면: 왼쪽 목록 · 가운데(머리·지표·무대·단계 줄) · 오른쪽 설명.
 // 폭에 따라 세 칸 → 두 칸(목록은 서랍) → 한 열(아래에 이전·다음 고정 바)로 바뀐다. 바꾸는 것은 CSS다.
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { lessonScenes } from '../course/lib'
 import { nextLessonMeta } from '../course/modules'
 import type { ControlValue, Lesson } from '../course/types'
 import type { Lang } from '../engine/types'
@@ -29,9 +30,13 @@ const useLatest = <T,>(value: T) => {
 
 const tagOf = (el: EventTarget | null) => (el instanceof HTMLElement ? el.tagName : '')
 
-/** 화살표·Space를 넘겨주는 곳: 글을 쓰거나 값을 고르는 칸뿐이다. 버튼·링크 위에서도 화살표는 단계를 넘긴다 */
+/**
+ * 화살표·Space를 넘겨주는 곳: 글을 쓰거나 값을 고르는 칸, 그리고 포커스를 받은 가로 넘김 줄(지표 칩 줄)이다.
+ * 버튼·링크 위에서도 화살표는 단계를 넘긴다
+ */
 const ownsArrows = (el: EventTarget | null) =>
-  el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
+  el instanceof HTMLElement &&
+  (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.dataset.scrollX === 'true')
 
 /** 버튼 위의 Space는 그 버튼을 누른다 */
 const ownsSpace = (el: EventTarget | null) => ownsArrows(el) || ['BUTTON', 'SUMMARY'].includes(tagOf(el))
@@ -88,7 +93,11 @@ export const LessonPage = ({
     const next = Math.max(1, Math.min(total, n))
     if (next !== step) navigate({ view: 'lesson', id: lesson.id, step: next }, { replace: true })
   }
-  const replay = () => setReplayKey((k) => k + 1)
+  // 다시 재생은 멈춤을 풀고 처음부터 흐르게 한다
+  const replay = () => {
+    setPaused(false)
+    setReplayKey((k) => k + 1)
+  }
 
   // 키 처리기는 한 번만 붙이고, 지금 단계를 아는 함수는 ref로 건넨다
   const goStepRef = useLatest((delta: number) => goStep(step + delta))
@@ -186,6 +195,7 @@ export const LessonPage = ({
           lesson={lesson}
           metrics={<MetricChips defs={lesson.metrics} metrics={view.metrics} lang={lang} />}
           scene={view.scene}
+          fitScenes={lessonScenes(lesson)}
           title={s.title[lang]}
           lang={lang}
           paused={paused}

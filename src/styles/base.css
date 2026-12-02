@@ -212,13 +212,16 @@ main:focus {
   }
 }
 
-@media (pointer: coarse) {
+/* 767 이하(또는 손가락으로 누르는 기기)에서 누르는 영역은 모두 44×44 이상이다(5.7) */
+@media (max-width: 767px), (pointer: coarse) {
   .icon-button {
     width: var(--tap-min);
     height: var(--tap-min);
   }
   .text-button {
     min-height: var(--tap-min);
+    min-width: var(--tap-min);
+    justify-content: center;
   }
 }
 

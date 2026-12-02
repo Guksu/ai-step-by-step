@@ -1,41 +1,46 @@
-// 말풍선. 꼬리는 tail 쪽 변에서 나와 기기를 가리킨다
-import { BUBBLE, FONT, FONT_SMALL, LINE, type BubbleLayout } from '../measure'
+// 말풍선: 화면에 뜬 둥근 카드. 꼬리는 없다 — 이름 줄("고객", "챗봇")이 누구의 말인지 알린다.
+// 조각 수 막대가 있으면 이름 아래에 둔다(길이 = 조각 수 ÷ 가장 긴 답)
+import { BUBBLE, CARD_R, FONT_BODY, FONT_SMALL, LINE_BODY, type BubbleLayout } from '../measure'
 import type { BubbleEntity } from '../types'
 
-// 꼬리는 열린 경로다: 바깥 두 변만 테두리를 그리고, 채움이 몸의 테두리를 1.5px 덮어 이음매가 보이지 않는다
-const tailPath = ({ body }: { body: BubbleLayout }) => {
-  const f = body.face
-  const t = BUBBLE.tail
-  const k = 1.5
-  switch (body.tail) {
-    case 'left':
-      return `M${f.x + k} 12 L0 20 L${f.x + k} 28`
-    case 'right':
-      return `M${f.x + f.w - k} 12 L${f.x + f.w + t} 20 L${f.x + f.w - k} 28`
-    case 'top':
-      return `M16 ${f.y + k} L24 0 L32 ${f.y + k}`
-    case 'bottom':
-      return `M16 ${f.y + f.h - k} L24 ${f.y + f.h + t} L32 ${f.y + f.h - k}`
-  }
-}
-
 export const Bubble = ({ entity, body }: { entity: BubbleEntity; body: BubbleLayout }) => {
-  const f = body.face
-  const top = f.y + BUBBLE.padY + (body.name ? BUBBLE.nameH : 0)
+  const role = entity.from === 'user' ? 'user' : 'model'
+  let y = BUBBLE.padY
+  const nameY = y + 12
+  if (body.name) y += BUBBLE.nameH
+  const barY = y
+  if (body.bar !== undefined) y += BUBBLE.barH + BUBBLE.barGap
+  const inner = body.w - BUBBLE.padX * 2
   return (
-    <g className={`bubble role-${entity.from === 'user' ? 'user' : 'model'}`}>
-      <rect className="part-face" x={f.x} y={f.y} width={f.w} height={f.h} rx={12} />
-      <path className="part-face bubble-tail" d={tailPath({ body })} />
+    <g className={`card-bubble ramp-${role}`}>
+      <rect className="card-face card-face-role" width={body.w} height={body.h} rx={CARD_R} fill={`url(#iso-t-${role})`} />
       {body.name && (
-        <text className="part-ink part-name" x={f.x + BUBBLE.padX} y={f.y + BUBBLE.padY + 11} fontSize={FONT_SMALL}>
+        <text className="card-name" x={BUBBLE.padX} y={nameY} fontSize={FONT_SMALL}>
           {body.name}
         </text>
       )}
+      {body.bar !== undefined && (
+        <g transform={`translate(${BUBBLE.padX} ${barY})`} data-pieces-bar={body.bar.toFixed(3)}>
+          <rect className="bubble-track" width={inner} height={BUBBLE.barH} rx={BUBBLE.barH / 2} />
+          <rect
+            className="bubble-bar"
+            width={inner}
+            height={BUBBLE.barH}
+            rx={BUBBLE.barH / 2}
+            style={{ transform: `scaleX(${Math.max(BUBBLE.barH / inner, body.bar)})` }}
+          />
+        </g>
+      )}
       {body.lines.map((line, i) => (
-        <text key={i} className="bubble-text" x={f.x + BUBBLE.padX} y={top + i * LINE + 13} fontSize={FONT}>
+        <text key={i} className="card-text" x={BUBBLE.padX} y={y + i * LINE_BODY + 15} fontSize={FONT_BODY}>
           {line}
         </text>
       ))}
+      {body.more && (
+        <text className="card-more" x={BUBBLE.padX} y={y + body.lines.length * LINE_BODY + 14} fontSize={FONT_SMALL}>
+          {body.more}
+        </text>
+      )}
     </g>
   )
 }

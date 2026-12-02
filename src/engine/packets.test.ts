@@ -239,3 +239,84 @@ describe('prefillFlows', () => {
     expect(Math.max(...s.packets.map((p) => p.dist))).toBe(0)
   })
 })
+
+describe('after·delay — 먼저 읽고 그다음 쓴다', () => {
+  const read = burst({ id: 'read', count: 4, gap: 10 })
+  const write = stream({ id: 'write', route: ['w'], rate: 20, after: 'read' })
+  const lengths = { a: 40, w: 10000 }
+
+  it('after 흐름은 그 burst가 다 도착하기 전까지 하나도 내지 않는다', () => {
+    let s = emptyPacketState()
+    let firstWrite = -1
+    let burstGoneAt = -1
+    for (let i = 0; i < 80; i += 1) {
+      s = stepPackets({ state: s, dt: DT_MAX, flows: [read, write], lengths, random: never }).state
+      const reads = s.packets.filter((p) => p.flow === 'read').length
+      const writes = s.packets.filter((p) => p.flow === 'write').length
+      if (reads === 0 && burstGoneAt < 0 && i > 0) burstGoneAt = i
+      if (writes > 0 && firstWrite < 0) firstWrite = i
+      if (reads > 0) expect(writes).toBe(0)
+    }
+    expect(burstGoneAt).toBeGreaterThan(0)
+    expect(firstWrite).toBeGreaterThanOrEqual(burstGoneAt)
+    expect(s.flows.read.done).toBe(true)
+  })
+
+  it('after 흐름은 미리 채우지 않는다', () => {
+    const s = prefillFlows({ state: emptyPacketState(), flows: [read, write], lengths, paused: false })
+    expect(s.packets.filter((p) => p.flow === 'write')).toHaveLength(0)
+  })
+
+  it('delay는 시작을 그만큼 늦춘다(after가 있으면 그 뒤로부터)', () => {
+    const late = stream({ id: 'late', route: ['w'], rate: 20, delay: 0.5 })
+    const early = run({ flows: [late], lengths, steps: 9 }) // 0.45초
+    expect(early.state.packets).toHaveLength(0)
+    const after = run({ flows: [late], lengths, steps: 3, state: early.state })
+    expect(after.state.packets.length).toBeGreaterThan(0)
+  })
+
+  it('다시 재생(빈 상태에서 다시 시작)하면 after 흐름도 다시 기다린다', () => {
+    const { state } = run({ flows: [read, write], lengths, steps: 80 })
+    expect(state.packets.some((p) => p.flow === 'write')).toBe(true)
+    const again = run({ flows: [read, write], lengths, steps: 2 })
+    expect(again.state.packets.some((p) => p.flow === 'write')).toBe(false)
+  })
+})
+
+describe('max·follow — 한 바퀴에 한 조각', () => {
+  it('max: 1이면 앞 패킷이 경로를 다 돈 뒤에야 다음이 나간다', () => {
+    const loop = stream({ id: 'loop', route: ['a', 'b'], rate: 50, max: 1 })
+    const lengths = { a: 30, b: 30 }
+    let s = emptyPacketState()
+    let most = 0
+    let made = 0
+    let lastId = 0
+    for (let i = 0; i < 200; i += 1) {
+      s = stepPackets({ state: s, dt: DT_MAX, flows: [loop], lengths, random: never }).state
+      most = Math.max(most, s.packets.length)
+      for (const p of s.packets) if (p.id > lastId) {
+        lastId = p.id
+        made += 1
+      }
+    }
+    expect(most).toBe(1)
+    expect(made).toBeGreaterThan(3)
+  })
+
+  it('follow 흐름은 따르는 흐름이 하나 낼 때마다 하나를 낸다 — rate와 상관없다', () => {
+    const loop = stream({ id: 'loop', route: ['a'], rate: 50, max: 1 })
+    const write = stream({ id: 'write', route: ['w'], follow: 'loop', rate: undefined })
+    const lengths = { a: 35, w: 10000 }
+    let s = emptyPacketState()
+    for (let i = 0; i < 100; i += 1) s = stepPackets({ state: s, dt: DT_MAX, flows: [loop, write], lengths, random: never }).state
+    const loops = s.nextId - 1 - s.packets.filter((p) => p.flow === 'write').length
+    expect(s.packets.filter((p) => p.flow === 'write').length).toBe(loops)
+  })
+
+  it('경로 끝 도착 이벤트는 흐름 id와 end를 알린다(말풍선이 도착 수로 글을 늘린다)', () => {
+    const { events } = run({ flows: [stream({ id: 'w', route: ['a', 'b'], rate: 20 })], lengths: { a: 3, b: 3 }, steps: 20 })
+    const ends = events.filter((e) => e.end)
+    expect(ends.length).toBeGreaterThan(0)
+    expect(ends.every((e) => e.flow === 'w' && e.link === 'b')).toBe(true)
+  })
+})

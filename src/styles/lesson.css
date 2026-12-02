@@ -148,20 +148,20 @@
 
 .stage-box {
   position: relative;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-stage);
   border: 1px solid var(--color-line);
   background: var(--color-stage);
   overflow: hidden;
 }
 
 .stage-canvas {
-  height: clamp(360px, 52vh, 520px);
+  height: clamp(400px, 56vh, 560px);
 }
 
-/* 그림 칸(테두리 1px씩 안쪽)이 600 미만이면 세로 배치 — layout.ts의 WIDE_MIN과 같은 선 */
+/* 그림 칸(테두리 1px씩 안쪽)이 600 미만이면 세로 배치 — layout.ts의 WIDE_MIN과 같은 선. 높이는 600까지 */
 @container (max-width: 601px) {
   .stage-canvas {
-    height: 520px;
+    height: clamp(500px, calc(100svh - 240px), 600px);
   }
 }
 

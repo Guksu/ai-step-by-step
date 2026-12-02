@@ -42,6 +42,7 @@ type Copy = {
   explain: string
   metrics: string
   tryIt: string
+  loading: string
   home: {
     intro: string
     trackQuestion: string
@@ -114,6 +115,7 @@ export const COPY: Record<Lang, Copy> = {
     explain: '단계 설명',
     metrics: '지표',
     tryIt: '만져 보기',
+    loading: '레슨을 불러오는 중이에요…',
     home: {
       intro: '그림 한 장이 단계마다 조금씩 바뀌며, AI가 질문을 받아 답하기까지 무슨 일이 일어나는지 보여 줘요.',
       trackQuestion: '어떤 길로 갈까요?',
@@ -187,6 +189,7 @@ export const COPY: Record<Lang, Copy> = {
     explain: 'Step explanation',
     metrics: 'Metrics',
     tryIt: 'Try it',
+    loading: 'Loading the lesson…',
     home: {
       intro: 'One picture that changes a little at every step, showing what happens between asking an AI a question and getting the answer.',
       trackQuestion: 'Which path?',

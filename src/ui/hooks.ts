@@ -1,12 +1,13 @@
 // 화면 틀이 쓰는 상태: 주소, 설정, 진도, 시스템 설정(테마·동작 줄이기).
 import { useEffect, useState } from 'react'
-import { LESSONS } from '../course/lessons'
 import { formatHash, parseHash, type Route } from '../state/route'
 import { loadProgress, markStep, saveProgress, type Progress } from '../state/progress'
 import { loadSettings, saveSettings, type Settings, type Theme } from '../state/settings'
 import { browserStorage } from '../state/storage'
 
-const LESSON_STEPS: Record<string, number> = Object.fromEntries(Object.values(LESSONS).map((l) => [l.id, l.steps.length]))
+import { LESSON_STEPS } from '../course/modules'
+import { cachedLesson, loadLesson } from '../course/lessons'
+import type { Lesson } from '../course/types'
 
 const readRoute = () => parseHash({ hash: window.location.hash, lessons: LESSON_STEPS })
 
@@ -101,4 +102,34 @@ export const useProgress = (route: Route) => {
   )
 
   return progress
+}
+
+/** 레슨 데이터를 불러온다. 불러오는 동안은 null, 불러오지 못하면 failed */
+export const useLesson = (id: string | null) => {
+  const [state, setState] = useState<{ id: string | null; lesson: Lesson | null; failed: boolean }>(() => ({
+    id,
+    lesson: id ? cachedLesson(id) : null,
+    failed: false,
+  }))
+  useEffect(
+    function load() {
+      if (!id) return
+      let alive = true
+      const hit = cachedLesson(id)
+      if (hit) {
+        setState({ id, lesson: hit, failed: false })
+        return
+      }
+      setState({ id, lesson: null, failed: false })
+      loadLesson(id)
+        .then((lesson) => alive && setState({ id, lesson, failed: !lesson }))
+        .catch(() => alive && setState({ id, lesson: null, failed: true }))
+      return () => {
+        alive = false
+      }
+    },
+    [id],
+  )
+  const current = state.id === id ? state : { id, lesson: id ? cachedLesson(id) : null, failed: false }
+  return { lesson: current.lesson, failed: current.failed }
 }

@@ -1,37 +1,38 @@
-// 후보 막대: 다음 조각이 될 후보와 가능성. 뽑힌 것은 채운 막대 + 굵은 글자 + 체크
-import { BARS, FONT, FONT_SMALL, type BarsLayout } from '../measure'
+// 후보 막대: 다음 조각이 될 후보와 가능성. 뽑힌 것은 짙은 막대 + 굵은 글자 + 굵은 % — 색만이 아니라 굵기로도 갈린다
+import { BARS, CARD_R, FONT_BODY, FONT_SMALL, type BarsLayout } from '../measure'
 import type { BarsEntity, Lang } from '../types'
 
 export const Bars = ({ entity, body, lang }: { entity: BarsEntity; body: BarsLayout; lang: Lang }) => {
-  const top = BARS.pad + (body.title ? BARS.titleH + BARS.titleGap : 0)
-  const barX = BARS.pad + body.labelW + BARS.colGap
+  const top = body.pad + (body.title ? BARS.titleH + BARS.titleGap : 0)
+  const barX = body.pad + body.labelW + body.colGap
+  const max = Math.max(...entity.items.map((it) => it.p), 1e-9)
   return (
-    <g className={`bars role-${entity.role ?? 'model'}`}>
-      <rect className="panel-face has-shadow" width={body.w} height={body.h} rx={12} />
+    <g className="card-bars">
+      <rect className="card-face" width={body.w} height={body.h} rx={CARD_R} />
       {body.title && (
-        <text className="part-label" x={BARS.pad} y={BARS.pad + 12} fontSize={FONT_SMALL}>
+        <text className="card-title" x={body.pad} y={body.pad + 12} fontSize={FONT_SMALL}>
           {body.title}
         </text>
       )}
       {entity.items.map((item, i) => {
-        const y = top + i * (BARS.rowH + BARS.rowGap)
+        const y = top + i * body.rowH
         const picked = entity.picked === i
         return (
           <g key={i} className={picked ? 'bar is-picked' : 'bar'} transform={`translate(0 ${y})`}>
-            <text className="bar-label" x={BARS.pad} y={14} fontSize={FONT}>
+            <text className="bar-label" x={body.pad} y={14} fontSize={FONT_BODY}>
               {item.label[lang]}
             </text>
-            <rect className="bar-track" x={barX} y={5} width={BARS.barW} height={10} rx={5} />
+            <rect className="bar-track" x={barX} y={4} width={body.barW} height={BARS.barH} rx={BARS.barH / 2} />
             <rect
               className="bar-fill"
               x={0}
-              y={5}
-              width={BARS.barW}
-              height={10}
-              rx={5}
-              style={{ transform: `translate(${barX}px, 0) scaleX(${Math.max(0.03, Math.min(1, item.p))})` }}
+              y={4}
+              width={body.barW}
+              height={BARS.barH}
+              rx={BARS.barH / 2}
+              style={{ transform: `translate(${barX}px, 0) scaleX(${Math.max(BARS.barH / body.barW, item.p / max)})` }}
             />
-            <text className="bar-pct mono" x={body.w - BARS.pad} y={14} fontSize={FONT_SMALL} textAnchor="end">
+            <text className="bar-pct mono" x={body.w - body.pad} y={14} fontSize={FONT_SMALL} textAnchor="end">
               {Math.round(item.p * 100)}%
             </text>
           </g>
