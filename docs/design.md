@@ -319,7 +319,7 @@ prefillFlows({ state, flows, lengths, paused }) => state
 - 한글 줄바꿈 `word-break: keep-all`.
 - 누르는 영역 44px 이상(모바일), 포커스 링이 보인다.
 
-저장소 `Guksu/suta`의 진입 스킬(`skills/suta/SKILL.md`)이 UI 기준이다. 구현할 때 읽고 따른다.
+화면 틀의 기준은 이 절과 5.7절(접근성)에 적은 것이 전부다. 다른 저장소의 문서에 기대지 않는다.
 
 ## 7. 1강 — 질문 하나의 여행
 
