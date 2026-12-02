@@ -16,17 +16,22 @@ const ChipIcon = ({ name }: { name: IconName }) => (
   </svg>
 )
 
-/** 가로로 넘치는 줄 안에서 그 칩이 보이게 줄을 옮긴다(화면 전체는 움직이지 않는다) */
+/**
+ * 가로로 넘치는 줄 안에서 그 칩이 보이게 줄을 옮긴다(화면 전체는 움직이지 않는다).
+ * 부드럽게 넘기면 같은 때 일어나는 화면 스크롤(무대를 보이게 하는)에 끊겨 멈추므로 바로 옮긴다
+ */
 const revealInRow = (li: HTMLElement) => {
   const row = li.parentElement
   if (!row || row.scrollWidth <= row.clientWidth + 1) return
-  const left = li.offsetLeft - row.offsetLeft
-  const right = left + li.offsetWidth
+  const r = row.getBoundingClientRect()
+  const offset = (el: Element) => el.getBoundingClientRect().left - r.left + row.scrollLeft
+  const left = offset(li)
+  const right = left + li.getBoundingClientRect().width
   if (left >= row.scrollLeft && right <= row.scrollLeft + row.clientWidth) return
-  const target = left < row.scrollLeft ? left - 8 : right - row.clientWidth + 8
-  const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (typeof row.scrollTo === 'function') row.scrollTo({ left: Math.max(0, target), behavior: reduced ? 'auto' : 'smooth' })
-  else row.scrollLeft = Math.max(0, target)
+  // 칩의 왼쪽 끝에 맞춰 멈춘다 — 중간에서 멈추면 잘린 칩의 값이 다른 값처럼 읽힌다("0.4초"가 "4초"로)
+  const need = left < row.scrollLeft ? left : right - row.clientWidth
+  const starts = [...row.children].map(offset).filter((x) => x >= need - 0.5)
+  row.scrollLeft = Math.max(0, Math.min(...starts, left))
 }
 
 const Chip = ({ def, value, tone, lang }: { def: MetricDef; value: string | null; tone?: 'good' | 'bad'; lang: Lang }) => {

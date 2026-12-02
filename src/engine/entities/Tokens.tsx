@@ -6,7 +6,7 @@ export const Tokens = ({ entity, body }: { entity: TokensEntity; body: TokensLay
   const role = entity.role ?? 'user'
   return (
     <g className={`card-tokens ramp-${role}`}>
-      <rect className="card-face card-face-role" width={body.w} height={body.h} rx={CARD_R} fill={`url(#iso-t-${role})`} />
+      <rect className="card-face card-face-role" width={body.w} height={body.h} rx={CARD_R} style={{ fill: `url(#iso-t-${role})` }} />
       {body.caption && (
         <text className="card-name" x={TILE.pad} y={TILE.pad + 12} fontSize={FONT_SMALL}>
           {body.caption}

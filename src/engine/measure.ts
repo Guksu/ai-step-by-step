@@ -83,12 +83,12 @@ export const CARD_R = 18
 export const TAG = { h: 20, padX: 8, gap: 6, top: 6 }
 export const BUBBLE = { padX: 16, padY: 12, nameH: 18, barH: 8, barGap: 8, moreH: 18 }
 export const TILE = { h: 28, padX: 9, gap: 6, captionH: 18, captionGap: 8, pad: 14 }
-export const LEGEND = { pad: 14, titleH: 18, titleGap: 8, rowH: 20, swatch: 12, swatchGap: 7, itemGap: 14 }
+export const LEGEND = { pad: 12, titleH: 18, titleGap: 6, rowH: 20, swatch: 12, swatchGap: 6, itemGap: 12, valueGap: 5 }
 export const BARS = { pad: 16, titleH: 16, titleGap: 10, rowH: 24, barW: 74, barH: 11, pctW: 36, colGap: 12 }
 export const PANEL = { pad: 16, titleH: 18, titleGap: 10, legendH: 22, labelH: 20, detailH: 18, barH: 10, barGap: 6, caseGap: 12, noteGap: 8 }
 
 /** 한 조각이 대략 몇 글자인가 — 2단계의 설명(한글은 흔히 한두 글자)과 맞춘 견본 */
-export const CHARS_PER_PIECE: Record<Lang, number> = { ko: 1.5, en: 4 }
+export const CHARS_PER_PIECE: Record<Lang, number> = { ko: 1.5, en: 3.5 }
 
 const pick = ({ text, lang }: { text: { ko: string; en: string }; lang: Lang }) => text[lang]
 
@@ -118,6 +118,9 @@ export type BubbleLayout = {
   more?: string
   /** 조각 수 막대의 채움(0~1) */
   bar?: number
+  /** 본문 글자 크기와 줄 높이(좁은 배치는 13/18) */
+  font: number
+  lineH: number
 }
 export type TokensLayout = {
   kind: 'tokens'
@@ -142,6 +145,9 @@ export type PanelLayout = {
   /** 한 경우(줄)의 높이 */
   caseH: number
   compact: boolean
+  /** 좁은 꼴에서 이름 칸과 합계 칸의 폭 */
+  labelW: number
+  valueW: number
 }
 
 export type CardBody = BubbleLayout | TokensLayout | LegendLayout | BarsLayout | PanelLayout
@@ -167,27 +173,33 @@ export const measureBubble = ({
 }): BubbleLayout => {
   const limit = Math.min(pickMode(entity.maxWidth, mode) ?? 260, maxWidth)
   const inner = limit - BUBBLE.padX * 2
+  const font = mode === 'tall' ? FONT : FONT_BODY
+  const lineH = mode === 'tall' ? LINE : LINE_BODY
   const full = pick({ text: entity.text, lang })
   const words = full.split(/\s+/).filter(Boolean)
   const want = shown ?? entity.typing
   const count = want === undefined ? words.length : Math.max(0, Math.min(words.length, want))
   const pending = count < words.length
   const visible = words.slice(0, count).join(' ') + (pending ? (count === 0 ? '…' : ' …') : '')
-  const wrapped = wrapText({ text: visible.trim() || '…', size: FONT_BODY, maxWidth: inner })
-  const { lines, clipped } = clampLines({ lines: wrapped, maxLines: entity.maxLines ?? 99, size: FONT_BODY, maxWidth: inner })
+  const wrapped = wrapText({ text: visible.trim() || '…', size: font, maxWidth: inner })
+  const { lines, clipped } = clampLines({ lines: wrapped, maxLines: entity.maxLines ?? 99, size: font, maxWidth: inner })
   let more: string | undefined
   if (entity.pieces && !pending) {
     // 보인 글자만큼의 조각을 빼고 남은 조각 수. 글이 앞부분뿐이면 글자 수 ÷ 조각당 글자로 어림한다
+    // 글이 앞부분뿐이면(partial) 보인 글자 ÷ 조각당 글자를 빼고, 글 전부라면 잘린 비율만큼 남는다
     const total = entity.pieces.total
     const shownChars = nonSpace(lines.join(' ').replace(/…$/, ''))
-    const fullChars = Math.max(nonSpace(full), total * CHARS_PER_PIECE[lang])
-    const left = total - Math.round((total * shownChars) / fullChars)
-    if (left > 0 && (clipped || fullChars > nonSpace(full))) more = MORE[lang](left)
+    const left = entity.pieces.partial
+      ? total - Math.round(shownChars / CHARS_PER_PIECE[lang])
+      : clipped
+        ? total - Math.round((total * shownChars) / Math.max(1, nonSpace(full)))
+        : 0
+    if (left > 0) more = MORE[lang](left)
   }
   const name = entity.name ? pick({ text: entity.name, lang }) : undefined
   const nameW = name ? textWidth({ text: name, size: FONT_SMALL, bold: true }) : 0
   const moreW = more ? textWidth({ text: more, size: FONT_SMALL, bold: true }) : 0
-  const textW = Math.max(nameW, moreW, ...lines.map((l) => textWidth({ text: l, size: FONT_BODY })))
+  const textW = Math.max(nameW, moreW, ...lines.map((l) => textWidth({ text: l, size: font })))
   // 조각 수 막대가 있으면 폭을 값과 상관없이 고정한다(막대의 길이로 값을 견줄 수 있게)
   const w = entity.pieces ? limit : Math.min(limit, textW + BUBBLE.padX * 2)
   const bar = entity.pieces ? Math.max(0, Math.min(1, entity.pieces.total / Math.max(1, entity.pieces.max))) : undefined
@@ -195,9 +207,9 @@ export const measureBubble = ({
     BUBBLE.padY * 2 +
     (name ? BUBBLE.nameH : 0) +
     (bar !== undefined ? BUBBLE.barH + BUBBLE.barGap : 0) +
-    lines.length * LINE_BODY +
+    lines.length * lineH +
     (more ? BUBBLE.moreH : 0)
-  return { kind: 'bubble', w, h, name, lines, pending, more, bar }
+  return { kind: 'bubble', w, h, name, lines, pending, more, bar, font, lineH }
 }
 
 const measureTokens = ({ entity, lang, mode, maxWidth }: { entity: TokensEntity; lang: Lang; mode: Mode; maxWidth: number }): TokensLayout => {
@@ -241,7 +253,7 @@ export const measureLegend = ({
   const cells = segs.map((s) => {
     const label = pick({ text: s.label, lang })
     const value = (typeof s.size === 'number' ? s.size : s.size[lang]).toLocaleString('en-US')
-    const w = LEGEND.swatch + LEGEND.swatchGap + textWidth({ text: label, size: FONT_SMALL, bold: true }) + 6 + textWidth({ text: value, size: FONT_SMALL, mono: true })
+    const w = LEGEND.swatch + LEGEND.swatchGap + textWidth({ text: label, size: FONT_SMALL, bold: true }) + LEGEND.valueGap + textWidth({ text: value, size: FONT_SMALL, mono: true })
     return { label, value, role: s.role, w }
   })
   // 네 칸까지 두 열(가게 안내·지난 대화 / 질문·답), 넓이가 모자라면 한 열
@@ -269,23 +281,23 @@ export const measureLegend = ({
 /** 좁은 배치에서는 오른쪽 반 칸에 들어가게 막대와 여백을 줄인다 */
 const measureBars = ({ entity, lang, compact, tight }: { entity: BarsEntity; lang: Lang; compact: boolean; tight: boolean }): BarsLayout => {
   const tall = compact
-  const pad = tight ? 10 : tall ? 12 : BARS.pad
-  const barW = tight ? 30 : tall ? 44 : BARS.barW
-  const colGap = tight ? 6 : tall ? 8 : BARS.colGap
+  const pad = tight ? 9 : tall ? 12 : BARS.pad
+  const barW = tight ? 26 : tall ? 40 : BARS.barW
+  const colGap = tight ? 5 : tall ? 8 : BARS.colGap
   const rowH = tall ? 22 : BARS.rowH
   const title = entity.title ? pick({ text: entity.title, lang }) : undefined
   const labelW = Math.max(...entity.items.map((it) => textWidth({ text: pick({ text: it.label, lang }), size: FONT_BODY, bold: true })))
-  const pctW = tight ? 28 : tall ? 30 : BARS.pctW
+  const pctW = tight ? 26 : tall ? 30 : BARS.pctW
   const w = pad * 2 + labelW + colGap + barW + colGap + pctW
   const titleW = title ? textWidth({ text: title, size: FONT_SMALL, bold: true }) + pad * 2 : 0
   const h = pad * 2 + (title ? BARS.titleH + BARS.titleGap : 0) + entity.items.length * rowH - 4
   return { kind: 'bars', w: Math.max(w, titleW), h, title, labelW, pad, barW, colGap, rowH }
 }
 
-/** 정산표의 치수 — 좁은 배치에서는 말풍선 두 개 자리에 들어가게 줄인다 */
+/** 정산표의 치수 — 좁은 무대에서는 한 경우를 한 줄(이름 · 나뉜 막대 · 합계) + 글자 줄로 줄인다 */
 export const panelDims = (compact: boolean) =>
   compact
-    ? { ...PANEL, pad: 12, titleGap: 8, legendH: 20, labelH: 18, detailH: 16, barH: 8, barGap: 4, caseGap: 8 }
+    ? { ...PANEL, pad: 12, titleH: 16, titleGap: 6, legendH: 0, labelH: 18, detailH: 15, barH: 8, barGap: 0, caseGap: 6 }
     : PANEL
 
 const measurePanel = ({ entity, lang, mode, maxWidth, compact }: { entity: PanelEntity; lang: Lang; mode: Mode; maxWidth: number; compact: boolean }): PanelLayout => {
@@ -294,21 +306,23 @@ const measurePanel = ({ entity, lang, mode, maxWidth, compact }: { entity: Panel
   const noteLines = entity.note ? wrapText({ text: pick({ text: entity.note, lang }), size: FONT_SMALL, maxWidth: w - d.pad * 2 }) : []
   const hasSplit = entity.lines.some((l) => l.split)
   const hasDetail = entity.lines.some((l) => l.detail)
-  const caseH = d.labelH + (hasDetail ? d.detailH : 0) + (hasSplit ? d.barGap + d.barH : 0)
+  // 좁은 꼴은 막대를 이름과 합계 사이에 둔다(줄이 하나 준다)
+  const caseH = d.labelH + (hasDetail ? d.detailH : 0) + (hasSplit && !compact ? d.barGap + d.barH : 0)
+  const labelW = compact ? Math.max(...entity.lines.map((l) => textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }))) : 0
+  const valueW = compact ? Math.max(...entity.lines.map((l) => textWidth({ text: pick({ text: l.value, lang }), size: FONT, mono: true }))) : 0
   const h =
     d.pad * 2 +
     d.titleH +
     d.titleGap +
-    (entity.splitParts ? d.legendH : 0) +
+    (entity.splitParts && !compact ? d.legendH : 0) +
     entity.lines.length * caseH +
     (entity.lines.length - 1) * d.caseGap +
     (noteLines.length ? d.noteGap + noteLines.length * 16 : 0)
-  return { kind: 'panel', w, h, noteLines, caseH, compact }
+  return { kind: 'panel', w, h, noteLines, caseH, compact, labelW, valueW }
 }
 
-/** 떠 있는 카드의 크기. maxWidth는 그 칸에서 쓸 수 있는 폭이다 */
 /** 이보다 좁은 넓은 배치(1024·1280 화면의 무대)에서는 카드를 좁은 배치처럼 줄인다 */
-export const COMPACT_BELOW = 760
+export const COMPACT_BELOW = 820
 
 export const measureCard = ({
   entity,

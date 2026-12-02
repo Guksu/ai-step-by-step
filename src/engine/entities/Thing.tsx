@@ -147,15 +147,17 @@ export const ThingShape = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
   }
 }
 
-/** 바닥 그림자: 발자국을 오른쪽 아래로 조금 밀고 넓힌 다각형(묶음 전체에 흐림 필터 하나) */
+/** 바닥 그림자: 발자국을 오른쪽 아래로 밀고 넓힌 다각형을, 가장자리로 사라지는 그라데이션으로 채운다(필터 없이) */
 export const FloorShadow = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
   const f = t.geom.foot
   const P = (x: number, y: number) => project({ x, y }, fit)
-  const o = t.entity.kind === 'card' ? 0.26 : t.entity.kind === 'device' ? 0.18 : 0.22
+  const o = t.entity.kind === 'card' ? 0.3 : t.entity.kind === 'device' ? 0.22 : 0.26
+  const g = 22
   return (
     <polygon
       className="iso-floor-shadow"
-      points={pts([P(f.x0 + 10, f.y0 + 10), P(f.x1 + 26, f.y0 + 10), P(f.x1 + 26, f.y1 + 26), P(f.x0 + 10, f.y1 + 26)])}
+      points={pts([P(f.x0 + 10 - g, f.y0 + 10 - g), P(f.x1 + 26 + g, f.y0 + 10 - g), P(f.x1 + 26 + g, f.y1 + 26 + g), P(f.x0 + 10 - g, f.y1 + 26 + g)])}
+      fill="url(#iso-shadow)"
       opacity={o}
     />
   )

@@ -50,16 +50,16 @@ const metrics = ({ read, first, speed, total, bad = [] }: { read?: number; first
 // 좁은 배치: 띠(위) → 모델(가운데) → 휴대폰(그 아래 앞). 범례는 맨 위, 카드는 맨 아래.
 
 const AT: Record<string, Placement> = {
-  phone: { wide: [-190, 240], tall: [178, 236] },
-  model: { wide: [240, 240], tall: [60, 160] },
-  window: { wide: [-80, -10], tall: [-150, 4] },
+  phone: { wide: [-190, 240], tall: [0, 166] },
+  model: { wide: [240, 240], tall: [162, 86] },
+  window: { wide: [-80, -10], tall: [-201, -66] },
   legend: { wide: [8.4, 0.15], tall: [0.12, 0.12] },
   ask: { wide: [0.2, 3.4], tall: [0.12, 6.3] },
   answer: { wide: [0.2, 4.72], tall: [0.12, 7.85] },
   longAnswer: { wide: [0.2, 4.72], tall: [0.12, 7.4] },
   pieces: { wide: [0.2, 4.72], tall: [0.12, 7.85] },
-  next: { wide: [9.3, 3.4], tall: [3.12, 6.3] },
-  bill: { wide: [0.2, 2.6], tall: [0.12, 6.2] },
+  next: { wide: [9.3, 3.9], tall: [3.12, 6.3] },
+  bill: { wide: [0.2, 3.9], tall: [0.12, 6.2] },
 }
 
 // ── 부품(id는 단계 사이에 유지한다) ────────────────────────
@@ -69,8 +69,9 @@ const phone: DeviceEntity = { kind: 'device', label: T('고객', 'Customer'), at
 const ASK = T('운동화 환불 며칠까지 돼요?', 'How many days do I have to return sneakers?')
 const ASK_ALL = T('환불 규정 전부 알려 줘', 'Tell me the whole return policy')
 
-const ask = (text: Text) =>
-  bubble({ from: 'user', name: T('고객', 'Customer'), text, maxWidth: { wide: 250, tall: 156 }, at: AT.ask })
+/** narrow: 좁은 배치에서 오른쪽에 후보 카드가 있는 단계(5~7)는 반 폭만 쓴다 */
+const ask = (text: Text, { narrow = false }: { narrow?: boolean } = {}) =>
+  bubble({ from: 'user', name: T('고객', 'Customer'), text, maxWidth: { wide: 250, tall: narrow ? 158 : 330 }, at: AT.ask })
 
 // 한 낱말이 여러 조각이 된다: "운동화"는 세 조각, "sneakers"는 두 조각
 const PIECES_KO = ['운', '동', '화', ' 환불', ' 며칠', '까지', ' 돼', '요', '?']
@@ -149,12 +150,12 @@ const answerName = (n: number) => T(`챗봇 · ${fmt(n)}조각`, `Chatbot · ${f
 const WRITING = T('챗봇 · 쓰는 중', 'Chatbot · writing')
 
 const answer = ({ text, name, typing, live }: { text: Text; name: Text; typing?: number; live?: { flow: string; from: number } }) =>
-  bubble({ from: 'ai', name, text, typing, live, maxLines: 3, maxWidth: { wide: 250, tall: 166 }, at: AT.answer })
+  bubble({ from: 'ai', name, text, typing, live, maxLines: 3, maxWidth: { wide: 250, tall: 158 }, at: AT.answer })
 
 /** 9단계의 긴 답: 조각 수 막대를 두고 글은 세 줄까지. 좁은 배치에서는 폭을 다 쓴다 */
-const longAnswer = ({ text, total }: { text: Text; total: number }) => ({
+const longAnswer = ({ text, total, partial }: { text: Text; total: number; partial?: true }) => ({
   ...bubble({ from: 'ai', name: answerName(total), text, maxLines: 3, maxWidth: { wide: 260, tall: 330 }, at: AT.longAnswer }),
-  pieces: { total, max: LONGEST },
+  pieces: { total, max: LONGEST, ...(partial ? { partial } : {}) },
 })
 
 const caseLine = ({ label, read, write }: { label: Text; read: number; write: number }) => ({
@@ -187,57 +188,59 @@ const bill: PanelEntity = {
 const askLink: Link = {
   from: 'phone',
   to: 'window',
-  fromAnchor: { wide: 'top', tall: { side: 'left', at: 0.45 } },
+  fromAnchor: 'top',
   toAnchor: { segment: 'question' },
-  bend: { wide: 150, tall: 0 },
-  via: { tall: [[-26, 92]] },
+  bend: { wide: 150, tall: 50 },
   label: T('질문', 'question'),
 }
 /** 받는 글 전체가 끝에서 나와 모델로 간다 */
 const readLink: Link = {
   from: 'window',
   to: 'model',
-  fromAnchor: { side: 'right', at: 0.26 },
+  fromAnchor: { side: 'right', at: 0.08 },
   toAnchor: { side: 'right', at: 0.42 },
-  bend: { wide: 410, tall: 214 },
+  bend: { wide: 390, tall: 292 },
   label: T('한꺼번에 읽기', 'read all at once'),
 }
 /** 답 조각이 휴대폰으로 */
 const writeLink: Link = {
   from: 'model',
   to: 'phone',
-  fromAnchor: { wide: 'left', tall: { side: 'right', at: 0.86 } },
-  toAnchor: 'right',
-  bend: { wide: 0, tall: 330 },
+  fromAnchor: { wide: 'left', tall: { side: 'bottom', at: 0.15 } },
+  toAnchor: { wide: 'right', tall: { side: 'right', at: 0.45 } },
   label: T('답 조각', 'answer tokens'),
 }
 /** 뽑은 조각이 받는 글의 끝에 붙는다 */
 const appendLink: Link = {
   from: 'model',
   to: 'window',
-  fromAnchor: { wide: { side: 'top', at: 0.8 }, tall: { side: 'top', at: 0.74 } },
+  fromAnchor: { wide: { side: 'top', at: 0.8 }, tall: { side: 'top', at: 0.75 } },
   toAnchor: 'content-end',
   label: T('끝에 붙이기', 'added to the end'),
 }
 
 const askBurst: Flow = { id: 'ask', route: ['ask'], kind: 'prompt', mode: 'burst', count: QUESTION.ko, gap: 12 }
 const readBurst = (count: number): Flow => ({ id: 'read', route: ['read'], kind: 'prompt', mode: 'burst', count, gap: READ_GAP })
-// 한 바퀴에 한 조각: 뽑힌 조각이 끝에 붙고(append) 늘어난 글이 다시 모델로 간다(read). 그 조각이 손님에게도 간다(write)
+// 한 바퀴에 한 조각: 뽑힌 조각이 끝에 붙고(append) 늘어난 글이 다시 모델로 간다(read). 그 조각이 고객에게도 간다(write)
 const appendLoop = (after?: string): Flow => ({ id: 'append', route: ['append', 'read'], kind: 'token', mode: 'stream', rate: 3, max: 1, ...(after ? { after } : {}) })
 const writeFollow = (after?: string): Flow => ({ id: 'write', route: ['write'], kind: 'token', mode: 'stream', follow: 'append', ...(after ? { after } : {}) })
 
 // ── 9단계: 답 길이 조절 막대 ───────────────────────────────
 // 글의 길이와 조각 수는 2단계의 설명(한글은 흔히 한두 글자가 한 조각)과 맞춘다. 긴 답은 앞부분만 적고 나머지는 "+N조각"으로 보인다
 
-const LENGTHS = [
+const LENGTHS: { pieces: number; name: Text; text: Text; partial?: true }[] = [
   {
     pieces: 20,
     name: T('한 문장', 'One sentence'),
-    text: T('받은 날부터 7일 안에, 신지 않은 새 상품이면 환불돼요.', 'Unworn sneakers can be refunded within 7 days.'),
+    text: T(
+      '받은 날부터 7일 안에, 신지 않은 새 상품이면 환불을 신청할 수 있어요.',
+      'You can get a refund within 7 days of receiving them, if they are unworn.',
+    ),
   },
   { pieces: ANSWER, name: T('짧게', 'Short'), text: ANSWER_TEXT },
   {
     pieces: 120,
+    partial: true,
     name: T('보통', 'Medium'),
     text: T(
       '받은 날부터 7일 안에 환불을 신청하면 돼요. 신지 않은 새 상품이어야 하고, 상자와 구성품도 함께 보내 주세요. 단순히 마음이 바뀐 경우에는 돌려보내는 배송비를 고객이 내요.',
@@ -246,6 +249,7 @@ const LENGTHS = [
   },
   {
     pieces: 250,
+    partial: true,
     name: T('자세히', 'Detailed'),
     text: T(
       '환불 규정을 자세히 알려 드릴게요. 받은 날부터 7일 안에 신청하면 되고, 신지 않은 새 상품이어야 해요. 상자와 구성품이 모두 있어야 하고,',
@@ -254,13 +258,14 @@ const LENGTHS = [
   },
   {
     pieces: LONGEST,
+    partial: true,
     name: T('규정 전부', 'Whole policy'),
     text: T(
       '환불 규정 전부를 알려 드릴게요. 첫째, 신청 기간이에요. 상품을 받은 날부터 7일 안에 신청해야 해요. 둘째, 상품의 상태예요.',
       'Here is the whole return policy. First, the time limit: you must apply within 7 days of receiving the item. Second, the condition of the item.',
     ),
   },
-] as const
+]
 
 const LENGTH_DEFAULT = LENGTHS.length
 
@@ -274,7 +279,7 @@ const longAnswerView = (value: number | boolean | string) => {
       ask: ask(ASK_ALL),
       window: windowStrip([...baseSegments(), seg.answer(level.pieces)]),
       model,
-      answer: longAnswer({ text: level.text, total: level.pieces }),
+      answer: longAnswer({ text: level.text, total: level.pieces, partial: level.partial }),
     },
     links: { ask: askLink, read: readLink, write: writeLink, append: appendLink },
     // 패킷의 빈도는 답 길이와 상관없이 같다 — 길이는 말풍선의 조각 수 막대와 띠의 답 구간이 보인다
@@ -473,7 +478,7 @@ const steps: Step[] = [
     changes: [T('+ 다음 조각 후보 5개', '+ 5 next-token candidates'), T('~ "받은"이 뽑힘', '~ "You" is picked'), T('- 읽기 묶음(다 읽었어요)', '- The read bunch (reading is done)')],
     metrics: metrics({ read: READ, first: FIRST }),
     scene: {
-      entities: { phone, ask: ask(ASK), window: windowStrip(baseSegments()), model, next: FIRST_PICK },
+      entities: { phone, ask: ask(ASK, { narrow: true }), window: windowStrip(baseSegments()), model, next: FIRST_PICK },
       links: { ask: askLink, read: readLink },
       flows: [],
     },
@@ -520,7 +525,7 @@ const steps: Step[] = [
     scene: {
       entities: {
         phone,
-        ask: ask(ASK),
+        ask: ask(ASK, { narrow: true }),
         window: windowStrip([...baseSegments(), seg.answer(2)]),
         model,
         next: SECOND_PICK,
@@ -569,7 +574,7 @@ const steps: Step[] = [
     scene: {
       entities: {
         phone,
-        ask: ask(ASK),
+        ask: ask(ASK, { narrow: true }),
         window: windowStrip([...baseSegments(), seg.answer(ANSWER)]),
         model,
         next: END_PICK,

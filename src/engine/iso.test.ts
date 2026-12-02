@@ -5,6 +5,7 @@ import {
   fitDrawing,
   hiddenIntervals,
   polygonHitsBox,
+  polygonsOverlap,
   project,
   route,
   routeVia,
@@ -189,3 +190,17 @@ describe('routeVia — 지나는 점을 거치는 꺾은선', () => {
 function route2() {
   return routeVia({ start: { p: { x: 175, y: 300 }, side: 'left' }, end: { p: { x: 90, y: 50 }, side: 'bottom' }, via: [{ x: -20, y: 85 }] })
 }
+
+describe('polygonsOverlap', () => {
+  const sq = (x: number, y: number) => [
+    { x, y },
+    { x: x + 10, y },
+    { x: x + 10, y: y + 10 },
+    { x, y: y + 10 },
+  ]
+  it('떨어진 두 다각형은 겹치지 않고, 틈이 margin보다 작으면 겹친 것으로 본다', () => {
+    expect(polygonsOverlap(sq(0, 0), sq(20, 0))).toBe(false)
+    expect(polygonsOverlap(sq(0, 0), sq(5, 5))).toBe(true)
+    expect(polygonsOverlap(sq(0, 0), sq(14, 0), 6)).toBe(true)
+  })
+})

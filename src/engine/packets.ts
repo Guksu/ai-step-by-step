@@ -21,9 +21,10 @@ export const MAX_PACKETS = 400
 // 부동소수 누적 오차(0.1 × 10 = 0.9999…) 때문에 "1이 넘었다"를 조금 너그럽게 본다
 const EPS = 1e-9
 
+/** 종류별 속도 배수. 조각(token)은 한 바퀴(끝에 붙이기 → 다시 읽기)를 도는 동안 기다리지 않게 조금 빠르다 */
 export const KIND_SPEED: Record<PacketKind, number> = {
   prompt: 1,
-  token: 1,
+  token: 1.6,
   call: 1,
   result: 1,
   chunk: 0.9,

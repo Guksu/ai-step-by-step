@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { boxesOverlap, distanceToEdge, layoutScene, segmentHitsBox, type Box } from '../engine/layout'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { diff } from '../engine/diff'
+import { boxesOverlap, polygonHitsBox, polygonsOverlap, segmentHitsBox, type Box, type Point } from '../engine/iso'
+import { fitScenes, isHiddenAt, layoutScene, modeFor, pointAlong, type SceneLayout } from '../engine/layout'
+import { measureBubble } from '../engine/measure'
 import type { Lang, Scene } from '../engine/types'
-import { ALL_LESSONS, MODULES } from './modules'
-import { LESSONS } from './lessons'
+import { controlValues, lessonScenes } from './lib'
+import { ALL_LESSONS, LESSON_STEPS, MODULES } from './modules'
+import { loadLesson, READY_LESSON_IDS } from './lessons'
 import type { Lesson, Step } from './types'
 
 const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힣]/
@@ -26,15 +29,9 @@ const stepScenes = (step: Step): { label: string; scene: Scene; extra: unknown }
   const base = [{ label: 'scene', scene: step.scene, extra: step.metrics }]
   const c = step.control
   if (!c || !step.view) return base
-  const values: (number | boolean | string)[] =
-    c.type === 'slider'
-      ? Array.from({ length: Math.floor((c.max - c.min) / c.step) + 1 }, (_, i) => c.min + i * c.step)
-      : c.type === 'toggle'
-        ? [true, false]
-        : c.options.map((o) => o.value)
   return [
     ...base,
-    ...values.map((v) => {
+    ...controlValues(step).map((v) => {
       const view = step.view!(v)
       const extra = c.type === 'slider' ? [view.metrics, c.format(v as number)] : view.metrics
       return { label: `view(${String(v)})`, scene: view.scene, extra }
@@ -42,7 +39,10 @@ const stepScenes = (step: Step): { label: string; scene: Scene; extra: unknown }
   ]
 }
 
-const lessons = Object.values(LESSONS)
+const lessons: Lesson[] = []
+beforeAll(async () => {
+  for (const id of READY_LESSON_IDS) lessons.push((await loadLesson(id))!)
+})
 
 describe('모듈 목록', () => {
   it('9모듈 · 40레슨, id가 겹치지 않는다', () => {
@@ -55,9 +55,10 @@ describe('모듈 목록', () => {
     expect(ALL_LESSONS.filter((l) => l.track === 'everyone')).toHaveLength(18)
   })
 
-  it('준비 표시와 레슨 데이터가 맞는다', () => {
+  it('준비 표시·단계 수와 레슨 데이터가 맞는다', () => {
     const ready = ALL_LESSONS.filter((l) => l.ready).map((l) => l.id).sort()
-    expect(ready).toEqual(Object.keys(LESSONS).sort())
+    expect(ready).toEqual([...READY_LESSON_IDS].sort())
+    for (const l of lessons) expect(LESSON_STEPS[l.id]).toBe(l.steps.length)
   })
 
   it('목록의 글도 두 벌이고 영어 칸에 한글이 없다', () => {
@@ -69,183 +70,316 @@ describe('모듈 목록', () => {
   })
 })
 
-describe.each(lessons.map((l) => [l.id, l] as const))('레슨 %s', (_id, lesson: Lesson) => {
-  const everyText = [
-    ...collectTexts(lesson),
-    ...lesson.steps.flatMap((s, i) => stepScenes(s).flatMap((v) => collectTexts([v.scene, v.extra], `steps[${i}].${v.label}`))),
-  ]
+/** 지난 예시(국수집)의 낱말이 남지 않았는지 — 1강의 예시는 온라인 쇼핑몰 고객센터다 */
+const OLD_EXAMPLE = /국수|매워|맵게|맵기|비빔|칼국수|만두|noodle|spicy|guksu|kalguksu|dumpling|menu|메뉴/i
 
-  it('모든 글에 ko·en이 있다', () => {
+describe('레슨 글', () => {
+  it.each(READY_LESSON_IDS)('%s: 모든 글에 ko·en이 있고, 영어 칸에 한글이 없다', (id) => {
+    const lesson = lessons.find((l) => l.id === id)!
+    const everyText = [
+      ...collectTexts(lesson),
+      ...lesson.steps.flatMap((s, i) => stepScenes(s).flatMap((v) => collectTexts([v.scene, v.extra], `steps[${i}].${v.label}`))),
+    ]
     expect(everyText.length).toBeGreaterThan(50)
     for (const t of everyText) {
       expect(t.ko.trim(), t.path).not.toBe('')
       expect(t.en.trim(), t.path).not.toBe('')
+      expect(HANGUL.test(t.en), `${t.path}: ${t.en}`).toBe(false)
+      expect(OLD_EXAMPLE.test(t.ko) || OLD_EXAMPLE.test(t.en), `${t.path}: ${t.ko} / ${t.en}`).toBe(false)
+    }
+    // "모두" 레슨의 한국어 본문에는 영어(코드·약어)가 없다 — 용어 뒤 괄호 한 번만 허용
+    if (lesson.track === 'everyone') {
+      const strip = (s: string) => s.replace(/<[^>]+>/g, '').replace(/\(([a-z ]+)\)/g, '')
+      const forBuilders = new Set(lesson.steps.map((s) => s.forBuilders?.ko))
+      for (const t of everyText) {
+        if (forBuilders.has(t.ko)) continue
+        expect(/[A-Za-z]/.test(strip(t.ko)), `${t.path}: ${t.ko}`).toBe(false)
+      }
     }
   })
+})
 
-  it('영어 칸에 한글이 없다', () => {
-    for (const t of everyText) expect(HANGUL.test(t.en), `${t.path}: ${t.en}`).toBe(false)
-  })
-
-  it('"모두" 레슨의 한국어 본문에는 영어(코드·약어)가 없다 — 용어 뒤 괄호 한 번만 허용', () => {
-    if (lesson.track !== 'everyone') return
-    const strip = (s: string) =>
-      s
-        .replace(/<[^>]+>/g, '')
-        .replace(/\(([a-z ]+)\)/g, '') // 토큰(token)처럼 용어 뒤 괄호
-    const forBuilders = new Set(lesson.steps.map((s) => s.forBuilders?.ko))
-    for (const t of everyText) {
-      if (forBuilders.has(t.ko)) continue
-      expect(/[A-Za-z]/.test(strip(t.ko)), `${t.path}: ${t.ko}`).toBe(false)
-    }
-  })
-
-  it('목표의 단계가 범위 안이다', () => {
+describe('레슨 데이터', () => {
+  it.each(READY_LESSON_IDS)('%s: 목표·지표·선·흐름·범례가 맞는다', (id) => {
+    const lesson = lessons.find((l) => l.id === id)!
     for (const g of lesson.goals) {
       expect(g.step).toBeGreaterThanOrEqual(1)
       expect(g.step).toBeLessThanOrEqual(lesson.steps.length)
     }
-  })
-
-  it('지표는 레슨이 정한 칩만 쓴다', () => {
     const ids = new Set(lesson.metrics.map((m) => m.id))
-    for (const step of lesson.steps) for (const v of stepScenes(step)) {
-      const m = Array.isArray(v.extra) ? v.extra[0] : v.extra
-      for (const k of Object.keys(m as object)) expect(ids.has(k), k).toBe(true)
-    }
-  })
-
-  it('선과 흐름은 있는 부품·선만 가리키고, 부품마다 wide·tall 자리가 있다', () => {
     lesson.steps.forEach((step, i) => {
-      for (const { label, scene } of stepScenes(step)) {
+      for (const { label, scene, extra } of stepScenes(step)) {
         const where = `steps[${i}].${label}`
-        for (const [id, e] of Object.entries(scene.entities)) {
-          expect(e.at.wide, `${where}.${id}`).toHaveLength(2)
-          expect(e.at.tall, `${where}.${id}`).toHaveLength(2)
+        const m = Array.isArray(extra) ? extra[0] : extra
+        for (const k of Object.keys(m as object)) expect(ids.has(k), `${where} metric ${k}`).toBe(true)
+        for (const [eid, e] of Object.entries(scene.entities)) {
+          expect(e.at.wide, `${where}.${eid}`).toHaveLength(2)
+          expect(e.at.tall, `${where}.${eid}`).toHaveLength(2)
         }
-        for (const [id, link] of Object.entries(scene.links)) {
-          expect(scene.entities[link.from], `${where}.links.${id}.from`).toBeDefined()
-          expect(scene.entities[link.to], `${where}.links.${id}.to`).toBeDefined()
+        for (const [lid, link] of Object.entries(scene.links)) {
+          expect(scene.entities[link.from], `${where}.links.${lid}.from`).toBeDefined()
+          expect(scene.entities[link.to], `${where}.links.${lid}.to`).toBeDefined()
+          // 점선은 한 가지 뜻(앞으로 나올 자리)만 — 선은 늘 실선이다
+          expect(link.style ?? 'solid', `${where}.links.${lid}`).toBe('solid')
         }
-        for (const flow of scene.flows) for (const r of flow.route) expect(scene.links[r], `${where} flow ${r}`).toBeDefined()
+        const fids = scene.flows.map((f) => f.id)
+        expect(new Set(fids).size).toBe(fids.length)
+        for (const f of scene.flows) {
+          for (const r of f.route) expect(scene.links[r], `${where} flow ${f.id} → ${r}`).toBeDefined()
+          if (f.mode === 'stream') expect((f.rate ?? 0) > 0 || f.follow !== undefined, f.id).toBe(true)
+          else expect(f.count, f.id).toBeGreaterThan(0)
+          if (f.after) expect(scene.flows.some((g) => g.id === f.after && g.mode === 'burst'), `${where} ${f.id} after`).toBe(true)
+          if (f.follow) expect(scene.flows.some((g) => g.id === f.follow), `${where} ${f.id} follow`).toBe(true)
+        }
       }
     })
+    const kinds = new Set(lesson.steps.flatMap((s) => s.scene.flows.flatMap((f) => [f.kind, f.returnKind].filter(Boolean))))
+    for (const k of kinds) expect(lesson.legend).toContain(k)
   })
 
-  it('흐름마다 id가 있고 꼴에 맞는 값이 있다(stream은 rate, burst는 count)', () => {
-    for (const step of lesson.steps) for (const { scene } of stepScenes(step)) {
-      const ids = scene.flows.map((f) => f.id)
-      expect(new Set(ids).size).toBe(ids.length)
-      for (const f of scene.flows) {
-        if (f.mode === 'stream') expect(f.rate, f.id).toBeGreaterThan(0)
-        else expect(f.count, f.id).toBeGreaterThan(0)
-      }
-    }
-  })
-
-  it('장면에 부품·선이 들어오면 "바뀐 것"에 + 줄이, 나가면 − 줄이 있다', () => {
+  it.each(READY_LESSON_IDS)('%s: 부품·선·조작이 들어오면 "바뀐 것"에 + 줄이, 나가면 − 줄이 있다', (id) => {
+    const lesson = lessons.find((l) => l.id === id)!
     const problems: string[] = []
     lesson.steps.forEach((step, i) => {
-      const d = diff({ prev: i === 0 ? null : lesson.steps[i - 1].scene, next: step.scene })
+      const prev = i === 0 ? null : lesson.steps[i - 1]
+      const d = diff({ prev: prev?.scene ?? null, next: step.scene })
       const entered = [...d.entities, ...d.links].filter((x) => x.status === 'enter').map((x) => x.id)
       const exited = [...d.entities, ...d.links].filter((x) => x.status === 'exit').map((x) => x.id)
+      if (step.control && !prev?.control) entered.push('control')
+      if (prev?.control && !step.control) exited.push('control')
       const lines = (step.changes ?? []).map((c) => c.ko.trim()[0])
       if (entered.length && !lines.includes('+')) problems.push(`step ${i + 1}: 들어옴 ${entered.join(',')} — + 줄 없음`)
       if (exited.length && !lines.includes('-')) problems.push(`step ${i + 1}: 나감 ${exited.join(',')} — − 줄 없음`)
     })
     expect(problems).toEqual([])
   })
+})
 
-  it('범례는 흐름에 나오는 패킷 종류를 모두 담는다', () => {
-    const kinds = new Set(lesson.steps.flatMap((s) => s.scene.flows.flatMap((f) => [f.kind, f.returnKind].filter(Boolean))))
-    for (const k of kinds) expect(lesson.legend).toContain(k)
-  })
+// ── 1강의 단계별 약속(docs/design.md 7절) ─────────────────
 
-  // 무대 크기: 넓은 배치(폭 600 이상, 높이 360~520)와 좁은 배치(폭 600 미만, 높이 520).
-  // 1920·1440·1200·1024 화면의 실제 무대(950×520·822×468·582×520·654×399)와 가장자리 값(600·360)을 함께 본다
-  const SIZES: [number, number][] = [
-    [1000, 360],
-    [950, 520],
-    [822, 468],
-    [700, 360],
-    [662, 374],
-    [654, 399],
-    [600, 360],
-    [600, 520],
-    [598, 520],
-    [582, 520],
-    [440, 520],
-    [398, 520],
-    [356, 520],
-    [326, 520],
-  ]
-  const LANGS: Lang[] = ['ko', 'en']
+describe('1강 — 단계별로 지킬 것', () => {
+  const lesson = () => lessons.find((l) => l.id === 'question-journey')!
+  const step = (n: number) => lesson().steps[n - 1]
+  const readChip = (s: { metrics: Step['metrics'] }, lang: Lang) => {
+    const v = s.metrics.read?.value
+    return v === undefined ? undefined : typeof v === 'string' ? v : v[lang]
+  }
 
-  it.each(SIZES)('%i×%i 무대: 부품·라벨이 겹치지 않고, 선이 남의 부품을 가로지르지 않고, 화살촉이 변 위에 있다', (width, height) => {
-    const problems: string[] = []
-    lesson.steps.forEach((step, i) => {
-      for (const { label, scene } of stepScenes(step)) for (const lang of LANGS) {
-        const where = `${lang} step ${i + 1} ${label}`
-        const l = layoutScene({ scene, lang, width, height })
-        const items: [string, Box][] = [
-          ...Object.entries(l.boxes).map(([id, b]) => [id, b] as [string, Box]),
-          ...Object.entries(l.links)
-            .filter(([, g]) => g.label)
-            .map(([id, g]) => [`label:${id}`, g.label!.box] as [string, Box]),
-        ]
-        for (const [id, b] of items) {
-          if (b.x < 0 || b.y < 0 || b.x + b.w > width + 0.5 || b.y + b.h > height + 0.5) {
-            problems.push(`${where}: ${id} 무대 밖 ${JSON.stringify(b)}`)
-          }
-        }
-        for (let a = 0; a < items.length; a += 1)
-          for (let b = a + 1; b < items.length; b += 1)
-            if (boxesOverlap(items[a][1], items[b][1])) problems.push(`${where}: ${items[a][0]} × ${items[b][0]}`)
-        for (const [id, g] of Object.entries(l.links)) {
-          const link = scene.links[id]
-          if (g.length < 24) problems.push(`${where}: 선 ${id}가 너무 짧다 (${Math.round(g.length)})`)
-          // 선은 자기 양 끝이 아닌 부품을 가로지르지 않는다(다른 선의 라벨도)
-          for (const [other, b] of items) {
-            if (other === link.from || other === link.to || other === `label:${id}`) continue
-            if (segmentHitsBox({ a: { x: g.x1, y: g.y1 }, b: { x: g.x2, y: g.y2 }, box: b, inset: 1 }))
-              problems.push(`${where}: 선 ${id}가 ${other}를 가로지른다`)
-          }
-          // 화살촉 끝은 가리키는 부품(선이 닿는 사각형)의 변 위에 있다
-          const target = l.boxes[link.to].anchor
-          const d = distanceToEdge({ p: { x: g.x2, y: g.y2 }, box: target })
-          if (d > 1) problems.push(`${where}: 선 ${id}의 화살촉이 ${link.to}의 변에서 ${d.toFixed(1)}px 떨어졌다`)
+  it('띠 제목의 수는 칩 "읽은 양"과 같다(답이 붙은 단계는 "+ 답 N"으로 나눠 적는다)', () => {
+    lesson().steps.forEach((s, i) => {
+      for (const { scene, extra } of stepScenes(s)) {
+        const w = scene.entities.window
+        const m = (Array.isArray(extra) ? extra[0] : extra) as Step['metrics']
+        if (!w || w.kind !== 'strip' || w.ghost || !m.read) continue
+        for (const lang of ['ko', 'en'] as const) {
+          const chip = readChip({ metrics: m }, lang)!.replace(/조각| tokens/, '')
+          expect(w.title![lang], `step ${i + 1}`).toContain(` · ${chip}`)
+          const hasAnswer = w.segments.some((x) => x.id === 'answer')
+          expect(/\+/.test(w.title![lang]), `step ${i + 1}`).toBe(hasAnswer)
         }
       }
     })
-    expect(problems).toEqual([])
+  })
+
+  it('3단계: 질문은 받는 글의 질문 구간(끝)에 닿는다', () => {
+    expect(step(3).scene.links.ask.toAnchor).toEqual({ segment: 'question' })
+  })
+
+  it('8단계: 읽기 묶음이 먼저, 쓰기·끝에 붙이기는 그 뒤. 띠에 답 구간이 없고 말풍선은 "…"에서 시작한다', () => {
+    const s = step(8).scene
+    const w = s.entities.window
+    expect(w.kind === 'strip' && w.segments.some((x) => x.id === 'answer')).toBe(false)
+    const read = s.flows.find((f) => f.id === 'read')!
+    expect(read.mode).toBe('burst')
+    for (const f of s.flows.filter((f) => f.id !== 'read')) expect(f.after, f.id).toBe('read')
+    const answer = s.entities.answer
+    expect(answer.kind === 'bubble' && answer.live).toEqual({ flow: 'write', from: 0 })
+    expect(read.count!).toBeGreaterThan(step(4).scene.flows.find((f) => f.id === 'read')!.count!)
+  })
+
+  it('6·9단계: 끝에 붙인 조각이 다시 모델로 읽힌다(한 바퀴에 한 조각), 쓰기는 그 바퀴를 따른다', () => {
+    for (const n of [6, 9]) {
+      const flows = step(n).scene.flows
+      const append = flows.find((f) => f.id === 'append')!
+      expect(append.route).toEqual(['append', 'read'])
+      expect(append.max).toBe(1)
+      expect(flows.find((f) => f.id === 'write')!.follow).toBe('append')
+    }
+  })
+
+  it('7·10단계: 답이 끝나 흐름이 없다', () => {
+    expect(step(7).scene.flows).toEqual([])
+    expect(step(10).scene.flows).toEqual([])
+  })
+
+  it('9단계 조절 막대: 빈도는 같고, 조각 수 막대·띠의 답 구간이 자라고, 첫 글자까지는 그대로다', () => {
+    const s = step(9)
+    const values = controlValues(s) as number[]
+    expect(values.length).toBeGreaterThan(2)
+    const views = values.map((v) => s.view!(v))
+    expect(new Set(views.map((v) => JSON.stringify(v.scene.flows))).size).toBe(1)
+    expect(new Set(views.map((v) => JSON.stringify(v.metrics.first))).size).toBe(1)
+    const bars = views.map((v) => {
+      const a = v.scene.entities.answer
+      return a.kind === 'bubble' ? a.pieces!.total / a.pieces!.max : 0
+    })
+    for (let i = 1; i < bars.length; i += 1) expect(bars[i]).toBeGreaterThan(bars[i - 1])
+    const answerSize = views.map((v) => {
+      const w = v.scene.entities.window
+      return w.kind === 'strip' ? Number(w.segments.find((x) => x.id === 'answer')!.size) : 0
+    })
+    for (let i = 1; i < answerSize.length; i += 1) expect(answerSize[i]).toBeGreaterThan(answerSize[i - 1])
+  })
+
+  it('9단계 말풍선: 한 문장 답은 "+N조각"이 없고, 앞부분만 적은 긴 답은 남은 조각 수를 보인다', () => {
+    const s = step(9)
+    const more = (v: number, lang: Lang) => {
+      const a = s.view!(v).scene.entities.answer
+      return a.kind === 'bubble' ? measureBubble({ entity: a, lang, mode: 'wide', maxWidth: 400 }).more : undefined
+    }
+    for (const lang of LANGS) {
+      expect(more(1, lang), lang).toBeUndefined()
+      expect(more(5, lang), lang).toMatch(/\+[\d,]+/)
+    }
+  })
+
+  it('3단계 본문은 "컨텍스트 창"이라는 말을 쓰지 않는다', () => {
+    for (const p of step(3).body) expect(p.ko).not.toContain('컨텍스트 창')
+  })
+
+  it('10단계 제목은 시간만 말하고, 정산표의 세 경우를 본문에도 적는다', () => {
+    expect(step(10).title.ko).not.toContain('돈')
+    expect(step(10).title.en.toLowerCase()).not.toContain('money')
+    const body = step(10).body.map((p) => p.ko).join(' ')
+    for (const n of ['0.4', '0.8', '1.2', '1.1', '1.9', '8.6', '9.0']) expect(body).toContain(n)
   })
 })
 
-describe('1강 9단계 — 답 길이 막대', () => {
-  const step = LESSONS['question-journey'].steps[8]
-  const c = step.control
-  const values = c && c.type === 'slider' ? Array.from({ length: c.max - c.min + 1 }, (_, i) => c.min + i) : []
+// ── 배치: 모든 단계·언어·조작 값·무대 크기에서 ─────────────
+// 무대 크기는 실제 화면의 그림 칸이다: 1920·1440(넓음), 1280·1024(좁은 넓음), 1200 언저리(세로 배치의 가장 넓은 것),
+// 768·390·360·320(세로 배치)
 
-  it('패킷의 빈도는 값과 상관없이 같다 — 빨라 보이면 안 된다', () => {
-    const flows = values.map((v) => JSON.stringify(step.view!(v).scene.flows))
-    expect(values.length).toBeGreaterThan(2)
-    expect(new Set(flows).size).toBe(1)
-  })
+const SIZES: [number, number][] = [
+  [950, 560],
+  [822, 522],
+  [662, 520],
+  [654, 520],
+  [600, 520],
+  [584, 600],
+  [398, 600],
+  [356, 600],
+  [326, 640],
+  [294, 640],
+]
+const LANGS: Lang[] = ['ko', 'en']
 
-  it('말풍선은 줄 수를 고정하지 않고, 값이 커지면 말풍선과 띠의 답 구간이 함께 자란다', () => {
-    const heights = values.map((v) => {
-      const scene = step.view!(v).scene
-      const answer = scene.entities.answer
-      expect(answer.kind === 'bubble' && answer.maxLines).toBeFalsy()
-      const l = layoutScene({ scene, lang: 'ko', width: 822, height: 468 })
-      const strip = l.boxes.window.body
-      const seg = strip.kind === 'strip' ? strip.segments.find((s) => s.role === 'model')!.w : 0
-      return { h: l.boxes.answer.h, seg }
-    })
-    for (let i = 1; i < heights.length; i += 1) {
-      expect(heights[i].h).toBeGreaterThanOrEqual(heights[i - 1].h)
-      expect(heights[i].seg).toBeGreaterThan(heights[i - 1].seg)
+const ARROW = 12
+
+/** 꺾은선의 한 점에서 가장 가까운 거리 */
+const distToPolyline = (p: Point, pts: Point[]) => {
+  let best = Infinity
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1]
+    const b = pts[i]
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+    best = Math.min(best, Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t))
+  }
+  return best
+}
+
+const problemsOf = ({ l, scene, where }: { l: SceneLayout; scene: Scene; where: string }) => {
+  const problems: string[] = []
+  const { width, height } = l
+  const things = Object.values(l.things)
+  const flats: [string, Box][] = [
+    ...Object.values(l.cards).map((c) => [c.id, c.box] as [string, Box]),
+    ...things.filter((t) => t.pill).map((t) => [`pill:${t.id}`, t.pill!.box] as [string, Box]),
+    ...Object.values(l.links)
+      .filter((g) => g.label)
+      .map((g) => [`label:${g.id}`, g.label!.box] as [string, Box]),
+  ]
+  for (const [id, b] of flats) {
+    if (b.x < 0 || b.y < 0 || b.x + b.w > width + 0.5 || b.y + b.h > height + 0.5) problems.push(`${where}: ${id} 무대 밖`)
+  }
+  for (const t of things) {
+    for (const o of t.outlines) for (const p of o) if (p.x < 0 || p.y < 0 || p.x > width || p.y > height) problems.push(`${where}: ${t.id} 무대 밖`)
+    for (const [id, b] of flats) if (t.outlines.some((o) => polygonHitsBox(o, b))) problems.push(`${where}: ${id} × 물건 ${t.id}`)
+  }
+  // 물건끼리 화면에서 겹치지 않는다(둥근 모서리로 양쪽이 6px씩 부푸므로 12px 띄운다)
+  for (let i = 0; i < things.length; i += 1)
+    for (let j = i + 1; j < things.length; j += 1) {
+      const a = things[i]
+      const b = things[j]
+      if (a.outlines.some((pa) => b.outlines.some((pb) => polygonsOverlap(pa, pb, 12)))) problems.push(`${where}: 물건 ${a.id} × ${b.id}`)
     }
-    expect(heights[heights.length - 1].h).toBeGreaterThan(heights[0].h)
+  for (let i = 0; i < flats.length; i += 1)
+    for (let j = i + 1; j < flats.length; j += 1) if (boxesOverlap(flats[i][1], flats[j][1])) problems.push(`${where}: ${flats[i][0]} × ${flats[j][0]}`)
+
+  const links = Object.values(l.links)
+  for (const g of links) {
+    const link = scene.links[g.id]
+    // 선은 자기 양 끝이 아닌 물건의 바닥을 지나지 않는다(바닥 좌표에서)
+    for (const t of things) {
+      if (t.id === link.from || t.id === link.to || t.entity.ghost) continue
+      const f = t.geom.foot
+      const box = { x: f.x0, y: f.y0, w: f.x1 - f.x0, h: f.y1 - f.y0 }
+      for (let i = 1; i < g.floor.length; i += 1) if (segmentHitsBox({ a: g.floor[i - 1], b: g.floor[i], box, inset: 0.5 })) problems.push(`${where}: 선 ${g.id}가 ${t.id}의 바닥을 지난다`)
+    }
+    if (g.visible < 0.6) problems.push(`${where}: 선 ${g.id}가 ${Math.round(g.visible * 100)}%만 보인다`)
+    if (!['bottom', 'right'].includes(g.toSide)) problems.push(`${where}: 선 ${g.id}의 화살촉이 보이지 않는 변(${g.toSide})에 닿는다`)
+    // 화살촉(끝 12px)은 물건에도, 카드·알약에도 가리지 않는다
+    for (let d = g.length - ARROW; d <= g.length; d += 2) {
+      if (isHiddenAt(g, d)) {
+        problems.push(`${where}: 선 ${g.id}의 화살촉이 물건에 가린다`)
+        break
+      }
+    }
+    const a = pointAlong({ link: g, dist: g.length - ARROW })
+    const b = g.pts[g.pts.length - 1]
+    for (const [id, box] of flats) if (segmentHitsBox({ a, b, box, inset: -2 })) problems.push(`${where}: 선 ${g.id}의 화살촉을 ${id}가 가린다`)
+    // 카드·알약이 선을 덮지 않는다(자기 라벨은 선 옆에 붙는다)
+    for (const [id, box] of flats) {
+      if (id === `label:${g.id}`) continue
+      for (let i = 1; i < g.pts.length; i += 1) if (segmentHitsBox({ a: g.pts[i - 1], b: g.pts[i], box, inset: 1 })) problems.push(`${where}: ${id}가 선 ${g.id}를 덮는다`)
+    }
+    // 라벨은 자기 선에 가장 가깝다(어느 선의 이름인지 헷갈리지 않게)
+    if (g.label) {
+      const c = { x: g.label.box.x + g.label.box.w / 2, y: g.label.box.y + g.label.box.h / 2 }
+      const own = distToPolyline(c, g.pts)
+      for (const o of links) if (o.id !== g.id && distToPolyline(c, o.pts) < own - 0.5) problems.push(`${where}: 라벨 ${g.id}가 선 ${o.id}에 더 가깝다`)
+    }
+  }
+  // 두 선이 끝점을 함께 쓰지 않는다(화면에서 14px 이상 떨어진다)
+  const ends = links.flatMap((g) => [
+    { id: `${g.id}:from`, p: g.pts[0] },
+    { id: `${g.id}:to`, p: g.pts[g.pts.length - 1] },
+  ])
+  for (let i = 0; i < ends.length; i += 1)
+    for (let j = i + 1; j < ends.length; j += 1) {
+      if (ends[i].id.split(':')[0] === ends[j].id.split(':')[0]) continue
+      if (Math.hypot(ends[i].p.x - ends[j].p.x, ends[i].p.y - ends[j].p.y) < 14) problems.push(`${where}: ${ends[i].id}와 ${ends[j].id}가 붙어 있다`)
+    }
+  return problems
+}
+
+describe('1강 배치', () => {
+  it.each(SIZES)('%i×%i 무대: 겹침·가림·무대 밖·끝점이 없고, 맞춤이 성립한다', (width, height) => {
+    const lesson = lessons.find((l) => l.id === 'question-journey')!
+    const scenes = lessonScenes(lesson)
+    const fit = fitScenes({ scenes, width, height })
+    expect(fit.ok, `${width}×${height} 맞춤`).toBe(true)
+    expect(fit.k).toBeGreaterThanOrEqual(0.5)
+    expect(fit.k).toBeLessThanOrEqual(0.8)
+    const problems: string[] = []
+    lesson.steps.forEach((step, i) => {
+      for (const { label, scene } of stepScenes(step)) for (const lang of LANGS) {
+        const l = layoutScene({ scene, lang, width, height, fit })
+        expect(l.mode).toBe(modeFor(width))
+        problems.push(...problemsOf({ l, scene, where: `${width}x${height} ${lang} step ${i + 1} ${label}` }))
+      }
+    })
+    expect([...new Set(problems)]).toEqual([])
   })
 })

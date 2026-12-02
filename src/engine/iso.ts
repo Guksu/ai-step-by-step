@@ -220,6 +220,23 @@ export const polygonHitsBox = (pts: Point[], box: Box, margin = 0) => {
   return true
 }
 
+/** 볼록 다각형 둘이 margin 안으로 가까워지는가(분리축) */
+export const polygonsOverlap = (a: Point[], b: Point[], margin = 0) => {
+  for (const poly of [a, b]) {
+    for (let i = 0; i < poly.length; i += 1) {
+      const p = poly[i]
+      const q = poly[(i + 1) % poly.length]
+      const len = Math.hypot(q.x - p.x, q.y - p.y) || 1
+      const nx = -(q.y - p.y) / len
+      const ny = (q.x - p.x) / len
+      const pa = a.map((v) => v.x * nx + v.y * ny)
+      const pb = b.map((v) => v.x * nx + v.y * ny)
+      if (Math.max(...pa) + margin <= Math.min(...pb) || Math.max(...pb) + margin <= Math.min(...pa)) return false
+    }
+  }
+  return true
+}
+
 /** 선분이 사각형(안쪽으로 inset만큼 줄인)을 지나는지 — Liang–Barsky 자르기 */
 export const segmentHitsBox = ({ a, b, box, inset = 0 }: { a: Point; b: Point; box: Box; inset?: number }) => {
   const x0 = box.x + inset
@@ -313,16 +330,19 @@ export const fitDrawing = ({
   shapes,
   cards,
   groups,
+  margin = FIT.margin,
 }: {
   width: number
   height: number
   shapes: FitShape[]
   cards: Box[]
+  /** 무대 가장자리 여백(기본 24) */
+  margin?: number
   /** 장면마다 따로 피하게: 그 장면의 그림 조각(shapes의 번호)과 그 장면의 카드. 없으면 모두가 모두를 피한다 */
   groups?: { shapes: number[]; cards: Box[] }[]
 }): Fit & { ok: boolean } => {
   const pairs = groups ?? [{ shapes: shapes.map((_, i) => i), cards }]
-  const { margin, kMin, kMax, kStep } = FIT
+  const { kMin, kMax, kStep } = FIT
   const bounds = (k: number) => {
     let x0 = Infinity
     let y0 = Infinity

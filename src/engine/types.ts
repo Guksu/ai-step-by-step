@@ -104,8 +104,8 @@ export type BubbleEntity = EntityBase & {
   /** 이보다 길면 줄임표로 자른다. pieces가 있으면 "… +N조각"으로 줄인다 */
   maxLines?: number
   maxWidth?: PerMode<number>
-  /** 말풍선 안의 조각 수 막대: 길이는 total ÷ max */
-  pieces?: { total: number; max: number }
+  /** 말풍선 안의 조각 수 막대: 길이는 total ÷ max. partial이면 글은 앞부분뿐이라 남은 조각을 "… +N조각"으로 보인다 */
+  pieces?: { total: number; max: number; partial?: boolean }
 }
 
 export type TokensEntity = EntityBase & {
@@ -206,7 +206,7 @@ export type Flow = {
   rate?: number
   /** stream — 경로 위에 동시에 있을 수 있는 최대 개수. 1이면 앞 것이 경로를 다 돈 뒤에 다음이 나간다(한 바퀴에 하나) */
   max?: number
-  /** stream — rate 대신 그 흐름이 하나 낼 때마다 하나를 낸다("고른 조각이 손님에게도, 받는 글 끝에도 간다") */
+  /** stream — rate 대신 그 흐름이 하나 낼 때마다 하나를 낸다("고른 조각이 고객에게도, 받는 글 끝에도 간다") */
   follow?: string
   /** burst — 묶음의 패킷 수. 단계에 들어올 때와 다시 재생 때 한 번 */
   count?: number

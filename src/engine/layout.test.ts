@@ -1,136 +1,191 @@
 import { describe, expect, it } from 'vitest'
 import {
   GRID,
-  boxesOverlap,
-  distanceToEdge,
-  segmentHitsBox,
-  cellCenter,
+  THING,
   cellCorner,
+  fitScenes,
+  isHiddenAt,
+  layoutCards,
   layoutScene,
-  linkGeometry,
+  linkFloor,
   modeFor,
-  placeLabel,
-  pointOnLink,
+  pointAlong,
+  stripParts,
+  thingGeom,
 } from './layout'
 import { textWidth, wrapText } from './measure'
-import type { Scene } from './types'
+import type { BubbleEntity, CardEntity, DeviceEntity, Link, Scene, StripEntity } from './types'
 
-describe('modeFor', () => {
-  // 560~599에서는 말풍선·모델·후보 막대가 한 줄에 들어가지 않아 선이 부품을 가로지른다 — 그 폭은 세로 배치로
+const T = (ko: string, en: string) => ({ ko, en })
+
+const strip = (over: Partial<StripEntity> = {}): StripEntity => ({
+  kind: 'strip',
+  title: T('받는 글', 'Input'),
+  segments: [
+    { id: 'notes', label: T('안내', 'Notes'), size: 820, role: 'system' },
+    { id: 'past', label: T('지난 대화', 'Past'), size: 371, role: 'data' },
+    { id: 'question', label: T('질문', 'Question'), size: { ko: 9, en: 11 }, role: 'user' },
+  ],
+  at: { wide: [0, 0], tall: [0, 0] },
+  legendAt: { wide: [8, 0.2], tall: [0.1, 0.1] },
+  width: 380,
+  ...over,
+})
+const model: CardEntity = { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: { wide: [300, 200], tall: [60, 160] } }
+const phone: DeviceEntity = { kind: 'device', label: T('고객', 'Customer'), at: { wide: [-150, 200], tall: [180, 260] } }
+
+describe('modeFor·격자', () => {
   it('폭 600 이상은 wide, 그 아래는 tall', () => {
     expect(modeFor(599)).toBe('tall')
     expect(modeFor(600)).toBe('wide')
-    expect(modeFor(1200)).toBe('wide')
   })
-})
-
-describe('격자 → 픽셀', () => {
-  it('wide는 12열 × 6행', () => {
+  it('카드의 격자: wide 12×6, tall 6×10', () => {
     expect(GRID.wide).toEqual({ cols: 12, rows: 6 })
-    expect(cellCenter({ cell: [0, 0], mode: 'wide', width: 1200, height: 600 })).toEqual({ x: 50, y: 50 })
-    expect(cellCenter({ cell: [11, 5], mode: 'wide', width: 1200, height: 600 })).toEqual({ x: 1150, y: 550 })
-    expect(cellCorner({ cell: [3, 2], mode: 'wide', width: 1200, height: 600 })).toEqual({ x: 300, y: 200 })
-  })
-
-  it('tall은 6열 × 10행', () => {
     expect(GRID.tall).toEqual({ cols: 6, rows: 10 })
-    expect(cellCenter({ cell: [5, 9], mode: 'tall', width: 600, height: 1000 })).toEqual({ x: 550, y: 950 })
-    expect(cellCorner({ cell: [1, 1], mode: 'tall', width: 600, height: 1000 })).toEqual({ x: 100, y: 100 })
-  })
-
-  it('소수 칸은 칸 사이에 놓인다', () => {
-    expect(cellCenter({ cell: [0.5, 0], mode: 'wide', width: 1200, height: 600 })).toEqual({ x: 100, y: 50 })
+    expect(cellCorner({ cell: [3, 2], mode: 'wide', width: 1200, height: 600 })).toEqual({ x: 300, y: 200 })
+    expect(cellCorner({ cell: [0.5, 1], mode: 'tall', width: 600, height: 1000 })).toEqual({ x: 50, y: 100 })
   })
 })
 
-describe('선의 경로', () => {
-  const a = { x: 0, y: 0, w: 100, h: 100 }
-  const b = { x: 300, y: 0, w: 100, h: 100 }
-
-  it('두 상자의 가장자리 사이를 잇는다 — 화살촉 끝은 도착 부품의 변 위에', () => {
-    const g = linkGeometry({ from: a, to: b, offset: 0, gap: 4 })
-    expect(g.x1).toBeCloseTo(104)
-    expect(g.x2).toBeCloseTo(300)
-    expect(g.y1).toBeCloseTo(50)
-    expect(g.y2).toBeCloseTo(50)
-    expect(g.length).toBeCloseTo(196)
-    expect(distanceToEdge({ p: { x: g.x2, y: g.y2 }, box: b })).toBeCloseTo(0)
+describe('띠의 구간', () => {
+  it('큰 구간끼리는 비율이 그대로다(작은 구간이 자리를 빼앗지 않는다)', () => {
+    const parts = stripParts({ entity: strip(), lang: 'ko', length: 260 })
+    const w = (id: string) => parts.find((p) => p.id === id)!
+    expect((w('notes').x1 - w('notes').x0) / (w('past').x1 - w('past').x0)).toBeCloseTo(820 / 371, 1)
   })
 
-  it('anchor: top·bottom·left·right는 그 변의 가운데', () => {
-    const below = { x: 0, y: 300, w: 100, h: 100 }
-    const g = linkGeometry({ from: below, to: a, fromAnchor: 'top', toAnchor: 'bottom', gap: 0 })
-    expect([g.x1, g.y1, g.x2, g.y2]).toEqual([50, 300, 50, 100])
-    const h = linkGeometry({ from: a, to: b, fromAnchor: 'right', toAnchor: 'left', gap: 0 })
-    expect([h.x1, h.y1, h.x2, h.y2]).toEqual([100, 50, 300, 50])
+  it('비율대로 나누되 아주 작은 구간도 최소 길이를 받고, 합은 띠 길이다', () => {
+    const parts = stripParts({ entity: strip(), lang: 'ko', length: 380 })
+    expect(parts.map((p) => p.id)).toEqual(['notes', 'past', 'question'])
+    const q = parts[2]
+    expect(q.x1 - q.x0).toBeGreaterThanOrEqual(THING.strip.minSeg)
+    expect(parts[parts.length - 1].x1).toBeCloseTo(380)
+    expect(parts[0].x1 - parts[0].x0).toBeGreaterThan(parts[1].x1 - parts[1].x0)
+  })
+  it('작은 구간도 수가 늘면 함께 자란다(9단계 답 길이)', () => {
+    const widths = [20, 40, 120, 250, 430].map((n) => {
+      const e = strip({ segments: [...strip().segments, { id: 'answer', label: T('답', 'Answer'), size: n, role: 'model' }] })
+      const a = stripParts({ entity: e, lang: 'ko', length: 340 }).find((p) => p.id === 'answer')!
+      return a.x1 - a.x0
+    })
+    for (let i = 1; i < widths.length; i += 1) expect(widths[i]).toBeGreaterThan(widths[i - 1] + 1)
   })
 
-  it('anchor: content-end는 띠의 채워진 끝, 상대가 있는 쪽의 변', () => {
-    const strip = { x: 100, y: 0, w: 300, h: 30 }
-    const model = { x: 100, y: 200, w: 100, h: 80 }
-    const g = linkGeometry({ from: model, to: strip, toAnchor: 'content-end', toContentEnd: 120, gap: 0 })
-    expect(g.x2).toBeCloseTo(220)
-    expect(g.y2).toBeCloseTo(30)
-    // auto 쪽 끝은 그 점을 향해 나간다
-    expect(g.y1).toBeCloseTo(200)
-  })
-
-  it('한쪽만 auto면 그 끝은 정해진 점을 향한 변에서 나간다', () => {
-    const g = linkGeometry({ from: a, to: { x: 300, y: 300, w: 100, h: 100 }, toAnchor: 'top', gap: 0 })
-    expect(g.x2).toBe(350)
-    expect(g.y2).toBe(300)
-    expect(distanceToEdge({ p: { x: g.x1, y: g.y1 }, box: a })).toBeCloseTo(0)
-  })
-
-  it('세로로 놓이면 위아래 가장자리에서 시작한다', () => {
-    const g = linkGeometry({ from: a, to: { x: 0, y: 300, w: 100, h: 100 }, offset: 0, gap: 0 })
-    expect(g.y1).toBeCloseTo(100)
-    expect(g.y2).toBeCloseTo(300)
-  })
-
-  it('offset은 선을 진행 방향의 수직으로 민다', () => {
-    const g = linkGeometry({ from: a, to: b, offset: 10, gap: 0 })
-    expect(g.y1).toBeCloseTo(60)
-    expect(g.y2).toBeCloseTo(60)
-  })
-
-  it('선 위의 점: 가는 길은 출발점에서, 오는 길은 끝에서 잰다', () => {
-    const g = linkGeometry({ from: a, to: b, offset: 0, gap: 0 })
-    expect(pointOnLink({ geom: g, dist: 0, back: false })).toEqual({ x: 100, y: 50 })
-    expect(pointOnLink({ geom: g, dist: 50, back: false })).toEqual({ x: 150, y: 50 })
-    expect(pointOnLink({ geom: g, dist: 50, back: true })).toEqual({ x: 250, y: 50 })
-    // 길이를 넘으면 끝에 머문다
-    expect(pointOnLink({ geom: g, dist: 999, back: false })).toEqual({ x: 300, y: 50 })
+  it('언어마다 다른 조각 수를 쓴다', () => {
+    expect(stripParts({ entity: strip(), lang: 'en', length: 380 })[2].size).toBe(11)
+    expect(stripParts({ entity: strip(), lang: 'ko', length: 380 })[2].size).toBe(9)
   })
 })
 
-describe('segmentHitsBox', () => {
-  const box = { x: 100, y: 100, w: 50, h: 50 }
-  it('사각형을 가로지르는 선분', () => {
-    expect(segmentHitsBox({ a: { x: 0, y: 125 }, b: { x: 300, y: 125 }, box })).toBe(true)
-    expect(segmentHitsBox({ a: { x: 0, y: 0 }, b: { x: 300, y: 300 }, box })).toBe(true)
+describe('선의 끝점(anchor)과 길', () => {
+  const geom = (e: StripEntity | CardEntity | DeviceEntity, mode: 'wide' | 'tall' = 'wide') => thingGeom({ entity: e, mode, lang: 'ko' })
+
+  it('{ segment }는 그 구간의 앞 변(bottom) 가운데에 닿는다', () => {
+    const s = geom(strip())
+    const q = s.parts!.find((p) => p.id === 'question')!
+    const link: Link = { from: 'model', to: 'window', fromAnchor: 'top', toAnchor: { segment: 'question' } }
+    const { pts, toSide } = linkFloor({ link, from: geom(model), to: s, mode: 'wide' })
+    const end = pts[pts.length - 1]
+    expect(toSide).toBe('bottom')
+    expect(end.x).toBeCloseTo((q.x0 + q.x1) / 2)
+    expect(end.y).toBeCloseTo(s.foot.y1)
   })
-  it('비켜 가거나 닿기 전에 끝나는 선분', () => {
-    expect(segmentHitsBox({ a: { x: 0, y: 90 }, b: { x: 300, y: 90 }, box })).toBe(false)
-    expect(segmentHitsBox({ a: { x: 0, y: 125 }, b: { x: 99, y: 125 }, box })).toBe(false)
-    // 안쪽으로 줄이면 변에 닿는 정도는 지나가는 것이 아니다
-    expect(segmentHitsBox({ a: { x: 0, y: 100.5 }, b: { x: 300, y: 100.5 }, box, inset: 1 })).toBe(false)
+
+  it('content-end는 띠의 끝 변(right)에 닿는다', () => {
+    const s = geom(strip())
+    const link: Link = { from: 'model', to: 'window', fromAnchor: { side: 'top', at: 0.8 }, toAnchor: 'content-end' }
+    const { pts, toSide } = linkFloor({ link, from: geom(model), to: s, mode: 'wide' })
+    expect(toSide).toBe('right')
+    expect(pts[pts.length - 1].x).toBeCloseTo(s.foot.x1)
+  })
+
+  it('끝점은 배치마다 다르게 줄 수 있다({ wide, tall })', () => {
+    const link: Link = { from: 'model', to: 'phone', fromAnchor: { wide: 'left', tall: { side: 'right', at: 0.5 } }, toAnchor: 'right' }
+    const wide = linkFloor({ link, from: geom(model), to: geom(phone), mode: 'wide' })
+    const tall = linkFloor({ link, from: geom(model, 'tall'), to: geom(phone, 'tall'), mode: 'tall' })
+    expect(wide.fromSide).toBe('left')
+    expect(tall.fromSide).toBe('right')
+  })
+
+  it('auto 도착은 보이는 변(bottom·right)에서 고른다', () => {
+    const link: Link = { from: 'phone', to: 'model' }
+    const { toSide } = linkFloor({ link, from: geom(phone), to: geom(model), mode: 'wide' })
+    expect(['bottom', 'right']).toContain(toSide)
+  })
+
+  it('마디는 모두 x축이나 y축에 나란하다(via를 거쳐도)', () => {
+    const link: Link = { from: 'phone', to: 'window', fromAnchor: { side: 'left', at: 0.5 }, toAnchor: { segment: 'question' }, via: { tall: [[-30, 90]] } }
+    const { pts } = linkFloor({ link, from: geom(phone, 'tall'), to: geom(strip(), 'tall'), mode: 'tall' })
+    expect(pts.length).toBeGreaterThan(3)
+    for (let i = 1; i < pts.length; i += 1) expect(pts[i].x === pts[i - 1].x || pts[i].y === pts[i - 1].y).toBe(true)
   })
 })
 
-describe('placeLabel', () => {
-  it('가운데가 비어 있으면 가운데 옆에 둔다', () => {
-    const geom = linkGeometry({ from: { x: 0, y: 0, w: 10, h: 10 }, to: { x: 400, y: 0, w: 10, h: 10 }, offset: 0, gap: 0 })
-    const box = placeLabel({ geom, size: { w: 60, h: 18 }, obstacles: [], bounds: { w: 600, h: 300 } })
-    expect(box.x + box.w / 2).toBeCloseTo(205, 0)
-    expect(boxesOverlap(box, { x: 0, y: 4.5, w: 600, h: 1 })).toBe(false) // 선과 겹치지 않는다
+const scene: Scene = {
+  entities: {
+    phone,
+    model,
+    window: strip(),
+    ask: { kind: 'bubble', from: 'user', name: T('고객', 'Customer'), text: T('환불 며칠까지 돼요?', 'Refund days?'), at: { wide: [0.2, 4], tall: [0.1, 6.5] } } as BubbleEntity,
+  },
+  links: {
+    write: { from: 'model', to: 'phone', fromAnchor: 'left', toAnchor: 'right', label: T('답 조각', 'answer') },
+  },
+  flows: [],
+}
+
+describe('layoutScene', () => {
+  const fit = fitScenes({ scenes: [scene], width: 900, height: 540 })
+  const l = layoutScene({ scene, lang: 'ko', width: 900, height: 540, fit })
+
+  it('물건은 앞 모서리(x + y)가 작은 것부터 그린다', () => {
+    const depths = l.order.map((id) => l.things[id].depth)
+    expect([...depths].sort((a, b) => a - b)).toEqual(depths)
+    expect(l.order[l.order.length - 1]).toBe('model')
   })
 
-  it('가운데에 장애물이 있으면 피한다', () => {
-    const geom = linkGeometry({ from: { x: 0, y: 100, w: 10, h: 10 }, to: { x: 400, y: 100, w: 10, h: 10 }, offset: 0, gap: 0 })
-    const obstacle = { x: 150, y: 60, w: 120, h: 100 }
-    const box = placeLabel({ geom, size: { w: 60, h: 18 }, obstacles: [obstacle], bounds: { w: 600, h: 300 } })
-    expect(boxesOverlap(box, obstacle)).toBe(false)
+  it('선의 가려진 구간: 모델의 뒤(left 변)에서 나가는 선은 처음이 모델에 가려진다', () => {
+    const w = l.links.write
+    expect(w.hidden.length).toBeGreaterThan(0)
+    expect(w.hidden[0][0]).toBeCloseTo(0, 0)
+    expect(isHiddenAt(w, 1)).toBe(true)
+    expect(isHiddenAt(w, w.length - 2)).toBe(false)
+    expect(w.visible).toBeGreaterThan(0.6)
+  })
+
+  it('선 위의 점은 꺾은선을 따라간다', () => {
+    const w = l.links.write
+    expect(pointAlong({ link: w, dist: 0 })).toMatchObject(w.pts[0])
+    expect(pointAlong({ link: w, dist: w.length })).toMatchObject(w.pts[w.pts.length - 1])
+  })
+
+  it('이름 알약은 물건 아래에, 띠는 이름 알약 대신 범례 카드를 둔다', () => {
+    expect(l.things.phone.pill?.text).toBe('고객')
+    expect(l.things.window.pill).toBeUndefined()
+    expect(l.cards['window:legend']).toBeDefined()
+  })
+
+  it('맞춤은 같은 장면 목록이면 같다(단계가 바뀌어도 그림이 흔들리지 않는다)', () => {
+    expect(fitScenes({ scenes: [scene], width: 900, height: 540 })).toEqual(fit)
+    expect(fit.k).toBeGreaterThanOrEqual(0.5)
+    expect(fit.k).toBeLessThanOrEqual(0.8)
+  })
+})
+
+describe('layoutCards — 카드끼리 겹치지 않게 쌓는다', () => {
+  it('같은 세로 줄의 카드는 밀려 내려가고, 무대 아래로 넘치면 위로 당겨진다', () => {
+    const tall: Scene = {
+      entities: {
+        a: { kind: 'bubble', from: 'user', text: T('가 나 다 라 마 바 사 아 자 차 카 타 파 하', 'a b c d e f g h i j k l m n o p'), at: { wide: [0, 4], tall: [0.1, 8] } },
+        b: { kind: 'bubble', from: 'ai', text: T('하나 둘 셋 넷 다섯 여섯 일곱 여덟', 'one two three four five six seven eight'), at: { wide: [0, 4], tall: [0.1, 8.5] } },
+      },
+      links: {},
+      flows: [],
+    }
+    const cs = layoutCards({ scene: tall, lang: 'ko', mode: 'tall', width: 300, height: 600 })
+    const [a, b] = cs.sort((p, q) => p.box.y - q.box.y)
+    expect(b.box.y).toBeGreaterThanOrEqual(a.box.y + a.box.h + 8 - 0.01)
+    expect(b.box.y + b.box.h).toBeLessThanOrEqual(600 - 12 + 0.01)
   })
 })
 
@@ -138,54 +193,9 @@ describe('글 너비 어림', () => {
   it('한글은 라틴보다 넓다', () => {
     expect(textWidth({ text: '가나다', size: 13 })).toBeGreaterThan(textWidth({ text: 'abc', size: 13 }))
   })
-
   it('wrapText는 최대 폭 안에서 띄어쓰기로 줄을 바꾼다', () => {
-    const lines = wrapText({ text: '조금 매워요. 덜 맵게도 해 드려요.', size: 13, maxWidth: 80 })
+    const lines = wrapText({ text: '받은 날부터 7일 안에 신청하면 돼요.', size: 13, maxWidth: 80 })
     expect(lines.length).toBeGreaterThan(1)
     for (const line of lines) expect(textWidth({ text: line, size: 13 })).toBeLessThanOrEqual(80)
-  })
-
-  it('한 낱말이 폭보다 길면 글자 단위로 자른다', () => {
-    const lines = wrapText({ text: 'aaaaaaaaaaaaaaaaaaaaaaaa', size: 13, maxWidth: 40 })
-    expect(lines.length).toBeGreaterThan(1)
-  })
-})
-
-describe('layoutScene', () => {
-  const scene: Scene = {
-    entities: {
-      phone: { kind: 'device', label: { ko: '손님', en: 'Guest' }, at: { wide: [1, 2.5], tall: [1, 1.5] } },
-      model: {
-        kind: 'card',
-        icon: 'model',
-        label: { ko: '모델', en: 'Model' },
-        role: 'model',
-        at: { wide: [10, 2.5], tall: [1, 7] },
-      },
-    },
-    links: { up: { from: 'phone', to: 'model', label: { ko: '읽을 글', en: 'input' } }, down: { from: 'model', to: 'phone' } },
-    flows: [],
-  }
-
-  it('부품마다 상자, 선마다 경로를 낸다. 마주 보는 두 선은 서로 비켜 선다', () => {
-    const l = layoutScene({ scene, lang: 'ko', width: 800, height: 480 })
-    expect(l.mode).toBe('wide')
-    expect(Object.keys(l.boxes)).toEqual(['phone', 'model'])
-    const up = l.links.up
-    const down = l.links.down
-    expect(up.length).toBeGreaterThan(300)
-    expect(Math.abs(up.y1 - down.y2)).toBeGreaterThan(8)
-    // 휴대폰의 선은 아래 이름이 아니라 몸에 닿는다
-    expect(l.boxes.phone.anchor.h).toBe(112)
-    expect(up.label).toBeDefined()
-    expect(l.links.down.label).toBeUndefined()
-  })
-
-  it('상자는 무대 밖으로 나가지 않는다', () => {
-    const l = layoutScene({ scene, lang: 'ko', width: 340, height: 520 })
-    for (const box of Object.values(l.boxes)) {
-      expect(box.x).toBeGreaterThanOrEqual(0)
-      expect(box.x + box.w).toBeLessThanOrEqual(340)
-    }
   })
 })

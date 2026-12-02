@@ -97,7 +97,8 @@ main:focus {
 }
 
 .skip-link {
-  position: absolute;
+  /* 화면을 내린 뒤에 포커스를 받아도 보이게 화면에 붙인다 */
+  position: fixed;
   left: var(--space-4);
   top: -48px;
   z-index: 100;

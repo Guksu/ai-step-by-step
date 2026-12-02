@@ -14,7 +14,7 @@ export const Legend = ({ body, ghost }: { body: LegendLayout; ghost: boolean }) 
         <rect className={`legend-swatch ramp-${it.role}`} y={3} width={LEGEND.swatch} height={LEGEND.swatch} rx={3} />
         <text className="card-text legend-label" x={LEGEND.swatch + LEGEND.swatchGap} y={13} fontSize={FONT_SMALL}>
           {it.label}
-          <tspan className="card-sub mono" dx={6}>
+          <tspan className="card-sub mono" dx={LEGEND.valueGap}>
             {it.value}
           </tspan>
         </text>

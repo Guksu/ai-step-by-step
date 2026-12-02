@@ -92,9 +92,6 @@
   stroke-width: 1;
 }
 
-.iso-floor-shadow {
-  fill: var(--iso-floor-shadow);
-}
 
 .iso-soft-shadow {
   flood-color: var(--iso-card-shadow);
@@ -136,8 +133,8 @@
 
 /* 휴대폰 화면 */
 .iso-screen {
-  fill: #ffffff;
-  stroke: #ffffff;
+  fill: var(--iso-pill);
+  stroke: var(--iso-pill);
   stroke-linejoin: round;
 }
 .iso-chat {
@@ -153,7 +150,7 @@
   stroke-linecap: round;
 }
 .iso-chip-face {
-  fill: #ffffff;
+  fill: var(--iso-pill);
   stroke: var(--iso-model-3);
   stroke-width: 2;
 }

@@ -198,6 +198,9 @@ type Ring = { id: number; x: number; y: number; fail: boolean; born: number }
 type Drawn = { x: number; y: number; kind: PacketKind; small: boolean }
 type Fading = Drawn & { id: number; born: number }
 
+/** 옅어지는 사본의 번호 — 다시 재생하면 패킷 번호가 1부터 다시 시작하므로 따로 센다 */
+let fadeSeq = 0
+
 const lengthsOf = (links: Record<string, LinkLayout>) => {
   const lengths: Record<string, number> = {}
   for (const [id, g] of Object.entries(links)) lengths[id] = g.length
@@ -304,7 +307,7 @@ const PacketLayer = ({
       const now = performance.now()
       for (const p of before.packets) {
         const d = drawnRef.current.get(p.id)
-        if (!kept.has(p.id) && d) fadingRef.current.push({ ...d, id: p.id, born: now })
+        if (!kept.has(p.id) && d) fadingRef.current.push({ ...d, id: (fadeSeq += 1), born: now })
       }
       if (replay) ringsRef.current = []
       stateRef.current = prefillFlows({ state: base, flows, lengths: lengthsOf(links), paused })
@@ -533,7 +536,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
             <rect className="iso-canvas" width={w} height={h} fill="url(#iso-bg)" />
             <rect width={w} height={h} fill="url(#iso-grid)" transform={`translate(${fit.ox % 1} ${fit.oy % 1})`} />
             <rect width={w} height={h} fill="url(#iso-fade)" />
-            <g className="layer-shadows" filter="url(#iso-blur)">
+            <g className="layer-shadows">
               {things
                 .filter((t) => !t.entity.ghost)
                 .map((t) => (
