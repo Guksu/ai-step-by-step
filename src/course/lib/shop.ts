@@ -1,0 +1,95 @@
+// 쇼핑몰 고객센터 챗봇의 무대 — 강의 전체를 관통하는 예시(docs/design.md 7절).
+// 01 기초의 레슨들이 같은 고객·같은 휴대폰·같은 모델·같은 선으로 이어지므로, 자리와 부품과 선을 여기 한 벌만 둔다.
+// 숫자는 견본이다. 1강의 처음 질문: 쇼핑몰 안내 820(영어 818) + 지난 대화 371 + 질문 9(영어 11) = 1,200
+import type { CardEntity, DeviceEntity, Flow, Link, Placement, StripSegment, Text } from '../../engine/types'
+import { segment } from './parts'
+import { T } from './text'
+
+// ── 숫자(견본) ────────────────────────────────────────────
+// 같은 질문도 언어마다 조각 수가 다르다(한국어 9, 영어 11). 쇼핑몰 안내를 그만큼 맞춰 합계는 두 언어 모두 1,200이다.
+
+export const QUESTION = { ko: 9, en: 11 }
+export const SHOP_NOTES = { ko: 820, en: 818 }
+export const PAST_CHAT = 371
+export const READ = 1200
+
+// ── 자리 ──────────────────────────────────────────────────
+// 물건은 바닥 좌표 [x, y](뒤 모서리), 카드는 격자 칸 [열, 행].
+// 넓은 배치: 띠가 위에서 오른쪽 아래로 비스듬히 눕고, 휴대폰은 왼쪽, 모델은 가운데 앞. 말풍선은 왼쪽 아래, 후보·정산표는 오른쪽.
+// 좁은 배치: 띠(위) → 모델(가운데) → 휴대폰(그 아래 앞). 범례는 맨 위, 카드는 맨 아래.
+
+export const SHOP_AT: Record<'phone' | 'model' | 'window' | 'legend', Placement> = {
+  phone: { wide: [-190, 240], tall: [0, 166] },
+  model: { wide: [240, 240], tall: [162, 86] },
+  window: { wide: [10, -10], tall: [-110, -66] },
+  legend: { wide: [8.4, 0.15], tall: [0.12, 0.12] },
+}
+
+// ── 부품 ──────────────────────────────────────────────────
+
+export const phone: DeviceEntity = { kind: 'device', label: T('고객', 'Customer'), at: SHOP_AT.phone }
+export const model: CardEntity = { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: SHOP_AT.model }
+export const modelGhost: CardEntity = { ...model, ghost: true }
+
+export const WINDOW_NAME = T('모델이 받는 글', 'Model input')
+export const ASK = T('운동화 환불 며칠까지 돼요?', 'How many days do I have to return sneakers?')
+
+/** 받는 글의 구간 세 가지(1강의 처음 질문). id는 선의 끝점이 쓴다 */
+export const shopSeg = {
+  notes: (): StripSegment => segment({ id: 'notes', label: T('쇼핑몰 안내', 'Shop notes'), size: SHOP_NOTES, role: 'system' }),
+  past: (size = PAST_CHAT): StripSegment => segment({ id: 'past', label: T('지난 대화', 'Past chat'), size, role: 'data' }),
+  question: (size: StripSegment['size'] = QUESTION): StripSegment => segment({ id: 'question', label: T('질문', 'Question'), size, role: 'user' }),
+}
+
+// ── 선 ────────────────────────────────────────────────────
+// 화살촉은 늘 물건의 보이는 변(bottom·right)에 닿는다. 넓은 배치와 좁은 배치의 길이 다르다.
+
+/** 질문은 받는 글의 끝, 질문 구간에 붙는다 */
+export const askLink = (label: Text = T('질문', 'question')): Link => ({
+  from: 'phone',
+  to: 'window',
+  fromAnchor: 'top',
+  toAnchor: { segment: 'question' },
+  bend: { wide: 150, tall: 50 },
+  label,
+})
+
+/** 받는 글 전체가 모델로 간다 */
+export const readLink = (label: Text = T('한꺼번에 읽기', 'read all at once')): Link => ({
+  from: 'window',
+  to: 'model',
+  // 띠는 모델 뒤에 있다. 바닥으로 가면 모델의 보이는 변까지 멀리 돌아야 하므로 지붕 위로 건너간다
+  // 받는 글 전체를 읽으므로 띠의 몸통에서 나간다(끝은 '끝에 붙이기'가 내려앉는 자리라 비워 둔다).
+  // 창이 있는 띠는 지붕 자리를 내용(구간) 위에서 잰다 — 빈 칸(남은 자리)에서 읽기가 나가지 않는다
+  fromAnchor: { wide: { roof: 0.7 }, tall: { roof: 0.5 } },
+  toAnchor: { roof: 0.2 },
+  over: { wide: 40, tall: 18 },
+  label,
+})
+
+/** 답이 휴대폰으로 */
+export const writeLink = (label: Text): Link => ({
+  from: 'model',
+  to: 'phone',
+  fromAnchor: { wide: 'left', tall: { side: 'bottom', at: 0.15 } },
+  toAnchor: { wide: 'right', tall: { side: 'right', at: 0.45 } },
+  label,
+})
+
+/** 뽑은 조각이 받는 글의 끝에 붙는다 */
+export const appendLink: Link = {
+  from: 'model',
+  to: 'window',
+  fromAnchor: { roof: 0.72 },
+  toAnchor: 'content-end',
+  over: { wide: 40, tall: 18 },
+  label: T('끝에 붙이기', 'added to the end'),
+}
+
+// ── 흐름 ──────────────────────────────────────────────────
+
+export const askBurst = (count: number): Flow => ({ id: 'ask', route: ['ask'], kind: 'prompt', mode: 'burst', count, gap: 12 })
+
+/** 읽기 묶음. 길이는 읽는 양(시간)에 비례하게 레슨이 정한다 — 같은 속도로 지나가므로 지나가는 데 걸리는 시간이 곧 길이 */
+export const READ_GAP = 6
+export const readBurst = (count: number): Flow => ({ id: 'read', route: ['read'], kind: 'prompt', mode: 'burst', count, gap: READ_GAP })

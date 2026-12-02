@@ -13,7 +13,7 @@ import {
   stripParts,
   thingGeom,
 } from './layout'
-import { polygonHitsBox } from './iso'
+import { boxPolygons, polygonHitsBox, polygonsOverlap } from './iso'
 import { textWidth, wrapText } from './measure'
 import type { BubbleEntity, CardEntity, DeviceEntity, Link, Scene, StripEntity } from './types'
 
@@ -342,6 +342,17 @@ describe('창이 있는 띠(2강) — 물건의 몸·끝점·표시', () => {
     const dist = d.home - d.x0
     expect(m.from!.dx).toBeCloseTo(dist * 0.866 * fit.k, 4)
     expect(m.from!.dy).toBeCloseTo(dist * 0.5 * fit.k, 4)
+  })
+
+  it('밀려난 구간은 화면에서 띠의 첫 구간과 겹치지 않는다(앞 물건의 윗면이 제 뒤 바닥을 높이만큼 덮는다)', () => {
+    const e = dropFirst(capped())
+    const g = thingGeom({ entity: e, mode: 'wide', lang: 'ko' })
+    const fit = { ox: 400, oy: 200, k: 0.8 }
+    const box = (x0: number, x1: number) => boxPolygons({ x0, x1, y0: g.foot.y0, y1: g.foot.y1, z0: 0, z1: THING.strip.h }, fit).silhouette
+    const d = g.strip!.dropped[0]
+    const first = g.parts![0]
+    // 둥근 테두리가 양쪽으로 3~4px 부푼다
+    expect(polygonsOverlap(box(d.x0, d.x1), box(first.x0, first.x1), 8)).toBe(false)
   })
 
   it('맞춤은 표시 알약도 무대 안에 넣는다', () => {

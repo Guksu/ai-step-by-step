@@ -1,5 +1,6 @@
 // 부품의 크기를 글자 수로 어림한다. 그리기 전에 크기를 알아야 배치·선·라벨 자리를 정할 수 있고,
 // 같은 함수를 테스트에서도 돌려 겹침을 미리 잡을 수 있다. 어림은 실제보다 조금 넓게 잡는다(겹침보다 여백이 낫다).
+import { legendEntries, type LegendSwatch } from './strip'
 import type { BarsEntity, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PerMode, StripEntity, Tag, TokensEntity } from './types'
 
 export const FONT = 13
@@ -134,7 +135,7 @@ export type LegendLayout = {
   w: number
   h: number
   title?: string
-  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean }[]
+  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch }[]
 }
 export type BarsLayout = { kind: 'bars'; w: number; h: number; title?: string; labelW: number; pad: number; barW: number; colGap: number; rowH: number }
 export type PanelLayout = {
@@ -249,12 +250,10 @@ export const measureLegend = ({
   const ghost = !!entity.ghost
   const titleW = title ? textWidth({ text: title, size: FONT, bold: true }) : 0
   const top = LEGEND.pad + (title ? LEGEND.titleH + LEGEND.titleGap : 0)
-  const segs = ghost ? [] : entity.segments
-  const cells = segs.map((s) => {
-    const label = pick({ text: s.label, lang })
-    const value = (typeof s.size === 'number' ? s.size : s.size[lang]).toLocaleString('en-US')
-    const w = LEGEND.swatch + LEGEND.swatchGap + textWidth({ text: label, size: FONT_SMALL, bold: true }) + LEGEND.valueGap + textWidth({ text: value, size: FONT_SMALL, mono: true })
-    return { label, value, role: s.role, w }
+  // 칸: 띠 안 구간, 창이 있으면 남은 자리(또는 넘침)와 밀려남(strip.ts)
+  const cells = (ghost ? [] : legendEntries({ entity, lang })).map((c) => {
+    const w = LEGEND.swatch + LEGEND.swatchGap + textWidth({ text: c.label, size: FONT_SMALL, bold: true }) + LEGEND.valueGap + textWidth({ text: c.value, size: FONT_SMALL, mono: true })
+    return { ...c, w }
   })
   // 네 칸까지 두 열(가게 안내·지난 대화 / 질문·답), 넓이가 모자라면 한 열
   let cols = Math.min(2, Math.max(1, cells.length))
@@ -269,7 +268,7 @@ export const measureLegend = ({
     const col = i % cols
     const row = Math.floor(i / cols)
     const x = LEGEND.pad + widths.slice(0, col).reduce((a, b) => a + b + LEGEND.itemGap, 0)
-    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost }
+    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost, swatch: c.swatch }
   })
   const rows = Math.ceil(cells.length / cols)
   const gridW = widths.reduce((a, b) => a + b, 0) + LEGEND.itemGap * (cols - 1)

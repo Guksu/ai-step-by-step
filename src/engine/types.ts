@@ -45,6 +45,10 @@ export type IconName =
   | 'clock'
   | 'timer'
   | 'pen'
+  | 'window'
+  | 'fill'
+  | 'room'
+  | 'drop'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 
@@ -104,6 +108,8 @@ export type BubbleEntity = EntityBase & {
   from: 'user' | 'ai'
   /** 말풍선 위의 작은 이름(고객·챗봇) */
   name?: Text
+  /** 지난 말(대화 앞쪽에서 한 말). 역할 색 면 대신 옅은 흰 면에 역할 색 테두리 — 글자는 그대로 읽힌다 */
+  past?: true
   /** 보일 조각 수. 없으면 전부 보인다 */
   typing?: number
   /**

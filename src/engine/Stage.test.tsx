@@ -59,3 +59,42 @@ describe('Stage — 단계 사이', () => {
     expect(container.querySelectorAll('.packet:not(.is-static)')).toHaveLength(0)
   })
 })
+
+describe('Stage — 창이 있는 띠(2강)', () => {
+  const seg = (id: string, size: number, over: object = {}) => ({ id, label: T(id, id), size, role: 'data' as const, ...over })
+  const win = (segments: ReturnType<typeof seg>[]): Scene['entities'][string] => ({
+    kind: 'strip',
+    segments,
+    capacity: 4000,
+    width: 400,
+    at: { wide: [10, -10], tall: [-110, -66] },
+    legendAt: { wide: [8, 4.3], tall: [0.1, 0.1] },
+  })
+  const full = [seg('notes', 820), seg('first', 64, { mark: T('사이즈 270', 'Size 270 mm') }), seg('later', 2607), seg('q', 12), seg('room', 500, { reserved: true })]
+  const over: Scene = { entities: { ...base, window: win(full) }, links: {}, flows: [] }
+  const dropped: Scene = { entities: { ...base, window: win(full.map((s) => (s.id === 'first' ? { ...s, dropped: true } : s))) }, links: {}, flows: [] }
+  const p = { ...props, fitScenes: [over, dropped] }
+
+  it('넘침은 띠 끝 너머의 빨간 칸, 답 자리는 빗금, 범례에 넘침 3', () => {
+    const { container } = render(<Stage scene={over} {...p} />)
+    expect(container.querySelector('.strip-over')?.getAttribute('data-over')).toBe('3')
+    expect(container.querySelector('.is-reserved')).not.toBeNull()
+    expect(container.querySelector('[data-legend="window"]')?.textContent).toContain('넘침3')
+    expect(container.querySelector('[data-mark="window:first"]')?.textContent).toBe('사이즈 270')
+  })
+
+  it('밀려난 구간은 떠난 자리(--dx·--dy)에서 미끄러져 오고, 표시 알약도 같은 움직임으로 따라온다', () => {
+    const { container, rerender } = render(<Stage scene={over} {...p} />)
+    rerender(<Stage scene={dropped} {...p} />)
+    const box = container.querySelector<SVGGElement>('.strip-dropped')!
+    expect(box.getAttribute('data-dropped')).toBe('first')
+    const dx = parseFloat(box.style.getPropertyValue('--dx'))
+    expect(dx).toBeGreaterThan(0)
+    const mark = container.querySelector('[data-mark="window:first"]')!
+    expect(mark.getAttribute('data-dropped')).toBe('true')
+    const inner = mark.querySelector<SVGGElement>('.mark')!
+    expect(parseFloat(inner.style.getPropertyValue('--dx'))).toBeCloseTo(dx, 0)
+    expect(container.querySelector('.strip-room')).not.toBeNull()
+    expect(container.querySelector('[data-legend="window"]')?.textContent).toContain('밀려남64')
+  })
+})

@@ -2,17 +2,42 @@
 // 예시는 온라인 쇼핑몰의 고객센터 챗봇이다. 특정 쇼핑몰의 이름·실제 규정을 쓰지 않는다.
 // 숫자는 설명을 위한 견본이다. 숫자끼리는 맞춘다: 전체 = 첫 글자까지 + 답 조각 수 ÷ 쓰는 속도.
 // 그림은 "먼저 전부 읽고(촘촘한 묶음 한 번), 그다음 하나씩 쓰고, 쓴 조각은 받는 글 끝에 붙어 다시 읽힌다"를 말해야 한다.
-import type { BarItem, CardEntity, DeviceEntity, Flow, Link, PanelEntity, Placement, Scene, StripSegment, Text, TokensEntity } from '../../engine/types'
-import { bars, bubble, fmt, metricsOf, perSecond, pieces, s1, seconds, segment, strip, T } from '../lib'
+import type { BarItem, Flow, PanelEntity, Placement, Scene, StripSegment, Text, TokensEntity } from '../../engine/types'
+import {
+  appendLink,
+  ASK,
+  askBurst as shopAskBurst,
+  askLink as shopAskLink,
+  bars,
+  bubble,
+  fmt,
+  metricsOf,
+  model,
+  modelGhost,
+  PAST_CHAT,
+  perSecond,
+  phone,
+  pieces,
+  QUESTION,
+  READ,
+  readBurst,
+  readLink as shopReadLink,
+  s1,
+  seconds,
+  segment,
+  SHOP_AT,
+  SHOP_NOTES,
+  shopSeg,
+  strip,
+  T,
+  WINDOW_NAME,
+  writeLink as shopWriteLink,
+} from '../lib'
 import type { Lesson, Step } from '../types'
 
 // ── 숫자(견본) ────────────────────────────────────────────
-// 같은 질문도 언어마다 조각 수가 다르다(한국어 9, 영어 11). 쇼핑몰 안내를 그만큼 맞춰 합계는 두 언어 모두 1,200이다.
+// 처음 질문의 수(쇼핑몰 안내·지난 대화·질문·합계 1,200)는 lib/shop.ts에 있다 — 2강이 같은 수로 이어 간다.
 
-const QUESTION = { ko: 9, en: 11 }
-const SHOP_NOTES = { ko: 820, en: 818 }
-const PAST_CHAT = 371
-const READ = 1200
 const LONG_PAST_CHAT = 8171
 const LONG_READ = 9000
 const FIRST = 0.4
@@ -28,7 +53,6 @@ const LONG_ANSWER_TOTAL = FIRST + writeTime(LONGEST) // 9.0
 
 // 읽기 묶음의 길이는 첫 글자까지 걸린 시간에 비례한다(같은 속도로 지나가므로 지나가는 데 걸리는 시간이 곧 길이)
 const READ_BURST = 24
-const READ_GAP = 6
 const LONG_READ_BURST = Math.round((READ_BURST * LONG_FIRST) / FIRST) // 66
 
 // ── 지표 ──────────────────────────────────────────────────
@@ -50,10 +74,7 @@ const metrics = ({ read, first, speed, total, bad = [] }: { read?: number; first
 // 좁은 배치: 띠(위) → 모델(가운데) → 휴대폰(그 아래 앞). 범례는 맨 위, 카드는 맨 아래.
 
 const AT: Record<string, Placement> = {
-  phone: { wide: [-190, 240], tall: [0, 166] },
-  model: { wide: [240, 240], tall: [162, 86] },
-  window: { wide: [10, -10], tall: [-110, -66] },
-  legend: { wide: [8.4, 0.15], tall: [0.12, 0.12] },
+  ...SHOP_AT,
   ask: { wide: [0.2, 3.4], tall: [0.12, 6.3] },
   answer: { wide: [0.2, 4.72], tall: [0.12, 7.85] },
   longAnswer: { wide: [0.2, 4.72], tall: [0.12, 7.4] },
@@ -63,10 +84,8 @@ const AT: Record<string, Placement> = {
 }
 
 // ── 부품(id는 단계 사이에 유지한다) ────────────────────────
+// 휴대폰·모델·선은 lib/shop.ts(01 기초의 레슨들이 함께 쓴다)
 
-const phone: DeviceEntity = { kind: 'device', label: T('고객', 'Customer'), at: AT.phone }
-
-const ASK = T('운동화 환불 며칠까지 돼요?', 'How many days do I have to return sneakers?')
 const ASK_ALL = T('환불 규정 전부 알려 주세요', 'Tell me the whole return policy')
 
 /** narrow: 좁은 배치에서 오른쪽에 후보 카드가 있는 단계(5~7)는 반 폭만 쓴다 */
@@ -87,13 +106,10 @@ const piecesEntity: TokensEntity = {
   at: AT.pieces,
 }
 
-const WINDOW_NAME = T('모델이 받는 글', 'Model input')
 const ANSWER_LABEL = T('답', 'answer')
 
 const seg = {
-  notes: (): StripSegment => segment({ id: 'notes', label: T('쇼핑몰 안내', 'Shop notes'), size: SHOP_NOTES, role: 'system' }),
-  past: (size = PAST_CHAT): StripSegment => segment({ id: 'past', label: T('지난 대화', 'Past chat'), size, role: 'data' }),
-  question: (): StripSegment => segment({ id: 'question', label: T('질문', 'Question'), size: QUESTION, role: 'user' }),
+  ...shopSeg,
   answer: (size: number): StripSegment => segment({ id: 'answer', label: T('답', 'Answer'), size, role: 'model' }),
 }
 
@@ -102,9 +118,6 @@ const windowStrip = (segments: StripSegment[], { ghost = false }: { ghost?: bool
   strip({ name: WINDOW_NAME, segments, at: AT.window, legendAt: AT.legend, ghost, answerId: 'answer', answerName: ANSWER_LABEL })
 
 const baseSegments = () => [seg.notes(), seg.past(), seg.question()]
-
-const model: CardEntity = { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: AT.model }
-const modelGhost: CardEntity = { ...model, ghost: true }
 
 const NEXT_TITLE = T('다음 조각 후보', 'Next token options')
 const next = ({ items, picked }: { items: BarItem[]; picked: number }) => bars({ title: NEXT_TITLE, items, picked, at: AT.next })
@@ -182,48 +195,12 @@ const bill: PanelEntity = {
 }
 
 // ── 선과 흐름 ─────────────────────────────────────────────
-// 화살촉은 늘 물건의 보이는 변(bottom·right)에 닿는다. 넓은 배치와 좁은 배치의 길이 다르다.
 
-/** 질문은 받는 글의 끝, 질문 구간에 붙는다 */
-const askLink: Link = {
-  from: 'phone',
-  to: 'window',
-  fromAnchor: 'top',
-  toAnchor: { segment: 'question' },
-  bend: { wide: 150, tall: 50 },
-  label: T('질문', 'question'),
-}
-/** 받는 글 전체가 끝에서 나와 모델로 간다 */
-const readLink: Link = {
-  from: 'window',
-  to: 'model',
-  // 띠는 모델 뒤에 있다. 바닥으로 가면 모델의 보이는 변까지 멀리 돌아야 하므로 지붕 위로 건너간다
-  // 받는 글 전체를 읽으므로 띠의 몸통에서 나간다(끝은 '끝에 붙이기'가 내려앉는 자리라 비워 둔다)
-  fromAnchor: { wide: { roof: 0.7 }, tall: { roof: 0.5 } },
-  toAnchor: { roof: 0.2 },
-  over: { wide: 40, tall: 18 },
-  label: T('한꺼번에 읽기', 'read all at once'),
-}
-/** 답 조각이 휴대폰으로 */
-const writeLink: Link = {
-  from: 'model',
-  to: 'phone',
-  fromAnchor: { wide: 'left', tall: { side: 'bottom', at: 0.15 } },
-  toAnchor: { wide: 'right', tall: { side: 'right', at: 0.45 } },
-  label: T('답 조각', 'answer tokens'),
-}
-/** 뽑은 조각이 받는 글의 끝에 붙는다 */
-const appendLink: Link = {
-  from: 'model',
-  to: 'window',
-  fromAnchor: { roof: 0.72 },
-  toAnchor: 'content-end',
-  over: { wide: 40, tall: 18 },
-  label: T('끝에 붙이기', 'added to the end'),
-}
+const askLink = shopAskLink()
+const readLink = shopReadLink()
+const writeLink = shopWriteLink(T('답 조각', 'answer tokens'))
 
-const askBurst: Flow = { id: 'ask', route: ['ask'], kind: 'prompt', mode: 'burst', count: QUESTION.ko, gap: 12 }
-const readBurst = (count: number): Flow => ({ id: 'read', route: ['read'], kind: 'prompt', mode: 'burst', count, gap: READ_GAP })
+const askBurst = shopAskBurst(QUESTION.ko)
 // 한 바퀴에 한 조각: 뽑힌 조각이 끝에 붙고(append) 늘어난 글이 다시 모델로 간다(read). 그 조각이 고객에게도 간다(write)
 const appendLoop = (after?: string): Flow => ({ id: 'append', route: ['append', 'read'], kind: 'token', mode: 'stream', rate: 3, max: 1, ...(after ? { after } : {}) })
 const writeFollow = (after?: string): Flow => ({ id: 'write', route: ['write'], kind: 'token', mode: 'stream', follow: 'append', ...(after ? { after } : {}) })

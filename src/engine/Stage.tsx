@@ -9,6 +9,7 @@ import { Bars } from './entities/Bars'
 import { Bubble } from './entities/Bubble'
 import { StageDefs } from './entities/Defs'
 import { Legend } from './entities/Legend'
+import { Mark } from './entities/Mark'
 import { Panel } from './entities/Panel'
 import { Pill } from './entities/Pill'
 import { FloorShadow, ThingShape } from './entities/Thing'
@@ -119,7 +120,9 @@ const LinkView = ({ link, geom, exiting }: { link: Link; geom: LinkLayout; exiti
 
 /** 꼴의 열쇠: 띠의 구간처럼 입체의 꼴이 바뀌면 앞 꼴과 뒤 꼴을 겹쳐 불투명도로 바꾼다 */
 const shapeKey = (t: ThingLayout, fit: Fit) =>
-  `${t.entity.kind}:${t.entity.ghost ? 'g' : 'r'}:${JSON.stringify(t.geom.foot)}:${JSON.stringify((t.geom.parts ?? []).map((p) => [Math.round(p.x0), Math.round(p.x1), p.role]))}:${fit.ox},${fit.oy},${fit.k}`
+  `${t.entity.kind}:${t.entity.ghost ? 'g' : 'r'}:${JSON.stringify(t.geom.foot)}:${JSON.stringify((t.geom.parts ?? []).map((p) => [Math.round(p.x0), Math.round(p.x1), p.role]))}:${
+    t.geom.strip ? JSON.stringify([t.geom.strip.room?.x0, t.geom.strip.over?.x1, t.geom.strip.dropped.map((p) => [p.id, Math.round(p.x0)])]) : ''
+  }:${fit.ox},${fit.oy},${fit.k}`
 
 const ThingView = ({ t, fit, exiting, snap }: { t: ThingLayout; fit: Fit; exiting: boolean; snap: boolean }) => {
   const key = shapeKey(t, fit)
@@ -581,6 +584,14 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                     />
                   </g>
                 ) : null,
+              )}
+              {things.flatMap((t) =>
+                (t.marks ?? []).map((m) => (
+                  // 띠 안 ↔ 밀려남이 바뀌면 다른 열쇠 — 새로 그려지며 떠난 자리에서 미끄러져 온다
+                  <g key={`mark-${t.id}-${m.seg}-${m.dropped ? 'd' : 'k'}`} className="entity-motion" data-mark={`${t.id}:${m.seg}`} data-dropped={m.dropped ? 'true' : undefined}>
+                    <Mark mark={m} />
+                  </g>
+                )),
               )}
               {goneLinks.map(([, geom]) =>
                 geom.label ? (

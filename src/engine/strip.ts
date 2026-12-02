@@ -10,9 +10,11 @@ export const sizeOf = (v: PerLang<number>, lang: Lang) => (typeof v === 'number'
 /**
  * min: 작은 구간의 최소 길이(바닥 단위). 창이 있는 띠는 구간이 대여섯 개라 1강의 48보다 짧게 둔다 —
  *   48이면 작은 구간 넷이 띠의 절반을 먹어 큰 구간의 비율이 무너진다
- * over: 넘친 조각의 최소 길이. dropGap: 띠 시작점과 밀려난 구간 사이. dropMax: 밀려난 구간이 쓰는 길이의 상한(띠 길이에 대한 몫)
+ * over: 넘친 조각의 최소 길이. dropMax: 밀려난 구간이 쓰는 길이의 상한(띠 길이에 대한 몫)
+ * dropGap: 띠 시작점과 밀려난 구간 사이. 띠 높이(26)보다 넓어야 한다 — 아이소메트릭에서는 앞 물건의 윗면이 제 뒤 바닥을
+ *   높이만큼 덮으므로, 그보다 가까우면 밀려난 구간이 안내 구간의 윗면과 화면에서 겹친다(둥근 테두리와 틈까지 44)
  */
-export const CAP = { min: 30, over: 26, dropGap: 22, dropMax: 0.36 } as const
+export const CAP = { min: 30, over: 26, dropGap: 44, dropMax: 0.3 } as const
 
 export type StripPart = {
   id?: string

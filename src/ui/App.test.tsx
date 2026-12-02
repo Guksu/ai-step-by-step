@@ -124,8 +124,31 @@ describe('레슨 화면', () => {
     expect(saved.last).toEqual({ id: 'question-journey', step: 10 })
     const goals = screen.getByRole('heading', { name: '이 레슨에서 배우는 것' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
-    // 다음 레슨이 준비 중이라 마지막 버튼은 "목록으로"
+    // 다음 레슨(2강)이 준비됐으니 마지막 버튼은 다음 레슨의 제목
+    expect(screen.getAllByText('다음 레슨: 토큰과 기억의 한계').length).toBeGreaterThan(0)
+  })
+
+  it('2강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "목록으로"', async () => {
+    await open('#/tokens-and-memory/11')
+    const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+    expect(saved.completed).toEqual(['tokens-and-memory'])
+    const goals = screen.getByRole('heading', { name: '이 레슨에서 배우는 것' }).parentElement!
+    expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
     expect(screen.getAllByText('목록으로').length).toBeGreaterThan(0)
+  })
+
+  it('2강 9단계의 창 크기 막대가 밀려난 양·남은 자리를 바꾼다', async () => {
+    await open('#/tokens-and-memory/9')
+    expect(metric('창 크기')).toBe('8,000토큰')
+    expect(metric('밀려난 양')).toBe('0토큰')
+    const slider = screen.getByRole('slider', { name: /창 크기/ })
+    fireEvent.change(slider, { target: { value: '1' } })
+    expect(metric('창 크기')).toBe('2,000토큰')
+    expect(metric('밀려난 양')).toBe('2,032토큰')
+    expect(metric('남은 자리')).toBe('29토큰')
+    fireEvent.change(slider, { target: { value: '2' } })
+    expect(metric('밀려난 양')).toBe('64토큰')
+    expect(screen.getByText('모델이 읽는 토큰')).toBeInTheDocument()
   })
 
   it('9단계의 답 길이 막대가 전체 시간을 바꾸고, 첫 글자까지는 그대로 둔다', async () => {
@@ -207,8 +230,9 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '강의 지도' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(39)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(38)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
+    expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {

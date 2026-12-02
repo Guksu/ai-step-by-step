@@ -1,5 +1,6 @@
 // 바닥에 선 물건: 둥근 입체 상자(모델·도구 카드), 받침 위의 휴대폰, 원기둥, 바닥에 누운 띠.
 // 둥근 모서리는 면마다 같은 색의 굵은 선(둥근 이음)으로 부풀려 그리고, 그 뒤에 실루엣을 외곽선 색으로 한 단계 더 굵게 깐다.
+import type React from 'react'
 import { boxPolygons, cylinderShape, project, type Box3, type Fit, type Point } from '../iso'
 import { THING, type ThingLayout } from '../layout'
 import type { CardEntity, IconName, Role } from '../types'
@@ -11,11 +12,11 @@ const pts = (a: Point[]) => a.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).
 /** 부풀리는 선의 굵기. 그림이 작아지면(k) 함께 줄인다 */
 const inflate = (r: number, k: number) => Math.max(3, (r * k) / 0.74)
 
-export const IsoBox = ({ box, ramp, r, fit }: { box: Box3; ramp: Ramp; r: number; fit: Fit }) => {
+export const IsoBox = ({ box, ramp, r, fit, className }: { box: Box3; ramp: Ramp; r: number; fit: Fit; className?: string }) => {
   const p = boxPolygons(box, fit)
   const w = inflate(r, fit.k)
   return (
-    <g className={`iso-box ramp-${ramp}`}>
+    <g className={`iso-box ramp-${ramp}${className ? ` ${className}` : ''}`}>
       <polygon className="iso-sil" points={pts(p.silhouette)} strokeWidth={w + 3.2} />
       <polygon className="iso-front" points={pts(p.front)} fill={`url(#iso-l-${ramp})`} strokeWidth={w} />
       <polygon className="iso-side" points={pts(p.side)} strokeWidth={w} />
@@ -110,15 +111,56 @@ const StoreThing = ({ role, t, fit }: { role: Role; t: ThingLayout; fit: Fit }) 
   )
 }
 
+/** 바닥 x 구간의 화면 꼴(띠와 같은 깊이·높이) */
+const bandPolygons = ({ x0, x1, t, fit }: { x0: number; x1: number; t: ThingLayout; fit: Fit }) =>
+  boxPolygons({ x0, y0: t.geom.foot.y0, x1, y1: t.geom.foot.y1, z0: 0, z1: THING.strip.h }, fit)
+
+/**
+ * 띠. 창이 있으면(2강) 구간 뒤의 남은 자리는 점선 윤곽만(면 없음), 답 자리는 빗금, 넘친 조각은 띠 끝 너머의 빨간 윤곽,
+ * 밀려난 구간은 띠 시작점 앞 바닥에 옅게 놓인다. 밀려난 구간은 처음 그려질 때 떠난 자리(--dx, --dy)에서 들려 나와 미끄러진다
+ */
 const StripThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
   const f = t.geom.foot
+  const extra = t.geom.strip
+  const room = extra?.room ? bandPolygons({ x0: extra.room.x0, x1: extra.room.x1, t, fit }) : null
+  const over = extra?.over ? bandPolygons({ x0: extra.over.x0, x1: extra.over.x1, t, fit }) : null
   return (
     <g>
+      {room && (
+        <g className="strip-room" data-room={extra!.room!.size}>
+          <polygon points={pts(room.silhouette)} />
+          <path d={`M${pts([room.edge[0]])}L${pts([room.edge[1]])}L${pts([room.edge[2]])}`} />
+        </g>
+      )}
       {(t.geom.parts ?? []).map((p, i) => (
         <g key={i} data-segment={p.id ?? i}>
-          <IsoBox box={{ x0: p.x0, y0: f.y0, x1: p.x1, y1: f.y1, z0: 0, z1: THING.strip.h }} ramp={p.role} r={5} fit={fit} />
+          <IsoBox
+            box={{ x0: p.x0, y0: f.y0, x1: p.x1, y1: f.y1, z0: 0, z1: THING.strip.h }}
+            ramp={p.role}
+            r={5}
+            fit={fit}
+            className={p.reserved ? 'is-reserved' : undefined}
+          />
         </g>
       ))}
+      {over && (
+        <g className="strip-over" data-over={extra!.over!.size}>
+          <polygon points={pts(over.silhouette)} />
+          <path d={`M${pts([over.edge[0]])}L${pts([over.edge[1]])}L${pts([over.edge[2]])}`} />
+        </g>
+      )}
+      {(extra?.dropped ?? []).map((p) => {
+        // 떠난 자리까지의 화면 거리: 바닥 x로만 옮겨졌으므로 (0.866, 0.5)·k 방향
+        const dist = p.home - p.x0
+        const style = { '--dx': `${(dist * 0.866 * fit.k).toFixed(1)}px`, '--dy': `${(dist * 0.5 * fit.k).toFixed(1)}px` } as React.CSSProperties
+        return (
+          <g key={`dropped-${p.id}`} className="strip-dropped" data-dropped={p.id} style={style}>
+            <g className="strip-dropped-face">
+              <IsoBox box={{ x0: p.x0, y0: f.y0, x1: p.x1, y1: f.y1, z0: 0, z1: THING.strip.h }} ramp={p.role} r={5} fit={fit} />
+            </g>
+          </g>
+        )
+      })}
     </g>
   )
 }

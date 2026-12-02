@@ -12,8 +12,14 @@ export const Bubble = ({ entity, body }: { entity: BubbleEntity; body: BubbleLay
   if (body.bar !== undefined) y += BUBBLE.barH + BUBBLE.barGap
   const inner = body.w - BUBBLE.padX * 2
   return (
-    <g className={`card-bubble ramp-${role}`}>
-      <rect className="card-face card-face-role" width={body.w} height={body.h} rx={CARD_R} style={{ fill: `url(#iso-t-${role})` }} />
+    <g className={`card-bubble ramp-${role}${entity.past ? ' is-past' : ''}`}>
+      <rect
+        className="card-face card-face-role"
+        width={body.w}
+        height={body.h}
+        rx={CARD_R}
+        style={entity.past ? undefined : { fill: `url(#iso-t-${role})` }}
+      />
       {body.name && (
         <text className="card-name" x={BUBBLE.padX} y={nameY} fontSize={FONT_SMALL}>
           {body.name}
