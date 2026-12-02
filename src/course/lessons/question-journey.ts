@@ -593,7 +593,7 @@ const steps: Step[] = [
     body: [
       T(
         `같은 질문이라도 상황이 달라지면 시간도 달라져요. 이번 고객은 사이즈와 색상, 배송을 한참 묻고 나서야 환불 기간을 물었어요. 질문 글은 아까와 똑같은 ${QUESTION.ko}조각이에요.`,
-        `In a different situation, the same question can take longer. This customer spent a long while asking about sizes, colours and delivery before asking about returns. The question is still the same ${QUESTION.en} tokens.`,
+        `In a different situation, the same question can take longer. This customer spent a long while asking about sizes, colors and delivery before asking about returns. The question is still the same ${QUESTION.en} tokens.`,
       ),
       T(
         `하지만 모델은 그 대화를 기억하지 않으니 전부 다시 받아요. 모델이 받는 글이 ${fmt(LONG_READ)}조각으로 늘었고, 그림의 읽기 묶음도 훨씬 길어졌어요.`,
@@ -613,7 +613,7 @@ const steps: Step[] = [
     },
     forBuilders: T(
       '긴 대화에서는 지난 기록을 요약하거나 잘라서 보내요. 앞부분이 매번 같다면 프롬프트 캐시가 읽기 시간과 비용을 줄여 줘요(07 모듈).',
-      'For long chats, summarise or trim the history before sending it. If the opening part is identical each time, prompt caching cuts reading time and cost (module 07).',
+      'For long chats, summarize or trim the history before sending it. If the opening part is identical each time, prompt caching cuts reading time and cost (module 07).',
     ),
     changes: [
       T('- 다음 조각 후보', '- Next-token candidates'),

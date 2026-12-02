@@ -68,6 +68,7 @@
 - 한국어를 옮기지 말고 같은 내용을 영어로 새로 쓴다. 문장 순서·나눔은 바꿔도 된다. 숫자와 사실만 같으면 된다.
 - 쓰지 않는 것: Let's, dive, crucial, key takeaway, In essence, "It's not X — it's Y", 줄표 잇기, 리듬용 셋 나열, 제목의 단어마다 대문자, simply·just 덧붙이기, 쌍점 남발.
 - 영어 칸에 한글이 남으면 테스트가 막는다.
+- 철자는 미국식이다(color, summarize, center, behavior). 2026-12-02 결정 — 대중 대상이라서.
 
 ## 7. 점검
 
