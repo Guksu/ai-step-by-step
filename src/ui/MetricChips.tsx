@@ -44,12 +44,40 @@ const Chip = ({ def, value, tone, lang }: { def: MetricDef; value: string | null
   )
 }
 
-export const MetricChips = ({ defs, metrics, lang }: { defs: MetricDef[]; metrics: Metrics; lang: Lang }) => (
-  <ul className="metrics" aria-label={COPY[lang].metrics}>
-    {defs.map((def) => {
-      const m = metrics[def.id]
-      const value = m ? (typeof m.value === 'string' ? m.value : m.value[lang]) : null
-      return <Chip key={def.id} def={def} value={value} tone={m?.tone} lang={lang} />
-    })}
-  </ul>
-)
+/** 좁은 화면에서 칩 줄은 옆으로 넘긴다. 넘칠 때만 키보드로도 넘길 수 있게 포커스를 받는다 */
+const useOverflowsX = () => {
+  const ref = useRef<HTMLUListElement>(null)
+  const [overflows, setOverflows] = useState(false)
+  const read = () => {
+    const el = ref.current
+    if (el) setOverflows(el.scrollWidth > el.clientWidth + 1)
+  }
+  // 값이 바뀌면 칩 폭도 바뀐다 — 그릴 때마다 다시 잰다(같은 값이면 다시 그리지 않는다)
+  useEffect(function measureOverflow() {
+    read()
+  })
+  useEffect(function watchResize() {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      const target = ref.current
+      if (target) setOverflows(target.scrollWidth > target.clientWidth + 1)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return { ref, overflows }
+}
+
+export const MetricChips = ({ defs, metrics, lang }: { defs: MetricDef[]; metrics: Metrics; lang: Lang }) => {
+  const { ref, overflows } = useOverflowsX()
+  return (
+    <ul className="metrics" aria-label={COPY[lang].metrics} ref={ref} tabIndex={overflows ? 0 : undefined}>
+      {defs.map((def) => {
+        const m = metrics[def.id]
+        const value = m ? (typeof m.value === 'string' ? m.value : m.value[lang]) : null
+        return <Chip key={def.id} def={def} value={value} tone={m?.tone} lang={lang} />
+      })}
+    </ul>
+  )
+}

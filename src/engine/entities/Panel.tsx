@@ -1,5 +1,6 @@
 // 패널: 무대 위 글 상자(정산표). 값은 오른쪽 정렬 고정폭 숫자.
-// split이 있는 줄은 아래에 두 부분(예: 읽기·쓰기)으로 나뉜 막대를 그린다 — 막대 길이는 가장 큰 줄에 맞춘다
+// split이 있는 줄은 아래에 두 부분(예: 읽기·쓰기)으로 나뉜 막대를 그린다 — 막대 길이는 가장 큰 줄에 맞춘다.
+// 두 역할의 옅은 면은 서로 거의 같아 보이므로 앞 부분은 잉크로 채워 색이 아니라 채움으로도 갈린다
 import { FONT, FONT_SMALL, PANEL, type PanelLayout } from '../measure'
 import type { Lang, PanelEntity } from '../types'
 
@@ -19,7 +20,7 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
         <g transform={`translate(${PANEL.pad} ${legendTop})`}>
           {entity.splitParts.map((part, i) => (
             <g key={i} className={`role-${part.role}`} transform={`translate(${i * (barW / 2)} 0)`}>
-              <rect className="split-swatch" y={3} width={10} height={10} rx={2} />
+              <rect className={`split-swatch${i === 0 ? ' is-solid' : ''}`} y={3} width={10} height={10} rx={2} />
               <text className="part-label" x={15} y={12} fontSize={FONT_SMALL}>
                 {part.label[lang]}
               </text>
@@ -42,7 +43,7 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
             {line.split && entity.splitParts && (
               <g transform={`translate(${PANEL.pad} ${PANEL.lineH})`}>
                 <rect className="split-track" width={barW} height={PANEL.splitH} rx={2} />
-                <rect className={`split-part role-${entity.splitParts[0].role}`} width={Math.max(2, a)} height={PANEL.splitH} rx={2} />
+                <rect className={`split-part is-solid role-${entity.splitParts[0].role}`} width={Math.max(2, a)} height={PANEL.splitH} rx={2} />
                 <rect
                   className={`split-part role-${entity.splitParts[1].role}`}
                   x={a}

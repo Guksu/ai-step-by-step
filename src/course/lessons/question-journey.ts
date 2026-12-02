@@ -79,13 +79,13 @@ const metrics = ({
 // 세 부품(휴대폰·받는 글·모델)이 삼각형을 이뤄 어느 선도 다른 부품을 가로지르지 않는다.
 
 const AT = {
-  phone: { wide: [0.66, 0.59], tall: [0.44, 3.68] },
-  ask: { wide: [0.29, 2.47], tall: [0.27, 5.69] },
-  pieces: { wide: [0.29, 3.56], tall: [0.27, 7.35] },
-  answer: { wide: [0.29, 3.56], tall: [0.27, 7.35] },
+  phone: { wide: [0.66, 0.5], tall: [0.44, 3.68] },
+  ask: { wide: [0.29, 2.4], tall: [0.27, 5.69] },
+  pieces: { wide: [0.29, 3.42], tall: [0.27, 7.35] },
+  answer: { wide: [0.29, 3.42], tall: [0.27, 7.35] },
   window: { wide: [3.6, 0.15], tall: [0.27, 0.15] },
-  model: { wide: [6.63, 2.74], tall: [4.36, 3.68] },
-  next: { wide: [8.37, 2.9], tall: [3.02, 5.3] },
+  model: { wide: [6.63, 3.1], tall: [4.36, 3.68] },
+  next: { wide: [8.37, 2.95], tall: [3.02, 5.3] },
   bill: { wide: [8.37, 1.9], tall: [3.02, 5.3] },
 } satisfies Record<string, Placement>
 
@@ -251,7 +251,8 @@ const bill: PanelEntity = {
 
 const question: Link = { from: 'phone', to: 'window', label: T('질문', 'question') }
 const read: Link = { from: 'window', to: 'model', label: T('한꺼번에 읽기', 'read all at once') }
-const tokens: Link = { from: 'model', to: 'phone', label: T('답 조각', 'answer tokens') }
+// 답 조각은 휴대폰 몸의 옆면으로 들어간다 — 비스듬히 아래 모서리로 들어가면 좁은 무대에서 질문 말풍선을 가로지른다
+const tokens: Link = { from: 'model', to: 'phone', toAnchor: 'right', label: T('답 조각', 'answer tokens') }
 const append: Link = {
   from: 'model',
   to: 'window',
@@ -302,7 +303,7 @@ const LENGTHS = [
     name: T('메뉴 전부', 'Whole menu'),
     text: T(
       '잔치국수는 멸치와 다시마로 우린 국물에 소면과 달걀지단을 올려요. 비빔국수는 고추장과 매실청 양념에 오이를 얹어요. 칼국수는 매일 아침 손으로 썰어요. 손만두는 고기와 김치 두 가지예요.',
-      'Janchi-guksu is thin noodles in anchovy and kelp broth with egg. Bibim-guksu is tossed in chili paste and plum syrup with cucumber. Kalguksu is cut by hand each morning. Dumplings come in pork or kimchi.',
+      'Janchi-guksu is thin noodles in anchovy-kelp broth with egg. Bibim-guksu has chili paste, plum syrup and cucumber. Kalguksu is cut by hand each morning. Dumplings: pork or kimchi.',
     ),
   },
 ] as const
@@ -388,7 +389,7 @@ const steps: Step[] = [
         "The model doesn't read letters as they are. First the text is split into fixed pieces. These pieces are called <span class=\"term\">tokens</span>.",
       ),
       T(
-        '토큰은 낱말과 같지 않아요. "비빔국수"는 한 낱말이지만 이 그림에서는 네 조각이 됐어요. 나누는 방식은 모델마다 달라요. 한글은 대략 글자 한두 개가 한 조각이에요.',
+        '토큰은 낱말과 같지 않아요. "비빔국수"는 한 낱말이지만 이 그림에서는 네 조각이 됐어요. 나누는 방식은 모델마다 달라요. 그래서 한글 몇 글자가 한 조각이 되는지도 모델마다 달라요. 흔히 한두 글자예요.',
         'A token is not the same as a word. In this picture the unfamiliar word "bibim-guksu" became four tokens, while "spicy" is one. Each model splits text its own way.',
       ),
       T(
@@ -478,8 +479,8 @@ const steps: Step[] = [
         'The model reads them all together. It does not go one by one; it processes them in one pass. The dense bunch in the picture is that one pass.',
       ),
       T(
-        `그래도 읽는 데 시간이 걸려요. 손님 화면에 첫 글자가 뜨기까지 ${s1(FIRST)}초가 걸렸어요. 읽을 글이 길수록 이 시간이 늘어나요.`,
-        `Reading still takes time. It was ${s1(FIRST)} seconds before the first word appeared on the guest's screen. The longer the input, the longer this takes.`,
+        `그래도 읽는 데 시간이 걸려요. 손님 화면에 첫 글자가 뜨기까지 ${s1(FIRST)}초가 걸렸어요. 모델이 받는 글이 길수록 이 시간이 늘어나요.`,
+        `Reading still takes time. It was ${s1(FIRST)} seconds before the first word appeared on the guest's screen. The longer the model input, the longer this takes.`,
       ),
     ],
     callout: {
@@ -571,8 +572,9 @@ const steps: Step[] = [
     ),
     changes: [
       T('+ 모델 → 휴대폰: 답 조각이 하나씩', '+ Model → phone: answer tokens, one at a time'),
-      T('+ 모델 → 받는 글 끝: 끝에 붙이기', '+ Model → end of the input: appended'),
+      T('+ 모델 → 모델이 받는 글의 끝: 끝에 붙이기', '+ Model → end of the model input: appended'),
       T('+ 답 말풍선 "조금 매워요."', '+ Answer bubble "A little."'),
+      T('+ 모델이 받는 글 끝의 답 구간: 2조각', '+ Answer part at the end of the model input: 2 tokens'),
       T('~ 후보: "매워요"가 뽑힘', '~ Candidates: "little" is picked'),
       T(`~ 쓰는 속도 초당 ${SPEED}조각`, `~ Writing speed ${SPEED} tokens/s`),
     ],

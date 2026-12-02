@@ -16,9 +16,10 @@ import { textWidth, wrapText } from './measure'
 import type { Scene } from './types'
 
 describe('modeFor', () => {
-  it('폭 560 이상은 wide, 그 아래는 tall', () => {
-    expect(modeFor(559)).toBe('tall')
-    expect(modeFor(560)).toBe('wide')
+  // 560~599에서는 말풍선·모델·후보 막대가 한 줄에 들어가지 않아 선이 부품을 가로지른다 — 그 폭은 세로 배치로
+  it('폭 600 이상은 wide, 그 아래는 tall', () => {
+    expect(modeFor(599)).toBe('tall')
+    expect(modeFor(600)).toBe('wide')
     expect(modeFor(1200)).toBe('wide')
   })
 })

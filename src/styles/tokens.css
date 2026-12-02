@@ -52,6 +52,8 @@
   --color-text-3: #686868;
   --color-line: #e3e3e3;
   --color-line-strong: #c4c4c4;
+  /* 무대 그림의 테두리(띠·글 상자·자리 표시) — 바탕과 3:1 이상 */
+  --color-line-graphic: #8a8a8a;
   --color-accent: #1c1c1c;
   --color-on-accent: #ffffff;
   --color-good: #13795b;
@@ -91,6 +93,7 @@
     --color-text-3: #a0a0a0;
     --color-line: #2f2f2f;
     --color-line-strong: #4a4a4a;
+    --color-line-graphic: #6e6e6e;
     --color-accent: #ececec;
     --color-on-accent: #121212;
     --color-good: #5cc89a;
@@ -126,6 +129,7 @@
   --color-text-3: #a0a0a0;
   --color-line: #2f2f2f;
   --color-line-strong: #4a4a4a;
+  --color-line-graphic: #6e6e6e;
   --color-accent: #ececec;
   --color-on-accent: #121212;
   --color-good: #5cc89a;

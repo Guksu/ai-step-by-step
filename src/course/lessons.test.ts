@@ -161,18 +161,23 @@ describe.each(lessons.map((l) => [l.id, l] as const))('레슨 %s', (_id, lesson:
     for (const k of kinds) expect(lesson.legend).toContain(k)
   })
 
-  // 무대 크기: 넓은 배치는 1200~1440 화면의 가운데 칸, 좁은 배치는 360~768 화면
+  // 무대 크기: 넓은 배치(폭 600 이상, 높이 360~520)와 좁은 배치(폭 600 미만, 높이 520).
+  // 1920·1440·1200·1024 화면의 실제 무대(950×520·822×468·582×520·654×399)와 가장자리 값(600·360)을 함께 본다
   const SIZES: [number, number][] = [
+    [1000, 360],
     [950, 520],
-    [824, 468],
-    [700, 416],
+    [822, 468],
+    [700, 360],
     [662, 374],
     [654, 399],
-    [584, 468],
-    [582, 416],
-    [328, 520],
-    [358, 520],
+    [600, 360],
+    [600, 520],
+    [598, 520],
+    [582, 520],
     [440, 520],
+    [398, 520],
+    [356, 520],
+    [326, 520],
   ]
   const LANGS: Lang[] = ['ko', 'en']
 
@@ -213,5 +218,34 @@ describe.each(lessons.map((l) => [l.id, l] as const))('레슨 %s', (_id, lesson:
       }
     })
     expect(problems).toEqual([])
+  })
+})
+
+describe('1강 9단계 — 답 길이 막대', () => {
+  const step = LESSONS['question-journey'].steps[8]
+  const c = step.control
+  const values = c && c.type === 'slider' ? Array.from({ length: c.max - c.min + 1 }, (_, i) => c.min + i) : []
+
+  it('패킷의 빈도는 값과 상관없이 같다 — 빨라 보이면 안 된다', () => {
+    const flows = values.map((v) => JSON.stringify(step.view!(v).scene.flows))
+    expect(values.length).toBeGreaterThan(2)
+    expect(new Set(flows).size).toBe(1)
+  })
+
+  it('말풍선은 줄 수를 고정하지 않고, 값이 커지면 말풍선과 띠의 답 구간이 함께 자란다', () => {
+    const heights = values.map((v) => {
+      const scene = step.view!(v).scene
+      const answer = scene.entities.answer
+      expect(answer.kind === 'bubble' && answer.maxLines).toBeFalsy()
+      const l = layoutScene({ scene, lang: 'ko', width: 822, height: 468 })
+      const strip = l.boxes.window.body
+      const seg = strip.kind === 'strip' ? strip.segments.find((s) => s.role === 'model')!.w : 0
+      return { h: l.boxes.answer.h, seg }
+    })
+    for (let i = 1; i < heights.length; i += 1) {
+      expect(heights[i].h).toBeGreaterThanOrEqual(heights[i - 1].h)
+      expect(heights[i].seg).toBeGreaterThan(heights[i - 1].seg)
+    }
+    expect(heights[heights.length - 1].h).toBeGreaterThan(heights[0].h)
   })
 })

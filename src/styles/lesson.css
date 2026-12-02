@@ -158,7 +158,8 @@
   height: clamp(360px, 52vh, 520px);
 }
 
-@container (max-width: 559px) {
+/* 그림 칸(테두리 1px씩 안쪽)이 600 미만이면 세로 배치 — layout.ts의 WIDE_MIN과 같은 선 */
+@container (max-width: 601px) {
   .stage-canvas {
     height: 520px;
   }

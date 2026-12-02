@@ -8,8 +8,8 @@ export const GRID: Record<Mode, { cols: number; rows: number }> = {
   tall: { cols: 6, rows: 10 },
 }
 
-/** 이 폭부터 넓은 배치 */
-export const WIDE_MIN = 560
+/** 이 폭부터 넓은 배치. 그보다 좁으면 말풍선·모델·후보 막대가 한 줄에 들어가지 않는다 */
+export const WIDE_MIN = 600
 /** 무대 가장자리 여백 */
 export const PAD = 8
 /** 선이 출발하는 부품 가장자리에서 떨어지는 거리. 도착 쪽은 0 — 화살촉 끝이 부품의 변에 닿는다 */

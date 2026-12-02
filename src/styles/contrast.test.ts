@@ -29,7 +29,7 @@ export const contrast = (a: string, b: string) => {
 const ROLES = ['user', 'model', 'system', 'data', 'tool', 'dead']
 const SURFACES = ['bg', 'surface', 'canvas', 'stage']
 
-const pairs = (t: Record<string, string>) => {
+const pairs = () => {
   const text: [string, string][] = []
   const graphic: [string, string][] = []
   for (const r of ROLES) {
@@ -43,6 +43,7 @@ const pairs = (t: Record<string, string>) => {
   text.push(['color-on-accent', 'color-accent'])
   text.push(['color-disabled-text', 'color-disabled-bg'])
   graphic.push(['color-text-3', 'color-stage']) // 선과 화살촉
+  for (const s of SURFACES) graphic.push(['color-line-graphic', `color-${s}`]) // 띠 테두리·글 상자·자리 표시
   return { text, graphic }
 }
 
@@ -50,7 +51,7 @@ describe.each([
   ['밝은 테마', light],
   ['어두운 테마', dark],
 ])('%s', (_name, tokens) => {
-  const { text, graphic } = pairs(tokens)
+  const { text, graphic } = pairs()
 
   it('검사하는 색이 모두 tokens.css에 있다', () => {
     const missing = [...text, ...graphic].flat().filter((name) => !/^#[0-9a-f]{6}$/.test(tokens[name] ?? ''))
