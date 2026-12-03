@@ -1,7 +1,9 @@
 // 말풍선: 화면에 뜬 둥근 카드. 꼬리는 없다 — 이름 줄("고객", "챗봇")이 누구의 말인지 알린다.
-// 조각 수 막대가 있으면 이름 아래에 둔다(길이 = 조각 수 ÷ 가장 긴 답)
-import { BUBBLE, CARD_R, FONT_SMALL, type BubbleLayout } from '../measure'
+// 조각 수 막대가 있으면 이름 아래에 둔다(길이 = 조각 수 ÷ 가장 긴 답).
+// 근거 줄(4강)은 본문 아래 흰 알약에 둔다: 아이콘 + "근거 · 행사 안내" 또는 빨간 세모 + "근거 없음"
+import { BUBBLE, CARD_R, FONT_SMALL, SOURCE, sourceHeight, type BubbleLayout } from '../measure'
 import type { BubbleEntity } from '../types'
+import { ResultIcon } from './ResultIcon'
 
 export const Bubble = ({ entity, body }: { entity: BubbleEntity; body: BubbleLayout }) => {
   const role = entity.from === 'user' ? 'user' : 'model'
@@ -47,6 +49,32 @@ export const Bubble = ({ entity, body }: { entity: BubbleEntity; body: BubbleLay
         <text className="card-more" x={BUBBLE.padX} y={y + body.lines.length * body.lineH + 14} fontSize={FONT_SMALL}>
           {body.more}
         </text>
+      )}
+      {body.source && (
+        // 다 쓰기 전에는 감춰 둔다(is-waiting, 불투명도) — 답이 끝나지 않았는데 근거를 말하면 글이 그림보다 앞선다
+        <g
+          className={`bubble-source${body.source.bad ? ' is-bad' : ''}${body.pending ? ' is-waiting' : ''}`}
+          transform={`translate(0 ${body.h - BUBBLE.padY - sourceHeight(body.source.lines.length)})`}
+        >
+          {/* 흰 알약 위에 쓴다 — 챗봇 면(보라)의 위에서는 빨간 글자가 4.5:1에 못 미친다 */}
+          <rect
+            className="bubble-source-face"
+            x={SOURCE.inset}
+            width={body.w - SOURCE.inset * 2}
+            height={sourceHeight(body.source.lines.length)}
+            rx={SOURCE.h / 2}
+          />
+          <g transform={`translate(${SOURCE.inset + SOURCE.padIn + SOURCE.icon / 2} ${SOURCE.h / 2})`}>
+            {body.source.bad ? <ResultIcon kind="made-up" size={SOURCE.icon} /> : <ResultIcon kind="note" size={SOURCE.icon} />}
+          </g>
+          <text className="bubble-source-text" x={SOURCE.inset + SOURCE.padIn + SOURCE.icon + SOURCE.iconGap} y={SOURCE.h / 2 + 4} fontSize={FONT_SMALL}>
+            {body.source.lines.map((l, i) => (
+              <tspan key={i} x={SOURCE.inset + SOURCE.padIn + SOURCE.icon + SOURCE.iconGap} dy={i === 0 ? 0 : SOURCE.lineH}>
+                {l}
+              </tspan>
+            ))}
+          </text>
+        </g>
       )}
     </g>
   )

@@ -155,6 +155,11 @@ export type BubbleEntity = EntityBase & {
   pieces?: { total: number; max: number; partial?: boolean }
   /** 'bad': 틀린 답(3강 7단계 — 규정과 다른 숫자). 빨간 테두리 + 빨간 이름 줄, 이름이 글로도 무엇이 틀렸는지 말한다 */
   tone?: 'bad'
+  /**
+   * 근거 줄(4강): 말풍선 아래쪽의 작은 줄 — 답이 기대는 곳("근거 · 행사 안내") 또는 "근거 없음"(tone 'bad').
+   * 'bad'는 빨간 글자 + 세모 느낌표 아이콘이라 색만으로 말하지 않는다. 글을 다 쓰기 전에는 감춰 둔다(자리는 잡아 둔다)
+   */
+  source?: { text: Text; tone?: 'bad' }
 }
 
 export type TokensEntity = EntityBase & {
@@ -220,6 +225,21 @@ export type PanelEntity = EntityBase & {
   spark?: number[]
 }
 
+/** 시험 질문 판(4강)의 칸 하나의 결과: 근거 있는 답 · 모른다고 한 답 · 지어낸 답 */
+export type BoardResult = 'grounded' | 'unknown' | 'made-up'
+
+/**
+ * 시험 질문 판(4강 9단계): 제목 + 칸(짧은 이름과 결과 아이콘) + 아래 세 수. 세 수는 칸에서 센다(따로 적지 않는다).
+ * 넓은 배치는 짧은 이름이 있는 한 열, 좁은 꼴은 번호와 아이콘만 다섯 열 두 줄 — 아래 세 수가 아이콘의 뜻을 말한다
+ */
+export type BoardEntity = EntityBase & {
+  kind: 'board'
+  title: Text
+  cells: { label: Text; result: BoardResult }[]
+  /** 세 결과의 이름(아래 세 수의 이름표) */
+  names: Record<BoardResult, Text>
+}
+
 export type Entity =
   | CardEntity
   | DeviceEntity
@@ -229,11 +249,12 @@ export type Entity =
   | StripEntity
   | BarsEntity
   | PanelEntity
+  | BoardEntity
 
 export type EntityKind = Entity['kind']
 
 export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity
-export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity
+export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity
 
 export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip'])
 export const isThing = (e: Entity): e is ThingEntity => THING_KINDS.has(e.kind)

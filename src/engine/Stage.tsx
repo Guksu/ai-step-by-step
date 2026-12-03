@@ -6,6 +6,7 @@
 // 패킷은 바닥 위를 지나므로 물건 뒤로 지나는 구간(layout의 hidden)에서는 그리지 않는다 — 물건에 가려진 것처럼 보인다.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bars } from './entities/Bars'
+import { Board } from './entities/Board'
 import { Bubble } from './entities/Bubble'
 import { StageDefs } from './entities/Defs'
 import { Legend } from './entities/Legend'
@@ -181,6 +182,7 @@ const CardBodyView = ({ card, lang, reducedMotion, paused }: { card: CardLayout;
   if (e.kind === 'tokens' && b.kind === 'tokens') return <Tokens entity={e} body={b} />
   if (e.kind === 'bars' && b.kind === 'bars') return <Bars entity={e} body={b} lang={lang} reducedMotion={reducedMotion} paused={paused} />
   if (e.kind === 'panel' && b.kind === 'panel') return <Panel entity={e} body={b} lang={lang} />
+  if (e.kind === 'board' && b.kind === 'board') return <Board entity={e} body={b} lang={lang} />
   return null
 }
 

@@ -26,7 +26,7 @@ export const MODULES: CourseModule[] = [
       L('question-journey', '질문 하나의 여행', "A question's journey", { ...everyone, ready: true, steps: 10 }),
       L('tokens-and-memory', '토큰과 기억의 한계', 'Tokens and the limits of memory', { ...everyone, ready: true, steps: 11 }),
       L('why-answers-differ', '왜 매번 답이 다른가', 'Why the answer changes every time', { ...everyone, ready: true, steps: 10 }),
-      L('why-it-makes-things-up', '왜 지어내는가', 'Why it makes things up', everyone),
+      L('why-it-makes-things-up', '왜 지어내는가', 'Why it makes things up', { ...everyone, ready: true, steps: 11 }),
     ],
   },
   {

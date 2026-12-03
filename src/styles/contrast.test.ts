@@ -74,6 +74,12 @@ const pairs = () => {
   // 3강: 뽑기의 강조 띠(면 위의 글자·막대, 띠 테두리), 누구의 뽑기인지 동그라미, 틀린 답 말풍선, 잘라 낸 경계의 금
   text.push(['iso-ink', 'iso-pick'], ['iso-ink-2', 'iso-pick'], ['iso-ink-2', 'iso-track'], ['iso-card', 'iso-model-ink'], ['pk-bad', 'iso-card'])
   graphic.push(['iso-bar', 'iso-pick'], ['iso-bar', 'iso-card'], ['pk-bad', 'iso-card'], ['iso-line', 'iso-card'], ['iso-line', 'iso-track'])
+  // 4강: 시험 질문 판(칸 면 위의 번호·이름, 아이콘과 그 안의 표시), 말풍선 근거 줄(흰 알약 위의 회색·빨강 글자 — 위 iso-card 짝)
+  for (const bg of ['iso-card', 'iso-track']) {
+    text.push(['iso-ink', bg], ['iso-ink-2', bg])
+    graphic.push(['iso-good', bg], ['pk-bad', bg], ['iso-ink-2', bg])
+  }
+  graphic.push(['iso-card', 'iso-good'], ['iso-card', 'pk-bad'])
   return { text, graphic }
 }
 

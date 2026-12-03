@@ -787,6 +787,105 @@
   animation: part-in var(--motion-enter) var(--ease-out) both;
 }
 
+/* 4강: 결과 아이콘 — 근거(초록 원 + 체크) · 모름(회색 고리 + 물음표) · 지어냄(빨간 세모 + 느낌표). 모양이 셋 다 다르다 */
+.result-icon .ri-fill {
+  fill: var(--iso-good);
+}
+.result-icon .ri-alert {
+  fill: var(--pk-bad);
+}
+.result-icon .ri-mark {
+  fill: none;
+  stroke: var(--iso-card);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.result-icon .ri-mark-dot {
+  fill: var(--iso-card);
+}
+.result-icon .ri-ring {
+  fill: var(--iso-card);
+  stroke: var(--iso-ink-2);
+  stroke-width: 1.8;
+}
+.result-icon .ri-ink {
+  fill: none;
+  stroke: var(--iso-ink-2);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.result-icon .ri-dot {
+  fill: var(--iso-ink-2);
+}
+
+/* 말풍선의 근거 줄: 본문 아래 흰 알약에 아이콘 + 글자. 다 쓰기 전에는 불투명도 0(자리는 그대로) */
+.bubble-source {
+  transition: opacity var(--motion-base) linear;
+}
+.bubble-source.is-waiting {
+  opacity: 0;
+}
+.bubble-source-face {
+  fill: var(--iso-card);
+}
+.bubble-source.is-bad .bubble-source-face {
+  stroke: var(--pk-bad);
+  stroke-width: 1;
+}
+.stage-svg .bubble-source-text {
+  fill: var(--iso-ink-2);
+  font-weight: 700;
+}
+.stage-svg .bubble-source.is-bad .bubble-source-text {
+  fill: var(--pk-bad);
+  font-weight: 800;
+}
+
+/* 시험 질문 판: 칸마다 아이콘 셋을 겹쳐 두고 지금 결과만 불투명도 1. 지어낸 칸은 빨간 테두리도 불투명도로 */
+.board-cell-face {
+  fill: var(--iso-track);
+}
+.board-cell-alert {
+  fill: none;
+  stroke: var(--pk-bad);
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity var(--motion-base) linear;
+}
+.board-cell-alert.is-on {
+  opacity: 1;
+}
+.card-board .board-icon {
+  opacity: 0;
+  transition: opacity var(--motion-base) linear;
+}
+.card-board .board-icon.is-on,
+.card-board .board-count-icon {
+  opacity: 1;
+}
+.stage-svg .board-num {
+  fill: var(--iso-ink-2);
+  font-weight: 700;
+}
+.stage-svg .board-label {
+  fill: var(--iso-ink);
+  font-weight: 600;
+}
+.stage-svg .board-count-name {
+  fill: var(--iso-ink-2);
+  font-weight: 700;
+}
+.stage-svg .board-count-value {
+  fill: var(--iso-ink);
+  font-weight: 800;
+}
+.stage-svg .board-count.is-bad .board-count-value,
+.stage-svg .board-count.is-bad .board-count-name {
+  fill: var(--pk-bad);
+}
+
 /* 크기·언어가 바뀐 그 순간에는 아무것도 미끄러지지 않는다 — 모두 함께 새 자리로 */
 .stage-svg.is-snapping .card,
 .stage-svg.is-snapping .bar-fill,
@@ -816,6 +915,12 @@
   .bar-fill,
   .bubble-bar {
     transition: none;
+  }
+  /* 4강: 근거 줄·판의 칸은 미끄러지지 않고 짧게 바뀐다 */
+  .bubble-source,
+  .board-cell-alert,
+  .card-board .board-icon {
+    transition: opacity 150ms linear;
   }
   .entity-motion,
   .tile-motion,

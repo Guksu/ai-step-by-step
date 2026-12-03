@@ -148,6 +148,7 @@
   --pk-tool: #b45a32;
   --pk-chunk: #2f8f6e;
   --pk-bad: #c0321d;
+  --iso-good: #13795b; /* 4강 근거 있는 답의 원 — 흰 카드 위 3:1, 그 위의 흰 체크도 3:1 */
   --pk-ring: #ffffff;
 
   color-scheme: light;
@@ -253,6 +254,7 @@
     --pk-tool: #f0a283;
     --pk-chunk: #62cfa8;
     --pk-bad: #ff8b76;
+    --iso-good: #5cc89a;
     --pk-ring: #20263a;
     color-scheme: dark;
   }
@@ -356,6 +358,7 @@
   --pk-tool: #f0a283;
   --pk-chunk: #62cfa8;
   --pk-bad: #ff8b76;
+  --iso-good: #5cc89a;
   --pk-ring: #20263a;
   color-scheme: dark;
 }
