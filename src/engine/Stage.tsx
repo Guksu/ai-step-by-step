@@ -173,18 +173,18 @@ const ThingView = ({ t, fit, exiting, snap }: { t: ThingLayout; fit: Fit; exitin
 
 // ── 카드 ──────────────────────────────────────────────────
 
-const CardBodyView = ({ card, lang }: { card: CardLayout; lang: Lang }) => {
+const CardBodyView = ({ card, lang, reducedMotion, paused }: { card: CardLayout; lang: Lang; reducedMotion: boolean; paused: boolean }) => {
   const e = card.entity
   const b = card.body
   if (e.kind === 'strip' && b.kind === 'legend') return <Legend body={b} ghost={!!e.ghost} />
   if (e.kind === 'bubble' && b.kind === 'bubble') return <Bubble entity={e} body={b} />
   if (e.kind === 'tokens' && b.kind === 'tokens') return <Tokens entity={e} body={b} />
-  if (e.kind === 'bars' && b.kind === 'bars') return <Bars entity={e} body={b} lang={lang} />
+  if (e.kind === 'bars' && b.kind === 'bars') return <Bars entity={e} body={b} lang={lang} reducedMotion={reducedMotion} paused={paused} />
   if (e.kind === 'panel' && b.kind === 'panel') return <Panel entity={e} body={b} lang={lang} />
   return null
 }
 
-const CardView = ({ card, lang, exiting }: { card: CardLayout; lang: Lang; exiting: boolean }) => {
+const CardView = ({ card, lang, exiting, reducedMotion, paused }: { card: CardLayout; lang: Lang; exiting: boolean; reducedMotion: boolean; paused: boolean }) => {
   const legend = card.entity.kind === 'strip'
   const id = legend ? card.id.replace(/:legend$/, '') : card.id
   return (
@@ -194,8 +194,14 @@ const CardView = ({ card, lang, exiting }: { card: CardLayout; lang: Lang; exiti
       data-legend={exiting || !legend ? undefined : id}
       style={{ transform: `translate(${card.box.x}px, ${card.box.y}px)` }}
     >
-      <g key={card.entity.ghost ? 'ghost' : 'real'} className={exiting ? 'entity-motion is-exiting' : 'entity-motion'}>
-        <CardBodyView card={card} lang={lang} />
+      <g
+        key={card.entity.ghost ? 'ghost' : 'real'}
+        className={exiting ? 'entity-motion is-exiting' : 'entity-motion'}
+        // 늦게 들어오는 카드(3강 7단계의 틀린 답 — 뽑기가 멈춘 뒤에). 동작 줄이기면 늦추지 않는다
+        style={!exiting && !reducedMotion && card.entity.enterDelay ? { animationDelay: `${card.entity.enterDelay}ms` } : undefined}
+        data-enter-delay={!exiting && !reducedMotion && card.entity.enterDelay ? card.entity.enterDelay : undefined}
+      >
+        <CardBodyView card={card} lang={lang} reducedMotion={reducedMotion} paused={paused} />
       </g>
     </g>
   )
@@ -514,7 +520,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   }
   const shown: Record<string, number | undefined> = {}
   for (const [id, e] of Object.entries(scene.entities)) {
-    if (e.kind === 'bubble' && e.live) shown[id] = reducedMotion ? undefined : e.live.from + (counts[e.live.flow] ?? 0)
+    if (e.kind === 'bubble' && e.live) shown[id] = reducedMotion ? undefined : (typeof e.live.from === 'number' ? e.live.from : e.live.from[lang]) + (counts[e.live.flow] ?? 0)
   }
 
   const fit = size ? lessonFit({ scenes: scenes.length ? scenes : [scene], width: size.w, height: size.h }) : null
@@ -698,10 +704,10 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
             </g>
             <g key={`cards-${replayKey}`} className="layer-cards" filter="url(#iso-soft)">
               {goneCards.map((c) => (
-                <CardView key={`leaving-${c.id}`} card={c} lang={lang} exiting />
+                <CardView key={`leaving-${c.id}`} card={c} lang={lang} exiting reducedMotion={reducedMotion} paused={paused} />
               ))}
               {Object.values(layout.cards).map((c) => (
-                <CardView key={c.id} card={c} lang={lang} exiting={false} />
+                <CardView key={c.id} card={c} lang={lang} exiting={false} reducedMotion={reducedMotion} paused={paused} />
               ))}
             </g>
           </svg>

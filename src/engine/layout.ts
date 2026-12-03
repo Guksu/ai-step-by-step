@@ -111,7 +111,8 @@ export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang
   const w = segs.map((s, i) => (small[i] ? min + share[i] / 3 : (s.size / bigSum) * Math.max(0, room - smallW)))
   let x = 0
   return segs.map((s, i) => {
-    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size }
+    // 표시(mark)는 창이 없는 띠에도 붙을 수 있다(3강: 쇼핑몰 안내의 "환불 7일")
+    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size, ...(s.mark ? { mark: s.mark[lang] } : {}) }
     x += w[i]
     return part
   })
@@ -247,7 +248,9 @@ const dropTagSource = ({ g, lang }: { g: ThingGeom; lang: Lang }) => {
   return { text, at, dx, dy: -(MARK.rise + MARK.h), w: markWidth(text) }
 }
 
-const thingLabel = (e: ThingEntity, lang: Lang): string | undefined => (e.kind === 'strip' ? undefined : e.label[lang])
+/** 이름 알약의 글자. 좁은 배치에서는 짧은 이름이 있으면 그것(3강: 휴대폰 둘의 "A"·"B" — 긴 알약이 이웃 휴대폰을 덮지 않게) */
+const thingLabel = (e: ThingEntity, lang: Lang, mode: Mode): string | undefined =>
+  e.kind === 'strip' ? undefined : (mode === 'tall' && e.kind === 'device' && e.shortLabel ? e.shortLabel : e.label)[lang]
 
 export const pillWidth = (text: string) => textWidth({ text, size: FONT, bold: true }) + PILL.padX * 2
 
@@ -584,7 +587,7 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       const g = thingGeom({ entity: e, mode, lang: 'ko' })
       geoms[id] = g
       for (const o of thingOutlines(g, unit)) mine.add(add(id, { kind: 'poly', pts: o }))
-      const widest = Math.max(...LANGS.map((l) => thingLabel(e, l) ?? '').map((t) => (t ? pillWidth(t) : 0)))
+      const widest = Math.max(...LANGS.map((l) => thingLabel(e, l, mode) ?? '').map((t) => (t ? pillWidth(t) : 0)))
       if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(pillAnchor(g)), dx: -widest / 2, dy: PILL.gap, w: widest, h: PILL.h }))
       // 표시 알약(두 언어 가운데 넓은 쪽)과 세로 선 — 언어마다 구간 길이가 조금 달라도 무대 안에 들게
       if (e.kind === 'strip' && !e.ghost) {
@@ -750,7 +753,7 @@ export const layoutScene = ({
   for (const [id, e] of Object.entries(scene.entities)) {
     if (!isThing(e)) continue
     const geom = thingGeom({ entity: e, mode, lang })
-    const text = thingLabel(e, lang)
+    const text = thingLabel(e, lang, mode)
     const anchor = project(pillAnchor(geom), fit)
     const pw = text ? pillWidth(text) : 0
     things[id] = {
@@ -760,7 +763,7 @@ export const layoutScene = ({
       outlines: thingOutlines(geom, fit),
       depth: geom.foot.x1 + geom.foot.y1,
       pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + PILL.gap, w: pw, h: PILL.h }, text } : undefined,
-      ...(e.kind === 'strip' && !e.ghost && geom.strip ? { marks: layoutMarks({ geom, fit, width }) } : {}),
+      ...(e.kind === 'strip' && !e.ghost && (geom.strip || geom.parts?.some((p) => p.mark)) ? { marks: layoutMarks({ geom, fit, width }) } : {}),
       ...(e.kind === 'strip' && !e.ghost ? dropTagLayout({ g: geom, lang, fit }) : {}),
     }
   }

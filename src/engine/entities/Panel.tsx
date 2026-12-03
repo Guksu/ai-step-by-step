@@ -1,7 +1,7 @@
 // 정산표: 경우마다 이름과 합계, "읽기 x초 · 쓰기 y초" 글자 줄, 두 부분으로 나뉜 막대를 위아래로 쌓는다.
 // 막대의 길이는 가장 큰 경우에 맞춘다. 앞 부분(읽기)은 짙게 채우고 뒷 부분(쓰기)은 옅은 면 + 짙은 테두리 — 색만이 아니라 채움으로도 갈린다.
 // 좁은 무대에서는 막대를 이름과 합계 사이에 두어 한 경우가 두 줄이 된다(글자 줄이 두 부분의 이름을 말한다)
-import { CARD_R, FONT, FONT_SMALL, panelDims, type PanelLayout } from '../measure'
+import { CARD_R, FONT, FONT_SMALL, panelDims, SPARK, type PanelLayout } from '../measure'
 import type { Lang, PanelEntity } from '../types'
 
 export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: PanelLayout; lang: Lang }) => {
@@ -12,7 +12,10 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
   const barX = inline ? PANEL.pad + body.labelW + 10 : PANEL.pad
   const barW = inline ? body.w - PANEL.pad * 2 - body.labelW - body.valueW - 20 : body.w - PANEL.pad * 2
   const max = Math.max(...entity.lines.map((l) => (l.split ? l.split[0] + l.split[1] : 0)), 1e-9)
-  const noteTop = top + entity.lines.length * body.caseH + (entity.lines.length - 1) * PANEL.caseGap + PANEL.noteGap
+  const linesEnd = top + entity.lines.length * body.caseH + (entity.lines.length - 1) * PANEL.caseGap
+  // 작은 막대 그림(3강 9단계)은 줄 아래, 덧말 위에 둔다
+  const sparkTop = linesEnd + SPARK.top
+  const noteTop = linesEnd + PANEL.noteGap + (entity.spark ? SPARK.top + SPARK.h : 0)
   return (
     <g className="card-panel">
       <rect className="card-face" width={body.w} height={body.h} rx={CARD_R} />
@@ -59,6 +62,15 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
           </g>
         )
       })}
+      {entity.spark && (
+        <g className="panel-spark" transform={`translate(${PANEL.pad} ${sparkTop})`}>
+          <path className="spark-base" d={`M0 ${SPARK.h}H${entity.spark.length * (SPARK.w + SPARK.gap) - SPARK.gap}`} />
+          {entity.spark.map((v, i) => {
+            const h = v <= 0 ? 0 : Math.max(2, v * SPARK.h)
+            return <rect key={i} className={i === 0 ? 'spark-bar is-top' : 'spark-bar'} x={i * (SPARK.w + SPARK.gap)} y={SPARK.h - h} width={SPARK.w} height={h} rx={2} data-value={v.toFixed(3)} />
+          })}
+        </g>
+      )}
       {body.noteLines.map((line, i) => (
         <text key={i} className="card-sub" x={PANEL.pad} y={noteTop + i * 16 + 12} fontSize={FONT_SMALL}>
           {line}

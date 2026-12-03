@@ -12,6 +12,7 @@ export const segment = ({
   dropped,
   mark,
   tone,
+  legend,
 }: {
   id: string
   label: Text
@@ -21,6 +22,7 @@ export const segment = ({
   dropped?: true
   mark?: Text
   tone?: 'light'
+  legend?: false
 }): StripSegment => ({
   id,
   label,
@@ -30,6 +32,7 @@ export const segment = ({
   ...(dropped ? { dropped } : {}),
   ...(mark ? { mark } : {}),
   ...(tone ? { tone } : {}),
+  ...(legend === false ? { legend } : {}),
 })
 
 const sizeIn = (s: StripSegment, lang: 'ko' | 'en') => (typeof s.size === 'number' ? s.size : s.size[lang])
@@ -50,6 +53,8 @@ export const strip = ({
   capacity,
   hideRoom = false,
   baseCapacity,
+  unit = { ko: '조각', en: ' tokens' },
+  answerUnit,
 }: {
   name: Text
   segments: StripSegment[]
@@ -62,6 +67,10 @@ export const strip = ({
   capacity?: number
   hideRoom?: boolean
   baseCapacity?: number
+  /** 창이 없는 띠의 제목 단위. 1강 본문은 "조각", 3강부터는 "토큰"(영어는 늘 tokens) */
+  unit?: Text
+  /** 있으면 제목을 "829토큰 + 답 1토큰"처럼 두 수에 각각 단위를 붙여 적는다(영어 "829 tokens + answer 1 token" — 1에 복수형이 붙지 않게) */
+  answerUnit?: Text
 }): StripEntity => {
   const sum = (lang: 'ko' | 'en', pick: (s: StripSegment) => boolean) =>
     segments.filter(pick).reduce((a, s) => a + sizeIn(s, lang), 0)
@@ -75,9 +84,9 @@ export const strip = ({
     if (capacity) return capped(lang)
     const read = fmt(sum(lang, (s) => !isAnswer(s)))
     const answer = sum(lang, isAnswer)
-    const unit = lang === 'ko' ? '조각' : ' tokens'
-    if (!segments.some(isAnswer)) return `${name[lang]} · ${read}${unit}`
-    return `${name[lang]} · ${read} + ${(answerName ?? { ko: '답', en: 'answer' })[lang]} ${fmt(answer)}${unit}`
+    if (!segments.some(isAnswer)) return `${name[lang]} · ${read}${unit[lang]}`
+    if (answerUnit) return `${name[lang]} · ${read}${unit[lang]} + ${(answerName ?? { ko: '답', en: 'answer' })[lang]} ${fmt(answer)}${answerUnit[lang]}`
+    return `${name[lang]} · ${read} + ${(answerName ?? { ko: '답', en: 'answer' })[lang]} ${fmt(answer)}${unit[lang]}`
   }
   return {
     kind: 'strip',

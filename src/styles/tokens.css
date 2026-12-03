@@ -104,6 +104,7 @@
   --iso-user-5: #5a80d0;
   --iso-user-ink: #2b4f9c;
   --iso-model-1: #f3eeff;
+  --iso-pick: #f3eeff; /* 3강 뽑기의 강조 띠 — 그 위의 옅은 글자도 4.5:1 */
   --iso-model-2: #dfd4ff;
   --iso-model-3: #c0aef5;
   --iso-model-4: #a895ea;
@@ -209,6 +210,7 @@
     --iso-user-5: #8fb0f2;
     --iso-user-ink: #d2e0ff;
     --iso-model-1: #4e4189;
+    --iso-pick: #382f6b; /* 3강 뽑기의 강조 띠 — 그 위의 옅은 글자도 4.5:1 */
     --iso-model-2: #433779;
     --iso-model-3: #382e66;
     --iso-model-4: #312859;
@@ -311,6 +313,7 @@
   --iso-user-5: #8fb0f2;
   --iso-user-ink: #d2e0ff;
   --iso-model-1: #4e4189;
+  --iso-pick: #382f6b; /* 3강 뽑기의 강조 띠 — 그 위의 옅은 글자도 4.5:1 */
   --iso-model-2: #433779;
   --iso-model-3: #382e66;
   --iso-model-4: #312859;

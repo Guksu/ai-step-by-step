@@ -31,6 +31,11 @@ type EntityBase = {
   ghost?: true
   /** 이 배치에서만 그린다. 넓은 배치에만 자리가 있는 말풍선(2강 8단계의 "대화 맨 처음")처럼, 좁은 배치에 두면 그림 전체가 줄어들 때 */
   only?: Mode
+  /**
+   * 카드가 들어오는 움직임을 이만큼(ms) 늦춘다. 3강 7단계의 틀린 답 말풍선은 뽑기가 "14"에 멈춘 뒤에 나타난다
+   * (글이 그림보다 앞서지 않게). 동작 줄이기면 늦추지 않는다
+   */
+  enterDelay?: number
 }
 
 /** 넓은 배치와 좁은 배치에서 다를 수 있는 값 */
@@ -51,6 +56,10 @@ export type IconName =
   | 'fill'
   | 'room'
   | 'drop'
+  | 'dice'
+  | 'rank'
+  | 'pick'
+  | 'alert'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 
@@ -65,6 +74,8 @@ export type CardEntity = EntityBase & {
 export type DeviceEntity = EntityBase & {
   kind: 'device'
   label: Text
+  /** 좁은 배치의 이름 알약에 쓰는 짧은 이름(3강: 고객 A → "A"). 휴대폰 둘이 가까이 서면 긴 알약이 이웃 휴대폰을 덮는다 */
+  shortLabel?: Text
 }
 
 export type StoreEntity = EntityBase & {
@@ -92,6 +103,8 @@ export type StripSegment = {
   mark?: Text
   /** 같은 역할의 이웃 구간과 갈리게 한 단계 옅은 면으로 그린다(범례 칸도 옅다). 2강의 "처음 주고받기" */
   tone?: 'light'
+  /** false면 범례 칸을 두지 않는다(띠 제목이 그 수를 말할 때 — 3강 4단계의 "+ 답 1") */
+  legend?: false
 }
 
 export type StripEntity = EntityBase & {
@@ -131,14 +144,17 @@ export type BubbleEntity = EntityBase & {
   typing?: number
   /**
    * 보일 조각 수를 흐름의 도착 수로 정한다: from + (그 흐름의 패킷이 경로 끝에 닿은 수).
-   * 도착하기 전에는 "…"(쓰는 중)이다. 동작 줄이기에서는 글 전부를 보인다
+   * 도착하기 전에는 "…"(쓰는 중)이다. 동작 줄이기에서는 글 전부를 보인다.
+   * from은 언어마다 다를 수 있다(3강 7단계: 이미 쓴 "받은 날부터"는 2낱말, "You can return them within"은 5낱말)
    */
-  live?: { flow: string; from: number }
+  live?: { flow: string; from: PerLang<number> }
   /** 이보다 길면 줄임표로 자른다. pieces가 있으면 "… +N조각"으로 줄인다 */
   maxLines?: number
   maxWidth?: PerMode<number>
   /** 말풍선 안의 조각 수 막대: 길이는 total ÷ max. partial이면 글은 앞부분뿐이라 남은 조각을 "… +N조각"으로 보인다 */
   pieces?: { total: number; max: number; partial?: boolean }
+  /** 'bad': 틀린 답(3강 7단계 — 규정과 다른 숫자). 빨간 테두리 + 빨간 이름 줄, 이름이 글로도 무엇이 틀렸는지 말한다 */
+  tone?: 'bad'
 }
 
 export type TokensEntity = EntityBase & {
@@ -152,7 +168,26 @@ export type TokensEntity = EntityBase & {
   role?: Role
 }
 
-export type BarItem = { label: Text; p: number }
+/**
+ * 후보 하나. p는 0~1. text가 있으면 % 대신 그 글자를 적는다(3강: 반올림 규칙을 거친 "거의 100%", 셈판의 "74번").
+ * cut: 잘라 내기로 빠진 후보 — 막대를 옅게, 이름에 줄을 긋고 "빠짐"을 붙인다(3강)
+ */
+export type BarItem = {
+  label: Text
+  p: number
+  text?: Text
+  cut?: true
+  /** 기준 자리(0~1): 막대 위에 옅은 눈금을 긋는다 — 무작위 정도로 모양이 바뀐 막대를 모델이 매긴 원래 값과 견주게(3강 5·6단계) */
+  ref?: number
+  /** 'bad': 틀린 후보(3강 7단계의 틀린 숫자) — 이름·값을 빨간 글자로, 막대도 빨강 */
+  tone?: 'bad'
+}
+
+/**
+ * 뽑기(3강): 강조 띠가 그 줄에 놓인다. spin이면 후보들 위를 오가다가 그 줄에 멈춘다(pick.ts — 멈추는 자리는 데이터다).
+ * who는 띠 끝의 작은 글자(고객 A·B) — 같은 막대에서 두 번 뽑을 때 누구의 뽑기인지
+ */
+export type BarPick = { index: number; who?: Text; spin?: true }
 
 export type BarsEntity = EntityBase & {
   kind: 'bars'
@@ -160,6 +195,14 @@ export type BarsEntity = EntityBase & {
   items: BarItem[]
   picked?: number
   role?: Role
+  /** 3강: 뽑기의 강조 띠. 띠가 놓인(멈춘) 줄은 picked처럼 짙게 보인다 */
+  picks?: BarPick[]
+  /** 막대 길이의 기준. 없으면 가장 큰 후보가 꽉 찬다(1·2강). 'whole'이면 100%가 꽉 찬다 — 모양이 바뀌는 것을 견줄 수 있게(3강) */
+  scale?: 'whole'
+  /** 'large': 레슨의 주인공 카드 — 막대가 길고 줄이 높다(3강) */
+  size?: 'large'
+  /** 셈판: 막대 칸을 이 수로 나눠 금을 긋는다(100번을 10칸으로) */
+  ticks?: number
 }
 
 /** split이 있으면 줄 아래에 두 부분으로 나뉜 막대를 그린다(예: 읽기 · 쓰기 초). detail은 그 아래의 글자 줄 */
@@ -173,6 +216,8 @@ export type PanelEntity = EntityBase & {
   lines: PanelLine[]
   note?: Text
   width?: PerMode<number>
+  /** 작은 막대 그림(0~1 값들): 줄 아래에 세로 막대로 그린다 — 3강 9단계 표의 뽑힐 가능성 모양(첫 막대가 1등) */
+  spark?: number[]
 }
 
 export type Entity =

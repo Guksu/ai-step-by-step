@@ -128,13 +128,36 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('다음 레슨: 토큰과 기억의 한계').length).toBeGreaterThan(0)
   })
 
-  it('2강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "목록으로"', async () => {
+  it('2강의 마지막 단계: 완료로 적고, 마지막 버튼은 다음 레슨(3강) 제목이다', async () => {
     await open('#/tokens-and-memory/11')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['tokens-and-memory'])
     const goals = screen.getByRole('heading', { name: '이 레슨에서 배우는 것' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
+    expect(screen.getAllByText('다음 레슨: 왜 매번 답이 다른가').length).toBeGreaterThan(0)
+  })
+
+  it('3강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "목록으로"', async () => {
+    await open('#/why-answers-differ/10')
+    const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+    expect(saved.completed).toEqual(['why-answers-differ'])
+    const goals = screen.getByRole('heading', { name: '이 레슨에서 배우는 것' }).parentElement!
+    expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
     expect(screen.getAllByText('목록으로').length).toBeGreaterThan(0)
+  })
+
+  it('3강 6단계의 무작위 정도 막대가 1등 후보 칩과 셈판을 바꾼다', async () => {
+    await open('#/why-answers-differ/6')
+    expect(metric('무작위 정도')).toBe('1.0')
+    expect(metric('1등 후보')).toBe('"받은" 46%')
+    const slider = screen.getByRole('slider', { name: /무작위 정도/ })
+    fireEvent.change(slider, { target: { value: '0' } })
+    expect(metric('무작위 정도')).toBe('0')
+    expect(metric('1등 후보')).toBe('"받은" 100%')
+    expect(document.querySelector('[data-entity="tally"]')?.textContent).toContain('100번')
+    fireEvent.change(slider, { target: { value: '0.5' } })
+    expect(metric('1등 후보')).toBe('"받은" 74%')
+    expect(document.querySelector('[data-entity="tally"]')?.textContent).toContain('74번')
   })
 
   it('2강 9단계의 창 크기 막대가 밀려난 양·남은 자리를 바꾼다', async () => {
@@ -230,9 +253,10 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '강의 지도' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(38)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(37)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
+    expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {

@@ -139,3 +139,45 @@ describe('Stage — 창이 있는 띠(2강)', () => {
     expect(container.querySelector('[data-dropped="first"]')?.getAttribute('class')).toContain('move-lift')
   })
 })
+
+describe('Stage — 3강', () => {
+  it('live의 시작 낱말 수는 언어마다 다를 수 있다(이미 쓴 앞부분)', () => {
+    const scene: Scene = {
+      entities: {
+        ...base,
+        say: { kind: 'bubble', from: 'ai', text: T('받은 날부터 14일 안에', 'You can return them within 14 days'), live: { flow: 'w', from: { ko: 2, en: 5 } }, at: { wide: [0.2, 4], tall: [0.1, 7] } },
+      },
+      links: A.links,
+      flows: A.flows,
+    }
+    const ko = render(<Stage scene={scene} {...props} fitScenes={[scene]} />)
+    expect(ko.container.querySelector('[data-entity="say"]')?.textContent).toContain('받은 날부터 …')
+    const en = render(<Stage scene={scene} {...props} fitScenes={[scene]} lang="en" />)
+    expect(en.container.querySelector('[data-entity="say"]')?.textContent).toContain('You can return them within …')
+  })
+
+  it('뽑기: 동작 줄이기면 띠가 고른 줄에 멈춘 그림으로 있다', () => {
+    const scene: Scene = {
+      entities: {
+        ...base,
+        next: {
+          kind: 'bars',
+          size: 'large',
+          scale: 'whole',
+          items: [
+            { label: T('받은', 'You'), p: 0.46 },
+            { label: T('상품', 'Yes'), p: 0.18 },
+          ],
+          picks: [{ index: 1, spin: true }],
+          at: { wide: [8, 3], tall: [0.1, 7] },
+        },
+      },
+      links: {},
+      flows: [],
+    }
+    const { container } = render(<Stage scene={scene} {...props} fitScenes={[scene]} reducedMotion />)
+    expect(container.querySelector('.pick-band')?.getAttribute('data-pick')).toBe('1')
+    expect(container.querySelector('.bar.is-landing')).toBeNull()
+    expect(container.querySelector('.bar.is-picked')?.getAttribute('data-bar')).toBe('1')
+  })
+})

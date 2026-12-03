@@ -365,3 +365,28 @@ describe('창이 있는 띠(2강) — 물건의 몸·끝점·표시', () => {
     expect(b.x + b.w).toBeLessThanOrEqual(700)
   })
 })
+
+describe('3강 — 창이 없는 띠의 표시, 휴대폰의 짧은 이름', () => {
+  const fit = { ox: 300, oy: 120, k: 0.7 }
+  it('창이 없는 띠에도 구간 표시(mark)를 붙일 수 있다: 쇼핑몰 안내의 "7일"', () => {
+    const e = strip({ segments: [{ id: 'notes', label: T('안내', 'Notes'), size: 820, role: 'system', mark: T('7일', '7 days') }, { id: 'question', label: T('질문', 'Question'), size: 9, role: 'user' }] })
+    const l = layoutScene({ scene: { entities: { window: e }, links: {}, flows: [] }, lang: 'ko', width: 822, height: 522, fit })
+    const marks = l.things.window.marks ?? []
+    expect(marks.map((m) => [m.seg, m.text])).toEqual([['notes', '7일']])
+    // 세로 선은 그 구간 지붕 가운데를 가리킨다
+    const notes = l.things.window.geom.parts![0]
+    const tip = { x: fit.ox + (((notes.x0 + notes.x1) / 2 - 25) * 0.866) * fit.k, y: fit.oy + (((notes.x0 + notes.x1) / 2 + 25) * 0.5 - 26) * fit.k }
+    expect(marks[0].tip.x).toBeCloseTo(tip.x, 0)
+    expect(marks[0].tip.y).toBeCloseTo(tip.y, 0)
+  })
+  it('표시가 없는 창 없는 띠(1강)는 표시 목록이 없다', () => {
+    const l = layoutScene({ scene: { entities: { window: strip() }, links: {}, flows: [] }, lang: 'ko', width: 822, height: 522, fit })
+    expect(l.things.window.marks).toBeUndefined()
+  })
+  it('휴대폰의 짧은 이름은 좁은 배치의 이름 알약에만 쓴다', () => {
+    const p: DeviceEntity = { ...phone, label: T('고객 A', 'Customer A'), shortLabel: T('A', 'A') }
+    const scene = { entities: { p }, links: {}, flows: [] }
+    expect(layoutScene({ scene, lang: 'en', width: 822, height: 522, fit }).things.p.pill?.text).toBe('Customer A')
+    expect(layoutScene({ scene, lang: 'en', width: 356, height: 600, fit }).things.p.pill?.text).toBe('A')
+  })
+})

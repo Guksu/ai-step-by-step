@@ -71,6 +71,9 @@ const pairs = () => {
   }
   // 더미의 양 알약 글자
   text.push(['iso-ink', 'iso-pill'])
+  // 3강: 뽑기의 강조 띠(면 위의 글자·막대, 띠 테두리), 누구의 뽑기인지 동그라미, 틀린 답 말풍선, 잘라 낸 경계의 금
+  text.push(['iso-ink', 'iso-pick'], ['iso-ink-2', 'iso-pick'], ['iso-ink-2', 'iso-track'], ['iso-card', 'iso-model-ink'], ['pk-bad', 'iso-card'])
+  graphic.push(['iso-bar', 'iso-pick'], ['iso-bar', 'iso-card'], ['pk-bad', 'iso-card'], ['iso-line', 'iso-card'], ['iso-line', 'iso-track'])
   return { text, graphic }
 }
 
