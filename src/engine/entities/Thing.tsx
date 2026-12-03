@@ -3,6 +3,7 @@
 import type React from 'react'
 import { boxPolygons, cylinderShape, project, type Box3, type Fit, type Point } from '../iso'
 import { THING, type ThingLayout } from '../layout'
+import { MAP } from '../mapLayout'
 import { FONT, FONT_SMALL } from '../measure'
 import type { CardEntity, IconName, Role } from '../types'
 import type { Ramp } from './Defs'
@@ -238,7 +239,8 @@ const StripThing = ({ t, fit, motions, hide = [] }: { t: ThingLayout; fit: Fit; 
 }
 
 /**
- * 낱말 지도(5강): 낮은 판(무채색) + 윗면의 점·거리 선·알약·이름. 점은 모델 색 한 가지, 보는 낱말만 질문 색(파랑)으로 크게.
+ * 낱말 지도(5강): 낮은 판(무채색) + 윗면의 점·거리 선·이름. 점은 모델 색 한 가지, 보는 낱말만 질문 색(파랑)으로 크게.
+ * 거리 선의 끝 낱말은 이름 뒤에 거리를 고정폭 숫자로 조금 옅게 붙인다("환불 0.6").
  * 옅게 하는 것은 점과 이름의 불투명도뿐이다(이름 색은 옅은 회색 — 4.5:1을 지킨다).
  * appear에 든 점은 차례로 나타난다(불투명도 + 작은 크기). 동작 줄이기면 CSS가 움직임을 끈다
  */
@@ -266,14 +268,11 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
               <ellipse className="map-dot-face" cx={d.c.x} cy={d.c.y} rx={d.rx} ry={d.ry} />
               <text className="map-label" x={d.label.x + 2} y={d.label.y + 12.5} fontSize={FONT}>
                 {d.text}
-              </text>
-            </g>
-          ))}
-          {m.lines.map((l) => (
-            <g key={`${l.from}-${l.to}`} className="map-pill" data-map-pill={`${l.from}-${l.to}`} transform={`translate(${l.pill.x.toFixed(1)} ${l.pill.y.toFixed(1)})`}>
-              <rect width={l.pill.w} height={l.pill.h} rx={l.pill.h / 2} />
-              <text x={l.pill.w / 2} y={l.pill.h / 2 + 4.2} fontSize={FONT_SMALL} textAnchor="middle">
-                {l.text}
+                {d.dist && (
+                  <tspan className="map-dist" dx={MAP.distGap} fontSize={FONT_SMALL}>
+                    {d.dist}
+                  </tspan>
+                )}
               </text>
             </g>
           ))}

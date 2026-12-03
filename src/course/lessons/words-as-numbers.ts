@@ -45,7 +45,7 @@ const dText = (a: WordId, b: WordId) => distanceText(distance(a, b))
 const D = {
   refund: dText('return', 'refund'),
   exchange: dText('return', 'exchange'),
-  parcel: dText('return', 'parcel'),
+  delivery: dText('return', 'delivery'),
   coupon: dText('return', 'coupon'),
   freePaid: dText('free', 'paid'),
 }
@@ -79,22 +79,26 @@ const wordChips = (id: WordId, { near = true }: { near?: boolean } = {}) => {
 // 카드: 넓은 배치는 아래 줄(질문·카드 왼쪽, 답 오른쪽)과 왼쪽 위(정산표), 좁은 배치는 아래 줄과 위(정산표 — 11단계에는 띠가 없다).
 
 const AT: Record<string, Placement> = {
-  window: { wide: [-150, -40], tall: [-84, -69] },
+  window: { wide: [-97, -30], tall: [-242, -123] },
   legend: { wide: SHOP_AT.legend.wide, tall: [0.12, 0.12] },
-  model: { wide: [162, 86], tall: [145, -20] },
-  map: { wide: [170, -250], tall: [165, 212] },
-  phone: { wide: [-30, 150], tall: [-55, 57] },
+  model: { wide: [206, 93], tall: [-95, -244] },
+  map: { wide: [113, -289], tall: [0, 0] },
+  phone: { wide: [2, 165], tall: [-246, -32] },
   ask: { wide: [0.2, 5.9], tall: [0.12, 9.9] },
-  answer: { wide: [7.5, 5.9], tall: [3.0, 9.9] },
+  answer: { wide: [2.9, 5.9], tall: [3.0, 9.9] },
   card: { wide: [0.2, 5.9], tall: [0.12, 9.9] },
-  recap: { wide: [0.2, 0.2], tall: [0.12, 0.12] },
+  recap: { wide: [0.2, 0.2], tall: [0.12, 9.9] },
 }
+// TEMPHACK
+;(globalThis as any).__L5AT = AT
+{ const o = (globalThis as any).process?.env?.L5AT; if (o) { const j = JSON.parse(o); for (const k of Object.keys(j)) (AT[k] as any).tall = j[k] } }
 
 /** 판의 한 변(바닥 단위). 넓은 배치는 그림이 휴대폰의 왼쪽 끝을 넘지 않는 가장 큰 판 */
-const MAP_SIZE = { wide: 240, tall: 172 }
+const MAP_SIZE = { wide: 270, tall: 240 }
 
 /** 띠 길이: 쇼핑몰 안내 구간이 4강과 같은 길이(넓은 130 · 좁은 80)가 되게. 질문은 작은 구간이라 최소 길이 48을 받는다 */
 const STRIP_WIDTH = { wide: 178, tall: 128 }
+;(globalThis as any).__L5MS = MAP_SIZE
 
 // ── 부품(id는 단계 사이에 유지한다) ────────────────────────
 
@@ -202,7 +206,6 @@ const recap: PanelEntity = {
   title: T('낱말이 숫자가 되는 법', 'How words become numbers'),
   lines: [
     { label: T('토큰 번호', 'Token number'), value: T('이름표일 뿐', 'A label only'), word: true },
-    { label: T('숫자 목록', 'List of numbers'), value: T('수백~수천 개', 'Hundreds+'), word: true },
     { label: pair('return', 'refund'), value: dVal('return', 'refund') },
     { label: T('자리를 정한 것', 'What set the spots'), value: T('읽은 글', 'Text it read'), word: true },
     { label: pair('free', 'paid'), value: dVal('free', 'paid'), strong: true },
@@ -218,7 +221,7 @@ const recap: PanelEntity = {
 const readLink: Link = { ...shopReadLink(), fromAnchor: { wide: { roof: 0.05 }, tall: { roof: 0.02 } }, toAnchor: { roof: 0.4 }, over: { wide: 12, tall: 0 } }
 
 /** 8단계의 읽기 선: 이름은 넓은 배치에서만 */
-const readTallUnnamed: Link = { ...readLink, labelOnly: 'wide' }
+const readTallUnnamed: Link = { ...readLink, labelOnly: 'wide', fromAnchor: { wide: { roof: 0.05 }, tall: { roof: 0.5 } } }
 
 /**
  * 모델에서 낱말 지도로: 토큰 번호로 숫자 목록을 꺼낸다.
@@ -233,7 +236,7 @@ const lookupLink: Link = {
   label: T('번호로 꺼내기', 'look up by number'),
   labelOnly: 'wide',
   fromAnchor: { wide: { side: 'right', at: 0.85 }, tall: { roof: 0.95 } },
-  toAnchor: { wide: { side: 'bottom', at: 0.66 }, tall: { roof: 0.45, across: 0.15 } },
+  toAnchor: { wide: { side: 'bottom', at: 0.66 }, tall: { roof: 0.32, across: 0.02 } },
   over: { wide: false, tall: 27 },
 }
 
@@ -440,8 +443,8 @@ const steps: Step[] = [
     title: T('가까운 정도는 거리로 재요', 'Closeness is measured as distance'),
     body: [
       T(
-        `두 점 사이의 길이가 <span class="term">거리</span>예요. 그림에서 "반품"부터 네 낱말까지 선을 그었어요. "환불"까지 ${D.refund}, "교환"까지 ${D.exchange}, "택배"까지 ${D.parcel}, "쿠폰"까지 ${D.coupon}만큼 떨어져 있어요.`,
-        `The length between two dots is the <span class="term">distance</span>. The picture draws lines from "return" to four words: ${D.refund} to "refund," ${D.exchange} to "exchange," ${D.parcel} to "parcel" and ${D.coupon} to "coupon."`,
+        `두 점 사이의 길이가 <span class="term">거리</span>예요. 그림에서 "반품"부터 네 낱말까지 선을 그었어요. "환불"까지 ${D.refund}, "교환"까지 ${D.exchange}, "배송"까지 ${D.delivery}, "쿠폰"까지 ${D.coupon}만큼 떨어져 있어요.`,
+        `The length between two dots is the <span class="term">distance</span>. The picture draws lines from "return" to four words: ${D.refund} to "refund," ${D.exchange} to "exchange," ${D.delivery} to "delivery" and ${D.coupon} to "coupon."`,
       ),
       T(
         '거리가 짧을수록 비슷하게 쓰이는 말이에요. 목록을 두 숫자로 줄이면서 거리가 조금씩 달라지니, 이 거리도 견본 지도 위에서 잰 값이에요. 단위는 없어요.',
@@ -453,7 +456,7 @@ const steps: Step[] = [
       'In practice people often use cosine similarity, which measures how closely two lists point the same way. The distances in the picture show the same idea in a form you can see.',
     ),
     changes: [
-      T(`+ 거리 선 넷: ${L('refund').ko} ${D.refund} · ${L('exchange').ko} ${D.exchange} · ${L('parcel').ko} ${D.parcel} · ${L('coupon').ko} ${D.coupon}`, `+ Four distance lines: ${L('refund').en} ${D.refund} · ${L('exchange').en} ${D.exchange} · ${L('parcel').en} ${D.parcel} · ${L('coupon').en} ${D.coupon}`),
+      T(`+ 거리 선 넷: ${L('refund').ko} ${D.refund} · ${L('exchange').ko} ${D.exchange} · ${L('delivery').ko} ${D.delivery} · ${L('coupon').ko} ${D.coupon}`, `+ Four distance lines: ${L('refund').en} ${D.refund} · ${L('exchange').en} ${D.exchange} · ${L('delivery').en} ${D.delivery} · ${L('coupon').en} ${D.coupon}`),
       T(`~ 거리 ${D.refund}`, `~ Distance ${D.refund}`),
     ],
     metrics: wordChips('return'),
@@ -461,7 +464,7 @@ const steps: Step[] = [
       entities: {
         window: windowStrip(),
         model,
-        map: wordMap({ focus: 'return', near: ['refund', 'exchange', 'parcel', 'coupon'], lines: [lineTo('return', 'refund'), lineTo('return', 'exchange'), lineTo('return', 'parcel'), lineTo('return', 'coupon')] }),
+        map: wordMap({ focus: 'return', near: ['refund', 'exchange', 'delivery', 'coupon'], lines: [lineTo('return', 'refund'), lineTo('return', 'exchange'), lineTo('return', 'delivery'), lineTo('return', 'coupon')] }),
       },
       links: { read: readLink, lookup: lookupLink },
       flows: [],

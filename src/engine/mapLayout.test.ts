@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { boxesOverlap } from './iso'
-import { layoutMap, mapFlats, mapFloor } from './mapLayout'
+import { boxToPoint, insideConvex, labelInk, layoutMap, mapFlats, mapFloor, nearerDot } from './mapLayout'
 import type { MapEntity } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -60,7 +60,7 @@ describe('낱말 지도의 점 자리', () => {
   })
 })
 
-describe('낱말 지도의 이름과 거리 알약', () => {
+describe('낱말 지도의 이름(거리는 이름 뒤에)', () => {
   const overlaps = (l: ReturnType<typeof run>) => {
     const f = mapFlats(l)
     const out: string[] = []
@@ -73,17 +73,17 @@ describe('낱말 지도의 이름과 거리 알약', () => {
     expect(overlaps(run(map(), 'en'))).toEqual([])
   })
 
-  it('한 점에서 거의 같은 쪽으로 가는 긴 선 둘(할인 → 유료·무료)의 알약과 이름이 서로 겹치지 않는다', () => {
+  it('한 점에서 거의 같은 쪽으로 가는 긴 선 둘(할인 → 유료·무료)이 있어도 이름끼리 겹치지 않는다', () => {
     const e = map({ focus: 'd2', near: ['d1', 'd4', 'd3'], lines: [{ from: 'd2', to: 'd1', text: '0.8' }, { from: 'd2', to: 'd4', text: '2.7' }, { from: 'd2', to: 'd3', text: '3.2' }] })
     expect(overlaps(run(e))).toEqual([])
     expect(overlaps(run(e, 'en'))).toEqual([])
   })
 
-  it('좁은 판(세로 배치 172)·작은 배율에서도 이름과 알약이 겹치지 않는다 — 한 칸씩 밀어서 풀리지 않으면 빠짐없이 찾아본다', () => {
-    const e = map({ size: 172, focus: 'd2', near: ['d1', 'd4', 'd3'], lines: [{ from: 'd2', to: 'd1', text: '0.8' }, { from: 'd2', to: 'd4', text: '2.7' }, { from: 'd2', to: 'd3', text: '3.2' }] })
-    const small = { ox: 150, oy: 40, k: 0.6 }
+  it('세로 배치의 가장 작은 배율(0.54)에서도 거리를 단 이름끼리 겹치지 않는다 — 한 칸씩 밀어서 풀리지 않으면 빠짐없이 찾아본다', () => {
+    const e = map({ focus: 'd2', near: ['d1', 'd4', 'd3'], lines: [{ from: 'd2', to: 'd1', text: '0.8' }, { from: 'd2', to: 'd4', text: '2.7' }, { from: 'd2', to: 'd3', text: '3.2' }] })
+    const small = { ox: 150, oy: 40, k: 0.54 }
     for (const lang of ['ko', 'en'] as const) {
-      const l = layoutMap({ entity: e, foot: { x0: 0, y0: 0, x1: 172, y1: 172 }, fit: small, lang, width: 300, height: 400, avoid: none })
+      const l = layoutMap({ entity: e, foot, fit: small, lang, width: 300, height: 400, avoid: none })
       expect(overlaps(l)).toEqual([])
     }
   })
@@ -99,5 +99,55 @@ describe('낱말 지도의 이름과 거리 알약', () => {
     // 첫 후보: 점의 오른쪽, 세로 가운데가 같다
     expect(d.label.y + d.label.h / 2).toBeCloseTo(d.c.y, 6)
     expect(d.label.x).toBeGreaterThan(d.c.x)
+  })
+
+  it('거리 선의 끝 낱말은 이름 뒤에 거리를 달고, 그만큼 이름 칸이 넓다. 보는 낱말·다른 낱말에는 거리가 없다', () => {
+    const e = map({ focus: 'a2', near: ['a1', 'a3'], lines: [{ from: 'a2', to: 'a1', text: '0.6' }, { from: 'a2', to: 'a3', text: '1.1' }] })
+    const l = run(e)
+    const by = (id: string) => l.dots.find((d) => d.id === id)!
+    expect(by('a1').dist).toBe('0.6')
+    expect(by('a3').dist).toBe('1.1')
+    expect(by('a2').dist).toBeUndefined()
+    expect(by('b1').dist).toBeUndefined()
+    const plain = run(map({ focus: 'a2', near: ['a1', 'a3'] }))
+    expect(by('a1').label.w).toBeGreaterThan(plain.dots.find((d) => d.id === 'a1')!.label.w)
+  })
+
+  it('이름은 제 점에 가장 가깝고(다른 점은 1px 넘게 더 멀다), 어느 점도 덮지 않는다(두 언어, 선이 있을 때와 없을 때)', () => {
+    const lined = map({ focus: 'd2', near: ['d1', 'd4', 'd3'], lines: [{ from: 'd2', to: 'd1', text: '0.8' }, { from: 'd2', to: 'd4', text: '2.7' }, { from: 'd2', to: 'd3', text: '3.2' }] })
+    for (const e of [map(), lined])
+      for (const lang of ['ko', 'en'] as const) {
+        const l = run(e, lang)
+        for (const d of l.dots) {
+          const ink = labelInk(d.label)
+          const own = boxToPoint(ink, d.c)
+          for (const o of l.dots) {
+            if (o === d) continue
+            expect(boxToPoint(ink, o.c), `${lang} ${d.id} → ${o.id}`).toBeGreaterThanOrEqual(own + 1)
+            expect(boxesOverlap(ink, { x: o.c.x - o.rx, y: o.c.y - o.ry, w: o.rx * 2, h: o.ry * 2 }), `${lang} ${d.id} 이 ${o.id}를 덮는다`).toBe(false)
+          }
+        }
+      }
+  })
+})
+
+describe('이름 자리의 판정', () => {
+  it('nearerDot: 제 점보다 가깝거나 거의 같은 거리(2px 안)의 다른 점을 찾는다', () => {
+    const box = { x: 10, y: 0, w: 40, h: 16 }
+    const own = { x: 4, y: 8 }
+    expect(nearerDot({ box, own, others: [{ id: 'far', c: { x: 80, y: 8 } }] })).toBeNull()
+    expect(nearerDot({ box, own, others: [{ id: 'close', c: { x: 30, y: 22 } }] })).toBe('close')
+    expect(nearerDot({ box, own, others: [{ id: 'tie', c: { x: 56, y: 8 } }] })).toBe('tie')
+  })
+
+  it('insideConvex: 꼭짓점이 시계 방향이든 반대 방향이든 안·밖을 같게 판정한다', () => {
+    const cw = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }]
+    const ccw = [...cw].reverse()
+    for (const poly of [cw, ccw]) {
+      expect(insideConvex(poly, { x: 5, y: 5 }, 0)).toBe(true)
+      expect(insideConvex(poly, { x: 11, y: 5 }, 0)).toBe(false)
+      // 허용 폭 안이면 변 바깥 1px도 안으로 본다
+      expect(insideConvex(poly, { x: 10.5, y: 5 }, 1)).toBe(true)
+    }
   })
 })

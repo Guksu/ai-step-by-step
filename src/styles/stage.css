@@ -569,18 +569,11 @@
   stroke-dasharray: 1 4;
   animation: fade-in var(--motion-enter) var(--ease-out) both;
 }
-.map-pill {
-  animation: fade-in var(--motion-enter) var(--ease-out) both;
-}
-.map-pill rect {
-  fill: var(--iso-pill);
-  stroke: var(--iso-line);
-  stroke-width: 1.25;
-}
-.stage-svg .map-pill text {
-  fill: var(--iso-ink);
+/* 이름 뒤의 거리: 고정폭 숫자, 이름보다 조금 옅게(같은 줄의 덧말) */
+.stage-svg .map-label .map-dist {
+  fill: var(--iso-ink-2);
   font-family: var(--font-mono);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .bar-track,
@@ -1047,12 +1040,11 @@
   .link {
     animation: fade-in 150ms linear both;
   }
-  /* 5강: 지도의 점은 차례 없이 바로, 거리 선·알약은 짧게 */
+  /* 5강: 지도의 점은 차례 없이 바로, 거리 선은 짧게 */
   .map-dot.is-entering {
     animation: none;
   }
-  .map-line,
-  .map-pill {
+  .map-line {
     animation: fade-in 150ms linear both;
   }
   .entity-motion.is-exiting,

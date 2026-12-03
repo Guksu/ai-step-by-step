@@ -4,7 +4,7 @@ import { boxesOverlap, polygonHitsBox, polygonsOverlap, segmentHitsBox, type Box
 import { fitScenes, isHiddenAt, layoutScene, modeFor, pointAlong, thingGeom, type SceneLayout } from '../engine/layout'
 import { legendEntries, stripTotals } from '../engine/strip'
 import { FONT, measureBubble, panelDims, textWidth } from '../engine/measure'
-import { mapFlats } from '../engine/mapLayout'
+import { boxToPoint, labelInk, mapFlats } from '../engine/mapLayout'
 import type { Lang, Scene } from '../engine/types'
 import { controlValues, dropOldest, fmt, lessonScenes } from './lib'
 import { ANSWER_ROOM, TURNS, WINDOW_SIZES } from './lessons/tokens-and-memory'
@@ -1180,7 +1180,6 @@ describe('5강 — 단계별로 지킬 것', () => {
     const recap = step(11).scene.entities.recap as PanelEntity
     expect(recap.lines.map((l) => [l.label.ko, l.value.ko])).toEqual([
       ['토큰 번호', '이름표일 뿐'],
-      ['숫자 목록', '수백~수천 개'],
       ['반품–환불', '0.6'],
       ['자리를 정한 것', '읽은 글'],
       ['무료–유료', '0.6'],
@@ -1212,6 +1211,44 @@ describe('5강 — 단계별로 지킬 것', () => {
     expect(bodyOf(10).match(/0\.6/g)).toHaveLength(2)
     expect(bodyOf(2)).toContain('823토큰')
     expect(bodyOf(2, 'en')).toContain('824 tokens')
+  })
+
+  it('지도의 이름은 4~11단계와 9단계 고르기 넷의 모든 배치·언어에서 제 점에 가장 가깝고(다른 점은 1px 넘게 더 멀다), 어느 점도 덮지 않는다', () => {
+    const bad: string[] = []
+    for (const [width, height] of SIZES) {
+      const fit = fitScenes({ scenes: lessonScenes(lesson()), width, height })
+      lesson().steps.forEach((st, i) => {
+        if (i < 3) return
+        for (const { label, scene } of stepScenes(st))
+          for (const lang of LANGS) {
+            const m = layoutScene({ scene, lang, width, height, fit }).things.map?.map
+            if (!m) continue
+            for (const d of m.dots) {
+              const ink = labelInk(d.label)
+              const own = boxToPoint(ink, d.c)
+              const where = `${width} ${lang} ${i + 1} ${label} ${d.id}`
+              for (const o of m.dots) {
+                if (o === d) continue
+                if (boxToPoint(ink, o.c) < own + 1) bad.push(`${where}: ${o.id}가 더 가깝다`)
+              }
+              for (const o of m.dots) if (boxesOverlap(ink, { x: o.c.x - o.rx, y: o.c.y - o.ry, w: o.rx * 2, h: o.ry * 2 })) bad.push(`${where}: ${o.id} 점을 덮는다`)
+            }
+          }
+      })
+    }
+    expect(bad).toEqual([])
+  }, SLOW)
+
+  it('거리 선의 끝 낱말은 이름 뒤에 거리를 단다(알약은 없다): 6단계 넷, 8단계 하나, 9단계 고르기마다 셋, 10단계 셋', () => {
+    const fit = fitScenes({ scenes: lessonScenes(lesson()), width: 822, height: 522 })
+    const dists = (scene: Scene) => {
+      const m = layoutScene({ scene, lang: 'ko', width: 822, height: 522, fit }).things.map!.map!
+      return m.dots.filter((d) => d.dist).map((d) => `${d.id} ${d.dist}`)
+    }
+    expect(dists(step(6).scene).sort()).toEqual(['coupon 6.9', 'exchange 1.1', 'parcel 4.9', 'refund 0.6'])
+    expect(dists(step(8).scene)).toEqual(['refund 0.6'])
+    for (const id of CHOICES) expect(dists(view(id).scene).length).toBe(3)
+    expect(dists(step(10).scene).sort()).toEqual(nearest({ id: 'free', count: 3 }).map((n) => `${n.id} ${n.d.toFixed(1)}`).sort())
   })
 
   it('계산에서 온 수 바로 뒤에 받침 따라 바뀌는 조사가 없다("0.6"은 받침이 있고 "6.9"는 없다 — 수가 바뀌어도 맞게 "만큼"·"보다"를 쓴다)', () => {
