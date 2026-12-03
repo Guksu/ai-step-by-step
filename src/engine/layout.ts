@@ -22,6 +22,7 @@ import {
   type Solid,
   type P3,
 } from './iso'
+import { layoutMap, MAP, mapFlats, mapSize, type MapLayout } from './mapLayout'
 import { COMPACT_BELOW, FONT, FONT_SMALL, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
 import { capacityLayout, LEGEND_TEXT, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
 import {
@@ -71,6 +72,8 @@ export const THING = {
   device: { slab: { w: 100, d: 100, h: 10 }, body: { x: 34, y: 32, w: 16, d: 66, h: 112 } },
   store: { r: 50, h: 80 },
   strip: { d: 50, h: 26, wide: 340, tall: 260, minSeg: 48 },
+  // 낱말 지도(5강): 넓고 낮은 판. 한 변의 길이는 레슨이 배치마다 정한다(size)
+  map: { h: MAP.h },
 } as const
 
 export type Foot = { x0: number; y0: number; x1: number; y1: number }
@@ -164,6 +167,12 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       const band = (span: { x0: number; x1: number }) => solid({ x0: span.x0, y0: y, x1: span.x1, y1: y + d }, 0, h)
       const solids = ghost ? [] : [solid(foot, 0, h), ...(extras.over ? [band(extras.over)] : []), ...extras.dropped.map(band)]
       return { foot, solids, parts, strip: extras, h }
+    }
+    case 'map': {
+      const size = mapSize(entity, mode)
+      const { h } = THING.map
+      const foot = { x0: x, y0: y, x1: x + size, y1: y + size }
+      return { foot, solids: ghost ? [] : [solid(foot, 0, h)], h }
     }
   }
 }
@@ -326,7 +335,9 @@ const roofPoint = ({ g, anchor }: { g: ThingGeom; anchor: Anchor | undefined }):
   const cy = (f.y0 + f.y1) / 2
   // 창이 있는 띠의 지붕 자리는 내용(구간) 위에서 잰다 — 남은 자리는 빈 칸이라 거기서 읽기가 나가면 안 된다
   const end = g.strip ? g.strip.contentEnd : f.x1
-  if (anchor && typeof anchor === 'object' && 'roof' in anchor) return { x: f.x0 + (end - f.x0) * anchor.roof, y: cy, z: g.h }
+  // across: 지붕의 깊이(y) 자리(0 뒤 ~ 1 앞). 없으면 가운데 — 낱말 지도처럼 넓은 판에서 점이 없는 곳에 내려앉게
+  if (anchor && typeof anchor === 'object' && 'roof' in anchor)
+    return { x: f.x0 + (end - f.x0) * anchor.roof, y: anchor.across === undefined ? cy : f.y0 + (f.y1 - f.y0) * anchor.across, z: g.h }
   const parts = g.parts ?? []
   const part =
     anchor === 'content-end'
@@ -342,11 +353,18 @@ const roofPoint = ({ g, anchor }: { g: ThingGeom; anchor: Anchor | undefined }):
  * 다리 선의 네 점: 출발 지붕 → 곧게 위로 → 건너가기 → 곧게 아래로 도착 지붕.
  * 끝은 도착 물건의 둥근 테두리(stop, 바닥 단위)만큼 위에서 멈춘다
  */
+/** 그 배치에서 다리 선이면 오르는 높이, 바닥 선이면 undefined */
+export const bridgeOver = (link: Link, mode: Mode): number | undefined => {
+  if (link.over === undefined) return undefined
+  const v = pickMode(link.over, mode)
+  return v === false ? undefined : (v ?? 40)
+}
+
 export const bridgePoints = ({ link, from, to, mode, stop = 0 }: { link: Link; from: ThingGeom; to: ThingGeom; mode: Mode; stop?: number }): Required<P3>[] => {
   const pick = (a: Link['fromAnchor']) => (isPerMode(a) ? a[mode] : a)
   const a = roofPoint({ g: from, anchor: pick(link.fromAnchor) })
   const b = roofPoint({ g: to, anchor: pick(link.toAnchor) })
-  const top = Math.max(a.z, b.z) + (pickMode(link.over, mode) ?? 40)
+  const top = Math.max(a.z, b.z) + (bridgeOver(link, mode) ?? 40)
   return [a, { ...a, z: top }, { ...b, z: top }, { ...b, z: b.z + stop }]
 }
 
@@ -375,7 +393,7 @@ export const linkFloor = ({ link, from, to, mode }: { link: Link; from: ThingGeo
 
 /** 물건의 외곽선이 바닥 변보다 바깥으로 부푼 너비(px) — Thing.tsx의 부풀리는 선과 같은 계산 */
 export const outlineBulge = ({ entity, k }: { entity: ThingEntity; k: number }) => {
-  const r = entity.kind === 'card' ? 9 : entity.kind === 'device' ? 8 : entity.kind === 'strip' ? 5 : 0
+  const r = entity.kind === 'card' ? 9 : entity.kind === 'device' || entity.kind === 'map' ? 8 : entity.kind === 'strip' ? 5 : 0
   if (r === 0) return 3
   return (Math.max(3, (r * k) / 0.74) + 3.2) / 2 + 1
 }
@@ -408,6 +426,8 @@ export type ThingLayout = {
   marks?: MarkLayout[]
   /** 밀려난 더미의 양 알약(더미가 상한에 걸렸을 때) */
   dropTag?: { box: Box; text: string }
+  /** 낱말 지도의 점·거리 선·이름(5강) */
+  map?: MapLayout
 }
 
 export type CardLayout = {
@@ -606,7 +626,7 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       const from = geoms[link.from]
       const to = geoms[link.to]
       if (!from || !to) continue
-      const pts = link.over !== undefined ? bridgePoints({ link, from, to, mode }).map((p) => unitProject(p)) : linkFloor({ link, from, to, mode }).pts.map((p) => unitProject(p))
+      const pts = bridgeOver(link, mode) !== undefined ? bridgePoints({ link, from, to, mode }).map((p) => unitProject(p)) : linkFloor({ link, from, to, mode }).pts.map((p) => unitProject(p))
       mine.add(add(`link:${id}`, { kind: 'line', pts }))
     }
     const cards: { name: string; box: Box }[] = []
@@ -778,7 +798,7 @@ export const layoutScene = ({
     const from = things[link.from]
     const to = things[link.to]
     if (!from || !to) continue
-    if (link.over !== undefined) {
+    if (bridgeOver(link, mode) !== undefined) {
       const stop = outlineBulge({ entity: to.entity, k: fit.k }) / fit.k
       const pts = bridgePoints({ link, from: from.geom, to: to.geom, mode, stop }).map((p) => project(p, fit))
       const cum = cumulative(pts)
@@ -797,17 +817,37 @@ export const layoutScene = ({
     links[id] = { id, floor, pts, cum, length, hidden, visible: length > 0 ? 1 - covered / length : 0, fromSide, toSide, over: false }
   }
 
-  // 라벨은 물건·카드·이름 알약·다른 라벨·선을 피한다
-  const polys = Object.values(things).flatMap((t) => t.outlines)
+  // 라벨은 물건·카드·이름 알약·다른 라벨·선을 피한다.
+  // 낱말 지도의 판은 바닥처럼 넓고 낮은 면이라 선 이름이 판 위의 빈 곳에 놓여도 된다 — 판 위의 점·이름·거리 알약만 피한다
+  const polys = Object.values(things)
+    .filter((t) => t.entity.kind !== 'map')
+    .flatMap((t) => t.outlines)
   const boxes: Box[] = [
     ...Object.values(cards).map((c) => c.box),
     ...Object.values(things).flatMap((t) => (t.pill ? [t.pill.box] : [])),
     ...Object.values(things).flatMap((t) => (t.marks ?? []).map((m) => m.box)),
     ...Object.values(things).flatMap((t) => (t.dropTag ? [t.dropTag.box] : [])),
   ]
+  // 낱말 지도의 이름·알약: 판 밖의 물건·카드·알약·선을 피한다. 물건은 앞뒤 모두 피한다 —
+  // 앞에 선 물건은 이름을 가리고, 뒤에 선 물건(좁은 배치의 모델) 몸 위에 얹힌 이름은 어느 물건의 것인지 헷갈린다
+  for (const t of Object.values(things)) {
+    if (t.entity.kind !== 'map' || t.entity.ghost) continue
+    const front = Object.values(things).filter((o) => o.id !== t.id)
+    t.map = layoutMap({
+      entity: t.entity,
+      foot: t.geom.foot,
+      fit,
+      lang,
+      width,
+      height,
+      avoid: { polys: front.flatMap((o) => o.outlines), boxes: [...boxes], lines: Object.values(links).map((l) => l.pts) },
+    })
+    boxes.push(...mapFlats(t.map).map((f) => f.box))
+    boxes.push(...t.map.dots.map((d) => ({ x: d.c.x - d.rx, y: d.c.y - d.ry, w: d.rx * 2, h: d.ry * 2 })))
+  }
   for (const [id, link] of Object.entries(scene.links)) {
     const l = links[id]
-    if (!l || !link.label) continue
+    if (!l || !link.label || (link.labelOnly && link.labelOnly !== mode)) continue
     const longest = Math.max(...l.pts.slice(1).map((p, i) => Math.hypot(p.x - l.pts[i].x, p.y - l.pts[i].y)))
     if (mode === 'tall' && longest < LABEL_MIN_TALL) continue
     const text = link.label[lang]

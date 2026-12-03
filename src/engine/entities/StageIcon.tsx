@@ -29,6 +29,10 @@ const PATHS: Record<IconName, string[]> = {
   rank: ['M9 9h6v11H9z', 'M3 14h6v6H3z', 'M15 16h6v4h-6z', 'M12 3.5v2.5'],
   pick: ['M5 5h14v14H5z', 'M8.5 12.5l2.5 2.5 4.5-5'],
   alert: ['M12 4l9 16H3z', 'M12 10v4.5', 'M12 17.5h.01'],
+  // 5강의 칩: 보는 낱말(과녁) · 가장 가까운 낱말(붙어 선 두 점) · 거리(자)
+  focus: ['M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z', 'M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z'],
+  near: ['M8 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z', 'M16 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z', 'M3 19h18'],
+  ruler: ['M3 9h18v6H3z', 'M7 9v3M11 9v3M15 9v3M19 9v2'],
 }
 
 export const STAGE_ICON_PATHS = PATHS

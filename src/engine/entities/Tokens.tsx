@@ -1,5 +1,5 @@
 // 조각 줄: 글이 토큰으로 나뉜 모습. 사람 쪽(user) 옅은 카드 안에 흰 타일이 줄바꿈된다
-import { CARD_R, FONT, FONT_SMALL, TILE, type TokensLayout } from '../measure'
+import { CARD_R, FONT, FONT_SMALL, TILE, TILE_NUM, type TokensLayout } from '../measure'
 import type { TokensEntity } from '../types'
 
 export const Tokens = ({ entity, body }: { entity: TokensEntity; body: TokensLayout }) => {
@@ -23,10 +23,22 @@ export const Tokens = ({ entity, body }: { entity: TokensEntity; body: TokensLay
               <text className="card-text" x={tile.w / 2} y={19} fontSize={FONT} textAnchor="middle">
                 {tile.text.trim()}
               </text>
+              {/* 토큰 번호(5강): 타일 아래 작은 고정폭 글자. 번호가 없으면 1강과 같다 */}
+              {tile.num !== undefined && (
+                <text className="tile-num" x={tile.w / 2} y={TILE.h + TILE_NUM.gap + 11} fontSize={FONT_SMALL} textAnchor="middle">
+                  {tile.num}
+                </text>
+              )}
             </g>
           </g>
         )
       })}
+      {body.note &&
+        body.note.lines.map((line, i) => (
+          <text key={i} className="card-sub tile-note" x={TILE.pad} y={body.note!.y + 12 + i * TILE_NUM.noteLineH} fontSize={FONT_SMALL}>
+            {line}
+          </text>
+        ))}
     </g>
   )
 }

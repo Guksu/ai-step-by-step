@@ -3,6 +3,7 @@
 import type React from 'react'
 import { boxPolygons, cylinderShape, project, type Box3, type Fit, type Point } from '../iso'
 import { THING, type ThingLayout } from '../layout'
+import { FONT, FONT_SMALL } from '../measure'
 import type { CardEntity, IconName, Role } from '../types'
 import type { Ramp } from './Defs'
 import { STAGE_ICON_PATHS } from './StageIcon'
@@ -236,6 +237,52 @@ const StripThing = ({ t, fit, motions, hide = [] }: { t: ThingLayout; fit: Fit; 
   )
 }
 
+/**
+ * 낱말 지도(5강): 낮은 판(무채색) + 윗면의 점·거리 선·알약·이름. 점은 모델 색 한 가지, 보는 낱말만 질문 색(파랑)으로 크게.
+ * 옅게 하는 것은 점과 이름의 불투명도뿐이다(이름 색은 옅은 회색 — 4.5:1을 지킨다).
+ * appear에 든 점은 차례로 나타난다(불투명도 + 작은 크기). 동작 줄이기면 CSS가 움직임을 끈다
+ */
+const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
+  const f = t.geom.foot
+  const m = t.map
+  return (
+    <g className="iso-map">
+      <IsoBox box={{ ...f, z0: 0, z1: THING.map.h }} ramp="slab" r={8} fit={fit} />
+      {m && (
+        <g className="map-top">
+          {m.lines.map((l) => (
+            <path key={`${l.from}-${l.to}`} className="map-line" data-map-line={`${l.from}-${l.to}`} d={`M${l.a.x.toFixed(1)} ${l.a.y.toFixed(1)}L${l.b.x.toFixed(1)} ${l.b.y.toFixed(1)}`} />
+          ))}
+          {m.dots.map((d) => (
+            <g
+              key={d.id}
+              className={`map-dot is-${d.state}${d.enter !== undefined ? ' is-entering' : ''}`}
+              data-map-dot={d.id}
+              data-state={d.state}
+              style={d.enter !== undefined ? { animationDelay: `${d.enter * 70}ms` } : undefined}
+            >
+              {/* 작은 원판: 아래 한 겹(두께)과 윗면 */}
+              <ellipse className="map-dot-side" cx={d.c.x} cy={d.c.y + 1.6} rx={d.rx} ry={d.ry} />
+              <ellipse className="map-dot-face" cx={d.c.x} cy={d.c.y} rx={d.rx} ry={d.ry} />
+              <text className="map-label" x={d.label.x + 2} y={d.label.y + 12.5} fontSize={FONT}>
+                {d.text}
+              </text>
+            </g>
+          ))}
+          {m.lines.map((l) => (
+            <g key={`${l.from}-${l.to}`} className="map-pill" data-map-pill={`${l.from}-${l.to}`} transform={`translate(${l.pill.x.toFixed(1)} ${l.pill.y.toFixed(1)})`}>
+              <rect width={l.pill.w} height={l.pill.h} rx={l.pill.h / 2} />
+              <text x={l.pill.w / 2} y={l.pill.h / 2 + 4.2} fontSize={FONT_SMALL} textAnchor="middle">
+                {l.text}
+              </text>
+            </g>
+          ))}
+        </g>
+      )}
+    </g>
+  )
+}
+
 /** 아직 나오지 않은 물건의 자리: 실루엣의 점선 윤곽만 */
 export const GhostThing = ({ t }: { t: ThingLayout }) => (
   <g className="iso-ghost">
@@ -258,6 +305,8 @@ export const ThingShape = ({ t, fit, motions, hide }: { t: ThingLayout; fit: Fit
       return <StoreThing role={e.role} t={t} fit={fit} />
     case 'strip':
       return <StripThing t={t} fit={fit} motions={motions} hide={hide} />
+    case 'map':
+      return <MapThing t={t} fit={fit} />
   }
 }
 

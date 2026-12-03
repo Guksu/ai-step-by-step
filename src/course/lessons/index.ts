@@ -7,6 +7,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'tokens-and-memory': () => import('./tokens-and-memory').then((m) => m.tokensAndMemory),
   'why-answers-differ': () => import('./why-answers-differ').then((m) => m.whyAnswersDiffer),
   'why-it-makes-things-up': () => import('./why-it-makes-things-up').then((m) => m.whyItMakesThingsUp),
+  'words-as-numbers': () => import('./words-as-numbers').then((m) => m.wordsAsNumbers),
 }
 
 export const READY_LESSON_IDS = Object.keys(LOADERS)

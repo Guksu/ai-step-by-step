@@ -230,6 +230,38 @@ describe('다리 선(over) — 물건 위로 넘어가 지붕에 내려앉는다
   })
 })
 
+describe('다리 선을 한 배치에서만(over의 false)', () => {
+  // 5강: 넓은 배치에서는 지도가 모델 뒤라 바닥 선이 보이는 변에 닿고, 좁은 배치에서는 지도가 모델 앞이라 다리 선이 필요하다
+  const scene: Scene = {
+    entities: { window: strip(), model },
+    links: { read: { from: 'window', to: 'model', fromAnchor: { wide: 'right', tall: { roof: 0.9 } }, toAnchor: { wide: 'left', tall: { roof: 0.3 } }, over: { wide: false, tall: 30 } } },
+    flows: [],
+  }
+  it('false인 배치는 바닥 선, 숫자인 배치는 다리 선이다', () => {
+    const wide = layoutScene({ scene, lang: 'ko', width: 900, height: 540, fit: fitScenes({ scenes: [scene], width: 900, height: 540 }) })
+    const tall = layoutScene({ scene, lang: 'ko', width: 390, height: 600, fit: fitScenes({ scenes: [scene], width: 390, height: 600 }) })
+    expect(wide.links.read.over).toBe(false)
+    expect(wide.links.read.floor.length).toBeGreaterThan(1)
+    expect(tall.links.read.over).toBe(true)
+    expect(tall.links.read.pts).toHaveLength(4)
+  })
+})
+
+describe('선 이름을 한 배치에서만(labelOnly)', () => {
+  const scene: Scene = {
+    entities: { window: strip(), model },
+    links: { read: { from: 'window', to: 'model', fromAnchor: { roof: 0.9 }, toAnchor: { roof: 0.3 }, over: 40, label: T('읽기', 'read'), labelOnly: 'wide' } },
+    flows: [],
+  }
+  it('그 배치에서는 이름을 그리고, 다른 배치에서는 선만 그린다', () => {
+    const wide = layoutScene({ scene, lang: 'ko', width: 900, height: 540, fit: fitScenes({ scenes: [scene], width: 900, height: 540 }) })
+    const tall = layoutScene({ scene, lang: 'ko', width: 390, height: 700, fit: fitScenes({ scenes: [scene], width: 390, height: 700 }) })
+    expect(wide.links.read.label?.text).toBe('읽기')
+    expect(tall.links.read).toBeDefined()
+    expect(tall.links.read.label).toBeUndefined()
+  })
+})
+
 describe('layoutCards — 카드끼리 겹치지 않게 쌓는다', () => {
   it('같은 세로 줄의 카드는 밀려 내려가고, 무대 아래로 넘치면 위로 당겨진다', () => {
     const tall: Scene = {

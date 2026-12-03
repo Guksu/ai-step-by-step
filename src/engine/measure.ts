@@ -1,7 +1,7 @@
 // 부품의 크기를 글자 수로 어림한다. 그리기 전에 크기를 알아야 배치·선·라벨 자리를 정할 수 있고,
 // 같은 함수를 테스트에서도 돌려 겹침을 미리 잡을 수 있다. 어림은 실제보다 조금 넓게 잡는다(겹침보다 여백이 낫다).
 import { legendEntries, type LegendSwatch } from './strip'
-import type { BarsEntity, BoardEntity, BoardResult, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerMode, StripEntity, Tag, TokensEntity } from './types'
+import type { BarsEntity, BlankEntity, BoardEntity, BoardResult, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerMode, StripEntity, Tag, TokensEntity } from './types'
 
 export const FONT = 13
 export const FONT_SMALL = 12
@@ -88,6 +88,8 @@ export const sourceHeight = (lines: number) => SOURCE.h + (lines - 1) * SOURCE.l
 /** 말풍선의 근거 줄(4강): 말풍선 안 아래쪽 흰 알약 안에 아이콘 14 + 글자 12. 좁으면 "근거 ·" 다음에서 줄을 바꾼다 */
 export const SOURCE = { gap: 9, h: 20, lineH: 15, icon: 14, iconGap: 5, inset: 4, padIn: 6 }
 export const TILE = { h: 28, padX: 9, gap: 6, captionH: 18, captionGap: 8, pad: 14 }
+/** 토큰 카드의 번호 줄과 덧말(5강). 번호는 타일 아래 작은 고정폭 글자, 덧말은 타일 아래 한 줄(좁으면 줄을 바꾼다) */
+export const TILE_NUM = { gap: 3, h: 15, noteGap: 10, noteLineH: 16 }
 export const LEGEND = { pad: 12, titleH: 18, titleGap: 6, rowH: 20, swatch: 12, swatchGap: 6, itemGap: 12, valueGap: 5 }
 export const BARS = { pad: 16, titleH: 16, titleGap: 10, rowH: 24, barW: 74, barH: 11, pctW: 36, colGap: 12 }
 export const PANEL = { pad: 16, titleH: 18, titleGap: 10, legendH: 22, labelH: 20, detailH: 18, barH: 10, barGap: 6, caseGap: 12, noteGap: 8 }
@@ -138,7 +140,9 @@ export type TokensLayout = {
   w: number
   h: number
   caption?: string
-  tiles: { text: string; x: number; y: number; w: number }[]
+  tiles: { text: string; x: number; y: number; w: number; num?: string }[]
+  /** 덧말 줄(5강). 없으면 1강과 같다 */
+  note?: { lines: string[]; y: number }
 }
 export type LegendLayout = {
   kind: 'legend'
@@ -208,7 +212,23 @@ export type BoardLayout = {
   countsY: number
 }
 
-export type CardBody = BubbleLayout | TokensLayout | LegendLayout | BarsLayout | PanelLayout | BoardLayout
+/**
+ * 빈칸 문장 카드(5강). 문장의 줄마다 글 조각과 빈칸(밑줄 칸)의 자리, 아래에 들어갈 수 있는 낱말 알약
+ */
+export type BlankLayout = {
+  kind: 'blank'
+  w: number
+  h: number
+  pad: number
+  title?: string
+  titleY: number
+  font: number
+  lineH: number
+  lines: { y: number; runs: ({ x: number; text: string } | { x: number; slot: number })[] }[]
+  options: { x: number; y: number; w: number; text: string }[]
+}
+
+export type CardBody = BubbleLayout | TokensLayout | LegendLayout | BarsLayout | PanelLayout | BoardLayout | BlankLayout
 
 const MORE = { ko: (n: number) => `… +${n.toLocaleString('en-US')}조각`, en: (n: number) => `… +${n.toLocaleString('en-US')} more tokens` }
 
@@ -295,18 +315,30 @@ const measureTokens = ({ entity, lang, mode, maxWidth }: { entity: TokensEntity;
   let y = 0
   let widest = caption ? textWidth({ text: caption, size: FONT_SMALL, bold: true }) : 0
   const items = Array.isArray(entity.items) ? entity.items.map((it) => pick({ text: it, lang })) : entity.items[lang]
-  for (const text of items) {
+  const nums = !entity.numbers ? undefined : Array.isArray(entity.numbers) ? entity.numbers.map((it) => pick({ text: it, lang })) : entity.numbers[lang]
+  // 번호 줄이 있으면 줄 높이가 번호만큼 크다(번호가 없으면 1강과 같은 치수)
+  const rowH = TILE.h + (nums ? TILE_NUM.gap + TILE_NUM.h : 0)
+  items.forEach((text, i) => {
     // 조각 앞의 띄어쓰기는 조각의 일부지만, 처음 보는 사람에게는 기호가 헷갈려 빼고 그린다
-    const w = textWidth({ text: text.trim(), size: FONT }) + TILE.padX * 2
+    const num = nums?.[i]
+    const w = Math.max(textWidth({ text: text.trim(), size: FONT }), num ? textWidth({ text: num, size: FONT_SMALL, mono: true }) : 0) + TILE.padX * 2
     if (x > 0 && x + w > limit) {
       x = 0
-      y += TILE.h + TILE.gap
+      y += rowH + TILE.gap
     }
-    tiles.push({ text, x: TILE.pad + x, y: top + y, w })
+    tiles.push({ text, x: TILE.pad + x, y: top + y, w, ...(num !== undefined ? { num } : {}) })
     x += w + TILE.gap
     widest = Math.max(widest, x - TILE.gap)
-  }
-  return { kind: 'tokens', w: widest + TILE.pad * 2, h: top + y + TILE.h + TILE.pad, caption, tiles }
+  })
+  const bottom = top + y + rowH
+  if (!entity.note) return { kind: 'tokens', w: widest + TILE.pad * 2, h: bottom + TILE.pad, caption, tiles }
+  // 덧말: 타일 줄 폭에 맞춰 줄을 바꾼다. 타일 줄보다 길면 한도까지 카드가 넓어진다
+  const noteText = pick({ text: entity.note, lang })
+  const noteW = Math.min(limit, Math.max(widest, textWidth({ text: noteText, size: FONT_SMALL, bold: true })))
+  const lines = wrapText({ text: noteText, size: FONT_SMALL, maxWidth: noteW, bold: true })
+  const inner = Math.max(widest, ...lines.map((l) => textWidth({ text: l, size: FONT_SMALL, bold: true })))
+  const noteY = bottom + TILE_NUM.noteGap
+  return { kind: 'tokens', w: inner + TILE.pad * 2, h: noteY + lines.length * TILE_NUM.noteLineH + TILE.pad - 2, caption, tiles, note: { lines, y: noteY } }
 }
 
 /** 띠의 범례 카드: 제목 + 구간마다 색 조각·이름·수. 두 열의 표로 놓아 단계가 바뀌어도 폭이 거의 같다 */
@@ -512,6 +544,89 @@ export const measureBoard = ({ entity, lang, compact, tight }: { entity: BoardEn
   return { kind: 'board', w, h, compact, cols, pad, cellW, cellH, numW, cells, countsY }
 }
 
+// ── 빈칸 문장 카드(5강) ───────────────────────────────────
+
+/** 빈칸 카드의 치수: 빈칸(밑줄 칸)의 폭, 낱말 알약 */
+export const BLANK = { pad: 14, titleH: 18, titleGap: 8, slot: 50, lineH: 24, optH: 24, optPadX: 10, optGap: 6, optTop: 10 }
+const SLOT = '___'
+
+export const measureBlank = ({ entity, lang, compact, maxWidth }: { entity: BlankEntity; lang: Lang; compact: boolean; maxWidth: number }): BlankLayout => {
+  const pad = compact ? 12 : BLANK.pad
+  const font = compact ? FONT : FONT_BODY
+  const lineH = compact ? 22 : BLANK.lineH
+  const inner = maxWidth - pad * 2
+  const title = entity.title ? pick({ text: entity.title, lang }) : undefined
+  const titleW = title ? textWidth({ text: title, size: FONT_SMALL, bold: true }) : 0
+  const top = pad + (title ? BLANK.titleH + BLANK.titleGap : 0)
+  // 낱말마다 폭: 빈칸이 든 낱말("___예요")은 앞 글 + 빈칸 + 뒤 글
+  const words = pick({ text: entity.text, lang }).split(/\s+/).filter(Boolean)
+  const space = textWidth({ text: ' ', size: font })
+  const wordW = (word: string) => {
+    const i = word.indexOf(SLOT)
+    if (i < 0) return textWidth({ text: word, size: font })
+    return textWidth({ text: word.slice(0, i), size: font }) + BLANK.slot + textWidth({ text: word.slice(i + SLOT.length), size: font })
+  }
+  const rows: string[][] = [[]]
+  let x = 0
+  for (const word of words) {
+    const w = wordW(word)
+    const row = rows[rows.length - 1]
+    if (row.length && x + space + w > inner) {
+      rows.push([word])
+      x = w
+    } else {
+      x += (row.length ? space : 0) + w
+      row.push(word)
+    }
+  }
+  let widest = titleW
+  const lines = rows.map((row, r) => {
+    const runs: BlankLayout['lines'][number]['runs'] = []
+    let cx = pad
+    row.forEach((word, i) => {
+      if (i) cx += space
+      const at = word.indexOf(SLOT)
+      if (at < 0) {
+        runs.push({ x: cx, text: word })
+        cx += textWidth({ text: word, size: font })
+        return
+      }
+      const before = word.slice(0, at)
+      const after = word.slice(at + SLOT.length)
+      if (before) {
+        runs.push({ x: cx, text: before })
+        cx += textWidth({ text: before, size: font })
+      }
+      runs.push({ x: cx, slot: BLANK.slot })
+      cx += BLANK.slot
+      if (after) {
+        runs.push({ x: cx, text: after })
+        cx += textWidth({ text: after, size: font })
+      }
+    })
+    widest = Math.max(widest, cx - pad)
+    return { y: top + r * lineH, runs }
+  })
+  // 낱말 알약: 문장 아래에 왼쪽부터, 넘치면 다음 줄
+  const optY0 = top + lines.length * lineH + BLANK.optTop - 4
+  const options: BlankLayout['options'] = []
+  let ox = 0
+  let oy = 0
+  for (const t of entity.options) {
+    const text = pick({ text: t, lang })
+    const w = textWidth({ text, size: FONT_SMALL, bold: true }) + BLANK.optPadX * 2
+    if (ox > 0 && ox + w > inner) {
+      ox = 0
+      oy += BLANK.optH + BLANK.optGap
+    }
+    options.push({ x: pad + ox, y: optY0 + oy, w, text })
+    ox += w + BLANK.optGap
+    widest = Math.max(widest, ox - BLANK.optGap)
+  }
+  const h = optY0 + oy + BLANK.optH + pad
+  return { kind: 'blank', w: Math.min(maxWidth, widest + pad * 2), h, pad, title, titleY: pad, font, lineH, lines, options }
+}
+
 /** 이보다 좁은 넓은 배치(1024·1280 화면의 무대)에서는 카드를 좁은 배치처럼 줄인다 */
 export const COMPACT_BELOW = 820
 
@@ -550,5 +665,7 @@ export const measureCard = ({
       return measurePanel({ entity, lang, mode, maxWidth: narrowWide ? Math.min(maxWidth, 270) : Math.min(maxWidth, limit), compact, stretchTo: stageWidth ? stageWidth - 24 : undefined })
     case 'board':
       return measureBoard({ entity, lang, compact, tight })
+    case 'blank':
+      return measureBlank({ entity, lang, compact, maxWidth: Math.min(maxWidth, limit) })
   }
 }
