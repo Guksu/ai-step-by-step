@@ -580,30 +580,26 @@ export const measureBlank = ({ entity, lang, compact, maxWidth }: { entity: Blan
     }
   }
   let widest = titleW
+  // 줄마다 빈칸 사이의 글은 <text> 하나로 그린다(띄어쓰기도 글자 그대로) — 낱말마다 따로 놓으면 어림한 폭만큼 틈이 들쭉날쭉해진다.
+  // 어림한 폭은 빈칸의 자리를 정할 때만 쓴다
   const lines = rows.map((row, r) => {
     const runs: BlankLayout['lines'][number]['runs'] = []
     let cx = pad
-    row.forEach((word, i) => {
-      if (i) cx += space
-      const at = word.indexOf(SLOT)
-      if (at < 0) {
-        runs.push({ x: cx, text: word })
-        cx += textWidth({ text: word, size: font })
-        return
-      }
-      const before = word.slice(0, at)
-      const after = word.slice(at + SLOT.length)
-      if (before) {
-        runs.push({ x: cx, text: before })
-        cx += textWidth({ text: before, size: font })
-      }
-      runs.push({ x: cx, slot: BLANK.slot })
-      cx += BLANK.slot
-      if (after) {
-        runs.push({ x: cx, text: after })
-        cx += textWidth({ text: after, size: font })
-      }
-    })
+    row
+      .join(' ')
+      .split(SLOT)
+      .forEach((part, i) => {
+        if (i) {
+          runs.push({ x: cx, slot: BLANK.slot })
+          cx += BLANK.slot
+        }
+        const text = part.trim()
+        if (text) {
+          const lead = part.length - part.trimStart().length
+          runs.push({ x: cx + (lead ? textWidth({ text: part.slice(0, lead), size: font }) : 0), text })
+        }
+        cx += part ? textWidth({ text: part, size: font }) : 0
+      })
     widest = Math.max(widest, cx - pad)
     return { y: top + r * lineH, runs }
   })

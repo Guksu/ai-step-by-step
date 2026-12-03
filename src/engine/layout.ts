@@ -818,7 +818,7 @@ export const layoutScene = ({
   }
 
   // 라벨은 물건·카드·이름 알약·다른 라벨·선을 피한다.
-  // 낱말 지도의 판은 바닥처럼 넓고 낮은 면이라 선 이름이 판 위의 빈 곳에 놓여도 된다 — 판 위의 점·이름·거리 알약만 피한다
+  // 낱말 지도의 판은 바닥처럼 넓고 낮은 면이라 선 이름이 판 위의 빈 곳에 놓여도 된다 — 판 위의 점과 (거리를 단) 이름만 피한다
   const polys = Object.values(things)
     .filter((t) => t.entity.kind !== 'map')
     .flatMap((t) => t.outlines)
@@ -828,7 +828,7 @@ export const layoutScene = ({
     ...Object.values(things).flatMap((t) => (t.marks ?? []).map((m) => m.box)),
     ...Object.values(things).flatMap((t) => (t.dropTag ? [t.dropTag.box] : [])),
   ]
-  // 낱말 지도의 이름·알약: 판 밖의 물건·카드·알약·선을 피한다. 물건은 앞뒤 모두 피한다 —
+  // 낱말 지도의 이름: 판 밖의 물건·카드·알약·선을 피한다. 물건은 앞뒤 모두 피한다 —
   // 앞에 선 물건은 이름을 가리고, 뒤에 선 물건(좁은 배치의 모델) 몸 위에 얹힌 이름은 어느 물건의 것인지 헷갈린다
   for (const t of Object.values(things)) {
     if (t.entity.kind !== 'map' || t.entity.ghost) continue

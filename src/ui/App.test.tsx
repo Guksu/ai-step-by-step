@@ -239,6 +239,37 @@ describe('레슨 화면', () => {
     expect(document.querySelector('[data-live="control"]')).toBeNull()
   })
 
+  it('5강 9단계: 낱말을 고르면 칩이 바뀌고 가까운 셋을 조용히(polite) 알린다 — 처음 열 때는 비어 있다', async () => {
+    await open('#/words-as-numbers/9')
+    const live = () => document.querySelector('[data-live="control"]')
+    expect(live()).toHaveAttribute('aria-live', 'polite')
+    expect(live()).toHaveClass('sr-only')
+    expect(live()!.textContent).toBe('')
+    expect(screen.getByRole('radio', { name: '반품' })).toBeChecked()
+    expect(metric('가까운 낱말')).toContain('환불')
+    fireEvent.click(screen.getByRole('radio', { name: '택배' }))
+    expect(live()!.textContent).toBe('"택배"에서 가까운 낱말: 배송 0.8 · 도착 1.1 · 무료 3.5')
+    expect(metric('보는 낱말')).toContain('택배')
+    expect(metric('가까운 낱말')).toContain('배송')
+    expect(metric('거리')).toBe('0.8')
+    fireEvent.click(screen.getByRole('radio', { name: '할인' }))
+    expect(live()!.textContent).toBe('"할인"에서 가까운 낱말: 쿠폰 0.8 · 유료 2.7 · 무료 3.2')
+  })
+
+  it('5강 9단계: 고르기 위의 화살표는 다음 낱말을 고르고, 단계를 넘기지 않는다', async () => {
+    const user = userEvent.setup()
+    await open('#/words-as-numbers/9')
+    const first = screen.getByRole('radio', { name: '반품' })
+    first.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(window.location.hash).toBe('#/words-as-numbers/9')
+    expect(screen.getByRole('radio', { name: '택배' })).toBeChecked()
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: '택배' }))
+    await user.keyboard('{ArrowLeft}')
+    expect(window.location.hash).toBe('#/words-as-numbers/9')
+    expect(first).toBeChecked()
+  })
+
   it('2강 9단계의 창 크기 막대가 밀려난 양·남은 자리를 바꾼다', async () => {
     await open('#/tokens-and-memory/9')
     expect(metric('창 크기')).toBe('8,000토큰')

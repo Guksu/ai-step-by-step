@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { boxesOverlap } from './iso'
-import { boxToPoint, insideConvex, labelInk, layoutMap, mapFlats, mapFloor, nearerDot } from './mapLayout'
+import { boxToPoint, insideConvex, labelInk, labelTextAnchor, layoutMap, mapFlats, mapFloor, nearerDot } from './mapLayout'
 import type { MapEntity } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -138,6 +138,19 @@ describe('이름 자리의 판정', () => {
     expect(nearerDot({ box, own, others: [{ id: 'far', c: { x: 80, y: 8 } }] })).toBeNull()
     expect(nearerDot({ box, own, others: [{ id: 'close', c: { x: 30, y: 22 } }] })).toBe('close')
     expect(nearerDot({ box, own, others: [{ id: 'tie', c: { x: 56, y: 8 } }] })).toBe('tie')
+  })
+
+  it('labelTextAnchor: 글자는 이름 칸에서 제 점에 가까운 쪽 끝에 붙는다 — 실제 글자가 어림보다 좁아도 점에서 멀어지지 않는다', () => {
+    const box = { x: 100, y: 0, w: 60, h: 16 }
+    // 점이 칸 왼쪽(이름이 점 오른쪽): 왼쪽 끝부터
+    expect(labelTextAnchor({ box, own: { x: 92, y: 8 } })).toEqual({ x: 102, anchor: 'start' })
+    // 점이 칸 오른쪽(이름이 점 왼쪽): 오른쪽 끝까지
+    expect(labelTextAnchor({ box, own: { x: 168, y: 8 } })).toEqual({ x: 158, anchor: 'end' })
+    // 점 위·아래 가운데: 가운데
+    expect(labelTextAnchor({ box, own: { x: 130, y: 24 } })).toEqual({ x: 130, anchor: 'middle' })
+    // 점 위·아래이되 칸이 한쪽으로 치우침: 점에 가까운 끝
+    expect(labelTextAnchor({ box, own: { x: 106, y: 24 } })).toEqual({ x: 102, anchor: 'start' })
+    expect(labelTextAnchor({ box, own: { x: 150, y: -8 } })).toEqual({ x: 158, anchor: 'end' })
   })
 
   it('insideConvex: 꼭짓점이 시계 방향이든 반대 방향이든 안·밖을 같게 판정한다', () => {

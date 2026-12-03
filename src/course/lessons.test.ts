@@ -1114,6 +1114,10 @@ describe('5강 — 단계별로 지킬 것', () => {
   const prose = (lang: 'ko' | 'en') => lesson().steps.flatMap((s) => [...s.body, ...(s.callout ? [s.callout.text] : [])].map((t) => plain(t[lang])))
   const near3 = (id: WordId) => nearest({ id, count: 3 }).map((n) => `${n.id} ${n.d.toFixed(1)}`)
 
+  it('단계 꼬리표는 글쓰기 안내 7.6절과 같다(1 문제 · 2 준비 · 3~7 원리 · 8 해결 · 9 원리 · 10 맞바꿈 · 11 복습)', () => {
+    expect(lesson().steps.map((s) => s.chapter)).toEqual(['problem', 'setup', 'insight', 'insight', 'insight', 'insight', 'insight', 'solution', 'insight', 'tradeoff', 'recap'])
+  })
+
   it('설계 3절의 수: 띠의 구간 · 토큰 번호 · 숫자 목록', () => {
     expect(SIZE_5).toEqual({ notes: 820, question: { ko: 3, en: 4 } })
     expect(TOTAL_5).toEqual({ ko: 823, en: 824 })
@@ -1161,7 +1165,7 @@ describe('5강 — 단계별로 지킬 것', () => {
     for (const n of [1, 2, 3]) expect(mapOf(step(n).scene).ghost, `step ${n}`).toBe(true)
     expect(mapOf(step(4).scene).shown).toEqual(['return'])
     expect(mapOf(step(5).scene).appear).toEqual(WORDS.map((w) => w.id).filter((id) => id !== 'return'))
-    expect((mapOf(step(6).scene).lines ?? []).map((l) => `${l.to} ${l.text}`)).toEqual(['refund 0.6', 'exchange 1.1', 'parcel 4.9', 'coupon 6.9'])
+    expect((mapOf(step(6).scene).lines ?? []).map((l) => `${l.to} ${l.text}`)).toEqual(['refund 0.6', 'exchange 1.1', 'delivery 4.3', 'coupon 6.9'])
     expect(mapOf(step(7).scene)).toMatchObject({ focus: 'return', near: ['refund', 'exchange'], dim: true })
     expect((mapOf(step(8).scene).lines ?? []).map((l) => `${l.from}-${l.to} ${l.text}`)).toEqual(['return-refund 0.6'])
     expect((mapOf(step(10).scene).lines ?? []).map((l) => `${l.to} ${l.text}`)).toEqual(['paid 0.6', 'coupon 2.4', 'arrive 2.6'])
@@ -1173,7 +1177,7 @@ describe('5강 — 단계별로 지킬 것', () => {
   it('카드: 2단계 토큰 번호 · 3단계 숫자 목록 · 7·10단계 빈칸 문장 · 11단계 정산표', () => {
     const tokens = step(2).scene.entities.tokens as TokensEntity
     expect(tokens.numbers).toEqual({ ko: ['18342', '9071', '512'], en: ['512', '9071', '1301', '18342'] })
-    expect(tokens.note).toEqual({ ko: '환불 30552 · 9072: 숫자', en: 'refund 30552 · 9072: number' })
+    expect(tokens.note).toEqual({ ko: '환불 30552 · 구름 9072', en: 'refund 30552 · cloud 9072' })
     expect((step(3).scene.entities.list as TokensEntity).note).toEqual({ ko: '모두 수백~수천 개', en: 'Hundreds to thousands in all' })
     expect((step(7).scene.entities.blank as BlankEntity).options.map((o) => o.ko)).toEqual(['환불', '반품', '교환'])
     expect((step(10).scene.entities.blank as BlankEntity).options.map((o) => o.en)).toEqual(['free', 'paid'])
@@ -1204,9 +1208,10 @@ describe('5강 — 단계별로 지킬 것', () => {
   })
 
   it('본문의 수는 계산과 같다: 6단계 거리 넷, 9단계 묶음 안·밖, 10단계 0.6이 둘', () => {
-    for (const d of ['0.6', '1.1', '4.9', '6.9']) expect(bodyOf(6)).toContain(d)
+    for (const d of ['0.6', '1.1', '4.3', '6.9']) expect(bodyOf(6)).toContain(d)
     expect(bodyOf(9)).toContain('1.1 안쪽')
-    expect(bodyOf(9)).toContain('3.5보다 멀어요')
+    expect(bodyOf(9)).toContain('3.5 이상')
+    expect(bodyOf(9, 'en')).toContain('at least 3.5')
     expect(bodyOf(9)).toContain('"쿠폰"까지만 0.8')
     expect(bodyOf(10).match(/0\.6/g)).toHaveLength(2)
     expect(bodyOf(2)).toContain('823토큰')
@@ -1245,7 +1250,7 @@ describe('5강 — 단계별로 지킬 것', () => {
       const m = layoutScene({ scene, lang: 'ko', width: 822, height: 522, fit }).things.map!.map!
       return m.dots.filter((d) => d.dist).map((d) => `${d.id} ${d.dist}`)
     }
-    expect(dists(step(6).scene).sort()).toEqual(['coupon 6.9', 'exchange 1.1', 'parcel 4.9', 'refund 0.6'])
+    expect(dists(step(6).scene).sort()).toEqual(['coupon 6.9', 'delivery 4.3', 'exchange 1.1', 'refund 0.6'])
     expect(dists(step(8).scene)).toEqual(['refund 0.6'])
     for (const id of CHOICES) expect(dists(view(id).scene).length).toBe(3)
     expect(dists(step(10).scene).sort()).toEqual(nearest({ id: 'free', count: 3 }).map((n) => `${n.id} ${n.d.toFixed(1)}`).sort())
@@ -1305,7 +1310,7 @@ describe('5강 — 단계별로 지킬 것', () => {
     expect(last.text.en).toContain('bank')
   })
 
-  it('이름이 있는 선은 그 이름을 그리는 배치의 모든 크기·언어에서 이름이 그려진다(번호로 꺼내기는 넓은 배치만)', () => {
+  it('이름이 있는 선은 그 이름을 그리는 배치의 모든 크기·언어에서 이름이 그려진다(번호로 꺼내기는 넓은 배치만, 한꺼번에 읽기는 356 무대에서 모든 단계에 없다)', () => {
     const missing: string[] = []
     for (const [width, height] of SIZES) {
       const fit = fitScenes({ scenes: lessonScenes(lesson()), width, height })
@@ -1315,7 +1320,8 @@ describe('5강 — 단계별로 지킬 것', () => {
           for (const [id, link] of Object.entries(scene.links)) {
             if (!link.label) continue
             const drawn = !!l.links[id]?.label
-            const want = !link.labelOnly || link.labelOnly === l.mode
+            // 356 무대(390 화면)의 좁은 배치는 "한꺼번에 읽기"가 범례 카드와 모델 사이에 들어가지 않는다 — 모든 단계에서 똑같이 없다(단계마다 나왔다 사라지지 않는다)
+            const want = (!link.labelOnly || link.labelOnly === l.mode) && !(id === 'read' && width === 356)
             if (drawn !== want) missing.push(`${width} ${lang} scene ${i} ${id} ${drawn ? '그려짐' : '없음'}`)
           }
         }
@@ -1451,7 +1457,7 @@ const problemsOf = ({ l, scene, where }: { l: SceneLayout; scene: Scene; where: 
     ...things.flatMap((t) => (t.marks ?? []).map((m) => [`mark:${t.id}:${m.seg}`, m.box] as [string, Box])),
     // 밀려난 더미의 양 알약(2강 9단계)
     ...things.filter((t) => t.dropTag).map((t) => [`droptag:${t.id}`, t.dropTag!.box] as [string, Box]),
-    // 낱말 지도(5강)의 이름과 거리 알약 — 다른 카드·알약과 겹치지 않는다
+    // 낱말 지도(5강)의 이름(거리를 단 이름 포함) — 다른 카드·알약과 겹치지 않는다
     ...things.filter((t) => t.map).flatMap((t) => mapFlats(t.map!).map((f) => [f.id, f.box] as [string, Box])),
     ...Object.values(l.links)
       .filter((g) => g.label)
@@ -1462,8 +1468,8 @@ const problemsOf = ({ l, scene, where }: { l: SceneLayout; scene: Scene; where: 
   }
   for (const t of things) {
     for (const o of t.outlines) for (const p of o) if (p.x < 0 || p.y < 0 || p.x > width || p.y > height) problems.push(`${where}: ${t.id} 무대 밖`)
-    // 지도의 이름·알약은 지도 판 윗면 위에 놓이는 것이라 그 판과의 겹침은 세지 않는다(다른 물건과는 센다)
-    const own = (id: string) => t.entity.kind === 'map' && /^map(label|pill):/.test(id)
+    // 지도의 이름은 지도 판 윗면 위에 놓이는 것이라 그 판과의 겹침은 세지 않는다(다른 물건과는 센다)
+    const own = (id: string) => t.entity.kind === 'map' && /^maplabel:/.test(id)
     for (const [id, b] of flats) if (!own(id) && t.outlines.some((o) => polygonHitsBox(o, b))) problems.push(`${where}: ${id} × 물건 ${t.id}`)
   }
   // 물건끼리 화면에서 겹치지 않는다(둥근 모서리로 양쪽이 6px씩 부푸므로 12px 띄운다)

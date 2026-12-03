@@ -107,6 +107,19 @@ export const boxToPoint = (b: Box, p: Point) => Math.hypot(Math.max(b.x - p.x, 0
 /** 이름 칸 가운데 글자가 실제로 차지하는 칸(양옆 2px 여백, 위아래 1px을 뺀다) — 가까운 점은 이것으로 잰다 */
 export const labelInk = (b: Box): Box => ({ x: b.x + 2, y: b.y + 1, w: b.w - 4, h: b.h - 2 })
 
+/**
+ * 이름 글자를 칸의 어디에 붙일지: 제 점에 가까운 쪽 끝(점이 칸 가운데 위·아래면 가운데).
+ * 글자 폭은 어림이라 실제 글자가 칸보다 조금 좁다. 늘 왼쪽 끝부터 쓰면 점 왼쪽에 놓인 이름은 실제 글자가 점에서 몇 px 멀어져
+ * 이웃 점이 더 가까워졌다(브라우저에서 "교환 1.1"이 "환불" 점에 더 가까웠다). 가까운 끝에 붙이면 실제 글자는 늘 칸 안이고
+ * 점 쪽 끝은 칸과 같아서, 칸으로 잰 "제 점이 가장 가깝다"가 실제 글자에서도 성립한다
+ */
+export const labelTextAnchor = ({ box, own }: { box: Box; own: Point }): { x: number; anchor: 'start' | 'middle' | 'end' } => {
+  const left = own.x - box.x
+  const right = box.x + box.w - own.x
+  if (Math.abs(left - right) < 2) return { x: box.x + box.w / 2, anchor: 'middle' }
+  return left < right ? { x: box.x + 2, anchor: 'start' } : { x: box.x + box.w - 2, anchor: 'end' }
+}
+
 /** 이 이름 칸에서 제 점보다 가깝거나 거의 같은 거리의 다른 점(없으면 null) */
 export const nearerDot = ({ box, own, others }: { box: Box; own: Point; others: { id: string; c: Point }[] }) => {
   const ink = labelInk(box)
@@ -366,8 +379,8 @@ const repair = ({ options, clash, gap }: { options: { box: Box; base: number }[]
 }
 
 /**
- * 판 위의 점·선·알약·이름을 화면에 놓는다.
- * avoid: 피할 것(다른 물건의 실루엣, 카드·알약 칸, 선의 꺾은선) — 이름과 알약이 판 밖의 것과 겹치지 않게
+ * 판 위의 점·거리 선·이름(거리를 단 이름 포함)을 화면에 놓는다.
+ * avoid: 피할 것(다른 물건의 실루엣, 카드·알약 칸, 선의 꺾은선) — 이름이 판 밖의 것과 겹치지 않게
  */
 type MapInput = {
   entity: MapEntity

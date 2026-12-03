@@ -3,7 +3,7 @@
 import type React from 'react'
 import { boxPolygons, cylinderShape, project, type Box3, type Fit, type Point } from '../iso'
 import { THING, type ThingLayout } from '../layout'
-import { MAP } from '../mapLayout'
+import { labelTextAnchor, MAP, type MapDotLayout } from '../mapLayout'
 import { FONT, FONT_SMALL } from '../measure'
 import type { CardEntity, IconName, Role } from '../types'
 import type { Ramp } from './Defs'
@@ -266,7 +266,7 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
               {/* 작은 원판: 아래 한 겹(두께)과 윗면 */}
               <ellipse className="map-dot-side" cx={d.c.x} cy={d.c.y + 1.6} rx={d.rx} ry={d.ry} />
               <ellipse className="map-dot-face" cx={d.c.x} cy={d.c.y} rx={d.rx} ry={d.ry} />
-              <text className="map-label" x={d.label.x + 2} y={d.label.y + 12.5} fontSize={FONT}>
+              <text className="map-label" {...mapLabelAt(d)} y={d.label.y + 12.5} fontSize={FONT}>
                 {d.text}
                 {d.dist && (
                   <tspan className="map-dist" dx={MAP.distGap} fontSize={FONT_SMALL}>
@@ -280,6 +280,12 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
       )}
     </g>
   )
+}
+
+/** 이름 글자의 x와 붙는 끝 — 제 점에 가까운 쪽(mapLayout의 labelTextAnchor) */
+const mapLabelAt = (d: MapDotLayout) => {
+  const { x, anchor } = labelTextAnchor({ box: d.label, own: d.c })
+  return { x, textAnchor: anchor }
 }
 
 /** 아직 나오지 않은 물건의 자리: 실루엣의 점선 윤곽만 */
