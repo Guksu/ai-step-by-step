@@ -164,3 +164,24 @@ describe('이름 자리의 판정', () => {
     }
   })
 })
+
+describe('옮겨 가는 점과 처음 자리(6강)', () => {
+  it('faint 점은 옅게(dim) 그리고 이름이 없다 — 배치 점검의 이름 칸에도 들지 않는다', () => {
+    const l = run(map({ focus: 'd2', faint: ['a1'] }))
+    const a1 = l.dots.find((d) => d.id === 'a1')!
+    expect(a1.state).toBe('dim')
+    expect(a1.bare).toBe(true)
+    expect(a1.label.w).toBe(0)
+    expect(mapFlats(l).map((f) => f.id)).not.toContain('maplabel:a1')
+    expect(mapFlats(l)).toHaveLength(DOTS.length - 1)
+  })
+
+  it('from이 있는 점은 출발 자리까지의 화면 차이(px)를 가진다', () => {
+    const dots = [...DOTS, { id: 'm', label: T('섞은 뒤', 'mixed'), x: 4, y: 5, from: { x: 2.0, y: 7.4 } }]
+    const l = run(map({ dots, focus: 'm', faint: ['a1'] }))
+    const m = l.dots.find((d) => d.id === 'm')!
+    const a1 = l.dots.find((d) => d.id === 'a1')!
+    expect(m.from!.x).toBeCloseTo(a1.c.x - m.c.x, 6)
+    expect(m.from!.y).toBeCloseTo(a1.c.y - m.c.y, 6)
+  })
+})

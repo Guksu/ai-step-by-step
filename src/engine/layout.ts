@@ -23,6 +23,7 @@ import {
   type P3,
 } from './iso'
 import { layoutMap, MAP, mapFlats, mapSize, type MapLayout } from './mapLayout'
+import { layoutRow, ROW, rowFitShapes, rowFlats, rowSide, rowTiles, type RowLayout } from './rowLayout'
 import { COMPACT_BELOW, FONT, FONT_SMALL, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
 import { capacityLayout, LEGEND_TEXT, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
 import {
@@ -74,6 +75,8 @@ export const THING = {
   strip: { d: 50, h: 26, wide: 340, tall: 260, minSeg: 48 },
   // 낱말 지도(5강): 넓고 낮은 판. 한 변의 길이는 레슨이 배치마다 정한다(size)
   map: { h: MAP.h },
+  // 낱말 줄(6강): 칸마다 낮은 받침. 칸 줄의 발자국은 낱말 수와 칸 사이(step)에서 나온다
+  row: { h: ROW.h },
 } as const
 
 export type Foot = { x0: number; y0: number; x1: number; y1: number }
@@ -173,6 +176,13 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       const { h } = THING.map
       const foot = { x0: x, y0: y, x1: x + size, y1: y + size }
       return { foot, solids: ghost ? [] : [solid(foot, 0, h)], h }
+    }
+    case 'row': {
+      // 발자국은 칸 줄 전체를 담는 정사각형이고(이름 알약·그리는 순서가 쓴다), 몸은 칸 하나하나의 받침이다
+      const size = rowSide(entity, mode)
+      const { h } = THING.row
+      const foot = { x0: x, y0: y, x1: x + size, y1: y + size }
+      return { foot, solids: rowTiles({ entity, foot, mode }).map((t) => solid(t, 0, h)), h }
     }
   }
 }
@@ -393,7 +403,7 @@ export const linkFloor = ({ link, from, to, mode }: { link: Link; from: ThingGeo
 
 /** 물건의 외곽선이 바닥 변보다 바깥으로 부푼 너비(px) — Thing.tsx의 부풀리는 선과 같은 계산 */
 export const outlineBulge = ({ entity, k }: { entity: ThingEntity; k: number }) => {
-  const r = entity.kind === 'card' ? 9 : entity.kind === 'device' || entity.kind === 'map' ? 8 : entity.kind === 'strip' ? 5 : 0
+  const r = entity.kind === 'card' ? 9 : entity.kind === 'device' || entity.kind === 'map' || entity.kind === 'row' ? 8 : entity.kind === 'strip' ? 5 : 0
   if (r === 0) return 3
   return (Math.max(3, (r * k) / 0.74) + 3.2) / 2 + 1
 }
@@ -428,6 +438,8 @@ export type ThingLayout = {
   dropTag?: { box: Box; text: string }
   /** 낱말 지도의 점·거리 선·이름(5강) */
   map?: MapLayout
+  /** 낱말 줄의 칸·이름·연결(6강) */
+  row?: RowLayout
 }
 
 export type CardLayout = {
@@ -609,6 +621,8 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       for (const o of thingOutlines(g, unit)) mine.add(add(id, { kind: 'poly', pts: o }))
       const widest = Math.max(...LANGS.map((l) => thingLabel(e, l, mode) ?? '').map((t) => (t ? pillWidth(t) : 0)))
       if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(pillAnchor(g)), dx: -widest / 2, dy: PILL.gap, w: widest, h: PILL.h }))
+      // 낱말 줄의 이름(px 크기)과 연결 곡선 — 판보다 밖으로 나가므로 맞춤에 넣는다
+      if (e.kind === 'row' && !e.ghost) for (const r of rowFitShapes({ entity: e, foot: g.foot, mode })) mine.add(add(`${id}:${r.name}`, r.shape))
       // 표시 알약(두 언어 가운데 넓은 쪽)과 세로 선 — 언어마다 구간 길이가 조금 달라도 무대 안에 들게
       if (e.kind === 'strip' && !e.ghost) {
         for (const lang of LANGS) {
@@ -792,7 +806,8 @@ export const layoutScene = ({
   const cards: Record<string, CardLayout> = {}
   for (const c of layoutCards({ scene, lang, mode, width, height, shown })) cards[c.id] = c
 
-  const solids = Object.values(things).flatMap((t) => t.geom.solids)
+  // 자리 표시(점선)는 선을 가리지 않는다(낱말 줄의 자리 표시는 칸 모양의 윤곽을 그리려고 몸을 지닌다)
+  const solids = Object.values(things).filter((t) => !t.entity.ghost).flatMap((t) => t.geom.solids)
   const links: Record<string, LinkLayout> = {}
   for (const [id, link] of Object.entries(scene.links)) {
     const from = things[link.from]
@@ -828,6 +843,14 @@ export const layoutScene = ({
     ...Object.values(things).flatMap((t) => (t.marks ?? []).map((m) => m.box)),
     ...Object.values(things).flatMap((t) => (t.dropTag ? [t.dropTag.box] : [])),
   ]
+  // 낱말 줄(6강): 칸·이름·연결은 정해진 자리다(옮기지 않는다). 다른 라벨과 지도의 이름이 그 이름을 피한다
+  const rowLines: Point[][] = []
+  for (const t of Object.values(things)) {
+    if (t.entity.kind !== 'row' || t.entity.ghost) continue
+    t.row = layoutRow({ entity: t.entity, foot: t.geom.foot, fit, lang, mode })
+    boxes.push(...rowFlats(t.row).map((f) => f.box))
+    rowLines.push(...t.row.arcs.map((a) => a.pts))
+  }
   // 낱말 지도의 이름: 판 밖의 물건·카드·알약·선을 피한다. 물건은 앞뒤 모두 피한다 —
   // 앞에 선 물건은 이름을 가리고, 뒤에 선 물건(좁은 배치의 모델) 몸 위에 얹힌 이름은 어느 물건의 것인지 헷갈린다
   for (const t of Object.values(things)) {
@@ -840,7 +863,7 @@ export const layoutScene = ({
       lang,
       width,
       height,
-      avoid: { polys: front.flatMap((o) => o.outlines), boxes: [...boxes], lines: Object.values(links).map((l) => l.pts) },
+      avoid: { polys: front.flatMap((o) => o.outlines), boxes: [...boxes], lines: [...Object.values(links).map((l) => l.pts), ...rowLines] },
     })
     boxes.push(...mapFlats(t.map).map((f) => f.box))
     boxes.push(...t.map.dots.map((d) => ({ x: d.c.x - d.rx, y: d.c.y - d.ry, w: d.rx * 2, h: d.ry * 2 })))
@@ -851,7 +874,7 @@ export const layoutScene = ({
     const longest = Math.max(...l.pts.slice(1).map((p, i) => Math.hypot(p.x - l.pts[i].x, p.y - l.pts[i].y)))
     if (mode === 'tall' && longest < LABEL_MIN_TALL) continue
     const text = link.label[lang]
-    const others = Object.values(links).filter((o) => o.id !== l.id).map((o) => o.pts)
+    const others = [...Object.values(links).filter((o) => o.id !== l.id).map((o) => o.pts), ...rowLines]
     const box = placeLabel({ link: l, text, polys, boxes, others, width, height })
     if (!box) continue
     boxes.push(box)

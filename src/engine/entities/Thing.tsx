@@ -4,6 +4,7 @@ import type React from 'react'
 import { boxPolygons, cylinderShape, project, type Box3, type Fit, type Point } from '../iso'
 import { THING, type ThingLayout } from '../layout'
 import { labelTextAnchor, MAP, type MapDotLayout } from '../mapLayout'
+import { ROW } from '../rowLayout'
 import { FONT, FONT_SMALL } from '../measure'
 import type { CardEntity, IconName, Role } from '../types'
 import type { Ramp } from './Defs'
@@ -258,26 +259,81 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
           {m.dots.map((d) => (
             <g
               key={d.id}
-              className={`map-dot is-${d.state}${d.enter !== undefined ? ' is-entering' : ''}`}
+              className={`map-dot is-${d.state}${d.enter !== undefined ? ' is-entering' : ''}${d.from ? ' is-moving' : ''}`}
               data-map-dot={d.id}
               data-state={d.state}
               style={d.enter !== undefined ? { animationDelay: `${d.enter * 70}ms` } : undefined}
             >
-              {/* 작은 원판: 아래 한 겹(두께)과 윗면 */}
-              <ellipse className="map-dot-side" cx={d.c.x} cy={d.c.y + 1.6} rx={d.rx} ry={d.ry} />
-              <ellipse className="map-dot-face" cx={d.c.x} cy={d.c.y} rx={d.rx} ry={d.ry} />
-              <text className="map-label" {...mapLabelAt(d)} y={d.label.y + 12.5} fontSize={FONT}>
-                {d.text}
-                {d.dist && (
-                  <tspan className="map-dist" dx={MAP.distGap} fontSize={FONT_SMALL}>
-                    {d.dist}
-                  </tspan>
-                )}
-              </text>
+              {/* 작은 원판: 아래 한 겹(두께)과 윗면. 옮겨 가는 점(6강)은 원판만 출발 자리에서 미끄러져 오고 이름은 닿은 뒤에 나타난다 */}
+              {d.from ? (
+                <g className="map-dot-body" style={{ '--dx': `${d.from.x.toFixed(1)}px`, '--dy': `${d.from.y.toFixed(1)}px` } as React.CSSProperties}>
+                  <ellipse className="map-dot-side" cx={d.c.x} cy={d.c.y + 1.6} rx={d.rx} ry={d.ry} />
+                  <ellipse className="map-dot-face" cx={d.c.x} cy={d.c.y} rx={d.rx} ry={d.ry} />
+                </g>
+              ) : (
+                <>
+                  <ellipse className="map-dot-side" cx={d.c.x} cy={d.c.y + 1.6} rx={d.rx} ry={d.ry} />
+                  <ellipse className="map-dot-face" cx={d.c.x} cy={d.c.y} rx={d.rx} ry={d.ry} />
+                </>
+              )}
+              {!d.bare && (
+                <text className="map-label" {...mapLabelAt(d)} y={d.label.y + 12.5} fontSize={FONT}>
+                  {d.text}
+                  {d.dist && (
+                    <tspan className="map-dist" dx={MAP.distGap} fontSize={FONT_SMALL}>
+                      {d.dist}
+                    </tspan>
+                  )}
+                </text>
+              )}
             </g>
           ))}
         </g>
       )}
+    </g>
+  )
+}
+
+/**
+ * 낱말 줄(6강): 위에서 아래로 선 낮은 받침(칸)·이름·연결. 칸은 무채색 받침, 보는 낱말만 질문 색(파랑),
+ * 보는 낱말 뒤의 낱말은 점선 윤곽(채우지 않는다)과 옅은 이름. 연결은 칸 아래에 그려 받침이 곡선의 끝을 덮는다.
+ * 가장 센 연결만 강조 색, 나머지는 회색 선, 모두 보기의 연결은 가늘고 옅게. 이름 뒤의 세기는 고정폭 숫자로 조금 옅게(5강의 거리 글자와 같다).
+ * 굵기가 바뀐 연결은 새 선으로 다시 그려 옅게 나타난다(선 굵기를 움직이지 않는다 — 움직임은 불투명도뿐)
+ */
+const RowThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
+  const r = t.row
+  if (!r) return null
+  return (
+    <g className="iso-row">
+      <g className="row-arcs">
+        {r.arcs.map((a) => (
+          <path
+            key={`${a.from}-${a.to}-${a.tone}-${a.width}`}
+            className={`row-arc is-${a.tone}${a.from === a.to ? ' is-self' : ''}`}
+            data-row-arc={`${a.from}-${a.to}`}
+            data-tone={a.tone}
+            d={a.d}
+            strokeWidth={a.width}
+          />
+        ))}
+      </g>
+      {r.cells.map((c) => (
+        <g key={c.i} className={`row-cell is-${c.state}`} data-row-cell={c.i} data-state={c.state}>
+          {c.state === 'later' ? (
+            <polygon className="row-cell-later" points={pts(boxPolygons({ ...c.tile, z0: 0, z1: THING.row.h }, fit).silhouette)} />
+          ) : (
+            <IsoBox box={{ ...c.tile, z0: 0, z1: THING.row.h }} ramp={c.state === 'focus' ? 'user' : 'slab'} r={5} fit={fit} />
+          )}
+          <text className="row-label" x={c.label.x + c.label.w - 2} y={c.label.y + 12.5} textAnchor="end" fontSize={FONT}>
+            {c.text}
+            {c.pct && (
+              <tspan className="row-pct" dx={ROW.pctGap} fontSize={FONT_SMALL}>
+                {c.pct}
+              </tspan>
+            )}
+          </text>
+        </g>
+      ))}
     </g>
   )
 }
@@ -312,11 +368,15 @@ export const ThingShape = ({ t, fit, motions, hide }: { t: ThingLayout; fit: Fit
       return <StripThing t={t} fit={fit} motions={motions} hide={hide} />
     case 'map':
       return <MapThing t={t} fit={fit} />
+    case 'row':
+      return <RowThing t={t} fit={fit} />
   }
 }
 
 /** 바닥 그림자: 발자국을 오른쪽 아래로 밀고 넓힌 다각형을, 가장자리로 사라지는 그라데이션으로 채운다(필터 없이) */
 export const FloorShadow = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
+  // 낱말 줄은 칸마다 작은 그림자(발자국 전체는 비어 있는 바닥이다)
+  if (t.entity.kind === 'row') return <>{t.geom.solids.map((s, i) => (s.kind === 'box' ? <TileShadow key={i} f={s} fit={fit} /> : null))}</>
   const f = t.geom.foot
   const P = (x: number, y: number) => project({ x, y }, fit)
   const o = t.entity.kind === 'card' ? 0.3 : t.entity.kind === 'device' ? 0.22 : 0.26
@@ -327,6 +387,20 @@ export const FloorShadow = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
       points={pts([P(f.x0 + 10 - g, f.y0 + 10 - g), P(f.x1 + 26 + g, f.y0 + 10 - g), P(f.x1 + 26 + g, f.y1 + 26 + g), P(f.x0 + 10 - g, f.y1 + 26 + g)])}
       fill="url(#iso-shadow)"
       opacity={o}
+    />
+  )
+}
+
+/** 작은 받침의 그림자(낱말 줄의 칸): 바닥 그림자를 칸 크기에 맞춰 줄인 것 */
+const TileShadow = ({ f, fit }: { f: { x0: number; y0: number; x1: number; y1: number }; fit: Fit }) => {
+  const P = (x: number, y: number) => project({ x, y }, fit)
+  const g = 6
+  return (
+    <polygon
+      className="iso-floor-shadow"
+      points={pts([P(f.x0 + 3 - g, f.y0 + 3 - g), P(f.x1 + 8 + g, f.y0 + 3 - g), P(f.x1 + 8 + g, f.y1 + 8 + g), P(f.x0 + 3 - g, f.y1 + 8 + g)])}
+      fill="url(#iso-shadow)"
+      opacity={0.22}
     />
   )
 }

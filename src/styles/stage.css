@@ -576,6 +576,61 @@
   font-weight: 700;
 }
 
+/* 6강: 옮겨 가는 점 — 원판만 처음 자리에서 섞은 자리로 미끄러지고(transform), 이름은 닿은 뒤에 나타난다 */
+.map-dot.is-moving .map-dot-body {
+  animation: dot-move 1100ms var(--ease-out) 500ms both;
+}
+.map-dot.is-moving .map-label {
+  animation: fade-in var(--motion-enter) var(--ease-out) 1400ms both;
+}
+
+/* 6강: 낱말 줄 — 칸은 무채색 받침, 보는 낱말은 질문 색 받침(IsoBox). 뒤의 낱말은 점선 윤곽과 옅은 이름 */
+.row-cell-later {
+  fill: none;
+  stroke: var(--iso-ink-2);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 3;
+  stroke-linejoin: round;
+}
+.stage-svg .row-label {
+  fill: var(--iso-ink);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--iso-canvas);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.stage-svg .row-cell.is-focus .row-label,
+.stage-svg .row-cell.is-strong .row-label {
+  font-weight: 800;
+}
+.stage-svg .row-cell.is-focus .row-label {
+  fill: var(--iso-user-ink);
+}
+.stage-svg .row-cell.is-later .row-label {
+  fill: var(--iso-ink-2);
+  font-weight: 500;
+}
+/* 이름 뒤의 세기: 고정폭 숫자, 이름보다 조금 옅게(5강의 거리 글자와 같은 덧말) */
+.stage-svg .row-label .row-pct {
+  fill: var(--iso-ink-2);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+/* 연결: 회색 선, 가장 센 것만 강조 색. 모두 보기는 가늘고 옅게. 새로 생긴 선은 옅게 나타난다(불투명도만) */
+.row-arc {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-linecap: round;
+  animation: fade-in var(--motion-enter) var(--ease-out) both;
+}
+.row-arc.is-strong {
+  stroke: var(--iso-user-5);
+}
+.row-arc.is-faint {
+  opacity: 0.5;
+}
+
 .bar-track,
 .split-track {
   fill: var(--iso-track);
@@ -1012,6 +1067,15 @@
   }
 }
 
+@keyframes dot-move {
+  from {
+    transform: translate(var(--dx), var(--dy));
+  }
+  to {
+    transform: none;
+  }
+}
+
 @keyframes dot-in {
   from {
     opacity: 0;
@@ -1045,6 +1109,14 @@
     animation: none;
   }
   .map-line {
+    animation: fade-in 150ms linear both;
+  }
+  /* 6강: 옮겨 가는 점은 바로 섞은 자리에, 이름도 바로. 낱말 줄의 연결은 짧게 */
+  .map-dot.is-moving .map-dot-body,
+  .map-dot.is-moving .map-label {
+    animation: none;
+  }
+  .row-arc {
     animation: fade-in 150ms linear both;
   }
   .entity-motion.is-exiting,
