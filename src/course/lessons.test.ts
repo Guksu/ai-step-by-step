@@ -963,8 +963,10 @@ describe('4강 — 단계별로 지킬 것', () => {
   it('영어 손질: 9단계 설정 설명, 10단계 콜아웃, 후보 막대 제목, 7~8단계 표시', () => {
     expect(bodyOf(9, 'en')).not.toContain('each adding')
     expect(step(10).callout!.text.en).not.toContain('alongside')
-    expect((step(3).scene.entities.next as BarsEntity).title!.en).toBe('First-token candidates')
-    expect((step(7).scene.entities.window as StripEntity).segments.find((x) => x.mark)!.mark!.en).toBe('This month only')
+    // 본문의 말("candidate")과 같은 낱말. "First-token candidates"·"1st-token candidates"는 294 무대에서 카드를 넓혀 맞춤이 깨졌다
+    expect((step(3).scene.entities.next as BarsEntity).title!.en).toBe('Token candidates')
+    // "This month only"는 294 무대 영어에서 읽기 선의 이름을 가려 그대로 둔다
+    expect((step(7).scene.entities.window as StripEntity).segments.find((x) => x.mark)!.mark!.en).toBe('This month')
   })
 
   it('4단계 "앞 글에 자연스럽게 이어지는 말", 7단계 "질문 뒤에는"(후보 "다음" 토큰과 섞이지 않게)', () => {

@@ -239,7 +239,7 @@ const reply = ({ text, source, live, tall = REPLY_TALL.beside }: { text: Text; s
 
 const MARK = {
   coupon: T('쿠폰: 없음', 'No coupon'),
-  nextMonth: T('이번 달만', 'This month only'),
+  nextMonth: T('이번 달만', 'This month'),
   exchange: T('교환: 사이즈만', 'Size only'),
 }
 
@@ -300,7 +300,7 @@ export const settingStrip = (id: SettingId) => {
 
 // ── 카드 ──────────────────────────────────────────────────
 
-const CANDIDATES_TITLE = T('첫 토큰 후보', 'First-token candidates')
+const CANDIDATES_TITLE = T('첫 토큰 후보', 'Token candidates')
 const ODDS_0_TITLE = T('뽑힐 가능성 · 0', 'Pick odds · 0')
 
 /** 막대 길이와 글자는 반올림 규칙을 거친 같은 값(100%가 꽉 찬다). ref는 모델이 매긴 원래 값(1.0)의 자리 */
