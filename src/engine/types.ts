@@ -108,6 +108,8 @@ export type StripSegment = {
   reserved?: true
   dropped?: true
   mark?: Text
+  /** 알약을 강조 색 테두리로(6강 8단계: 낱말 줄의 가장 센 칸과 같은 색 — 둘이 이어진다는 표시) */
+  markAccent?: true
   /** 같은 역할의 이웃 구간과 갈리게 한 단계 옅은 면으로 그린다(범례 칸도 옅다). 2강의 "처음 주고받기" */
   tone?: 'light'
   /** false면 범례 칸을 두지 않는다(띠 제목이 그 수를 말할 때 — 3강 4단계의 "+ 답 1") */
@@ -176,6 +178,11 @@ export type MapEntity = EntityBase & {
   appear?: string[]
   /** 이 점만 옅게, 이름 없이(6강: 옮겨 가기 전의 처음 자리 — 옮겨 간 점의 이름이 같은 낱말을 말한다) */
   faint?: string[]
+  /**
+   * 당기는 선(6강 5단계): 옮겨 간 점(from)에서 섞인 낱말마다 세기(%)만큼 굵은 가는 선 — 점이 왜 그쪽으로 갔는지 보인다.
+   * 세기는 언어마다 다를 수 있고, 0이면 그 언어에서는 긋지 않는다. 같은 두 점 사이의 거리 선은 글자만 남는다
+   */
+  pulls?: { from: string; to: { id: string; pct: PerLang<number> }[] }
 }
 
 /**

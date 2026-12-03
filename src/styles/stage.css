@@ -365,6 +365,11 @@
 .mark-dot {
   fill: var(--c5);
 }
+/* 6강 8단계: 낱말 줄의 가장 센 칸과 같은 강조 색 테두리 */
+.mark.is-accent rect {
+  stroke: var(--iso-user-5);
+  stroke-width: 2.5;
+}
 
 /* 선: 바닥 위의 꺾은선 */
 .link-line {
@@ -583,6 +588,24 @@
 .map-dot.is-moving .map-label {
   animation: fade-in var(--motion-enter) var(--ease-out) 1400ms both;
 }
+/* 당기는 선: 옮겨 간 점에서 섞인 낱말마다 세기만큼 굵게, 가장 센 것은 강조 색. 거리 선·거리 글자와 함께 점이 닿은 뒤에 나타난다 */
+.map-pull {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-linecap: round;
+  animation: fade-in var(--motion-enter) var(--ease-out) 1600ms both;
+}
+.map-pull.is-strong {
+  stroke: var(--iso-user-5);
+}
+.map-top.is-after-move .map-line,
+.stage-svg .map-label-late {
+  animation: fade-in var(--motion-enter) var(--ease-out) 1600ms both;
+}
+.stage-svg .map-label .is-hidden {
+  fill: transparent;
+  stroke: none;
+}
 
 /* 6강: 낱말 줄 — 칸은 무채색 받침, 보는 낱말은 질문 색 받침(IsoBox). 뒤의 낱말은 점선 윤곽과 옅은 이름 */
 .row-cell-later {
@@ -605,7 +628,17 @@
   font-weight: 800;
 }
 .stage-svg .row-cell.is-focus .row-label {
-  fill: var(--iso-user-ink);
+  fill: var(--iso-row-ink);
+}
+/* 가장 센 연결이 닿는 칸과 그 세기 글자: 연결과 같은 강조 색 */
+.row-cell-mark {
+  fill: none;
+  stroke: var(--iso-user-5);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.stage-svg .row-cell.is-strong .row-label .row-pct {
+  fill: var(--iso-row-ink);
 }
 .stage-svg .row-cell.is-later .row-label {
   fill: var(--iso-ink-2);
@@ -1115,6 +1148,11 @@
   .map-dot.is-moving .map-dot-body,
   .map-dot.is-moving .map-label {
     animation: none;
+  }
+  .map-pull,
+  .map-top.is-after-move .map-line,
+  .stage-svg .map-label-late {
+    animation: fade-in 150ms linear both;
   }
   .row-arc {
     animation: fade-in 150ms linear both;

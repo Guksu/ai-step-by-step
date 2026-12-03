@@ -11,6 +11,7 @@ import {
   mixedNearest,
   mixedSpot,
   movedDistance,
+  mixedPulls,
   pctText,
   ROW,
   ROW_TO_MAP,
@@ -128,6 +129,24 @@ describe('섞은 자리(5단계)', () => {
     expect(MIXED_FROM).toEqual({ x: 7.6, y: 7.4 })
     expect(movedDistance('ko')).toBe(4.6)
     expect(movedDistance('en')).toBe(4.5)
+  })
+})
+
+describe('당기는 선(5단계)', () => {
+  it('섞인 지도 낱말마다 세기를 더한다(같은 낱말이 두 번 나오면 합친다), 자기("그건")는 빼고 센 것부터', () => {
+    expect(mixedPulls('ko')).toEqual([
+      { id: 'socks', pct: 46 },
+      { id: 'sneakers', pct: 27 },
+      { id: 'come', pct: 14 },
+      { id: 'order', pct: 7 },
+    ])
+    expect(mixedPulls('en')).toEqual([
+      { id: 'socks', pct: 44 },
+      { id: 'sneakers', pct: 27 },
+      { id: 'come', pct: 11 },
+      { id: 'order', pct: 6 },
+      { id: 'get', pct: 6 },
+    ])
   })
 })
 

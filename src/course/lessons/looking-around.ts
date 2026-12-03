@@ -19,6 +19,7 @@ import {
   metricsOf,
   MIXED_FROM,
   mixedNearest,
+  mixedPulls,
   mixedSpot,
   model as shopModel,
   movedDistance,
@@ -59,13 +60,23 @@ const hasFinal = (w: string) => {
   const c = w.replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0) - 0xac00
   return c >= 0 && c <= 11171 && c % 28 !== 0
 }
-const eul = (w: string) => `${w}${hasFinal(w) ? '을' : '를'}`
 const iga = (w: string) => `${w}${hasFinal(w) ? '이' : '가'}`
 /** 영어 문장 첫머리의 낱말은 대문자로 */
 const cap = (w: string) => w.replace(/^("?)(\w)/, (_, q: string, c: string) => `${q}${c.toUpperCase()}`)
 /** "이에요/예요", "이고/고": 따옴표 낱말의 받침을 따른다(괄호의 세기 글자를 사이에 두어도 조사는 낱말에 붙는다) */
 const ieyo = (w: string) => (hasFinal(w) ? '이에요' : '예요')
 const igo = (w: string) => (hasFinal(w) ? '이고' : '고')
+const ira = (w: string) => (hasFinal(w) ? '이라' : '라')
+const ieotgo = (w: string) => (hasFinal(w) ? '이었고' : '였고')
+/** "으로/로": 받침이 없거나 ㄹ 받침이면 "로" */
+const euro = (w: string) => {
+  const c = w.replace(/[^가-힣]+$/, '').slice(-1).charCodeAt(0) - 0xac00
+  return hasFinal(w) && c % 28 !== 8 ? '으로' : '로'
+}
+/** 따옴표 낱말 + 괄호 세기 + 조사: "양말을"(46%)이 — 조사는 낱말의 받침을 따른다(괄호의 수에 붙이지 않는다) */
+const qPct = ({ q, pct, j }: { q: string; pct: string; j: (w: string) => string }) => `${q}(${pct})${j(q)}`
+const eulJ = (w: string) => (hasFinal(w) ? '을' : '를')
+const igaJ = (w: string) => (hasFinal(w) ? '이' : '가')
 /** 문장 끝의 따옴표 낱말: 마침표를 따옴표 안에(미국식) */
 const endQ = (q: string) => q.replace(/"$/, '."')
 /** 수 앞의 관사: eight…로 읽히는 수(8로 시작)와 eleven·eighteen으로 시작하는 수(11·18, 11,000·18,000 …)는 an */
@@ -89,21 +100,13 @@ const MIXED = Object.fromEntries(
   }),
 ) as Record<Lang, { near: (typeof MAP_WORDS)[number]; d: string; moved: string }>
 
-/** 9단계 만져 보기: 고르는 이름은 줄의 글을 짧게 한다 */
-const FOCUS_LABEL: Record<FocusId, Text> = {
-  them: T('그건', 'them'),
-  came: T('왔어요', 'came'),
-  only: T('운동화만', 'only the sneakers'),
-  when: T('언제 와요?', 'When do I get'),
-}
+/** 9단계 만져 보기: 고르는 이름은 칩·알리는 글·본문과 같은 낱말(끝의 문장 부호만 뺀 줄의 낱말) */
+const FOCUS_LABEL = Object.fromEntries(FOCUS_IDS.map((id) => [id, both((lang) => bareWord(ROW[lang][focusIndex({ id, lang })]))])) as Record<FocusId, Text>
 const DEFAULT_FOCUS: FocusId = THEM
 
-/** 9단계 본문의 세 낱말: 고른 낱말에서 가장 센 연결 */
-const NINE = Object.fromEntries((['came', 'only', 'when'] as FocusId[]).map((id) => [id, both((lang) => `${pctText(strongestOf({ id, lang }).pct)}`)])) as Record<
-  'came' | 'only' | 'when',
-  Text
->
-const nineWord = (id: FocusId) => both((lang) => `"${bareWord(strongestOf({ id, lang }).word)}"`)
+/** 9단계 본문의 세 낱말: 고른 낱말에서 가장 센 연결의 낱말과 세기 */
+const nine = ({ id, lang }: { id: FocusId; lang: Lang }) => ({ q: `"${bareWord(strongestOf({ id, lang }).word)}"`, pct: pctText(strongestOf({ id, lang }).pct) })
+const label = ({ id, lang }: { id: FocusId; lang: Lang }) => `"${FOCUS_LABEL[id][lang]}"`
 
 /** 7단계 두 줄의 보는 낱말과 가장 센 연결 */
 const CTX = {
@@ -146,7 +149,8 @@ const AT: Record<string, Placement> = {
   legend: { wide: [0.2, 0.15], tall: [0.12, 0.12] },
   model: { wide: [-12, 44], tall: [-123, -255] },
   row: { wide: [-156, -451], tall: [66, -50] },
-  rowA: { wide: [-405, -189], tall: [-480, -447] },
+  rowA: { wide: [-232, -40], tall: [-447, -414] },
+  rowB: { wide: [2, -274], tall: [-17, -133] },
   map: { wide: [-156, 14], tall: [-386, -349] },
   phone: { wide: [-164, 165], tall: [-216, -2] },
   ask: { wide: [0.2, 5.9], tall: [0.12, 6.45] },
@@ -157,7 +161,7 @@ const AT: Record<string, Placement> = {
 /** 칸 사이(바닥 단위) */
 const ROW_STEP = { wide: 52, tall: 38 }
 /** 7단계 두 줄은 낱말이 넷이라 칸 사이를 조금 넓힌다 */
-const CTX_STEP = { wide: 56, tall: 42 }
+const CTX_STEP = { wide: 70, tall: 46 }
 /** 5단계 지도의 한 변 */
 const MAP_SIZE = { wide: 240, tall: 280 }
 /** 띠 길이(넓은 배치 · 좁은 배치) */
@@ -222,27 +226,38 @@ const mixMap: MapEntity = {
   kind: 'map',
   label: T('낱말 지도', 'Word map'),
   dots: mapDots,
-  domain: { x: [2.2, 8.4], y: [2.4, 8.6] },
+  domain: { x: [2.0, 8.2], y: [2.4, 8.6] },
   size: MAP_SIZE,
   at: AT.map,
   focus: MIXED_ID,
   near: ['socks'],
   faint: ['them'],
+  // 거리 선은 양말로 가는 당기는 선과 같은 두 점이라 글자("양말 0.9")만 남는다
   lines: [{ from: MIXED_ID, to: 'socks', text: both((lang) => MIXED[lang].d) }],
+  // 당기는 선: 두 언어의 섞인 낱말을 한 목록으로(한쪽에만 있으면 다른 쪽 세기는 0 — 긋지 않는다)
+  pulls: {
+    from: MIXED_ID,
+    to: [...new Set(LANGS.flatMap((lang) => mixedPulls(lang).map((p) => p.id)))].map((id) => ({
+      id,
+      pct: { ko: mixedPulls('ko').find((p) => p.id === id)?.pct ?? 0, en: mixedPulls('en').find((p) => p.id === id)?.pct ?? 0 },
+    })),
+  },
 }
 
 // ── 띠 ────────────────────────────────────────────────────
 
 const seg = {
   notes: (): StripSegment => segment({ id: 'notes', label: T('쇼핑몰 안내', 'Shop notes'), size: SIZE.notes, role: 'system' }),
-  orders: (mark?: Text): StripSegment => segment({ id: 'orders', label: T('주문 내역', 'Order history'), size: SIZE.orders, role: 'data', ...(mark ? { mark } : {}) }),
+  orders: ({ mark, accent }: { mark?: Text; accent?: true } = {}): StripSegment =>
+    segment({ id: 'orders', label: T('주문 내역', 'Order history'), size: SIZE.orders, role: 'data', ...(mark ? { mark } : {}), ...(accent ? { markAccent: accent } : {}) }),
   question: (): StripSegment => segment({ id: 'question', label: T('질문', 'Question'), size: SIZE.question, role: 'user' }),
 }
 
-const windowStrip = ({ mark = false }: { mark?: boolean } = {}): StripEntity =>
+/** mark: 주문 내역 위의 "양말: 내일 도착" 표시. accent: 그 표시를 낱말 줄의 가장 센 칸과 같은 강조 색으로(8단계 — 둘이 이어진다) */
+const windowStrip = ({ mark = false, accent = false }: { mark?: boolean; accent?: boolean } = {}): StripEntity =>
   strip({
     name: WINDOW_NAME,
-    segments: [seg.notes(), seg.orders(mark ? MARK_SOCKS : undefined), seg.question()],
+    segments: [seg.notes(), seg.orders(mark ? { mark: MARK_SOCKS, ...(accent ? { accent: true as const } : {}) } : {}), seg.question()],
     at: AT.window,
     legendAt: AT.legend,
     width: STRIP_WIDTH,
@@ -251,7 +266,8 @@ const windowStrip = ({ mark = false }: { mark?: boolean } = {}): StripEntity =>
 
 // ── 카드 ──────────────────────────────────────────────────
 
-// 영어 이름은 294 무대의 좁은 카드(안쪽 125px)에 한 줄로 들게 짧게 쓴다(정산표도 같다)
+// 영어 이름은 294 무대의 좁은 카드(안쪽 125px)에 한 줄로 들게 짧게 쓴다(정산표도 같다).
+// 카드 이름은 "모델이 받는 글"을 "받는 글" / "Input"으로 줄인다 — 본문은 늘 온전한 이름을 쓴다(글쓰기 안내 7.1절, 설계 8절)
 const countCard: PanelEntity = {
   kind: 'panel',
   title: T('낱말 수와 연결 수', 'Words and links'),
@@ -271,7 +287,7 @@ const recap: PanelEntity = {
   // 영어 레슨 제목은 카드 폭(넓은 배치 212, 294 무대 149)보다 길어 짧게 쓴다
   title: T('앞뒤를 보는 법', 'Reading in context'),
   lines: [
-    { label: T('보는 낱말', 'Words it looks at'), value: T('앞의 낱말만', 'Earlier ones only'), word: true },
+    { label: T('보는 곳', 'Looks at'), value: T('앞의 낱말과 자기', 'Earlier words, itself'), word: true },
     { label: T(`${qw({ i: themAt.ko, lang: 'ko' })}의 가장 센 연결`, 'Strongest link'), value: both((lang) => `${qw({ i: themStrong[lang].index, lang })} ${pctText(themStrong[lang].pct)}`), word: true },
     { label: T('섞은 뒤 가까운 낱말', 'Nearest after mixing'), value: both((lang) => `"${MIXED[lang].near.label[lang]}" ${MIXED[lang].d}`), word: true },
     { label: T(`연결 수(${fmt(TOTAL)}토큰)`, `Links (${fmt(TOTAL)} tokens)`), value: T(fmt(linkCount(TOTAL)), fmt(linkCount(TOTAL))), strong: true },
@@ -314,7 +330,10 @@ const focusView = (value: ControlValue) => {
       .join(' · ')
   // 고른 낱말이 바뀔 때 화면 읽기 프로그램이 연결과 세기를 읽어 준다(LessonPage의 aria-live 문단).
   // 조사는 "에서" — 낱말의 받침에 따라 바뀌지 않는다
-  const announce = both((lang) => (lang === 'ko' ? `${focusChip(id).ko}에서 가는 연결: ${list('ko')}` : `Links from ${focusChip(id).en}: ${list('en')}`))
+  const top = (lang: Lang) => `${bareWord(strongestOf({ id, lang }).word)} ${pctText(strongestOf({ id, lang }).pct)}`
+  const announce = both((lang) =>
+    lang === 'ko' ? `${focusChip(id).ko}에서 가는 연결: ${list('ko')} · 가장 센 연결: ${top('ko')}` : `Links from ${focusChip(id).en}: ${list('en')} · Strongest link: ${top('en')}`,
+  )
   return { scene, metrics: lookChips(id), announce }
 }
 
@@ -325,6 +344,7 @@ const S = (lang: Lang) => ({
   strongPct: pctText(themStrong[lang].pct),
   only: qw({ i: ONLY_AT, lang }),
   onlyPct: themPct({ i: ONLY_AT, lang }),
+  selfPct: themPct({ i: themAt[lang], lang }),
 })
 
 const steps: Step[] = [
@@ -376,7 +396,7 @@ const steps: Step[] = [
       ),
       T(
         `그림에서 질문의 낱말 ${SIZE.question}개가 위에서 아래로 한 칸씩 늘어섰어요. 이 줄을 <span class="term">낱말 줄</span>이라고 부를게요. 보는 낱말은 여섯째 칸의 "그건"이에요.`,
-        `In the picture, the question's ${SIZE.question} words line up from top to bottom, one tile each. Call this line the <span class="term">word row</span>. The word in focus is "them," on the last tile.`,
+        `In the picture, the question's ${SIZE.question} words line up from top to bottom, one tile each. We'll call this line the <span class="term">word row</span>. The word in focus is "them," on the last tile.`,
       ),
       T(
         '지난 레슨에서 본 것처럼 모델은 토큰마다 숫자 목록을 하나씩 꺼내요. "그건"의 목록은 어느 문장에서나 같아서, 그 목록만으로는 "그건"이 양말을 가리키는지 운동화를 가리키는지 알 수 없어요.',
@@ -406,12 +426,12 @@ const steps: Step[] = [
     title: T('낱말은 앞의 낱말을 봐요', 'A word looks at the words before it'),
     body: [
       T(
-        `모델은 "그건"을 읽을 때 그 낱말 하나만 쓰지 않고, 그보다 앞에 있는 낱말과 자기 자신을 함께 <span class="term">봐요</span>. 여기서 본다는 말은 모델이 그 낱말을 계산에 넣는다는 뜻이에요. 그림에서 "그건" 칸부터 앞의 다섯 낱말과 자기 칸까지 같은 굵기의 선을 그었어요. 이 선을 <span class="term">연결</span>이라고 불러요.`,
-        `When the model reads "them," it doesn't use that word on its own. It <span class="term">looks at</span> the words before it, and at itself as well. Looking at a word means the model takes it into account. In the picture, lines of equal width run from the "them" tile to the six earlier words and back to itself. Each line is a <span class="term">link</span>.`,
+        `모델은 "그건"을 읽을 때 그보다 앞에 있는 낱말과 자기 자신을 함께 <span class="term">봐요</span>. 여기서 본다는 말은 모델이 그 낱말을 계산에 넣는다는 뜻이에요. 그림에서 "그건" 칸부터 앞의 다섯 낱말과 자기 칸까지 같은 굵기의 선을 그었어요. 이 선을 <span class="term">연결</span>이라고 불러요.`,
+        `When the model reads "them," it <span class="term">looks at</span> the words before it, and at itself as well. Looking at a word means the model takes it into account. In the picture, lines of equal width run from the "them" tile to the six earlier words and back to itself. Each line is a <span class="term">link</span>.`,
       ),
       T(
-        '뒤에 있는 "언제 와요?"는 점선으로 흐리게 그렸어요. 모델은 앞의 낱말만 보고, 뒤의 낱말은 보지 않거든요. 모델은 답을 앞에서부터 한 토큰씩 쓰니, 받은 글을 읽을 때도 같은 규칙을 지켜요. 첫 레슨에서 본 쓰기와 같은 순서예요.',
-        'In English, "them" is the last word of the question, so nothing comes after it. The model looks only at the words before a word and never at the ones after it. It writes its answer one token at a time from the front, so it keeps the same rule when it reads the input. That\'s the same order as the writing you saw in the first lesson.',
+        '뒤에 있는 "언제 와요"는 점선으로 흐리게 그렸어요. 모델은 앞의 낱말만 보고, 뒤의 낱말은 보지 않거든요. 모델은 답을 앞에서부터 한 토큰씩 쓰니, 모델이 받는 글을 읽을 때도 같은 규칙을 지켜요. 첫 레슨에서 본 쓰기와 같은 순서예요.',
+        '"Them" is the last word of the question, so here nothing comes after it. You\'ll see later words fade in step 9. The model looks only at the words before a word and never at the ones after it. It writes its answer one token at a time from the front, so it keeps the same rule when it reads the model input. That\'s the same order as the writing you saw in the first lesson.',
       ),
     ],
     forBuilders: T(
@@ -419,8 +439,11 @@ const steps: Step[] = [
       'This computation is called attention. Models that write front to back use a causal mask to hide later tokens, so each token sees only itself and the tokens before it.',
     ),
     changes: [
-      T(`+ "그건"에서 앞의 다섯 낱말과 자기로: 같은 굵기의 연결 ${themAt.ko + 1}개`, `+ ${themAt.en + 1} links of equal width from "them": to the six earlier words and to itself`),
-      T('~ 뒤의 "언제 와요?": 점선으로 흐리게', '~ Nothing after "them": it is the last word'),
+      // 뒤의 낱말을 흐리는 것은 한국어 줄에만 있다("them"은 영어 질문의 끝 낱말) — 한 줄에 함께 적는다
+      T(
+        `+ "그건"에서 앞의 다섯 낱말과 자기로: 같은 굵기의 연결 ${themAt.ko + 1}개(뒤의 "언제 와요"는 점선으로 흐리게)`,
+        `+ ${themAt.en + 1} links of equal width from "them": to the six earlier words and to itself`,
+      ),
     ],
     metrics: lookChips(THEM, { strongest: false }),
     scene: {
@@ -435,12 +458,16 @@ const steps: Step[] = [
     title: T('보는 세기가 달라요', 'Some links are stronger'),
     body: [
       T(
-        `"그건"은 앞의 낱말을 똑같이 보지 않아요. 연결마다 <span class="term">세기</span>가 있고, 세기를 모두 더하면 100%예요. 그림은 세기만큼 연결을 굵게 그리고, 낱말 이름 뒤에 세기를 적었어요.`,
-        `"Them" doesn't look at every earlier word equally. Each link has a <span class="term">strength</span>, and the strengths add up to 100%. The picture draws each link as thick as its strength and writes the strength after the word's name.`,
+        `"그건"이 앞의 낱말을 보는 정도는 낱말마다 달라요. 연결마다 <span class="term">세기</span>가 있고, 세기를 모두 더하면 100%예요. 그림은 세기만큼 연결을 굵게 그리고, 낱말 이름 뒤에 세기를 적었어요.`,
+        `"Them" looks at each earlier word to a different degree. Each link has a <span class="term">strength</span>, and the strengths add up to 100%. The picture draws each link as thick as its strength and writes the strength after the word's name.`,
       ),
       T(
-        `가장 센 연결은 ${S('ko').strong}(${S('ko').strongPct})${igo(S('ko').strong)} 강조 색으로 그렸어요. 다음은 ${S('ko').only}(${S('ko').onlyPct})${ieyo(S('ko').only)}. ${iga(S('ko').only)} ${S('ko').strong}보다 "그건"에 더 가까이 있어도, 모델은 ${eul(S('ko').strong)} 더 세게 봐요. 가까이 있다고 세게 보지는 않아요.`,
-        `The strongest link, drawn in the accent color, goes to ${S('en').strong} (${S('en').strongPct}). Next comes ${S('en').only} (${S('en').onlyPct}). ${cap(S('en').only)} sits closer to "them" than ${S('en').strong} does, yet the model looks harder at ${endQ(S('en').strong)} Sitting close doesn't make a link strong.`,
+        `실제로 "그건"은 질문 앞에 있는 쇼핑몰 안내와 주문 내역의 토큰 ${fmt(SIZE.notes + SIZE.orders)}개도 모두 봐요. 그림은 질문 안의 연결만 그렸고, 세기는 질문 안에서 나눈 몫이에요.`,
+        `In reality, "them" also looks at all ${fmt(SIZE.notes + SIZE.orders)} tokens of the shop notes and order history before the question. The picture draws only the links inside the question, and the strengths are shares within the question.`,
+      ),
+      T(
+        `가장 센 연결은 ${S('ko').strong}(${S('ko').strongPct})${igo(S('ko').strong)}, 그 연결과 칸의 테두리, 세기 글자를 강조 색으로 그렸어요. 다음은 ${S('ko').only}(${S('ko').onlyPct})${ieyo(S('ko').only)}. ${iga(S('ko').only)} ${S('ko').strong}보다 "그건"에 더 가까이 있어도, 모델은 ${S('ko').strong} 칸을 더 세게 봐요. 가까이 있다고 세게 보지는 않아요.`,
+        `The strongest link goes to ${S('en').strong} (${S('en').strongPct}). The picture draws that link, the edge of its tile and its number in the accent color. Next comes ${S('en').only} (${S('en').onlyPct}). ${cap(S('en').only)} sits closer to "them" than ${S('en').strong} does, yet the model looks harder at ${endQ(S('en').strong)} Sitting close doesn't make a link strong.`,
       ),
       T(
         '세기는 모델이 계산으로 매겨요. 사람이 낱말마다 무엇을 볼지 정해 두지 않았어요. 계산하는 방법은 모델이 많은 글을 읽으며 다음 토큰을 맞히도록 배우는 동안 맞춰졌어요.',
@@ -468,14 +495,13 @@ const steps: Step[] = [
     title: T('본 목록을 섞어 자리를 옮겨요', 'Mixing the lists moves the spot'),
     body: [
       T(
-        `이제 모델은 본 낱말들의 숫자 목록을 세기만큼 <span class="term">섞어</span> "그건"의 목록을 새로 만들어요. ${S('ko').strong}의 목록은 ${S('ko').strongPct}만큼, ${S('ko').only}의 목록은 ${S('ko').onlyPct}만큼 들어가요.`,
-        `Next, the model <span class="term">mixes</span> the lists of numbers for the words it looked at, each in proportion to its strength, and makes a new list for "them." The list for ${S('en').strong} goes in at ${S('en').strongPct}, and the one for ${S('en').only} at ${S('en').onlyPct}.`,
+        `모델은 본 낱말들의 숫자 목록을 세기만큼 <span class="term">섞어</span> "그건"의 목록을 새로 만들어요. ${S('ko').strong}의 목록은 ${S('ko').strongPct}만큼, ${S('ko').only}의 목록은 ${S('ko').onlyPct}만큼 들어가요. "그건" 자기 목록도 ${S('ko').selfPct}만큼 함께 들어가요.`,
+        `Next, the model <span class="term">mixes</span> the lists of numbers for the words it looked at, each in proportion to its strength, and makes a new list for "them." The list for ${S('en').strong} goes in at ${S('en').strongPct}, and the one for ${S('en').only} at ${S('en').onlyPct}. The list for "them" itself goes in too, at ${S('en').selfPct}.`,
       ),
       T(
-        `지난 레슨의 낱말 지도로 보면 새 목록은 지도의 다른 자리예요. 그림에서 "그건"의 점이 처음 자리(흐리게 남긴 점)에서 ${MIXED.ko.moved}만큼 미끄러져 "${MIXED.ko.near.label.ko}" 곁으로 가요. 이 <span class="term">섞은 자리</span>에서 "${MIXED.ko.near.label.ko}"까지는 ${MIXED.ko.d}만큼 떨어져 있어요.`,
-        `On the word map from the last lesson, the new list is a different spot. In the picture, the dot for "them" slides ${MIXED.en.moved} from its first spot (left behind, faded) to sit by "${MIXED.en.near.label.en}." This <span class="term">mixed spot</span> is ${MIXED.en.d} from "${MIXED.en.near.label.en}."`,
+        `지난 레슨의 낱말 지도로 보면 새 목록은 지도의 다른 자리예요. 그림에서 "그건"의 점이 처음 자리(흐리게 남긴 점)에서 ${MIXED.ko.moved}만큼 미끄러져 "${MIXED.ko.near.label.ko}" 곁으로 가요. 점에서 섞인 낱말마다 세기만큼 굵은 선이 나가서, 점이 왜 그쪽으로 갔는지 보여요. 이 <span class="term">섞은 자리</span>에서 "${MIXED.ko.near.label.ko}"까지는 ${MIXED.ko.d}만큼 떨어져 있어요. 지도처럼 이 섞기도 줄여 그린 견본이에요.`,
+        `On the word map from the last lesson, the new list is a different spot. In the picture, the dot for "them" slides ${MIXED.en.moved} from its first spot (left behind, faded) to sit by "${MIXED.en.near.label.en}." Lines run from the dot to each word it mixed, as thick as that word's strength, so you can see what pulled it there. This <span class="term">mixed spot</span> is ${MIXED.en.d} from "${MIXED.en.near.label.en}." Like the map, this mixing is a simplified example.`,
       ),
-      T('그림의 섞기는 지도처럼 줄여 그린 견본이에요.', 'This mixing is an example, drawn small like the map.'),
     ],
     forBuilders: T(
       '실제로는 값(value) 목록을 세기로 더한 결과가 출력 투영을 거쳐 원래 목록에 더해져요(residual). 그래서 "그건"이 원래 가진 정보도 남아요.',
@@ -485,7 +511,8 @@ const steps: Step[] = [
       T('- 띠, 모델, 한꺼번에 읽기 선(지도를 놓을 자리)', '- The strip, the model and the read line, to make room for the map'),
       T(`+ 낱말 지도: 낱말 ${MAP_WORDS.length}개`, `+ The word map: ${MAP_WORDS.length} words`),
       T('~ "그건" 점: 처음 자리(흐리게)에서 섞은 자리로', '~ The "them" dot: from its first spot (faded) to the mixed spot'),
-      T(`+ 거리 선: 섞은 자리–${MIXED.ko.near.label.ko} ${MIXED.ko.d}`, `+ Distance line: mixed spot to ${MIXED.en.near.label.en}, ${MIXED.en.d}`),
+      T(`+ 점에서 섞인 낱말로 가는 선 ${mixedPulls('ko').length}개(세기만큼 굵게)`, `+ ${mixedPulls('en').length} lines from the dot to the words it mixed, as thick as their strengths`),
+      T(`+ "${MIXED.ko.near.label.ko}" 이름 뒤의 거리 ${MIXED.ko.d}(점이 닿은 뒤)`, `+ Distance after "${MIXED.en.near.label.en}": ${MIXED.en.d}, once the dot arrives`),
     ],
     metrics: lookChips(THEM),
     scene: {
@@ -500,17 +527,17 @@ const steps: Step[] = [
     title: T('모든 낱말이 한꺼번에 봐요', 'Every word looks at once'),
     body: [
       T(
-        `이 일은 "그건"만 하지 않아요. 질문의 모든 낱말이 저마다 앞의 낱말과 자기를 보고, 세기만큼 섞어 목록을 새로 만들어요. 그림에서 가는 연결이 낱말 줄 전체에 걸쳐 있고, "그건"의 연결만 4단계의 굵기로 남겼어요.`,
-        `"Them" isn't the only word doing this. Every word in the question looks at the words before it and at itself, then mixes a new list of its own. In the picture, thin links span the whole word row, and only the links from "them" keep their widths from step 4.`,
+        `질문의 다른 낱말도 모두 같은 일을 해요. 낱말마다 앞의 낱말과 자기를 보고, 세기만큼 섞어 목록을 새로 만들어요. 그림에서 가는 연결이 낱말 줄 전체에 걸쳐 있고, "그건"의 연결만 4단계의 굵기로 남겼어요.`,
+        `Every other word in the question does the same. Each one looks at the words before it and at itself, then mixes a new list of its own. In the picture, thin links span the whole word row, and only the links from "them" keep their widths from step 4.`,
       ),
       T(
-        '모델은 이 일을 낱말마다 차례로 하지 않고 모든 낱말에 한꺼번에 해요. 첫 레슨의 "한꺼번에 읽기"도 이 계산을 함께 하는 일이에요. 섞은 목록으로 같은 일을 여러 번 되풀이하는 이야기는 다음 레슨 "층을 쌓으면"에서 해요.',
-        'The model does this for every word at the same time. The "read all at once" from the first lesson includes this computation. Repeating the same work on the mixed lists comes up in the next lesson, "What stacking layers does."',
+        '모델은 이 일을 모든 낱말에 한꺼번에 해요. 첫 레슨의 "한꺼번에 읽기"도 이 계산을 함께 하는 일이에요.',
+        'The model does this for every word at the same time. The "read all at once" from the first lesson includes this computation.',
       ),
     ],
     forBuilders: T(
-      '모든 토큰의 쿼리·키·값을 행렬로 묶어 한 번에 계산해요. 그래서 받은 글을 읽는 단계는 GPU에서 병렬로 돌아요.',
-      'The queries, keys and values of all tokens are stacked into matrices and computed in one go, which is why reading the input runs in parallel on a GPU.',
+      '모든 토큰의 쿼리·키·값을 행렬로 묶어 한 번에 계산해요. 그래서 모델이 받는 글을 읽는 단계는 GPU에서 병렬로 돌아요.',
+      'The queries, keys and values of all tokens are stacked into matrices and computed in one go, which is why reading the model input runs in parallel on a GPU.',
     ),
     changes: [
       T('- 낱말 지도', '- The word map'),
@@ -531,15 +558,15 @@ const steps: Step[] = [
     title: T('같은 "배"도 앞의 말이 달라요', 'The same "case" after different words'),
     body: [
       T(
-        `지난 레슨이 끝에서 넘긴 물음으로 돌아가 볼게요. "${sentence(CONTEXT_ROWS.a).ko}"의 배와 "${sentence(CONTEXT_ROWS.b).ko}"의 배는 다른 말이지만, 지도의 자리는 하나였어요.`,
-        'Back to what the last lesson left open. A case for a cracked phone and a case of water are different things, yet the word "case" had one spot on the map.',
+        `지난 레슨은 끝에서 물음 하나를 남겼어요. "${sentence(CONTEXT_ROWS.a).ko}"의 배와 "${sentence(CONTEXT_ROWS.b).ko}"의 배는 다른 말이지만, 지도의 자리는 하나였어요.`,
+        'The last lesson ended with an open question. A case for a cracked phone and a case of water are different things, yet the word "case" had one spot on the map.',
       ),
       T(
-        `그림의 두 줄에서 보는 낱말은 둘 다 "${CTX.a.focus.ko}" 칸이에요. 첫째 줄에서는 이 칸이 ${eul(`"${CTX.a.strong.ko}"`)} ${CTX.a.pct.ko}로 가장 세게 보고, 둘째 줄에서는 ${eul(`"${CTX.b.strong.ko}"`)} ${CTX.b.pct.ko}로 가장 세게 봐요.`,
-        `In both rows of the picture, the word in focus is "${CTX.a.focus.en}." In the first row, it looks hardest at "${CTX.a.strong.en}" (${CTX.a.pct.en}). In the second row, it looks hardest at "${CTX.b.strong.en}" (${CTX.b.pct.en}).`,
+        `그림의 두 줄에서 보는 낱말은 둘 다 "${CTX.a.focus.ko}" 칸이에요. 첫째 줄의 "${CTX.a.focus.ko}"는 ${qPct({ q: `"${CTX.a.strong.ko}"`, pct: CTX.a.pct.ko, j: eulJ })} 가장 세게 봐요. 둘째 줄에서 가장 센 연결은 ${qPct({ q: `"${CTX.b.strong.ko}"`, pct: CTX.b.pct.ko, j: euro })} 가요.`,
+        `In both rows of the picture, the word in focus is "${CTX.a.focus.en}." In the first row, it looks hardest at "${CTX.a.strong.en}" (${CTX.a.pct.en}). In the second row, the strongest link goes to "${CTX.b.strong.en}" (${CTX.b.pct.en}).`,
       ),
       T(
-        '가장 세게 보는 말이 다르니 섞은 목록도 달라져요. 그래서 섞은 뒤에는 같은 "배"도 문장마다 지도의 자리가 달라요. 모델이 두 "배"를 가르는 방법 가운데 하나예요.',
+        '가장 센 연결이 다르니 섞은 목록도 달라져요. 그래서 섞은 뒤에는 같은 "배"도 문장마다 지도의 자리가 달라요. 모델이 두 "배"를 가르는 방법 가운데 하나예요.',
         'With a different strongest link, the mixed list comes out different. After mixing, the same "case" lands on a different spot in each sentence. That\'s one way the model tells the two apart.',
       ),
     ],
@@ -556,9 +583,8 @@ const steps: Step[] = [
     metrics: chips({ word: both((lang) => `"${CTX.a.focus[lang]}"`), strongest: both((lang) => `"${CTX.a.strong[lang]}" ${CTX.a.pct[lang]}`) }),
     scene: {
       entities: {
-        model,
         rowA: contextRow({ row: CONTEXT_ROWS.a, name: T('첫째 줄', 'First row'), at: AT.rowA }),
-        rowB: contextRow({ row: CONTEXT_ROWS.b, name: T('둘째 줄', 'Second row'), at: AT.row }),
+        rowB: contextRow({ row: CONTEXT_ROWS.b, name: T('둘째 줄', 'Second row'), at: AT.rowB }),
       },
       links: {},
       flows: [],
@@ -570,16 +596,16 @@ const steps: Step[] = [
     title: T('그래서 "그건"을 양말로 읽어요', 'That\'s why "them" meant the socks'),
     body: [
       T(
-        `이제 1단계의 대화로 돌아가요. 모델은 질문을 읽으며 "그건"의 목록을 앞의 낱말과 섞어요. 가장 센 연결이 ${S('ko').strong}(${S('ko').strongPct})이라 "그건"의 섞은 목록은 양말 쪽으로 가요.`,
-        `Now back to the chat from step 1. As the model reads the question, it mixes the list for "them" with the earlier words. The strongest link goes to ${S('en').strong} (${S('en').strongPct}), so the mixed list for "them" moves toward the socks.`,
+        `1단계의 대화를 다시 볼게요. 모델은 질문을 읽으며 "그건"의 목록을 앞의 낱말과 섞어요. 가장 센 연결이 ${qPct({ q: S('ko').strong, pct: S('ko').strongPct, j: ira })} "그건"의 섞은 목록은 양말 쪽으로 가요.`,
+        `Look again at the chat from step 1. As the model reads the question, it mixes the list for "them" with the earlier words. The strongest link goes to ${S('en').strong} (${S('en').strongPct}), so the mixed list for "them" moves toward the socks.`,
       ),
       T(
-        `답을 쓸 때도 같아요. 답의 토큰도 받은 글에서 앞에 있는 낱말을 모두 보니, 양말 쪽으로 섞인 "그건"이 주문 내역의 "${MARK_SOCKS.ko}" 표시와 이어져요. 챗봇이 고객이 말하지 않은 것을 알아들은 까닭 가운데 하나예요.`,
-        `Writing the answer works the same way. Each token of the answer also looks at every earlier word in the input, so the "them" that moved toward the socks ties in with the "${MARK_SOCKS.en}" tag on the order history. It's one of the reasons the chatbot understood something the customer never said.`,
+        `답을 쓸 때도 같아요. 질문의 낱말처럼 답의 토큰도 모델이 받는 글에서 앞에 있는 토큰을 모두 봐요. 그래서 양말 쪽으로 섞인 "그건"이 주문 내역의 "${MARK_SOCKS.ko}" 표시와 이어져요. 그림은 이 표시와 ${S('ko').strong} 칸을 같은 강조 색으로 그렸어요. 챗봇이 고객이 말하지 않은 것을 알아들은 까닭 가운데 하나예요.`,
+        `Writing the answer works the same way. Like the words of the question, each token of the answer looks at every earlier token in the model input. So the "them" that moved toward the socks ties in with the "${MARK_SOCKS.en}" tag on the order history. The picture draws that tag and the ${S('en').strong} tile in the same accent color. It's one of the reasons the chatbot understood something the customer never said.`,
       ),
       T(
-        '모델은 이렇게 계산을 이어 가다 끝에서 다음 토큰 후보마다 가능성을 매겨요. 챗봇이 그중 하나씩 뽑으며 그림에서 답이 다시 자라나요.',
-        'The model keeps computing and, at the end, gives each candidate for the next token a likelihood. The chatbot picks one at a time, and the answer grows again in the picture.',
+        '모델은 이렇게 계산을 이어 가다 끝에서 다음 토큰 후보마다 가능성을 매겨요. 챗봇이 그중 하나씩 뽑아 이어 붙이니, 그림에서 답이 다시 자라요.',
+        'The model keeps computing and, at the end, gives each candidate for the next token a likelihood. The chatbot picks one at a time and adds it on, so the answer grows again in the picture.',
       ),
     ],
     forBuilders: T(
@@ -591,13 +617,14 @@ const steps: Step[] = [
       T('+ 휴대폰, 질문·답 말풍선(1단계와 같은 대화, 좁은 화면에서는 답만)', '+ The phone and the question and answer bubbles (the same chat as step 1; narrow screens show the answer only)'),
       T(`+ 띠, 주문 내역에 표시: ${MARK_SOCKS.ko}`, `+ The strip, with the tag on the order history: ${MARK_SOCKS.en}`),
       T(`+ 낱말 줄: "그건" → ${S('ko').strong} ${S('ko').strongPct} 연결 하나`, `+ Word row: one link, "them" → ${S('en').strong} ${S('en').strongPct}`),
+      T(`~ 주문 내역의 표시와 ${S('ko').strong} 칸: 같은 강조 색`, `~ The order history tag and the ${S('en').strong} tile: the same accent color`),
       T('+ 모델 → 고객: 답을 다시 써요', '+ Model → customer: the answer is written again'),
     ],
     metrics: lookChips(THEM),
     scene: {
       entities: {
         phone,
-        window: windowStrip({ mark: true }),
+        window: windowStrip({ mark: true, accent: true }),
         model,
         row: wordRow(themStrongOnly),
         // 좁은 배치에는 질문 말풍선을 두지 않는다 — 낱말 줄이 같은 질문이고, 왼쪽 아래를 답 말풍선이 쓴다
@@ -614,12 +641,12 @@ const steps: Step[] = [
     title: T('낱말을 골라 보세요', 'Pick a word'),
     body: [
       T(
-        '그림 아래에서 보는 낱말을 "그건", "왔어요", "운동화만", "언제 와요?" 가운데 하나로 바꿀 수 있어요. 고른 낱말에서 앞의 낱말로 연결이 그어지고, 이름 뒤에 세기가 붙어요. 고른 낱말보다 뒤에 있는 낱말은 점선으로 흐려져요.',
-        'Under the picture you can switch the word in focus between "them," "came," "only the sneakers" and "When do I get." Links run from the chosen word to the words before it, with each strength after the name. Words after the chosen one turn dotted and faint.',
+        `그림 아래에서 보는 낱말을 ${FOCUS_IDS.map((id) => label({ id, lang: 'ko' })).join(', ')} 가운데 하나로 바꿀 수 있어요. 고른 낱말에서 앞의 낱말로 연결이 그어지고, 이름 뒤에 세기가 붙어요. 고른 낱말보다 뒤에 있는 낱말은 점선으로 흐려져요.`,
+        `Under the picture you can switch the word in focus between "${FOCUS_LABEL.them.en}," "${FOCUS_LABEL.came.en}," "${FOCUS_LABEL.only.en}" and "${FOCUS_LABEL.when.en}." Links run from the chosen word to the words before it, with each strength after the name. Words after the chosen one turn dotted and faint.`,
       ),
       T(
-        `"왔어요"는 무엇이 왔는지 말한 ${eul(nineWord('came').ko)} ${NINE.came.ko}로 가장 세게 봐요. "운동화만"은 같은 물건을 앞에서 말한 ${eul(nineWord('only').ko)} ${NINE.only.ko}로 봐요. 마지막 "언제 와요?"는 ${eul(nineWord('when').ko)} ${NINE.when.ko}로 가장 세게 봐요.`,
-        `"Came" looks hardest at ${nineWord('came').en} (${NINE.came.en}), the words that say what came. "Only the sneakers" looks hardest at ${nineWord('only').en} (${NINE.only.en}), where the same item came up earlier. "When do I get" looks hardest at ${nineWord('when').en} (${NINE.when.en}).`,
+        `${label({ id: 'came', lang: 'ko' })}는 무엇이 왔는지 말한 ${qPct({ ...nine({ id: 'came', lang: 'ko' }), j: eulJ })} 가장 세게 봐요. ${label({ id: 'only', lang: 'ko' })}에서는 같은 물건을 앞에서 말한 ${qPct({ ...nine({ id: 'only', lang: 'ko' }), j: igaJ })} 가장 센 연결이에요. 마지막 ${label({ id: 'when', lang: 'ko' })}의 가장 센 연결은 ${qPct({ ...nine({ id: 'when', lang: 'ko' }), j: euro })} 가요.`,
+        `${cap(label({ id: 'came', lang: 'en' }))} looks hardest at ${nine({ id: 'came', lang: 'en' }).q} (${nine({ id: 'came', lang: 'en' }).pct}), the words that say what came. From ${label({ id: 'only', lang: 'en' }).replace(/"$/, ',"')} the strongest link goes to ${nine({ id: 'only', lang: 'en' }).q} (${nine({ id: 'only', lang: 'en' }).pct}), where the same item came up earlier. The last one, ${label({ id: 'when', lang: 'en' }).replace(/"$/, ',"')} links most strongly to ${nine({ id: 'when', lang: 'en' }).q} (${nine({ id: 'when', lang: 'en' }).pct}).`,
       ),
     ],
     changes: [
@@ -652,7 +679,7 @@ const steps: Step[] = [
       ),
       T(
         '첫 레슨에서는 긴 글을 받으면 첫 글자가 늦게 뜬다고 했고, 두 번째 레슨에서는 창에 한계가 있다고 했어요. 이렇게 늘어나는 연결이 두 가지의 까닭 가운데 하나예요. "그건"이 양말을 찾게 해 준 바로 그 일이 긴 글을 다루기 어렵게 만들어요.',
-        'The first lesson showed that a long input delays the first word of the answer, and the second showed that the window has a limit. This growing number of links is one of the reasons for both. The same work that let "them" find the socks is what makes long text hard to handle.',
+        'The first lesson showed that a long model input delays the first word of the answer, and the second showed that the window has a limit. This growing number of links is one of the reasons for both. The same work that let "them" find the socks is what makes long text hard to handle.',
       ),
     ],
     forBuilders: T(
@@ -670,7 +697,7 @@ const steps: Step[] = [
     ],
     metrics: chips({ word: focusChip(THEM), strongest: strongChip(THEM), links: T(fmt(LINKS_HERE), fmt(LINKS_HERE)) }),
     scene: {
-      entities: { model, row: wordRow({ focus: themFocus, all: true }), count: countCard },
+      entities: { row: wordRow({ focus: themFocus, all: true }), count: countCard },
       links: {},
       flows: [],
     },
@@ -681,12 +708,12 @@ const steps: Step[] = [
     title: T('앞뒤를 보는 법', 'How it reads the words around a word'),
     body: [
       T(
-        `정리해 볼게요. 모델은 "그건"을 읽을 때 앞의 낱말만 봤고, 낱말마다 세기가 달랐어요. 가장 센 연결은 ${S('ko').strong}(${S('ko').strongPct})이었고, 모델이 본 낱말의 목록을 세기만큼 섞자 "그건"의 자리는 "${MIXED.ko.near.label.ko}" 곁(${MIXED.ko.d})으로 옮겨 갔어요.`,
-        `To sum up, when the model read "them," it looked only at the words before it, each with its own strength. The strongest link went to ${S('en').strong} (${S('en').strongPct}), and mixing the lists by strength moved "them" next to "${MIXED.en.near.label.en}" (${MIXED.en.d}).`,
+        `정리해 볼게요. 모델은 "그건"을 읽을 때 앞의 낱말과 자기만 봤고, 낱말마다 세기가 달랐어요. 가장 센 연결은 ${qPct({ q: S('ko').strong, pct: S('ko').strongPct, j: ieotgo })}, 모델이 본 낱말의 목록을 세기만큼 섞자 "그건"의 자리는 "${MIXED.ko.near.label.ko}" 곁(${MIXED.ko.d})으로 옮겨 갔어요.`,
+        `To sum up, when the model read "them," it looked only at the earlier words and at itself, each with its own strength. The strongest link went to ${S('en').strong} (${S('en').strongPct}), and mixing the lists by strength moved "them" next to "${MIXED.en.near.label.en}" (${MIXED.en.d}).`,
       ),
       T(
-        `그래서 고객이 "양말"이라고 말하지 않아도 챗봇은 주문 내역의 양말 도착일로 답할 수 있었어요. 다만 모든 낱말이 앞의 모든 낱말을 보니, 받은 글 ${fmt(TOTAL)}토큰이면 연결이 ${fmt(linkCount(TOTAL))}개가 돼요.`,
-        `So even though the customer never said "socks," the chatbot could answer with the socks' delivery date from the order history. Then again, every word looks at every earlier word, so ${aOrAn(TOTAL)} ${fmt(TOTAL)}-token input has ${fmt(linkCount(TOTAL))} links.`,
+        `이렇게 "그건"이 양말 쪽으로 섞인 것이, 고객이 "양말"이라고 말하지 않았는데도 챗봇이 주문 내역의 양말 도착일로 답할 수 있었던 까닭 가운데 하나예요. 다만 모든 낱말이 앞의 모든 낱말을 보니, 모델이 받는 글이 ${fmt(TOTAL)}토큰이면 연결이 ${fmt(linkCount(TOTAL))}개가 돼요.`,
+        `That shift toward the socks is one reason the chatbot could answer with the socks' delivery date from the order history, even though the customer never said "socks." Then again, every word looks at every earlier word, so ${aOrAn(TOTAL)} ${fmt(TOTAL)}-token model input has ${fmt(linkCount(TOTAL))} links.`,
       ),
     ],
     callout: {
@@ -703,15 +730,15 @@ const steps: Step[] = [
     changes: [
       T('- 띠, 연결 수 표, 모든 낱말의 연결', '- The strip, the table of links and the links from every word'),
       T(
-        `+ 정산표: 보는 낱말 앞의 낱말만 · "그건"의 가장 센 연결 ${S('ko').strong} ${S('ko').strongPct} · 섞은 뒤 가까운 낱말 "${MIXED.ko.near.label.ko}" ${MIXED.ko.d} · 연결 수(${fmt(TOTAL)}토큰) ${fmt(linkCount(TOTAL))}`,
-        `+ Panel: words it looks at, earlier ones only · strongest link, ${S('en').strong} ${S('en').strongPct} · nearest after mixing, "${MIXED.en.near.label.en}" ${MIXED.en.d} · links (${fmt(TOTAL)} tokens), ${fmt(linkCount(TOTAL))}`,
+        `+ 정산표: 보는 곳 앞의 낱말과 자기 · "그건"의 가장 센 연결 ${S('ko').strong} ${S('ko').strongPct} · 섞은 뒤 가까운 낱말 "${MIXED.ko.near.label.ko}" ${MIXED.ko.d} · 연결 수(${fmt(TOTAL)}토큰) ${fmt(linkCount(TOTAL))}`,
+        `+ Panel: looks at earlier words and itself · strongest link, ${S('en').strong} ${S('en').strongPct} · nearest after mixing, "${MIXED.en.near.label.en}" ${MIXED.en.d} · links (${fmt(TOTAL)} tokens), ${fmt(linkCount(TOTAL))}`,
       ),
       T(`~ 낱말 줄: "그건" → ${S('ko').strong} 연결 하나`, `~ Word row: one link, "them" → ${S('en').strong}`),
       T('~ 지표 칩: 모두 —', '~ Metric chips: all —'),
     ],
     metrics: chips({}),
     scene: {
-      entities: { model, row: wordRow(themStrongOnly), recap },
+      entities: { row: wordRow(themStrongOnly), recap },
       links: {},
       flows: [],
     },

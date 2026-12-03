@@ -144,6 +144,41 @@ describe('연결', () => {
     expect(peak(3)).toBeGreaterThan(peak(4))
   })
 
+  // 칸 실루엣(마름모)의 화면 반폭: 발자국 한 변 × 0.866 × k. 칸 줄이 곧게 아래로 서서 모든 칸의 가운데 x가 같다
+  const half = (l: ReturnType<typeof run>, k = fit.k) => (l.cells[0].tile.x1 - l.cells[0].tile.x0) * 0.866 * k
+  const variants = () =>
+    (['ko', 'en'] as Lang[]).flatMap((lang) => (['wide', 'tall'] as const).flatMap((mode) => [run(focused(), lang, mode), run(focused({ all: true }), lang, mode)]))
+
+  it('바로 옆 칸으로 가는 곡선도 칸 밖으로 칸 폭 하나 넘게 솟는다(가장 센 연결이 이웃 칸이어도 보인다)', () => {
+    for (const l of variants()) {
+      const edge = l.cells[0].c.x + half(l)
+      for (const a of l.arcs.filter((x) => x.from !== x.to)) {
+        const peak = Math.max(...a.pts.map((p) => p.x))
+        expect(peak - edge, `${a.from}→${a.to}`).toBeGreaterThanOrEqual(2 * half(l) - 0.01)
+      }
+    }
+  })
+
+  it('곡선은 칸의 오른쪽 꼭짓점에서 나가고 들어오며, 어느 칸의 실루엣에도 들어가지 않는다', () => {
+    for (const l of variants()) {
+      const edge = l.cells[0].c.x + half(l)
+      for (const a of l.arcs) {
+        expect(a.pts[0].x).toBeCloseTo(edge, 6)
+        expect(a.pts[a.pts.length - 1].x).toBeCloseTo(edge, 6)
+        for (const p of a.pts) expect(p.x).toBeGreaterThan(edge - 0.01)
+      }
+    }
+  })
+
+  it('자기 자신을 보는 고리는 칸 오른쪽 밖으로 칸 폭 하나 넘게 나간다("그건 6%"가 보인다)', () => {
+    for (const l of variants()) {
+      const self = l.arcs.filter((a) => a.from === a.to && a.tone !== 'faint')
+      expect(self).toHaveLength(1)
+      const edge = l.cells[0].c.x + half(l)
+      expect(Math.max(...self[0].pts.map((p) => p.x)) - edge).toBeGreaterThanOrEqual(2 * half(l) - 0.01)
+    }
+  })
+
   it('모두 보기: 일곱 낱말이면 연결 28개(n(n+1)/2) 모두 옅게, 세기 글자 없이. 뒤의 낱말도 옅게 하지 않는다', () => {
     const l = run(row({ all: true, focus: { ko: 5, en: 6 } }))
     expect(l.arcs).toHaveLength(28)

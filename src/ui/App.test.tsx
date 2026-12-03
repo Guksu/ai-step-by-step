@@ -275,10 +275,10 @@ describe('레슨 화면', () => {
     expect(screen.getByRole('radio', { name: '그건' })).toBeChecked()
     expect(metric('가장 센 연결')).toContain('양말을')
     fireEvent.click(screen.getByRole('radio', { name: '왔어요' }))
-    expect(live()!.textContent).toBe('"왔어요"에서 가는 연결: 운동화랑 10% · 양말을 12% · 주문했는데 14% · 운동화만 52% · 왔어요 12%')
+    expect(live()!.textContent).toBe('"왔어요"에서 가는 연결: 운동화랑 10% · 양말을 12% · 주문했는데 14% · 운동화만 52% · 왔어요 12% · 가장 센 연결: 운동화만 52%')
     expect(metric('보는 낱말')).toContain('왔어요')
     expect(metric('가장 센 연결')).toBe('"운동화만" 52%')
-    fireEvent.click(screen.getByRole('radio', { name: '언제 와요?' }))
+    fireEvent.click(screen.getByRole('radio', { name: '언제 와요' }))
     expect(metric('가장 센 연결')).toBe('"그건" 38%')
   })
 

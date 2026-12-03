@@ -34,7 +34,7 @@ import { ALL_LESSONS, LESSON_STEPS, MODULES } from './modules'
 import { loadLesson, READY_LESSON_IDS } from './lessons'
 import type { Lesson, Step } from './types'
 import { ASK as ASK_6, ANSWER as ANSWER_6, SIZE as SIZE_6, TOTAL as TOTAL_6 } from './lessons/looking-around'
-import { CONTEXT_ROWS, FOCUS_IDS, focusIndex, LINK_TABLE, linkCount, MIXED_FROM, mixedNearest, ROW as ROW_6, strengthsOf, strongestOf } from './lib'
+import { CONTEXT_ROWS, FOCUS_IDS, focusIndex, LINK_TABLE, linkCount, MIXED_FROM, mixedNearest, mixedPulls, ROW as ROW_6, strengthsOf, strongestOf } from './lib'
 import type { RowEntity } from '../engine/types'
 
 const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힣]/
@@ -1521,7 +1521,18 @@ describe('6강 — 단계별로 지킬 것', () => {
         for (const pct of strengthsOf({ id, lang })) expect(v.announce![lang]).toContain(`${pct}%`)
       }
     }
-    expect(view('them').announce!.ko).toBe('"그건"에서 가는 연결: 운동화랑 9% · 양말을 46% · 주문했는데 7% · 운동화만 18% · 왔어요 14% · 그건 6%')
+    expect(view('them').announce!.ko).toBe('"그건"에서 가는 연결: 운동화랑 9% · 양말을 46% · 주문했는데 7% · 운동화만 18% · 왔어요 14% · 그건 6% · 가장 센 연결: 양말을 46%')
+    expect(view('only').announce!.en).toContain(' · Strongest link: sneakers 48%')
+    // 고르는 이름·칩·알리는 글이 같은 낱말을 쓴다("only the sneakers"와 "but only the sneakers"가 섞이지 않게, "언제 와요?"와 "언제 와요"가 섞이지 않게)
+    const c = step(9).control as { options: { value: string; label: { ko: string; en: string } }[] }
+    for (const o of c.options)
+      for (const lang of LANGS) {
+        expect(chips(view(o.value).metrics, lang)[0]).toBe(`"${o.label[lang]}"`)
+        expect(view(o.value).announce![lang]).toContain(`"${o.label[lang]}"`)
+        expect(bodyOf(9, lang)).toContain(`"${o.label[lang]}`)
+      }
+    expect(c.options.map((o) => o.label.ko)).toEqual(['그건', '왔어요', '운동화만', '언제 와요'])
+    expect(c.options.map((o) => o.label.en)).toEqual(['them', 'came', 'but only the sneakers', 'When do I get'])
   })
 
   it('본문의 수는 계산과 같다: 4단계 세기, 5단계 거리, 7단계 두 줄의 세기, 9단계 고르기, 10·11단계 연결 수', () => {
@@ -1546,11 +1557,14 @@ describe('6강 — 단계별로 지킬 것', () => {
     expect(bad).toEqual([])
   })
 
-  it('대조는 둘까지, 수사 의문문이 없다(따옴표 안 질문은 인용), 쓰지 않는 말이 없다', () => {
-    const ko = prose('ko').flatMap((t) => t.match(/뜻이지|이지 [^.]*아니|뿐[^.]*(지는|지 않|아니)|아니라|, not /g) ?? [])
-    expect(ko.length).toBeLessThanOrEqual(2)
-    const en = prose('en').flatMap((t) => t.match(/, not |\bnot [^.]*, but\b|\bIt'?s not\b[^.]*—|doesn't mean/g) ?? [])
-    expect(en.length).toBeLessThanOrEqual(2)
+  it('대조는 둘까지(3단계 앞·뒤, 4단계 가까움·세기), 수사 의문문이 없다(따옴표 안 질문은 인용), 쓰지 않는 말이 없다', () => {
+    // "X 하지 않고 Y", "X만 하지 않아요", "X지는 않아요", "doesn't …. It …" 같은 맞대는 문장도 센다
+    const ko = prose('ko').flatMap((t) => t.match(/뜻이지|이지 [^.]*아니|뿐[^.]*(지는|지 않|아니)|아니라|, not |지 않고|만 하지 않|지는 않|지 않거든|똑같이 보지 않/g) ?? [])
+    expect(ko).toEqual(['지 않거든', '지는 않'])
+    const en = prose('en').flatMap(
+      (t) => t.match(/, not |\bnot [^.]*, but\b|\bIt'?s not\b[^.]*—|doesn't mean|\b(doesn't|isn't|don't)\b[^.]*\.\s+(It|They)\b|isn't the only|never at|doesn't make|doesn't look at every/g) ?? [],
+    )
+    expect(en).toEqual(['never at', "doesn't make"])
     for (const t of [...prose('ko'), ...prose('en')]) expect(t.replace(/"[^"]*"/g, '""'), t).not.toMatch(/\?/)
     for (const t of prose('en')) expect(t, t).not.toMatch(/\blet'?s\b|\bdive\b|\bcrucial\b/i)
   })
@@ -1563,9 +1577,50 @@ describe('6강 — 단계별로 지킬 것', () => {
     for (const t of prose('en')) expect(t, t).not.toMatch(/vector|embedding|coordinate|dimension|attention|query|softmax|\bID\b/i)
   })
 
+  it('4단계: 그림은 질문 안의 연결만 그리고 세기는 질문 안의 몫이라고 밝힌다. 8단계도 같은 말로 답의 토큰이 받는 글 전체를 본다고 쓴다', () => {
+    expect(bodyOf(4)).toContain(`쇼핑몰 안내와 주문 내역의 토큰 ${SIZE_6.notes + SIZE_6.orders}개도 모두 봐요`)
+    expect(bodyOf(4)).toContain('세기는 질문 안에서 나눈 몫이에요')
+    expect(bodyOf(4, 'en')).toContain(`also looks at all ${SIZE_6.notes + SIZE_6.orders} tokens of the shop notes and order history`)
+    expect(bodyOf(4, 'en')).toContain('shares within the question')
+    expect(bodyOf(8)).toContain('질문의 낱말처럼 답의 토큰도')
+    expect(bodyOf(8, 'en')).toContain('Like the words of the question, each token of the answer')
+  })
+
+  it('8단계: 주문 내역의 표시를 가장 센 칸과 같은 강조 색으로(그 단계만)', () => {
+    const accent = lesson().steps.map((s) => (s.scene.entities.window as StripEntity | undefined)?.segments.some((x) => x.markAccent) ?? false)
+    expect(accent).toEqual([false, false, false, false, false, false, false, true, false, false, false])
+  })
+
+  it('7·10·11단계에는 모델이 없다(낱말 줄이 그림의 주인공). 7단계 두 줄은 넓은 배치에서 나란히 선다', () => {
+    for (const n of [7, 10, 11]) expect(step(n).scene.entities.model, `step ${n}`).toBeUndefined()
+    const fit = fitAt(822, 522)
+    const l = layoutScene({ scene: step(7).scene, lang: 'ko', width: 822, height: 522, fit })
+    const a = l.things.rowA.row!.cells
+    const b = l.things.rowB.row!.cells
+    // 같은 높이(첫 칸의 y가 칸 사이 하나보다 덜 어긋난다), 둘째 줄이 오른쪽
+    expect(Math.abs(a[0].c.y - b[0].c.y)).toBeLessThan(a[1].c.y - a[0].c.y)
+    expect(b[0].c.x).toBeGreaterThan(a[0].c.x)
+  })
+
+  it('5단계 지도: 섞은 점에서 섞인 낱말마다 당기는 선(한국어 넷, 영어 다섯), 가장 센 것은 양말', () => {
+    const fit = fitAt(822, 522)
+    for (const lang of LANGS) {
+      const m = Object.values(layoutScene({ scene: step(5).scene, lang, width: 822, height: 522, fit }).things).find((t) => t.map)!.map!
+      expect(m.pulls.map((p) => [p.to, p.pct]), lang).toEqual(mixedPulls(lang).map((p) => [p.id, p.pct]))
+      expect(m.pulls.filter((p) => p.strong).map((p) => p.to)).toEqual(['socks'])
+      // 거리 선은 양말로 가는 당기는 선과 같은 두 점이라 긋지 않고, 거리 글자는 양말 이름 뒤에 남는다
+      expect(m.lines).toEqual([])
+      expect(m.dots.find((d) => d.id === 'socks')!.dist).toBe(mixedNearest({ lang, count: 1 })[0].d.toFixed(1))
+    }
+    expect(mixedPulls('ko')).toHaveLength(4)
+    expect(mixedPulls('en')).toHaveLength(5)
+  })
+
   it('8단계: 알아들은 까닭 "가운데 하나". 모델은 매기고 챗봇이 뽑는다', () => {
     expect(bodyOf(8)).toContain('까닭 가운데 하나')
     expect(bodyOf(8, 'en')).toContain('one of the reasons')
+    expect(bodyOf(11)).toContain('까닭 가운데 하나')
+    expect(bodyOf(11, 'en')).toContain('one reason')
     for (const t of prose('ko'))
       for (const sentence of t.split(/(?<=요\.)\s/)) expect(/모델(이|은|는)/.test(sentence) && /뽑(아요|았|고|는다|을)/.test(sentence), sentence).toBe(false)
   })

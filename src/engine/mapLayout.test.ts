@@ -184,4 +184,32 @@ describe('옮겨 가는 점과 처음 자리(6강)', () => {
     expect(m.from!.x).toBeCloseTo(a1.c.x - m.c.x, 6)
     expect(m.from!.y).toBeCloseTo(a1.c.y - m.c.y, 6)
   })
+
+  it('당기는 선(pulls): 옮겨 간 점에서 섞인 낱말마다 점 가장자리끼리, 세기가 클수록 굵게. 가장 센 것 하나만 strong', () => {
+    const dots = [...DOTS, { id: 'm', label: T('섞은 뒤', 'mixed'), x: 4, y: 5, from: { x: 2.0, y: 7.4 } }]
+    const pulls = { from: 'm', to: [{ id: 'b1', pct: { ko: 46, en: 44 } }, { id: 'c1', pct: 27 }, { id: 'd1', pct: { ko: 7, en: 0 } }] }
+    const l = run(map({ dots, focus: 'm', faint: ['a1'], pulls }))
+    const m = l.dots.find((d) => d.id === 'm')!
+    expect(l.pulls.map((p) => p.to)).toEqual(['b1', 'c1', 'd1'])
+    for (const p of l.pulls) {
+      const q = l.dots.find((d) => d.id === p.to)!
+      expect(Math.hypot(p.a.x - m.c.x, p.a.y - m.c.y)).toBeCloseTo(m.rx * 0.8 + 1, 6)
+      expect(Math.hypot(p.b.x - q.c.x, p.b.y - q.c.y)).toBeCloseTo(q.rx * 0.8 + 1, 6)
+    }
+    const w = l.pulls.map((p) => p.width)
+    expect(w[0]).toBeGreaterThan(w[1])
+    expect(w[1]).toBeGreaterThan(w[2])
+    expect(w[2]).toBeGreaterThanOrEqual(1)
+    expect(l.pulls.filter((p) => p.strong).map((p) => p.to)).toEqual(['b1'])
+    expect(run(map({ dots, focus: 'm', faint: ['a1'], pulls }), 'en').pulls).toHaveLength(2)
+  })
+
+  it('당기는 선이 있는 두 점 사이의 거리 선은 글자만 남기고 선을 긋지 않는다(굵은 당기는 선과 포개지지 않게)', () => {
+    const dots = [...DOTS, { id: 'm', label: T('섞은 뒤', 'mixed'), x: 4, y: 5, from: { x: 2.0, y: 7.4 } }]
+    const pulls = { from: 'm', to: [{ id: 'b1', pct: 46 }] }
+    const l = run(map({ dots, focus: 'm', pulls, lines: [{ from: 'm', to: 'b1', text: '0.9' }] }))
+    expect(l.lines).toHaveLength(0)
+    expect(l.dots.find((d) => d.id === 'b1')!.dist).toBe('0.9')
+    expect(run(map({ lines: [{ from: 'a1', to: 'b1', text: '1.0' }] })).pulls).toEqual([])
+  })
 })

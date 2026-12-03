@@ -1,7 +1,7 @@
 // 부품의 크기를 글자 수로 어림한다. 그리기 전에 크기를 알아야 배치·선·라벨 자리를 정할 수 있고,
 // 같은 함수를 테스트에서도 돌려 겹침을 미리 잡을 수 있다. 어림은 실제보다 조금 넓게 잡는다(겹침보다 여백이 낫다).
 import { legendEntries, type LegendSwatch } from './strip'
-import type { BarsEntity, BlankEntity, BoardEntity, BoardResult, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerMode, StripEntity, Tag, TokensEntity } from './types'
+import type { BarsEntity, BlankEntity, BoardEntity, BoardResult, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerLang, PerMode, StripEntity, Tag, TokensEntity } from './types'
 
 export const FONT = 13
 export const FONT_SMALL = 12
@@ -114,6 +114,10 @@ export const tagRow = ({ tags, lang }: { tags: Tag[] | undefined; lang: Lang }) 
 /** 넓은 배치·좁은 배치에서 다를 수 있는 값을 고른다 */
 export const pickMode = <T,>(value: PerMode<T> | undefined, mode: Mode): T | undefined =>
   value !== null && typeof value === 'object' && 'wide' in (value as object) ? (value as { wide: T; tall: T })[mode] : (value as T | undefined)
+
+/** 언어마다 다를 수 있는 값(PerLang)에서 그 언어의 값 — 5강·6강의 지도 좌표, 6강 낱말 줄의 보는 낱말·세기 */
+export const pickLang = <T,>(value: PerLang<T> | undefined, lang: Lang): T | undefined =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) && 'ko' in (value as object) ? (value as { ko: T; en: T })[lang] : (value as T | undefined)
 
 export type BubbleLayout = {
   kind: 'bubble'

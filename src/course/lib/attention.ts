@@ -98,6 +98,16 @@ export const mixedSpot = (lang: Lang) => {
   return { x: x / sum, y: y / sum }
 }
 
+/** 당기는 선(5단계): 섞인 지도 낱말마다 세기의 합("운동화랑"·"운동화만"은 같은 운동화). 자기 자신은 처음 자리라 빼고, 센 것부터 */
+export const mixedPulls = (lang: Lang): { id: MapWordId; pct: number }[] => {
+  const sum = new Map<MapWordId, number>()
+  strengthsOf({ id: 'them', lang }).forEach((w, i) => {
+    const id = ROW_TO_MAP[lang][i]
+    if (id && id !== 'them') sum.set(id, (sum.get(id) ?? 0) + w)
+  })
+  return [...sum].map(([id, pct]) => ({ id, pct })).sort((a, b) => b.pct - a.pct)
+}
+
 const round1 = (v: number) => Math.round(v * 10) / 10
 
 /** 섞은 자리에서 가까운 지도 낱말(처음 자리의 "그건"은 빼고, 가까운 것부터). 순서는 반올림 전 거리로 */

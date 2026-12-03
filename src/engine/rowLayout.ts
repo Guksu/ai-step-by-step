@@ -9,16 +9,18 @@
 // 한 낱말에서 나간 곡선끼리는 안팎으로 포개질 뿐 엇갈리지 않는다.
 // 투영은 1차 변환이라 바닥의 2차 곡선은 화면에서도 2차 곡선이다(SVG Q 한 번).
 import { project, unitProject, type Box, type Fit, type FitShape, type P3, type Point } from './iso'
-import { FONT, FONT_SMALL, pickMode, textWidth } from './measure'
-import type { Lang, Mode, PerLang, RowEntity } from './types'
+import { FONT, FONT_SMALL, pickLang, pickMode, textWidth } from './measure'
+import type { Lang, Mode, RowEntity } from './types'
 
 /**
  * 칸과 글자의 치수.
  * h: 칸(받침)의 두께, tile: 칸 한 변(칸 사이의 몇 배 — 1보다 작아 칸 사이에 틈이 있다), labelH: 이름 글자 칸의 높이,
  * gap: 칸의 왼쪽 꼭짓점과 이름 칸 사이, pctGap: 이름과 세기 글자 사이,
- * lift·rise: 연결이 칸 줄에서 솟는 정도(칸 사이의 몇 배) = lift + rise × 떨어진 칸 수 — lift가 있어 가까운 낱말로 가는 곡선도
- *   눈에 띄게 휘고, 곡선마다 나가는 기울기가 달라 보는 낱말 칸에서 겹치지 않는다,
- * loop: 자기 자신을 보는 고리의 크기(칸 사이의 몇 배)
+ * lift·rise: 연결이 칸의 오른쪽 꼭짓점에서 솟는 정도(칸 사이의 몇 배) = lift + rise × 떨어진 칸 수.
+ *   lift는 바로 옆 칸으로 가는 곡선도 칸 밖으로 칸 폭(0.76 × 2 × 0.866 = 1.32) 넘게 솟게 한다 — 그보다 낮으면
+ *   이웃 칸으로 가는 가장 센 연결이 칸 사이의 좁은 틈에 묻혀 보이지 않는다(검토에서 "왔어요 → 그건"·"먹어서 62%").
+ *   rise는 가장 먼 곡선(여섯 칸)이 예전과 같은 자리까지만 가게 줄였다 — 맞춤의 폭이 그대로라 k가 그대로다,
+ * loop: 자기 자신을 보는 고리가 칸 오른쪽 밖으로 나가는 정도(칸 사이의 몇 배, 고리 안쪽의 가장 먼 점까지)
  */
 export const ROW = {
   h: 8,
@@ -26,9 +28,9 @@ export const ROW = {
   labelH: 16,
   gap: 5,
   pctGap: 4,
-  lift: { wide: 0.5, tall: 0.42 },
-  rise: { wide: 0.47, tall: 0.46 },
-  loop: 0.85,
+  lift: { wide: 1.1, tall: 1.1 },
+  rise: { wide: 0.26, tall: 0.24 },
+  loop: 1.4,
 } as const
 
 /** 화면 1px 오른쪽 = 바닥 (1, −1) 방향으로 1 / (2 × 0.866) — 칸 줄과 직각인 바닥 방향의 화면 길이 비율 */
@@ -74,9 +76,6 @@ export type RowLayout = {
 }
 
 type Foot = { x0: number; y0: number; x1: number; y1: number }
-
-const pickLang = <T,>(v: PerLang<T> | undefined, lang: Lang): T | undefined =>
-  v !== null && typeof v === 'object' && !Array.isArray(v) && 'ko' in (v as object) ? (v as { ko: T; en: T })[lang] : (v as T | undefined)
 
 export const rowStep = (entity: RowEntity, mode: Mode) => pickMode(entity.step, mode) ?? 40
 
@@ -179,20 +178,29 @@ const along = (v: number) => ({ x: v, y: v })
 const across = (v: number) => ({ x: v / ACROSS, y: -v / ACROSS })
 const add = (p: Required<P3>, ...ds: { x: number; y: number }[]): Required<P3> => ds.reduce<Required<P3>>((q, d) => ({ x: q.x + d.x, y: q.y + d.y, z: q.z }), p)
 
+/** i번째 칸 윗면의 오른쪽 꼭짓점(바닥) — 화면에서 칸 가운데와 같은 높이의 가장 오른쪽 점. 연결이 여기서 나가고 들어온다 */
+const rowCellRight = ({ entity, foot, mode, i }: { entity: RowEntity; foot: Foot; mode: Mode; i: number }): Required<P3> => {
+  const t = rowTile({ entity, foot, mode, i })
+  return { x: t.x1, y: t.y0, z: ROW.h }
+}
+
 /**
- * 한 연결의 바닥 꼴(보는 낱말 from → 본 낱말 to). 자기 자신은 칸 오른쪽 아래로 도는 작은 고리.
+ * 한 연결의 바닥 꼴(보는 낱말 from → 본 낱말 to). 곡선은 두 칸의 오른쪽 꼭짓점을 잇고 오른쪽으로만 휜다 —
+ * 칸들이 한 세로줄에 서 있으므로 어느 칸의 윗면도 지나지 않는다. 자기 자신은 꼭짓점에서 오른쪽 아래로 나가 돌아오는 고리.
  * 바닥 꼴이라 맞춤(단위 좌표)과 그리기(화면 좌표)가 같은 점을 쓴다
  */
 export const rowArcFloor = ({ entity, foot, mode, from, to }: { entity: RowEntity; foot: Foot; mode: Mode; from: number; to: number }) => {
   const step = rowStep(entity, mode)
-  const a = rowCellFloor({ entity, foot, mode, i: from })
+  const a = rowCellRight({ entity, foot, mode, i: from })
   if (from === to) {
-    const L = ROW.loop * step
-    const c1 = add(a, across(L * 1.05), along(-L * 0.12))
-    const c2 = add(a, across(L * 0.55), along(L * 0.85))
-    return { kind: 'cubic' as const, a, c1, c2, b: a, pts: sampleCubic({ a, c1, c2, b: a }) }
+    // 3차 곡선의 두 조절점이 같은 거리(R)에 있으면 가장 먼 점은 R의 3/4 — 고리가 loop × step까지 나가게 R을 정한다
+    // 앞 칸으로 가는 연결은 꼭짓점에서 위로 나간다. 고리는 오른쪽 아래로 나가야 굵은 연결에 덮이지 않는다(좁은 화면에서 확인)
+    const R = (ROW.loop * step) / 0.75
+    const c1 = add(a, across(R), along(R * 0.3))
+    const c2 = add(a, across(R), along(R * 0.75))
+    return { kind: 'cubic' as const, a, c1, c2, b: a, pts: sampleCubic({ a, c1, c2, b: a, n: 24 }) }
   }
-  const b = rowCellFloor({ entity, foot, mode, i: to })
+  const b = rowCellRight({ entity, foot, mode, i: to })
   const span = Math.abs(from - to)
   // 2차 곡선의 꼭대기는 조절점 거리의 절반이다 — 솟는 정도(화면 px / k)의 두 배를 준다
   const peak = (pickMode(ROW.lift, mode)! + pickMode(ROW.rise, mode)! * span) * step

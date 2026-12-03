@@ -118,7 +118,7 @@ export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang
   let x = 0
   return segs.map((s, i) => {
     // 표시(mark)는 창이 없는 띠에도 붙을 수 있다(3강: 쇼핑몰 안내의 "환불 7일"). 옅은 면(tone)도 — 4강 규칙 구간
-    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size, ...(s.mark ? { mark: s.mark[lang] } : {}), ...(s.tone ? { tone: s.tone } : {}) }
+    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size, ...(s.mark ? { mark: s.mark[lang] } : {}), ...(s.mark && s.markAccent ? { markAccent: true as const } : {}), ...(s.tone ? { tone: s.tone } : {}) }
     x += w[i]
     return part
   })
@@ -230,18 +230,22 @@ export type MarkLayout = {
   /** 세로 선이 닿는 점(구간 지붕 가운데) */
   tip: Point
   dropped: boolean
+  /** 강조 색 테두리(markAccent) */
+  accent?: true
   /** 밀려난 구간: 띠 안의 떠난 자리에서 지금 자리까지의 화면 거리 — 빠져나오는 움직임이 여기서 출발한다 */
   from?: { dx: number; dy: number }
 }
 
 export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, bold: true }) + MARK.padX * 2
 
-type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number }
+type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true }
 
 const markSources = (g: ThingGeom): MarkSource[] => {
   const cy = (g.foot.y0 + g.foot.y1) / 2
   const roof = (p: StripPart) => ({ x: (p.x0 + p.x1) / 2, y: cy, z: g.h })
-  const kept = (g.parts ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0 }))
+  const kept = (g.parts ?? [])
+    .filter((p) => p.mark)
+    .map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0, ...(p.markAccent ? { accent: true as const } : {}) }))
   const gone = (g.strip?.dropped ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: true, home: p.home, x0: p.x0 }))
   return [...kept, ...gone]
 }
@@ -754,6 +758,7 @@ const layoutMarks = ({ geom, fit, width }: { geom: ThingGeom; fit: Fit; width: n
       box: { x, y: tip.y - MARK.rise - MARK.h, w, h: MARK.h },
       tip,
       dropped: m.dropped,
+      ...(m.accent ? { accent: true as const } : {}),
       ...(m.dropped ? { from: { dx: dist * 0.866 * fit.k, dy: dist * 0.5 * fit.k } } : {}),
     }
   })
@@ -806,8 +811,11 @@ export const layoutScene = ({
   const cards: Record<string, CardLayout> = {}
   for (const c of layoutCards({ scene, lang, mode, width, height, shown })) cards[c.id] = c
 
-  // 자리 표시(점선)는 선을 가리지 않는다(낱말 줄의 자리 표시는 칸 모양의 윤곽을 그리려고 몸을 지닌다)
-  const solids = Object.values(things).filter((t) => !t.entity.ghost).flatMap((t) => t.geom.solids)
+  // 낱말 줄의 자리 표시(점선)는 선을 가리지 않는다 — 칸 모양의 윤곽을 그리려고 몸을 지닐 뿐이다.
+  // 다른 부품의 자리 표시는 1~5강처럼 그대로 둔다(2강의 띠 자리 표시가 선의 가림을 바꾸면 그림이 1px씩 달라진다)
+  const solids = Object.values(things)
+    .filter((t) => !(t.entity.ghost && t.entity.kind === 'row'))
+    .flatMap((t) => t.geom.solids)
   const links: Record<string, LinkLayout> = {}
   for (const [id, link] of Object.entries(scene.links)) {
     const from = things[link.from]

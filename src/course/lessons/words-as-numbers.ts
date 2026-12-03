@@ -630,8 +630,8 @@ const steps: Step[] = [
     callout: {
       kind: 'next',
       text: T(
-        '다음 레슨은 "앞뒤를 보는 법"이에요. "과일 세트에 배가 빠졌어요"의 배와 "많이 먹어서 배가 아파요"의 배는 다른 말이지만, 지도의 자리는 하나예요. 모델이 앞뒤 낱말로 둘을 가르는 방법을 봐요.',
-        'The next lesson is "How it reads the words around a word." A "case" can be a case for a cracked phone or a case of water, yet the word has one spot on the map. The lesson shows how the model tells the two apart from the words around it.',
+        '다음 레슨은 "앞뒤를 보는 법"이에요. "과일 세트에 배가 빠졌어요"의 배와 "많이 먹어서 배가 아파요"의 배는 다른 말이지만, 지도의 자리는 하나예요. 모델이 앞의 낱말로 둘을 가르는 방법을 봐요.',
+        'The next lesson is "How it reads the words around a word." A "case" can be a case for a cracked phone or a case of water, yet the word has one spot on the map. The lesson shows how the model tells the two apart from the words before it.',
       ),
     },
     forBuilders: T(

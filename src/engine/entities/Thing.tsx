@@ -248,11 +248,22 @@ const StripThing = ({ t, fit, motions, hide = [] }: { t: ThingLayout; fit: Fit; 
 const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
   const f = t.geom.foot
   const m = t.map
+  // 옮겨 가는 점이 있으면(6강) 당기는 선·거리 선·거리 글자는 점이 닿은 뒤에 나타난다
+  const moving = !!m?.dots.some((d) => d.from)
   return (
     <g className="iso-map">
       <IsoBox box={{ ...f, z0: 0, z1: THING.map.h }} ramp="slab" r={8} fit={fit} />
       {m && (
-        <g className="map-top">
+        <g className={`map-top${moving ? ' is-after-move' : ''}`}>
+          {m.pulls.map((p) => (
+            <path
+              key={p.to}
+              className={`map-pull${p.strong ? ' is-strong' : ''}`}
+              data-map-pull={p.to}
+              d={`M${p.a.x.toFixed(1)} ${p.a.y.toFixed(1)}L${p.b.x.toFixed(1)} ${p.b.y.toFixed(1)}`}
+              strokeWidth={p.width}
+            />
+          ))}
           {m.lines.map((l) => (
             <path key={`${l.from}-${l.to}`} className="map-line" data-map-line={`${l.from}-${l.to}`} d={`M${l.a.x.toFixed(1)} ${l.a.y.toFixed(1)}L${l.b.x.toFixed(1)} ${l.b.y.toFixed(1)}`} />
           ))}
@@ -276,16 +287,33 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
                   <ellipse className="map-dot-face" cx={d.c.x} cy={d.c.y} rx={d.rx} ry={d.ry} />
                 </>
               )}
-              {!d.bare && (
-                <text className="map-label" {...mapLabelAt(d)} y={d.label.y + 12.5} fontSize={FONT}>
-                  {d.text}
-                  {d.dist && (
-                    <tspan className="map-dist" dx={MAP.distGap} fontSize={FONT_SMALL}>
-                      {d.dist}
-                    </tspan>
-                  )}
-                </text>
-              )}
+              {!d.bare &&
+                (moving && d.dist ? (
+                  // 거리 글자만 늦게: 같은 글줄을 두 번 쓰고 한쪽씩 숨긴다 — 글자 자리가 똑같고, 움직임은 불투명도뿐이다
+                  <>
+                    <text className="map-label" {...mapLabelAt(d)} y={d.label.y + 12.5} fontSize={FONT}>
+                      {d.text}
+                      <tspan className="map-dist is-hidden" dx={MAP.distGap} fontSize={FONT_SMALL}>
+                        {d.dist}
+                      </tspan>
+                    </text>
+                    <text className="map-label map-label-late" {...mapLabelAt(d)} y={d.label.y + 12.5} fontSize={FONT} aria-hidden="true">
+                      <tspan className="is-hidden">{d.text}</tspan>
+                      <tspan className="map-dist" dx={MAP.distGap} fontSize={FONT_SMALL}>
+                        {d.dist}
+                      </tspan>
+                    </text>
+                  </>
+                ) : (
+                  <text className="map-label" {...mapLabelAt(d)} y={d.label.y + 12.5} fontSize={FONT}>
+                    {d.text}
+                    {d.dist && (
+                      <tspan className="map-dist" dx={MAP.distGap} fontSize={FONT_SMALL}>
+                        {d.dist}
+                      </tspan>
+                    )}
+                  </text>
+                ))}
             </g>
           ))}
         </g>
@@ -296,15 +324,39 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
 
 /**
  * 낱말 줄(6강): 위에서 아래로 선 낮은 받침(칸)·이름·연결. 칸은 무채색 받침, 보는 낱말만 질문 색(파랑),
- * 보는 낱말 뒤의 낱말은 점선 윤곽(채우지 않는다)과 옅은 이름. 연결은 칸 아래에 그려 받침이 곡선의 끝을 덮는다.
+ * 보는 낱말 뒤의 낱말은 점선 윤곽(채우지 않는다)과 옅은 이름. 연결은 칸의 오른쪽 꼭짓점끼리 잇고 칸 위에 그린다.
+ * 가장 센 연결이 닿는 칸은 강조 색 테두리, 그 세기 글자는 강조 색 글자.
  * 가장 센 연결만 강조 색, 나머지는 회색 선, 모두 보기의 연결은 가늘고 옅게. 이름 뒤의 세기는 고정폭 숫자로 조금 옅게(5강의 거리 글자와 같다).
  * 굵기가 바뀐 연결은 새 선으로 다시 그려 옅게 나타난다(선 굵기를 움직이지 않는다 — 움직임은 불투명도뿐)
  */
 const RowThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
   const r = t.row
   if (!r) return null
+  // 연결은 칸 위에 그린다 — 칸의 오른쪽 꼭짓점에서 나가 오른쪽으로만 휘므로 칸을 덮지 않고, 칸 그림자·받침 옆면에 묻히지 않는다
   return (
     <g className="iso-row">
+      {r.cells.map((c) => {
+        const box = { ...c.tile, z0: 0, z1: THING.row.h }
+        return (
+          <g key={c.i} className={`row-cell is-${c.state}`} data-row-cell={c.i} data-state={c.state}>
+            {c.state === 'later' ? (
+              <polygon className="row-cell-later" points={pts(boxPolygons(box, fit).silhouette)} />
+            ) : (
+              <IsoBox box={box} ramp={c.state === 'focus' ? 'user' : 'slab'} r={5} fit={fit} />
+            )}
+            {/* 가장 센 연결이 닿는 칸: 연결과 같은 강조 색 테두리 */}
+            {c.state === 'strong' && <polygon className="row-cell-mark" points={pts(boxPolygons(box, fit).silhouette)} />}
+            <text className="row-label" x={c.label.x + c.label.w - 2} y={c.label.y + 12.5} textAnchor="end" fontSize={FONT}>
+              {c.text}
+              {c.pct && (
+                <tspan className="row-pct" dx={ROW.pctGap} fontSize={FONT_SMALL}>
+                  {c.pct}
+                </tspan>
+              )}
+            </text>
+          </g>
+        )
+      })}
       <g className="row-arcs">
         {r.arcs.map((a) => (
           <path
@@ -317,23 +369,6 @@ const RowThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
           />
         ))}
       </g>
-      {r.cells.map((c) => (
-        <g key={c.i} className={`row-cell is-${c.state}`} data-row-cell={c.i} data-state={c.state}>
-          {c.state === 'later' ? (
-            <polygon className="row-cell-later" points={pts(boxPolygons({ ...c.tile, z0: 0, z1: THING.row.h }, fit).silhouette)} />
-          ) : (
-            <IsoBox box={{ ...c.tile, z0: 0, z1: THING.row.h }} ramp={c.state === 'focus' ? 'user' : 'slab'} r={5} fit={fit} />
-          )}
-          <text className="row-label" x={c.label.x + c.label.w - 2} y={c.label.y + 12.5} textAnchor="end" fontSize={FONT}>
-            {c.text}
-            {c.pct && (
-              <tspan className="row-pct" dx={ROW.pctGap} fontSize={FONT_SMALL}>
-                {c.pct}
-              </tspan>
-            )}
-          </text>
-        </g>
-      ))}
     </g>
   )
 }
