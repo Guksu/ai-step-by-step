@@ -159,6 +159,20 @@ describe('말풍선의 근거 줄', () => {
     expect(Number(line.querySelector('text')?.getAttribute('font-size'))).toBeGreaterThanOrEqual(12)
   })
 
+  it('모른다고 한 답의 근거 줄(tone unknown)은 물음표 원 아이콘 — 시험 질문 판의 "모름"과 같은 모양, 빨갛지 않다', () => {
+    const e = ai({ source: { text: T('모름 · 규칙대로', "Don't know · per the rule"), tone: 'unknown' } })
+    const b = measureBubble({ entity: e, lang: 'ko', mode: 'tall', maxWidth: 200 })
+    const { container } = render(
+      <svg>
+        <Bubble entity={e} body={b} />
+      </svg>,
+    )
+    const line = container.querySelector('.bubble-source')!
+    expect(line.classList.contains('is-bad')).toBe(false)
+    expect(line.querySelector('[data-shape="circle-question"]')).not.toBeNull()
+    expect(line.textContent).toContain('모름 · 규칙대로')
+  })
+
   it('글을 다 쓰기 전에는 근거 줄을 감춰 두고(자리는 그대로) 다 쓰면 나타난다 — 글이 그림보다 앞서지 않게', () => {
     const e = ai({ source: { text: T('근거 없음', 'No source'), tone: 'bad' } })
     const writing = measureBubble({ entity: e, lang: 'ko', mode: 'wide', maxWidth: 260, shown: 1 })

@@ -65,7 +65,7 @@ export const Bubble = ({ entity, body }: { entity: BubbleEntity; body: BubbleLay
             rx={SOURCE.h / 2}
           />
           <g transform={`translate(${SOURCE.inset + SOURCE.padIn + SOURCE.icon / 2} ${SOURCE.h / 2})`}>
-            {body.source.bad ? <ResultIcon kind="made-up" size={SOURCE.icon} /> : <ResultIcon kind="note" size={SOURCE.icon} />}
+            <ResultIcon kind={body.source.bad ? 'made-up' : body.source.unknown ? 'unknown' : 'note'} size={SOURCE.icon} />
           </g>
           <text className="bubble-source-text" x={SOURCE.inset + SOURCE.padIn + SOURCE.icon + SOURCE.iconGap} y={SOURCE.h / 2 + 4} fontSize={FONT_SMALL}>
             {body.source.lines.map((l, i) => (

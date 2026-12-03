@@ -217,6 +217,14 @@
   fill: var(--c3);
   stroke: var(--c3);
 }
+/* 4강 규칙 구간과 그 범례: 어두운 테마에서 옅은 면이 쇼핑몰 안내(같은 시스템 색)와 거의 같아 규칙만의 토큰으로.
+   밝은 테마의 토큰은 시스템 옅은 면 그대로라 다른 레슨과 밝은 테마는 바뀌지 않는다 */
+[data-segment='rule'] .is-light,
+.legend-swatch[data-legend='rule'] {
+  --c1: var(--iso-rule-1);
+  --c2: var(--iso-rule-2);
+  --c3: var(--iso-rule-3);
+}
 .strip-over polygon {
   fill: var(--pk-bad);
   fill-opacity: 0.16;

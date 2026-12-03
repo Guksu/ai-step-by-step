@@ -890,14 +890,100 @@ describe('4강 — 단계별로 지킬 것', () => {
     }
   })
 
-  it('근거 줄: 지어낸 답은 "근거 없음"(나쁨), 근거 있는 답은 기대는 안내를 적는다', () => {
+  it('근거 줄: 지어낸 답은 "근거 없음"(나쁨), 근거 있는 답은 기대는 안내, 모른다고 한 답은 "모름"(판의 아이콘 이름과 같다)', () => {
     const src = (n: number) => (step(n).scene.entities.answer as BubbleEntity | undefined)?.source
     for (const n of [4, 7, 10]) expect(src(n), `step ${n}`).toEqual({ text: { ko: '근거 없음', en: 'No source' }, tone: 'bad' })
     expect(src(6)).toEqual({ text: { ko: '근거 · 행사 안내', en: 'Source · event notes' } })
-    expect(src(8)).toEqual({ text: { ko: '근거 · 규칙', en: 'Source · rule' } })
+    expect(src(8)).toEqual({ text: { ko: '모름 · 규칙대로', en: "Don't know · per the rule" }, tone: 'unknown' })
     // 1단계는 문제 장면(근거 줄은 4단계에서 처음 나온다), 5단계는 답 대신 셈판
     expect(src(1)).toBeUndefined()
     expect(step(5).scene.entities.answer).toBeUndefined()
+  })
+
+  it('4단계: 뽑기 상자는 3단계처럼 "네" 줄에 그대로 있다(돌지 않는다) — "바뀐 것"이 그렇게 말한다', () => {
+    const bars = step(4).scene.entities.next as BarsEntity
+    expect(bars.picks).toEqual([{ index: 0 }])
+    expect(bars.picked).toBeUndefined()
+    expect(step(4).changes!.map((c) => c.ko).join(' ')).toContain('뽑기 상자는 "네" 토큰에 그대로')
+  })
+
+  it('4단계: 근거 줄은 말풍선 안 아래쪽에 있고, 이 레슨의 그림에만 있는 줄이라 고객의 채팅에는 보이지 않는다고 말한다', () => {
+    expect(bodyOf(4)).toContain('말풍선 안 아래쪽')
+    expect(bodyOf(4)).toContain('고객의 채팅 화면에는 보이지 않아요')
+    expect(bodyOf(4, 'en')).toContain('inside it at the bottom')
+    expect(bodyOf(4, 'en')).toContain("The customer's chat doesn't show it")
+    expect(bodyOf(4)).not.toContain('말풍선 아래에')
+  })
+
+  it('10단계 표: 이름과 값만 읽어도 뜻이 통한다(본문 · 11단계와 같은 말, 돈 낱말 없이)', () => {
+    const methods = step(10).scene.entities.methods as PanelEntity
+    expect(methods.lines.map((l) => [l.label.ko, l.value.ko])).toEqual([
+      ['근거 문장 붙이기', '모든 답'],
+      ['사람이 확인', '규정이 걸린 답'],
+      ['시험 질문 다시 묻기', '고칠 때마다'],
+    ])
+    expect(methods.lines.map((l) => [l.label.en, l.value.en])).toEqual([
+      ['Attach the source', 'Every answer'],
+      ['Human check', 'Policy answers'],
+      ['Ask test questions', 'After each fix'],
+    ])
+    expect(bodyOf(10)).toContain('규정이 걸린 답')
+    expect(bodyOf(11)).toContain('규정이 걸린 답')
+  })
+
+  // 글쓰기 안내 3절의 "빈 강조"·"꾸밈 장치"
+  const prose = (lang: 'ko' | 'en') =>
+    lesson().steps.flatMap((s) => [...s.body, ...(s.callout ? [s.callout.text] : []), ...(s.changes ?? []), ...(s.forBuilders ? [s.forBuilders] : [])].map((t) => plain(t[lang])))
+
+  it('"셈이에요"·"고르다" 꼴을 쓰지 않는다(뽑기와 헷갈린다)', () => {
+    for (const t of prose('ko')) {
+      expect(t, t).not.toMatch(/셈이/)
+      expect(t, t).not.toMatch(/고르/)
+    }
+  })
+
+  it('"A가 아니라 B"·"~뿐 ~지는" 대조는 레슨 전체에서 둘까지(3단계 · 5단계), 영어에 "It\'s not X — it\'s Y"가 없다', () => {
+    const ko = prose('ko').flatMap((t) => t.match(/뜻이지|뿐[^.]*(지는|지 않|아니)|아니라|, not /g) ?? [])
+    expect(ko.length).toBeLessThanOrEqual(2)
+    const en = prose('en').flatMap((t) => t.match(/, not |\bnot [^.]*, but\b|\bIt'?s not\b[^.]*—/g) ?? [])
+    expect(en.length).toBeLessThanOrEqual(2)
+  })
+
+  it('3·5단계의 콜아웃은 본문을 되풀이하지 않는다(새 내용)', () => {
+    expect(step(3).callout!.text.ko).not.toMatch(/사실/)
+    expect(step(5).callout!.text.ko).not.toMatch(/매번 똑같이|고르게/)
+  })
+
+  it('5단계: 0에서 100%가 되는 것은 "네" 토큰의 뽑힐 가능성이다(모델이 매긴 가능성은 그대로)', () => {
+    expect(bodyOf(5)).toContain('"네" 토큰의 뽑힐 가능성이 100%가 돼요')
+    expect(bodyOf(5, 'en')).toContain('pick odds')
+    expect(bodyOf(5, 'en')).not.toMatch(/\bat \d+ at\b/)
+  })
+
+  it('영어 손질: 9단계 설정 설명, 10단계 콜아웃, 후보 막대 제목, 7~8단계 표시', () => {
+    expect(bodyOf(9, 'en')).not.toContain('each adding')
+    expect(step(10).callout!.text.en).not.toContain('alongside')
+    expect((step(3).scene.entities.next as BarsEntity).title!.en).toBe('First-token candidates')
+    expect((step(7).scene.entities.window as StripEntity).segments.find((x) => x.mark)!.mark!.en).toBe('This month only')
+  })
+
+  it('4단계 "앞 글에 자연스럽게 이어지는 말", 7단계 "질문 뒤에는"(후보 "다음" 토큰과 섞이지 않게)', () => {
+    expect(bodyOf(4)).toContain('앞 글에 자연스럽게 이어지는 말')
+    expect(bodyOf(7)).not.toContain('질문 다음에는')
+  })
+
+  it('9단계: 설정마다 세 수를 알리는 글(조용히 읽어 준다)', () => {
+    expect(view('none').announce).toEqual({ ko: '근거 있는 답 0 · 모른다고 한 답 0 · 지어낸 답 10', en: 'Backed 0 · "don\'t know" 0 · made up 10' })
+    expect(view('rule').announce!.ko).toBe('근거 있는 답 7 · 모른다고 한 답 2 · 지어낸 답 1')
+  })
+
+  it('11단계 정산표: 단위를 줄 이름에 넣고 덧말은 없다', () => {
+    const recap = step(11).scene.entities.recap as PanelEntity
+    expect(recap.note).toBeUndefined()
+    expect(recap.lines[1].label.ko).toContain('(100번 중)')
+    expect(recap.lines[2].label.ko).toContain('(10개 중)')
+    expect(recap.lines[3].label.ko).toContain('(10개 중)')
+    expect(recap.lines[1].label.en).toContain('(of 100)')
   })
 
   it('구간 표시: 2~5단계 "쿠폰: 없음", 7~8단계 "이번 달만", 10단계 "교환: 사이즈만"', () => {
@@ -1002,6 +1088,35 @@ describe('표 카드의 줄', () => {
     expect(tight).toEqual([])
     // 1~3강의 표는 한 줄 그대로(그림이 바뀌지 않는다). 내려가는 줄은 4강의 좁은 배치에만
     expect(stacked.filter((w) => !w.startsWith('why-it-makes-things-up'))).toEqual([])
+  })
+})
+
+describe('말풍선의 글', () => {
+  /** 말풍선에 그려진 글이 글 전체인가(줄임표 없이) */
+  const cut = (lesson: Lesson) => {
+    const out: string[] = []
+    const scenes = lessonScenes(lesson)
+    for (const [width, height] of SIZES) {
+      const fit = fitScenes({ scenes, width, height })
+      scenes.forEach((scene, i) => {
+        for (const lang of LANGS) {
+          const l = layoutScene({ scene, lang, width, height, fit })
+          for (const [id, card] of Object.entries(l.cards)) {
+            if (card.body.kind !== 'bubble') continue
+            const e = scene.entities[id] as BubbleEntity
+            if (e.pieces) continue
+            const drawn = card.body.lines.join(' ').replace(/\s+/g, ' ').trim()
+            const full = e.text[lang].replace(/\s+/g, ' ').trim()
+            if (drawn !== full) out.push(`${lesson.id} ${width} ${lang} scene ${i} ${id}: ${drawn.slice(-24)}`)
+          }
+        }
+      })
+    }
+    return out
+  }
+
+  it('4강의 말풍선은 모든 배치·언어에서 글 전체를 보인다(줄임표 없이)', () => {
+    expect(cut(lessons.find((l) => l.id === 'why-it-makes-things-up')!)).toEqual([])
   })
 })
 

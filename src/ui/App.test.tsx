@@ -216,6 +216,21 @@ describe('레슨 화면', () => {
     expect(document.querySelector('[data-entity="tally"]')?.textContent).toContain('74번')
   })
 
+  it('4강 9단계: 고르기를 바꾸면 세 수를 조용히(polite) 알린다 — 처음 열 때는 비어 있고, 다른 레슨의 조절에는 이 영역이 없다', async () => {
+    const first = await open('#/why-it-makes-things-up/9')
+    const live = () => document.querySelector('[data-live="control"]')
+    expect(live()).toHaveAttribute('aria-live', 'polite')
+    expect(live()).toHaveClass('sr-only')
+    expect(live()!.textContent).toBe('')
+    fireEvent.click(screen.getByRole('radio', { name: '안내 없이' }))
+    expect(live()!.textContent).toBe('근거 있는 답 0 · 모른다고 한 답 0 · 지어낸 답 10')
+    fireEvent.click(screen.getByRole('radio', { name: '+ 규칙' }))
+    expect(live()!.textContent).toBe('근거 있는 답 7 · 모른다고 한 답 2 · 지어낸 답 1')
+    first.unmount()
+    await open('#/tokens-and-memory/9')
+    expect(document.querySelector('[data-live="control"]')).toBeNull()
+  })
+
   it('2강 9단계의 창 크기 막대가 밀려난 양·남은 자리를 바꾼다', async () => {
     await open('#/tokens-and-memory/9')
     expect(metric('창 크기')).toBe('8,000토큰')

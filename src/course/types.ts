@@ -31,7 +31,8 @@ export type Control =
 export type ControlValue = number | boolean | string
 
 /** 조작이 있는 단계는 값에 따라 장면과 지표를 새로 낸다 */
-export type ControlView = (value: ControlValue) => { scene: Scene; metrics: Metrics }
+/** announce: 값을 바꾼 뒤 화면 읽기 프로그램이 조용히 읽어 줄 글(4강 9단계의 세 수). 없으면 알림 영역을 두지 않는다 */
+export type ControlView = (value: ControlValue) => { scene: Scene; metrics: Metrics; announce?: Text }
 
 export type Callout = { kind: 'insight' | 'tip' | 'warn' | 'next'; text: Text }
 

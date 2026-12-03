@@ -83,9 +83,9 @@ export const clampLines = ({ lines, maxLines, size, maxWidth }: { lines: string[
 export const CARD_R = 18
 export const TAG = { h: 20, padX: 8, gap: 6, top: 6 }
 export const BUBBLE = { padX: 16, padY: 12, nameH: 18, nameLineH: 16, barH: 8, barGap: 8, moreH: 18 }
-/** 말풍선의 근거 줄(4강): 본문 아래 흰 알약 안에 아이콘 14 + 글자 12 */
 /** 근거 줄 알약의 높이(줄이 둘이면 한 줄만큼 높다) */
 export const sourceHeight = (lines: number) => SOURCE.h + (lines - 1) * SOURCE.lineH
+/** 말풍선의 근거 줄(4강): 말풍선 안 아래쪽 흰 알약 안에 아이콘 14 + 글자 12. 좁으면 "근거 ·" 다음에서 줄을 바꾼다 */
 export const SOURCE = { gap: 9, h: 20, lineH: 15, icon: 14, iconGap: 5, inset: 4, padIn: 6 }
 export const TILE = { h: 28, padX: 9, gap: 6, captionH: 18, captionGap: 8, pad: 14 }
 export const LEGEND = { pad: 12, titleH: 18, titleGap: 6, rowH: 20, swatch: 12, swatchGap: 6, itemGap: 12, valueGap: 5 }
@@ -131,7 +131,7 @@ export type BubbleLayout = {
   font: number
   lineH: number
   /** 근거 줄(4강). 없으면 1~3강과 같은 치수다 */
-  source?: { text: string; lines: string[]; bad: boolean }
+  source?: { text: string; lines: string[]; bad: boolean; unknown: boolean }
 }
 export type TokensLayout = {
   kind: 'tokens'
@@ -145,7 +145,7 @@ export type LegendLayout = {
   w: number
   h: number
   title?: string
-  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch }[]
+  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch; id?: string }[]
 }
 export type BarsLayout = {
   kind: 'bars'
@@ -267,11 +267,11 @@ export const measureBubble = ({
     : textWidth({ text: sourceText, size: FONT_SMALL, bold: true }) <= sourceRoom || !sourceText.includes(' · ')
       ? [sourceText]
       : [`${sourceText.slice(0, sourceText.indexOf(' · '))} ·`, sourceText.slice(sourceText.indexOf(' · ') + 3)]
-  const source = entity.source ? { text: sourceText, lines: sourceLines, bad: entity.source.tone === 'bad' } : undefined
+  const source = entity.source ? { text: sourceText, lines: sourceLines, bad: entity.source.tone === 'bad', unknown: entity.source.tone === 'unknown' } : undefined
   const sourceW = source ? SOURCE.icon + SOURCE.iconGap + Math.max(...sourceLines.map((l) => textWidth({ text: l, size: FONT_SMALL, bold: true }))) : 0
   const textW = Math.max(nameW, moreW, sourceW, ...lines.map((l) => textWidth({ text: l, size: font })))
   // 조각 수 막대가 있으면 폭을 값과 상관없이 고정한다(막대의 길이로 값을 견줄 수 있게)
-  // 근거 줄은 줄을 바꾸지 않는다 — 폭 한도보다 길면 말풍선이 그만큼 넓어진다(근거 줄이 없으면 1~3강과 같다).
+  // 근거 줄은 위에서 "근거 ·" 다음에서 줄을 바꿨다. 그래도 가장 긴 줄이 폭 한도보다 길면 말풍선이 그만큼 넓어진다(근거 줄이 없으면 1~3강과 같다).
   // 알약은 말풍선 가장자리 가까이(inset)까지 써서 좁은 말풍선에도 짧은 근거 줄이 들어간다
   const sourceMin = source ? sourceW + (SOURCE.inset + SOURCE.padIn) * 2 : 0
   const w = entity.pieces ? limit : Math.max(sourceMin, Math.min(limit, textW + BUBBLE.padX * 2))
@@ -341,7 +341,7 @@ export const measureLegend = ({
     const col = i % cols
     const row = Math.floor(i / cols)
     const x = LEGEND.pad + widths.slice(0, col).reduce((a, b) => a + b + LEGEND.itemGap, 0)
-    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost, swatch: c.swatch }
+    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost, swatch: c.swatch, ...(c.id ? { id: c.id } : {}) }
   })
   const rows = Math.ceil(cells.length / cols)
   const gridW = widths.reduce((a, b) => a + b, 0) + LEGEND.itemGap * (cols - 1)

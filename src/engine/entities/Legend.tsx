@@ -12,7 +12,7 @@ export const Legend = ({ body, ghost }: { body: LegendLayout; ghost: boolean }) 
     )}
     {body.items.map((it, i) => (
       <g key={i} transform={`translate(${it.x} ${it.y})`}>
-        <rect className={`legend-swatch ramp-${it.role} swatch-${it.swatch}`} y={3} width={LEGEND.swatch} height={LEGEND.swatch} rx={3} />
+        <rect className={`legend-swatch ramp-${it.role} swatch-${it.swatch}`} data-legend={it.id} y={3} width={LEGEND.swatch} height={LEGEND.swatch} rx={3} />
         <text className="card-text legend-label" x={LEGEND.swatch + LEGEND.swatchGap} y={13} fontSize={FONT_SMALL}>
           {it.label}
           <tspan className="card-sub mono" dx={LEGEND.valueGap}>

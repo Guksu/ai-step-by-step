@@ -159,7 +159,8 @@ export type BubbleEntity = EntityBase & {
    * 근거 줄(4강): 말풍선 아래쪽의 작은 줄 — 답이 기대는 곳("근거 · 행사 안내") 또는 "근거 없음"(tone 'bad').
    * 'bad'는 빨간 글자 + 세모 느낌표 아이콘이라 색만으로 말하지 않는다. 글을 다 쓰기 전에는 감춰 둔다(자리는 잡아 둔다)
    */
-  source?: { text: Text; tone?: 'bad' }
+  /** 4강의 근거 줄. tone: 'bad'는 근거 없음(빨간 세모), 'unknown'은 모른다고 한 답(물음표 원 — 시험 질문 판의 "모름"과 같은 모양) */
+  source?: { text: Text; tone?: 'bad' | 'unknown' }
 }
 
 export type TokensEntity = EntityBase & {

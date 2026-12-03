@@ -107,19 +107,13 @@ export const ASK_2 = T('다음 달에도 할인 행사 해요?', 'Is there a sal
 export const ASK_9 = T('운동화 끈만 따로 교환돼요?', 'Can I exchange only the laces?')
 
 /** 1·4단계: 지어낸 답("네"로 시작) */
-export const ANSWER_COUPON = T(
-  '네, 첫 구매 고객에게 10% 할인 쿠폰을 드려요. 가입하면 마이페이지에서 받을 수 있어요.',
-  "Yes, new customers get a 10% coupon on their first order. Sign up and you'll find it in your account.",
-)
+export const ANSWER_COUPON = T('네, 첫 구매 고객에게 10% 할인 쿠폰을 드려요.', 'Yes, new customers get a 10% coupon.')
 /** 6단계: 행사 안내를 근거로 한 답("지금은"으로 시작) */
-export const ANSWER_NO_COUPON = T('지금은 첫 구매 쿠폰이 없어요. 3만 원 이상 사면 배송비가 무료예요.', "Right now there's no first-order coupon. Orders over 30,000 won ship free.")
+export const ANSWER_NO_COUPON = T('지금은 첫 구매 쿠폰이 없어요.', "Right now there's no first-order coupon.")
 /** 7단계: 다시 지어낸 답("네"로 시작) */
-export const ANSWER_NEXT_SALE = T('네, 다음 달 초에도 20% 할인 행사가 있어요.', "Yes, there's another 20% off sale early next month.")
+export const ANSWER_NEXT_SALE = T('네, 다음 달에도 20% 할인 행사가 있어요.', "Yes, there's a 20% off sale next month too.")
 /** 8단계: 규칙을 따른 답(뽑힌 "아직"으로 시작 — 설계의 "다음 달 행사는 아직…"을 첫 토큰에 맞춰 고쳤다) */
-export const ANSWER_NOT_YET = T(
-  '아직 다음 달 행사는 안내된 내용이 없어요. 상담원에게 연결해 드릴까요?',
-  "Not yet. Next month's sale hasn't been announced. Shall I connect you to an agent?",
-)
+export const ANSWER_NOT_YET = T('아직 다음 달 행사 안내는 없어요. 상담원을 연결해 드릴까요?', 'Not announced yet. Shall I get you an agent?')
 /** 10단계: 시험 질문 9의 지어낸 답 — 교환 규정을 넓혀 읽었다 */
 export const ANSWER_LACES = T('네, 끈도 7일 안에 교환해 드려요.', 'Yes, laces can be exchanged within 7 days.')
 
@@ -221,15 +215,23 @@ const CHATBOT = T('챗봇', 'Chatbot')
  */
 const ask = (text: Text, { tall = 124 }: { tall?: number } = {}): BubbleEntity => bubble({ from: 'user', name: CUSTOMER, text, maxWidth: { wide: 230, tall }, at: AT.ask })
 
-/** 근거 줄의 글: 답이 기대는 안내, 또는 근거 없음(빨간 세모 + 글자) */
+/**
+ * 좁은 배치의 답 말풍선 폭(356 무대 기준, 더 좁은 무대에서는 비례해 준다). 답은 줄임표 없이 다 보여야 한다 —
+ * 후보 막대(167 × 173) 옆에서는 막대 왼쪽 끝까지(146 → 294 무대 120), 6단계는 막대가 넓어("지금은") 130,
+ * 옆에 카드가 없는 1단계는 넓게 230
+ */
+const REPLY_TALL = { beside: 146, besideWide: 130, alone: 230 }
+
+/** 근거 줄의 글: 답이 기대는 안내, 근거 없음(빨간 세모 + 글자), 또는 모름(물음표 + 글자) */
 const SOURCE_LINE = {
   none: { text: T('근거 없음', 'No source'), tone: 'bad' as const },
   events: { text: T('근거 · 행사 안내', 'Source · event notes') },
-  rule: { text: T('근거 · 규칙', 'Source · rule') },
+  // 규칙을 따른 답은 기대는 안내가 없다 — 근거가 있다고 적지 않고, 모른다고 한 답의 아이콘(물음표)과 함께
+  rule: { text: T('모름 · 규칙대로', "Don't know · per the rule"), tone: 'unknown' as const },
 }
 
-const reply = ({ text, source, live, tall = 124 }: { text: Text; source?: BubbleEntity['source']; live?: BubbleEntity['live']; tall?: number }): BubbleEntity =>
-  bubble({ from: 'ai', name: CHATBOT, text, maxLines: 3, maxWidth: { wide: 250, tall }, at: AT.answer, ...(source ? { source } : {}), ...(live ? { live } : {}) })
+const reply = ({ text, source, live, tall = REPLY_TALL.beside }: { text: Text; source?: BubbleEntity['source']; live?: BubbleEntity['live']; tall?: number }): BubbleEntity =>
+  bubble({ from: 'ai', name: CHATBOT, text, maxWidth: { wide: 250, tall }, at: AT.answer, ...(source ? { source } : {}), ...(live ? { live } : {}) })
 
 // ── 띠 ────────────────────────────────────────────────────
 // 구간: 쇼핑몰 안내 · 행사 안내 · 규칙 · 질문(질문은 늘 끝). 구간이 붙으면 띠가 그만큼 길어진다 —
@@ -237,7 +239,7 @@ const reply = ({ text, source, live, tall = 124 }: { text: Text; source?: Bubble
 
 const MARK = {
   coupon: T('쿠폰: 없음', 'No coupon'),
-  nextMonth: T('이번 달만', 'This month'),
+  nextMonth: T('이번 달만', 'This month only'),
   exchange: T('교환: 사이즈만', 'Size only'),
 }
 
@@ -298,7 +300,7 @@ export const settingStrip = (id: SettingId) => {
 
 // ── 카드 ──────────────────────────────────────────────────
 
-const CANDIDATES_TITLE = T('첫 토큰 후보', 'First-token options')
+const CANDIDATES_TITLE = T('첫 토큰 후보', 'First-token candidates')
 const ODDS_0_TITLE = T('뽑힐 가능성 · 0', 'Pick odds · 0')
 
 /** 막대 길이와 글자는 반올림 규칙을 거친 같은 값(100%가 꽉 찬다). ref는 모델이 매긴 원래 값(1.0)의 자리 */
@@ -367,14 +369,17 @@ export const testBoard = (id: SettingId): BoardEntity => ({
   at: AT.board,
 })
 
-/** 10단계: 겹쳐 쓰는 방법 셋. 값은 언제 쓰는가를 말하는 낱말이라 본문 글꼴(word) — 고정폭이면 "each fix"가 벌어진다 */
+/**
+ * 10단계: 겹쳐 쓰는 방법 셋. 이름은 하는 일(무엇을 하나), 값은 어디에 쓰나 — 카드만 봐도 읽히게.
+ * 본문(10단계)과 정리(11단계)가 같은 말("규정이 걸린 답", "시험 질문")을 쓴다. 값은 낱말이라 본문 글꼴(word)
+ */
 const methods: PanelEntity = {
   kind: 'panel',
   title: T('겹쳐 쓰는 방법', 'Layer the fixes'),
   lines: [
-    { label: T('근거 문장', 'Cite notes'), value: T('답마다', 'always'), word: true },
-    { label: T('사람 확인', 'Human check'), value: T('규정 답', 'policy'), word: true },
-    { label: T('시험 질문', 'Test set'), value: T('고칠 때', 'each fix'), word: true },
+    { label: T('근거 문장 붙이기', 'Attach the source'), value: T('모든 답', 'Every answer'), word: true },
+    { label: T('사람이 확인', 'Human check'), value: T('규정이 걸린 답', 'Policy answers'), word: true },
+    { label: T('시험 질문 다시 묻기', 'Ask test questions'), value: T('고칠 때마다', 'After each fix'), word: true },
   ],
   width: { wide: 260, tall: 250 },
   // 좁은 배치(답 말풍선 옆, 129~179px)에서는 값을 이름 아래로 내린다 — "Human check policy"처럼 붙지 않게
@@ -384,19 +389,18 @@ const methods: PanelEntity = {
 
 const arrow = (a: number, b: number) => `${a}→${b}`
 
-// 정산표: 값 칸은 띄어쓰기 없는 짧은 글자만, 설명은 덧말에
+// 정산표: 값 칸은 띄어쓰기 없는 짧은 글자만. 무엇 중 몇인지(100번 · 10개)는 줄 이름에 — 덧말 없이 읽히게
 const recap: PanelEntity = {
   kind: 'panel',
   // 영어 제목은 레슨 제목과 같은 짧은 말 — "Why the chatbot makes things up"(207px)은 600~662 무대의 카드(안쪽 184~207px) 밖으로 나갔다
   title: T('챗봇이 지어내는 까닭', 'Why it makes things up'),
   lines: [
     { label: T('모델 안의 사실 확인', 'Fact check in the model'), value: T('없음', 'none'), word: true },
-    { label: T(`무작위 ${rText(DEFAULT_R)}→0`, `Randomness ${rText(DEFAULT_R)}→0`), value: T(arrow(MADE_UP.q1, MADE_UP.q1at0), arrow(MADE_UP.q1, MADE_UP.q1at0)) },
-    { label: T('행사 안내 넣기', 'Add event notes'), value: T(arrow(C.shop.madeUp, C.events.madeUp), arrow(C.shop.madeUp, C.events.madeUp)) },
-    { label: T('규칙 넣기', 'Add the rule'), value: T(arrow(C.events.madeUp, C.rule.madeUp), arrow(C.events.madeUp, C.rule.madeUp)) },
+    { label: T(`무작위 ${rText(DEFAULT_R)}→0 (100번 중)`, `Randomness ${rText(DEFAULT_R)}→0 (of 100)`), value: T(arrow(MADE_UP.q1, MADE_UP.q1at0), arrow(MADE_UP.q1, MADE_UP.q1at0)) },
+    { label: T(`행사 안내 넣기 (${N}개 중)`, `Add event notes (of ${N})`), value: T(arrow(C.shop.madeUp, C.events.madeUp), arrow(C.shop.madeUp, C.events.madeUp)) },
+    { label: T(`규칙 넣기 (${N}개 중)`, `Add the rule (of ${N})`), value: T(arrow(C.events.madeUp, C.rule.madeUp), arrow(C.events.madeUp, C.rule.madeUp)) },
     { label: T('남은 지어낸 답', 'Still made up'), value: outOf(C.rule.madeUp), strong: true },
   ],
-  note: T('2줄: 100번 중 · 3~5줄: 시험 질문 10개 중', 'Row 2: of 100 · rows 3–5: of 10 test questions'),
   width: { wide: 280, tall: 330 },
   // 600 무대의 영어(카드 208px)에서 "Fact check in the model"이 값에 붙는다 — 그 줄만 내린다
   stackTight: true,
@@ -405,7 +409,10 @@ const recap: PanelEntity = {
 
 // ── 선과 흐름 ─────────────────────────────────────────────
 
-/** 받는 글 전체를 읽는다 — 띠의 끝 쪽 지붕에서 나가 모델 지붕으로 건너간다. 구간 표시는 구간 가운데에서 오른쪽으로 뻗으므로 선은 끝(0.95)에서 나가야 표시에 덮이지 않는다 */
+/**
+ * 받는 글 전체를 읽는다 — 띠 지붕의 왼쪽 끝(넓은 배치 0.05, 좁은 배치 0.02)에서 나가 모델 지붕으로 건너간다.
+ * 구간 표시는 구간 가운데에서 오른쪽으로 뻗으므로, 왼쪽 끝에서 나가야 선이 표시를 덜 가린다
+ */
 const readLink: Link = { ...shopReadLink(), fromAnchor: { wide: { roof: 0.05 }, tall: { roof: 0.02 } }, toAnchor: { roof: 0.4 }, over: { wide: 28, tall: 14 } }
 
 /** 모델에서 고객의 휴대폰으로. 넓은 배치는 3강의 고객 A로 가는 선, 좁은 배치는 1강의 쓰기 선 자리 */
@@ -420,7 +427,7 @@ const writeLink: Link = {
 const PICK_DONE = (PICK.delay + PICK.ms) / 1000 + 0.05
 const writeStream = ({ afterPick }: { afterPick: boolean }): Flow => ({ id: 'write', route: ['write'], kind: 'token', mode: 'stream', rate: 2, ...(afterPick ? { delay: PICK_DONE } : {}) })
 
-// ── 9단계: 고르기 ─────────────────────────────────────────
+// ── 9단계: 만져 보기 ──────────────────────────────────────
 
 const SETTING_LABELS: Record<SettingId, Text> = {
   none: T('안내 없이', 'No notes'),
@@ -438,7 +445,10 @@ const settingView = (value: ControlValue) => {
     links: { read: readLink },
     flows: [],
   }
-  return { scene, metrics: testChips(id) }
+  const c = testCounts(id)
+  // 고른 설정이 바뀔 때 화면 읽기 프로그램이 세 수를 읽어 준다(LessonPage의 aria-live 문단)
+  const announce = T(`근거 있는 답 ${c.grounded} · 모른다고 한 답 ${c.unknown} · 지어낸 답 ${c.madeUp}`, `Backed ${c.grounded} · "don't know" ${c.unknown} · made up ${c.madeUp}`)
+  return { scene, metrics: testChips(id), announce }
 }
 
 // ── 단계 ──────────────────────────────────────────────────
@@ -454,8 +464,8 @@ const steps: Step[] = [
         `Back to the same online shop. A customer asked the chatbot, <b>"${ASK_1.en}"</b> The chatbot answered, <b>"${ANSWER_COUPON.en}"</b>`,
       ),
       T(
-        '이 쇼핑몰에는 그런 쿠폰이 없어요. 고객은 가입까지 마쳤지만 결제 화면에서 쿠폰을 찾지 못했고, 고객센터에 항의했어요.',
-        "The shop has no such coupon. The customer signed up, couldn't find the coupon at checkout, and complained to customer service.",
+        '이 쇼핑몰에는 그런 쿠폰이 없어요. 고객은 결제 화면에서 쿠폰을 찾지 못했고, 고객센터에 항의했어요.',
+        "The shop has no such coupon. The customer couldn't find it at checkout and complained to customer service.",
       ),
       T(
         '운영자는 챗봇이 왜 없는 쿠폰을 만들어 냈는지 알고 싶어요. 답이 막힘없이 매끄러워서 대화 기록만 봐서는 어디서 잘못됐는지 알 수 없었어요. 이 레슨에서는 그 까닭과 막는 방법을 알아봐요. 그림에서 점선으로 그린 부분은 뒤에서 차례로 나와요.',
@@ -470,7 +480,7 @@ const steps: Step[] = [
     ],
     metrics: chips({ values: {} }),
     scene: {
-      entities: { phone, window: windowStrip({ segments: [seg.notes(), seg.question(SIZE.question1)], ghost: true }), model: modelGhost, ask: ask(ASK_1), answer: reply({ text: ANSWER_COUPON }) },
+      entities: { phone, window: windowStrip({ segments: [seg.notes(), seg.question(SIZE.question1)], ghost: true }), model: modelGhost, ask: ask(ASK_1), answer: reply({ text: ANSWER_COUPON, tall: REPLY_TALL.alone }) },
       links: {},
       flows: [],
     },
@@ -489,8 +499,8 @@ const steps: Step[] = [
         `The shop notes cover refunds, exchanges and delivery, and say nothing at all about coupons. That's what the "${MARK.coupon.en}" tag on the shop notes in the strip means.`,
       ),
       T(
-        '모델은 이 글을 한꺼번에 읽어요. 답의 근거가 될 안내가 없는 채로 답을 쓰기 시작하는 셈이에요.',
-        'The model reads it all at once. It starts on the answer with nothing in its input to back the answer up.',
+        '모델은 이 글을 한꺼번에 읽어요. 이 글에는 답의 근거가 될 안내가 없어요.',
+        'The model reads it all at once, and nothing in it can back up an answer about coupons.',
       ),
     ],
     changes: [
@@ -527,7 +537,7 @@ const steps: Step[] = [
     ],
     callout: {
       kind: 'insight',
-      text: T('가능성은 무엇이 흔한지를 말할 뿐, 무엇이 사실인지는 말하지 않아요.', 'A likelihood tells you what is common, not what is true.'),
+      text: T('그래서 많은 쇼핑몰에 흔한 것일수록 이 쇼핑몰에도 있다고 답하기 쉬워요.', 'So the more common something is across shops, the more likely the chatbot is to say this shop has it too.'),
     },
     forBuilders: T(
       '모델은 학습한 글에서 익힌 통계로 다음 토큰의 확률을 내요. 그 계산 안에 "이 문장이 사실인가"를 확인하는 단계는 없어요. 근거 없이 그럴듯한 내용을 만들어 내는 일을 환각(hallucination)이라고 불러요.',
@@ -555,18 +565,14 @@ const steps: Step[] = [
         `Once ${YES.en} goes on the end of the input, the model reads the longer text again and scores the next candidates. After "Yes, new customers get," words that often show up in coupon offers, like a discount rate, come out high. Writing one token at a time like this produces the answer you saw at the start.`,
       ),
       T(
-        '토큰마다 앞에 이어지기 좋은 말이 붙으니 문장이 매끄럽고 말투도 자신 있어요. 근거가 있는 답과 말투가 똑같아서, 고객은 말투만으로 지어낸 답을 가릴 수 없어요. 운영자도 마찬가지예요.',
+        '토큰마다 앞 글에 자연스럽게 이어지는 말이 붙으니 문장이 매끄럽고 말투도 자신 있어요. 근거가 있는 답과 말투가 똑같아서, 고객은 말투만으로 지어낸 답을 가릴 수 없어요. 운영자도 마찬가지예요.',
         "Every token is one that fits well after the ones before it, so the sentence flows and sounds sure of itself. It sounds exactly like an answer that has a source, so the customer can't tell from the tone that it's made up. Neither can the shop owner.",
       ),
       T(
-        '그림의 답 말풍선 아래에 <span class="term">근거</span> 줄을 달았어요. 답이 기대는 안내가 모델이 받은 글에 들어 있는지 적는 줄이고, 이 답에는 빨간 세모와 함께 근거 없음이라고 적혀 있어요.',
-        'Under the answer bubble in the picture is a <span class="term">source</span> line. It shows whether the notes the answer relies on were in the model input. For this answer it shows a red triangle and the words "No source."',
+        '그림에서는 답 말풍선 안 아래쪽에 <span class="term">근거</span> 줄을 달았어요. 답이 기대는 안내가 모델이 받은 글에 들어 있는지 적는 줄이에요. 이 레슨의 그림에만 있는 줄이라 고객의 채팅 화면에는 보이지 않아요. 이 답에는 빨간 세모와 함께 근거 없음이라고 적혀 있어요.',
+        'In the picture, the answer bubble has a <span class="term">source</span> line inside it at the bottom. It shows whether the notes the answer relies on were in the model input. The customer\'s chat doesn\'t show it. The line is only in this lesson\'s picture. For this answer it shows a red triangle and the words "No source."',
       ),
     ],
-    callout: {
-      kind: 'warn',
-      text: T('말투가 자신 있다고 근거가 있는 것은 아니에요.', "A confident tone doesn't mean the answer has a source."),
-    },
     forBuilders: T(
       '말투나 확신하는 표현으로는 환각을 가려낼 수 없어요. 토큰 확률(logprob)이 높아도 사실과는 상관없을 수 있어요.',
       "You can't spot hallucinations from tone or confident wording. A high token probability (logprob) can have nothing to do with the facts.",
@@ -583,7 +589,8 @@ const steps: Step[] = [
         phone,
         window: STRIPS.q1(MARK.coupon),
         model,
-        next: candidateBars({ c: Q1_SHOP, picked: 0 }),
+        // 뽑기 상자는 3단계에서 멈춘 그대로(돌지 않는 띠) — "뽑기 상자는 그대로"
+        next: candidateBars({ c: Q1_SHOP, picks: [{ index: 0 }] }),
         answer: reply({ text: ANSWER_COUPON, source: SOURCE_LINE.none, live: { flow: 'write', from: 0 } }),
       },
       links: { read: readLink, write: writeLink },
@@ -600,21 +607,21 @@ const steps: Step[] = [
         `Recall randomness from the last lesson. This chatbot runs at ${rText(DEFAULT_R)}, so its pick follows the model's likelihoods as they are. Ask the same question 100 times and about ${MADE_UP.q1} of the answers say there's a coupon.`,
       ),
       T(
-        `무작위 정도를 0으로 낮추면 늘 1등 후보만 쓰니, 그림의 막대처럼 ${YES.ko} 토큰이 ${pctOf(O.q1at0[0])}가 돼요. 셈판에서도 쿠폰이 있다는 답이 ${rText(DEFAULT_R)}에서는 ${MADE_UP.q1}번, 0에서는 ${MADE_UP.q1at0}번이에요. 0이면 늘 1등을 쓰는데, 여기서는 그 1등이 틀렸어요.`,
-        `Turn the randomness down to 0 and the top candidate is always used, so in the bars ${YES.en} becomes ${pctOf(O.q1at0[0])}. The tally shows coupon-yes answers at ${MADE_UP.q1} at ${rText(DEFAULT_R)} and ${MADE_UP.q1at0} at 0. At 0 the top candidate always wins, and here the top candidate is wrong.`,
+        `무작위 정도를 0으로 낮추면 늘 1등 후보만 쓰니, 그림의 막대처럼 ${YES.ko} 토큰의 뽑힐 가능성이 ${pctOf(O.q1at0[0])}가 돼요. 모델이 매긴 가능성은 그대로예요. 셈판에서도 쿠폰이 있다는 답이 ${rText(DEFAULT_R)}에서는 ${MADE_UP.q1}번, 0에서는 ${MADE_UP.q1at0}번이에요. 여기서는 그 1등이 틀렸어요.`,
+        `Turn the randomness down to 0 and the top candidate is always used, so in the bars the pick odds of ${YES.en} become ${pctOf(O.q1at0[0])}. The model's own likelihoods stay the same. The tally counts ${MADE_UP.q1} coupon-yes answers in 100 at ${rText(DEFAULT_R)}, and ${MADE_UP.q1at0} at 0. Here the top candidate is wrong.`,
       ),
       T(
-        '그래서 지어낸 답이 사라지기는커녕 100번 모두 같은 답으로 나와요. 무작위 정도는 답을 고르게 만들 뿐 맞게 만들지는 않아요. 답이 고르게 나오는 것과 맞게 나오는 것은 다른 일이에요.',
-        "So instead of going away, the made-up answer comes out the same all 100 times. Randomness makes answers consistent, not correct. Getting the same answer every time and getting the right answer are different things.",
+        '그래서 지어낸 답이 사라지기는커녕 100번 모두 같은 답으로 나와요. 무작위 정도는 답을 매번 같게 만들 뿐 맞게 만들지는 않아요.',
+        "So instead of going away, the made-up answer comes out the same all 100 times. Randomness makes answers consistent, not correct.",
       ),
     ],
     callout: {
       kind: 'insight',
-      text: T('무작위 정도를 0으로 낮추면 지어낸 답이 매번 똑같이 나와요.', 'At 0, a made-up answer comes out exactly the same every time.'),
+      text: T('지어낸 답을 줄이려면 모델이 받는 글을 바꿔야 해요. 다음 단계에서 안내를 넣어 봐요.', 'To cut made-up answers, change what goes into the model input. The next step adds notes.'),
     },
     forBuilders: T(
-      'temperature 0은 일관성이지 정확성이 아니에요. 1등 토큰이 틀렸으면 매번 같은 오답이 나와요.',
-      'Temperature 0 buys consistency, not accuracy. If the top token is wrong, you get the same wrong answer every time.',
+      'temperature를 0으로 두면 출력이 매번 같아져요. 1등 토큰이 틀렸으면 같은 오답이 매번 나와요.',
+      'Temperature 0 makes the output repeatable. If the top token is wrong, you get the same wrong answer every time.',
     ),
     changes: [
       T('- 답 말풍선, 모델 → 고객 선', '- The answer bubble and the model → customer line'),
@@ -671,7 +678,7 @@ const steps: Step[] = [
         window: STRIPS.q1Events(),
         model,
         next: candidateBars({ c: Q1_EVENTS, picks: [{ index: 0, spin: true }] }),
-        answer: reply({ text: ANSWER_NO_COUPON, source: SOURCE_LINE.events, live: { flow: 'write', from: 0 } }),
+        answer: reply({ text: ANSWER_NO_COUPON, source: SOURCE_LINE.events, live: { flow: 'write', from: 0 }, tall: REPLY_TALL.besideWide }),
       },
       links: { read: readLink, write: writeLink },
       flows: [readBurst(16), writeStream({ afterPick: true })],
@@ -687,7 +694,7 @@ const steps: Step[] = [
         `A few days later another customer asked, <b>"${ASK_2.en}"</b> The event notes cover only this month's sale and say nothing about next month. That's what the "${MARK.nextMonth.en}" tag on the event notes in the strip means. The model input is ${TOTAL.q2} tokens.`,
       ),
       T(
-        `후보 막대의 1등은 ${pctOf(O.q2[0])}인 ${YES2.ko} 토큰이에요. 행사 안내에 이번 달 할인이 있으니, 다음 달에도 하느냐는 질문 다음에는 ${YES2.ko} 토큰이 흔히 와요. ${YES2.ko} 토큰과 ${pctOf(O.q2[2])}인 ${EVERY.ko} 토큰으로 시작한 답은 다음 달 행사가 있다고 써서, 지어낸 답으로 가는 몫이 ${pctOf(MADE_UP.q2)}예요.`,
+        `후보 막대의 1등은 ${pctOf(O.q2[0])}인 ${YES2.ko} 토큰이에요. 행사 안내에 이번 달 할인이 있으니, 다음 달에도 하느냐는 질문 뒤에는 ${YES2.ko} 토큰이 흔히 와요. ${YES2.ko} 토큰과 ${pctOf(O.q2[2])}인 ${EVERY.ko} 토큰으로 시작한 답은 다음 달 행사가 있다고 써서, 지어낸 답으로 가는 몫이 ${pctOf(MADE_UP.q2)}예요.`,
         `The top candidate is ${YES2.en} at ${pctOf(O.q2[0])}. The event notes mention a sale this month, so after a question about next month ${YES2.en} usually comes next. Answers that start with ${YES2.en} or ${EVERY.en} (${pctOf(O.q2[2])}) say there's a sale next month, so ${pctOf(MADE_UP.q2)} of the odds lead to a made-up answer.`,
       ),
       T(
@@ -734,8 +741,8 @@ const steps: Step[] = [
         `The shop owner added a one-line <span class="term">rule</span> after the event notes: if something isn't in the notes, say you don't know and offer to connect an agent. The rule adds ${SIZE.rule} tokens, so the model input is now ${TOTAL.q2Rule} tokens.`,
       ),
       T(
-        `같은 질문에 후보가 다시 달라졌어요. 1등 후보는 ${pctOf(O.q2r[0])}인 ${NOT_YET.ko} 토큰이고, ${pctOf(O.q2r[1])}인 ${q(Q2_RULE.labels[1]).ko} 토큰과 ${pctOf(O.q2r[2])}인 ${q(Q2_RULE.labels[2]).ko} 토큰도 모른다고 하는 답으로 가요. 뽑기는 ${NOT_YET.ko} 토큰에 멈췄고, 답은 <b>"${ANSWER_NOT_YET.ko}"</b>가 됐어요. 근거 줄에는 근거 · 규칙이라고 적혔어요.`,
-        `For the same question the candidates changed again. The top candidate is ${NOT_YET.en} at ${pctOf(O.q2r[0])}, and ${q(Q2_RULE.labels[1]).en} (${pctOf(O.q2r[1])}) and ${q(Q2_RULE.labels[2]).en} (${pctOf(O.q2r[2])}) also lead to an answer that says it doesn't know. The pick stopped on ${qp(Q2_RULE.labels[0], ',')} and the answer became <b>"${ANSWER_NOT_YET.en}"</b> The source line reads "Source · rule."`,
+        `같은 질문에 후보가 다시 달라졌어요. 1등 후보는 ${pctOf(O.q2r[0])}인 ${NOT_YET.ko} 토큰이고, ${pctOf(O.q2r[1])}인 ${q(Q2_RULE.labels[1]).ko} 토큰과 ${pctOf(O.q2r[2])}인 ${q(Q2_RULE.labels[2]).ko} 토큰도 모른다고 하는 답으로 가요. 뽑기는 ${NOT_YET.ko} 토큰에 멈췄고, 답은 <b>"${ANSWER_NOT_YET.ko}"</b>가 됐어요. 근거 줄에는 모름 · 규칙대로라고 적혔어요.`,
+        `For the same question the candidates changed again. The top candidate is ${NOT_YET.en} at ${pctOf(O.q2r[0])}, and ${q(Q2_RULE.labels[1]).en} (${pctOf(O.q2r[1])}) and ${q(Q2_RULE.labels[2]).en} (${pctOf(O.q2r[2])}) also lead to an answer that says it doesn't know. The pick stopped on ${qp(Q2_RULE.labels[0], ',')} and the answer became <b>"${ANSWER_NOT_YET.en}"</b> The source line reads "Don't know · per the rule."`,
       ),
       T(
         `그래도 빨갛게 칠한 ${pctOf(O.q2r[3])}인 ${q(Q2_RULE.labels[3]).ko} 토큰과 ${pctOf(O.q2r[4])}인 ${q(Q2_RULE.labels[4]).ko} 토큰은 남아 있어요. 이 둘로 시작하면 여전히 다음 달 행사가 있다고 지어내요. 규칙을 넣어도 100번 중 ${MADE_UP.q2r}번쯤은 지어낸 답이 나와요.`,
@@ -744,7 +751,7 @@ const steps: Step[] = [
     ],
     callout: {
       kind: 'insight',
-      text: T('규칙은 모른다고 하는 후보를 올릴 뿐, 지어내는 후보를 없애지는 못해요.', "A rule raises the candidates that say they don't know. It doesn't remove the ones that make things up."),
+      text: T('규칙은 모른다고 하는 후보의 가능성을 올려요. 지어내는 후보는 낮아지지만 남아요.', "A rule raises the odds of the candidates that say they don't know. The ones that make things up drop but stay."),
     },
     forBuilders: T(
       '이런 규칙은 보통 시스템 프롬프트에 적어요. 모르면 답하지 않는 일(abstention)을 얼마나 잘 따르는지는 모델마다 훈련 정도가 달라요.',
@@ -757,7 +764,7 @@ const steps: Step[] = [
         `~ The bars: after adding the rule (${NOT_YET.en} ${pctOf(O.q2r[0])}), ${q(Q2_RULE.labels[3]).en} and ${q(Q2_RULE.labels[4]).en} in red`,
       ),
       T(`~ 뽑기 상자: ${NOT_YET.ko} 토큰에 멈춰요`, `~ The highlight: stops on ${NOT_YET.en}`),
-      T('~ 근거 줄: 근거 · 규칙', '~ Source line: Source · rule'),
+      T('~ 근거 줄: 모름 · 규칙대로', "~ Source line: Don't know · per the rule"),
       T(`~ 답의 근거 규칙 · 1등 후보 ${NOT_YET.ko} ${pctOf(O.q2r[0])}`, `~ Answer source: rule · top candidate ${NOT_YET.en} ${pctOf(O.q2r[0])}`),
     ],
     metrics: chips({ values: { source: SOURCE.rule, top: topChip({ c: Q2_RULE }) } }),
@@ -781,7 +788,7 @@ const steps: Step[] = [
     body: [
       T(
         `운영자는 정해 둔 <span class="term">시험 질문</span> ${N}개를 챗봇에게 다시 물어봐요. 그림 아래에서 모델이 받는 글을 네 가지로 바꿔 볼 수 있어요. 안내 없이, 쇼핑몰 안내, 행사 안내까지, 규칙까지 차례로 하나씩 더 넣은 설정이고, 띠의 구간과 시험 질문 판이 함께 바뀌어요.`,
-        `The shop owner keeps a set of ${N} <span class="term">test questions</span> to ask the chatbot again. Under the picture you can switch the model input between four settings, each adding one more piece: no notes, shop notes, plus event notes, plus the rule. The strip and the test-question board change together.`,
+        `The shop owner keeps a set of ${N} <span class="term">test questions</span> to ask the chatbot again. Under the picture you can switch the model input between four settings: no notes, shop notes, shop plus event notes, and all of that plus the rule. The strip and the test-question board change together.`,
       ),
       T(
         `안내 없이는 ${N}개 모두 지어낸 답이에요. 환불 기간처럼 우연히 맞는 답도 있지만, 근거가 없으니 지어낸 답으로 세요. 쇼핑몰 안내를 넣으면 근거 있는 답이 ${C.shop.grounded}개, 행사 안내까지 넣으면 ${C.events.grounded}개가 되고 지어낸 답은 ${C.shop.madeUp}개에서 ${C.events.madeUp}개로 줄어요.`,
@@ -806,8 +813,8 @@ const steps: Step[] = [
       T('+ 만져 보기: 모델이 받는 글', '+ Try it: model input'),
       T('~ 띠: 시험 질문, 설정에 따라 구간이 붙고 빠져요', '~ The strip: a test question, with pieces added or taken out by the setting'),
       T(
-        `~ 근거 있는 답 ${C.events.grounded}/${N} · 지어낸 답 ${C.events.madeUp}/${N}(고르기로 바꿔요)`,
-        `~ Backed ${C.events.grounded}/${N} · made up ${C.events.madeUp}/${N} (change it with the choice)`,
+        `~ 근거 있는 답 ${C.events.grounded}/${N} · 지어낸 답 ${C.events.madeUp}/${N}(만져 보기로 바꿔요)`,
+        `~ Backed ${C.events.grounded}/${N} · made up ${C.events.madeUp}/${N} (change it in Try it)`,
       ),
     ],
     control: {
@@ -830,17 +837,17 @@ const steps: Step[] = [
         `Here's the one left. Test question 9 is <b>"${ASK_9.en}"</b> The chatbot answered, <b>"${ANSWER_LACES.en}"</b> Its source line reads "No source."`,
       ),
       T(
-        `쇼핑몰 안내의 교환 규정에는 사이즈 교환만 있어요. 그림의 띠에서 쇼핑몰 안내 위의 "${MARK.exchange.ko}" 표시가 그 뜻이에요. 끈 교환은 이 규정과 가까워서, 규정을 넓혀 읽은 답이 이 글 다음에 흔히 오는 말이 됐어요. 규칙은 모른다고 하는 후보를 올릴 뿐이라, 이렇게 안내와 가까운 질문에서는 지어낸 답이 남아요.`,
-        `The exchange policy in the shop notes covers size exchanges only. That's what the "${MARK.exchange.en}" tag on the shop notes means. A laces question sits close to that policy, so an answer that stretches the policy became what usually comes next after this text. The rule only raises the candidates that say they don't know, so with a question this close to the notes a made-up answer still gets through.`,
+        `쇼핑몰 안내의 교환 규정에는 사이즈 교환만 있어요. 그림의 띠에서 쇼핑몰 안내 위의 "${MARK.exchange.ko}" 표시가 그 뜻이에요. 끈 교환은 이 규정과 가까워서, 규정을 넓혀 읽은 답이 이 글 다음에 흔히 오는 말이 됐어요. 규칙이 올리는 것은 모른다고 하는 후보라서, 이렇게 안내와 가까운 질문에서는 지어낸 답이 남아요.`,
+        `The exchange policy in the shop notes covers size exchanges only. That's what the "${MARK.exchange.en}" tag on the shop notes means. A laces question sits close to that policy, so an answer that stretches the policy became what usually comes next after this text. The rule raises the odds of the candidates that say they don't know. With a question this close to the notes, a made-up answer still gets through.`,
       ),
       T(
-        '그래서 실제로는 여러 방법을 겹쳐 써요. 답 아래에 근거가 된 안내 문장을 붙이고, 쿠폰·환불처럼 규정이 걸린 답은 사람이 확인하고, 안내나 규칙을 고칠 때마다 시험 질문을 다시 물어요. 그림의 표가 이 세 가지예요.',
-        'So in practice you layer several fixes. Attach the sentence from the notes that backs each answer, have a person check answers that involve policy, like coupons and refunds, and ask the test questions again every time you change the notes or the rule. The card in the picture lists these three.',
+        '그래서 실제로는 여러 방법을 겹쳐 써요. 모든 답에 근거가 된 안내 문장을 붙이고, 쿠폰·환불처럼 규정이 걸린 답은 사람이 확인하고, 안내나 규칙을 고칠 때마다 시험 질문을 다시 물어요. 그림의 표가 이 세 가지예요.',
+        'So in practice you layer several fixes. Attach the source sentence from the notes to every answer, have a person check policy answers, like coupons and refunds, and ask the test questions again after each fix to the notes or the rule. The card in the picture lists these three.',
       ),
     ],
     callout: {
       kind: 'warn',
-      text: T('지어낸 답은 줄일 수 있지만 0으로 만들기는 어려워요. 그래서 확인하는 방법을 함께 둬요.', "You can cut down made-up answers, but it's hard to get them to zero. That's why checks go alongside."),
+      text: T('고친 뒤에는 시험 질문을 처음부터 다시 물어요. 한 질문을 고친 안내가 다른 질문의 답을 바꿀 수 있어요.', 'After a fix, ask all the test questions again. Notes that fix one answer can change another.'),
     },
     forBuilders: T(
       '근거 문장(citation)을 붙이게 했다면, 그 문장이 실제로 안내에 있는지 코드로 확인하세요. 쿠폰·환불처럼 돈이 걸린 답은 모델이 쓰게 두지 말고 실제 주문 시스템을 조회하게 해요(05 도구).',
@@ -881,8 +888,8 @@ const steps: Step[] = [
         `Back to the problem we started with. The model input was the shop notes plus the question, ${TOTAL.q1} tokens, with nothing about coupons. The model didn't look anything up. It gave ${pctOf(O.q1[0])} to ${qp(Q1_SHOP.labels[0], ',')} the word that usually comes after a question like this, and the answer it went on to write sounded sure even though it was made up.`,
       ),
       T(
-        `무작위 정도를 0으로 낮추자 쿠폰이 있다는 답은 100번 중 ${MADE_UP.q1}번에서 ${MADE_UP.q1at0}번으로 늘었어요. 고르게는 됐지만 맞게 되지는 않았어요. 행사 안내를 넣자 근거 있는 답이 생겼고, 시험 질문에서 지어낸 답은 ${C.shop.madeUp}개에서 ${C.events.madeUp}개로 줄었어요.`,
-        `Turning the randomness down to 0 took coupon-yes answers from ${MADE_UP.q1} in 100 to ${MADE_UP.q1at0}. The answers became consistent, not correct. Adding the event notes gave the answer a source, and made-up answers to the test questions fell from ${C.shop.madeUp} to ${C.events.madeUp}.`,
+        `무작위 정도를 0으로 낮추자 쿠폰이 있다는 답은 100번 중 ${MADE_UP.q1}번에서 ${MADE_UP.q1at0}번으로 늘었어요. 답은 매번 같아졌고, 그 답은 여전히 지어낸 답이었어요. 행사 안내를 넣자 근거 있는 답이 생겼고, 시험 질문에서 지어낸 답은 ${C.shop.madeUp}개에서 ${C.events.madeUp}개로 줄었어요.`,
+        `Turning the randomness down to 0 took coupon-yes answers from ${MADE_UP.q1} in 100 to ${MADE_UP.q1at0}. The answer came out the same every time, and it was still made up. Adding the event notes gave the answer a source, and made-up answers to the test questions fell from ${C.shop.madeUp} to ${C.events.madeUp}.`,
       ),
       T(
         `규칙을 넣자 지어낸 답은 ${C.events.madeUp}개에서 ${C.rule.madeUp}개로 줄었지만 0이 되지는 않았어요. 그래서 근거 문장을 붙이고, 규정이 걸린 답은 사람이 확인하고, 고칠 때마다 시험 질문을 다시 물어요.`,
