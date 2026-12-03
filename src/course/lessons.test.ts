@@ -3,7 +3,7 @@ import { diff } from '../engine/diff'
 import { boxesOverlap, polygonHitsBox, polygonsOverlap, segmentHitsBox, type Box, type Point } from '../engine/iso'
 import { fitScenes, isHiddenAt, layoutScene, modeFor, pointAlong, thingGeom, type SceneLayout } from '../engine/layout'
 import { legendEntries, stripTotals } from '../engine/strip'
-import { measureBubble } from '../engine/measure'
+import { FONT, measureBubble, panelDims, textWidth } from '../engine/measure'
 import type { Lang, Scene } from '../engine/types'
 import { controlValues, dropOldest, fmt, lessonScenes } from './lib'
 import { ANSWER_ROOM, TURNS, WINDOW_SIZES } from './lessons/tokens-and-memory'
@@ -962,6 +962,70 @@ describe('4강 — 단계별로 지킬 것', () => {
       })
     }
     expect(missing).toEqual([])
+  })
+
+})
+
+// ── 표 카드의 줄(이름 ↔ 값) ─────────────────────────────
+
+describe('표 카드의 줄', () => {
+  it('4강의 표는 모든 배치·언어에서 이름과 값 사이가 16px 넘게 비거나 값이 이름 아래 줄로 내려가고, 1~3강의 표는 내려가는 줄이 없다', () => {
+    const tight: string[] = []
+    const stacked: string[] = []
+    for (const lesson of lessons) {
+      const scenes = lessonScenes(lesson)
+      for (const [width, height] of SIZES) {
+        const fit = fitScenes({ scenes, width, height })
+        scenes.forEach((scene, i) => {
+          for (const lang of LANGS) {
+            const l = layoutScene({ scene, lang, width, height, fit })
+            for (const [id, card] of Object.entries(l.cards)) {
+              if (card.body.kind !== 'panel') continue
+              const body = card.body
+              const e = scene.entities[id] as PanelEntity
+              const inner = body.w - panelDims(body.compact).pad * 2
+              e.lines.forEach((line, j) => {
+                if (line.split && body.compact) return
+                const where = `${lesson.id} ${width} ${lang} scene ${i} ${line.label[lang]}`
+                if (body.rows[j].stacked) return void stacked.push(where)
+                // 1~3강의 표는 그림을 바꾸지 않는다(내리지 않는다) — 이 시험은 4강의 표에만
+                if (!e.stackTight) return
+                const label = textWidth({ text: line.label[lang], size: FONT, bold: true })
+                const value = textWidth({ text: line.value[lang], size: FONT, ...(line.word ? { bold: true } : { mono: true }) })
+                if (label + value + 16 > inner) tight.push(where)
+              })
+            }
+          }
+        })
+      }
+    }
+    expect(tight).toEqual([])
+    // 1~3강의 표는 한 줄 그대로(그림이 바뀌지 않는다). 내려가는 줄은 4강의 좁은 배치에만
+    expect(stacked.filter((w) => !w.startsWith('why-it-makes-things-up'))).toEqual([])
+  })
+})
+
+describe('표 카드의 제목', () => {
+  it('모든 레슨·배치·언어에서 표 제목이 카드 안쪽 폭에 들어간다(4강 11단계 영어 제목이 600 무대에서 카드 밖으로 나가던 곳)', () => {
+    const over: string[] = []
+    for (const lesson of lessons) {
+      const scenes = lessonScenes(lesson)
+      for (const [width, height] of SIZES) {
+        const fit = fitScenes({ scenes, width, height })
+        scenes.forEach((scene, i) => {
+          for (const lang of LANGS) {
+            const l = layoutScene({ scene, lang, width, height, fit })
+            for (const [id, card] of Object.entries(l.cards)) {
+              if (card.body.kind !== 'panel') continue
+              const e = scene.entities[id] as PanelEntity
+              const title = textWidth({ text: e.title[lang], size: FONT, bold: true })
+              if (title > card.body.w - panelDims(card.body.compact).pad * 2) over.push(`${lesson.id} ${width} ${lang} scene ${i} ${e.title[lang]}`)
+            }
+          }
+        })
+      }
+    }
+    expect(over).toEqual([])
   })
 })
 

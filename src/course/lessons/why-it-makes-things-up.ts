@@ -367,16 +367,18 @@ export const testBoard = (id: SettingId): BoardEntity => ({
   at: AT.board,
 })
 
-/** 10단계: 겹쳐 쓰는 방법 셋. 값 칸은 고정폭 글꼴이라 짧게 — 언제·누가 */
+/** 10단계: 겹쳐 쓰는 방법 셋. 값은 언제 쓰는가를 말하는 낱말이라 본문 글꼴(word) — 고정폭이면 "each fix"가 벌어진다 */
 const methods: PanelEntity = {
   kind: 'panel',
   title: T('겹쳐 쓰는 방법', 'Layer the fixes'),
   lines: [
-    { label: T('근거 문장', 'Cite notes'), value: T('답마다', 'always') },
-    { label: T('사람 확인', 'Human check'), value: T('규정 답', 'policy') },
-    { label: T('시험 질문', 'Test set'), value: T('고칠 때', 'each fix') },
+    { label: T('근거 문장', 'Cite notes'), value: T('답마다', 'always'), word: true },
+    { label: T('사람 확인', 'Human check'), value: T('규정 답', 'policy'), word: true },
+    { label: T('시험 질문', 'Test set'), value: T('고칠 때', 'each fix'), word: true },
   ],
   width: { wide: 260, tall: 250 },
+  // 좁은 배치(답 말풍선 옆, 129~179px)에서는 값을 이름 아래로 내린다 — "Human check policy"처럼 붙지 않게
+  stackTight: true,
   at: AT.methods,
 }
 
@@ -385,9 +387,10 @@ const arrow = (a: number, b: number) => `${a}→${b}`
 // 정산표: 값 칸은 띄어쓰기 없는 짧은 글자만, 설명은 덧말에
 const recap: PanelEntity = {
   kind: 'panel',
-  title: T('챗봇이 지어내는 까닭', 'Why the chatbot makes things up'),
+  // 영어 제목은 레슨 제목과 같은 짧은 말 — "Why the chatbot makes things up"(207px)은 600~662 무대의 카드(안쪽 184~207px) 밖으로 나갔다
+  title: T('챗봇이 지어내는 까닭', 'Why it makes things up'),
   lines: [
-    { label: T('모델 안의 사실 확인', 'Fact check in the model'), value: T('없음', 'none') },
+    { label: T('모델 안의 사실 확인', 'Fact check in the model'), value: T('없음', 'none'), word: true },
     { label: T(`무작위 ${rText(DEFAULT_R)}→0`, `Randomness ${rText(DEFAULT_R)}→0`), value: T(arrow(MADE_UP.q1, MADE_UP.q1at0), arrow(MADE_UP.q1, MADE_UP.q1at0)) },
     { label: T('행사 안내 넣기', 'Add event notes'), value: T(arrow(C.shop.madeUp, C.events.madeUp), arrow(C.shop.madeUp, C.events.madeUp)) },
     { label: T('규칙 넣기', 'Add the rule'), value: T(arrow(C.events.madeUp, C.rule.madeUp), arrow(C.events.madeUp, C.rule.madeUp)) },
@@ -395,6 +398,8 @@ const recap: PanelEntity = {
   ],
   note: T('2줄: 100번 중 · 3~5줄: 시험 질문 10개 중', 'Row 2: of 100 · rows 3–5: of 10 test questions'),
   width: { wide: 280, tall: 330 },
+  // 600 무대의 영어(카드 208px)에서 "Fact check in the model"이 값에 붙는다 — 그 줄만 내린다
+  stackTight: true,
   at: AT.recap,
 }
 

@@ -1,7 +1,7 @@
 // 부품의 크기를 글자 수로 어림한다. 그리기 전에 크기를 알아야 배치·선·라벨 자리를 정할 수 있고,
 // 같은 함수를 테스트에서도 돌려 겹침을 미리 잡을 수 있다. 어림은 실제보다 조금 넓게 잡는다(겹침보다 여백이 낫다).
 import { legendEntries, type LegendSwatch } from './strip'
-import type { BarsEntity, BoardEntity, BoardResult, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PerMode, StripEntity, Tag, TokensEntity } from './types'
+import type { BarsEntity, BoardEntity, BoardResult, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerMode, StripEntity, Tag, TokensEntity } from './types'
 
 export const FONT = 13
 export const FONT_SMALL = 12
@@ -181,7 +181,14 @@ export type PanelLayout = {
   /** 좁은 꼴에서 이름 칸과 합계 칸의 폭 */
   labelW: number
   valueW: number
+  /** 줄마다 위쪽(첫 줄 위에서부터)과 값을 이름 아래로 내렸는가 */
+  rows: { y: number; stacked: boolean }[]
+  /** 줄들이 차지하는 높이(줄 사이 틈 포함) */
+  linesH: number
 }
+
+/** 표 카드에서 이름과 값 사이에 남겨야 하는 틈. 이보다 좁으면 그 줄만 값을 이름 아래로 내린다 */
+export const PANEL_ROW_GAP = 16
 
 /** 시험 질문 판(4강). 칸의 자리(카드 안), 아래 세 수 줄의 위쪽 */
 export type BoardLayout = {
@@ -402,7 +409,7 @@ export const panelDims = (compact: boolean) =>
     ? { ...PANEL, pad: 12, titleH: 16, titleGap: 6, legendH: 0, labelH: 18, detailH: 15, barH: 8, barGap: 0, caseGap: 6 }
     : PANEL
 
-const measurePanel = ({
+export const measurePanel = ({
   entity,
   lang,
   mode,
@@ -428,17 +435,38 @@ const measurePanel = ({
   // 좁은 꼴은 막대를 이름과 합계 사이에 둔다(줄이 하나 준다)
   const caseH = d.labelH + (hasDetail ? d.detailH : 0) + (hasSplit && !compact ? d.barGap + d.barH : 0)
   const labelW = compact ? Math.max(...entity.lines.map((l) => textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }))) : 0
-  const valueW = compact ? Math.max(...entity.lines.map((l) => textWidth({ text: pick({ text: l.value, lang }), size: FONT, mono: true }))) : 0
+  const widthOf = (l: PanelLine) => ({
+    label: textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }),
+    // 낱말 값은 본문 글꼴(굵게), 숫자 값은 고정폭
+    value: l.word ? textWidth({ text: pick({ text: l.value, lang }), size: FONT, bold: true }) : textWidth({ text: pick({ text: l.value, lang }), size: FONT, mono: true }),
+  })
+  const valueW = compact ? Math.max(...entity.lines.map((l) => widthOf(l).value)) : 0
+  // 이름과 값이 한 줄에 붙을 만큼 좁은 줄이 하나라도 있으면 그 표의 값을 모두 이름 아래로 내린다(4강 10단계의 좁은 배치).
+  // 한 줄만 내리면 값 칸이 섞여 표로 읽히지 않는다. 표가 stackTight를 켰을 때만 — 1~3강의 표는 그림이 그대로여야 한다.
+  // 막대·설명 줄이 있는 줄은 자리가 따로 정해져 있어 내리지 않는다
+  const inner = w - d.pad * 2
+  const canStack = (l: PanelLine) => !!entity.stackTight && !l.split && !l.detail
+  const tight = entity.lines.some((l) => {
+    const { label, value } = widthOf(l)
+    return canStack(l) && label + value + PANEL_ROW_GAP > inner
+  })
+  let y = 0
+  const rows = entity.lines.map((l) => {
+    const stacked = tight && canStack(l)
+    const row = { y, stacked }
+    y += caseH + (stacked ? d.labelH : 0) + d.caseGap
+    return row
+  })
+  const linesH = y - d.caseGap
   const h =
     d.pad * 2 +
     d.titleH +
     d.titleGap +
     (entity.splitParts && !compact ? d.legendH : 0) +
-    entity.lines.length * caseH +
-    (entity.lines.length - 1) * d.caseGap +
+    linesH +
     (noteLines.length ? d.noteGap + noteLines.length * 16 : 0) +
     (entity.spark ? SPARK.top + SPARK.h : 0)
-  return { kind: 'panel', w, h, noteLines, caseH, compact, labelW, valueW }
+  return { kind: 'panel', w, h, noteLines, caseH, compact, labelW, valueW, rows, linesH }
 }
 
 // ── 시험 질문 판(4강) ─────────────────────────────────────

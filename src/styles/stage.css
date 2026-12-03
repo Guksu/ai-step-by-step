@@ -681,6 +681,11 @@
 .stage-svg .panel-value {
   font-weight: 800;
 }
+/* 이름 아래로 내린 값(4강 10단계의 좁은 표): 이름과 같은 글자면 두 줄짜리 이름으로 읽힌다 — 옅은 글자로 짝을 가른다 */
+.stage-svg .panel-value.is-below {
+  fill: var(--iso-ink-2);
+  font-weight: 600;
+}
 .stage-svg .panel-case.is-strong .panel-label {
   font-weight: 800;
 }

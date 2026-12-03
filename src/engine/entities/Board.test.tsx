@@ -1,9 +1,10 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { BOARD, boardCounts, FONT_SMALL, measureBubble, measureCard, SOURCE, sourceHeight, textWidth } from '../measure'
-import type { BoardEntity, BoardResult, BubbleEntity } from '../types'
+import { BOARD, boardCounts, FONT, FONT_SMALL, measureBubble, measureCard, measurePanel, panelDims, SOURCE, sourceHeight, textWidth } from '../measure'
+import type { BoardEntity, BoardResult, BubbleEntity, PanelEntity } from '../types'
 import { Board } from './Board'
 import { Bubble } from './Bubble'
+import { Panel } from './Panel'
 
 const T = (ko: string, en: string) => ({ ko, en })
 const at = { wide: [7.6, 1.2] as [number, number], tall: [0.12, 7] as [number, number] }
@@ -175,5 +176,81 @@ describe('말풍선의 근거 줄', () => {
       </svg>,
     )
     expect(r2.container.querySelector('.bubble-source')?.classList.contains('is-waiting')).toBe(false)
+  })
+})
+
+describe('표 카드의 값 칸', () => {
+  const panel = (word?: true): PanelEntity => ({
+    kind: 'panel',
+    title: T('겹쳐 쓰는 방법', 'Layer the fixes'),
+    lines: [{ label: T('시험 질문', 'Test set'), value: T('고칠 때', 'each fix'), word }, { label: T('규칙 넣기', 'Add the rule'), value: T('3→1', '3→1') }],
+    at,
+  })
+
+  it('값은 기본으로 숫자 글꼴(고정폭)이다 — 1~3강의 표는 그대로', () => {
+    const e = panel()
+    const { container } = render(
+      <svg>
+        <Panel entity={e} body={measurePanel({ entity: e, lang: 'en', mode: 'tall', maxWidth: 250, compact: true })} lang="en" />
+      </svg>,
+    )
+    for (const v of container.querySelectorAll('.panel-value')) expect(v.classList.contains('mono')).toBe(true)
+  })
+
+  it('낱말 값(word)은 본문 글꼴로 그리고 그 글꼴로 잰다 — 고정폭이면 "each fix"의 띄어쓰기가 벌어지고 이름 칸에 붙는다', () => {
+    const e = panel(true)
+    const b = measurePanel({ entity: e, lang: 'en', mode: 'tall', maxWidth: 250, compact: true })
+    const { container } = render(
+      <svg>
+        <Panel entity={e} body={b} lang="en" />
+      </svg>,
+    )
+    const [word, num] = [...container.querySelectorAll('.panel-value')]
+    expect(word.classList.contains('mono')).toBe(false)
+    expect(num.classList.contains('mono')).toBe(true)
+    expect(b.valueW).toBe(Math.max(textWidth({ text: 'each fix', size: FONT, bold: true }), textWidth({ text: '3→1', size: FONT, mono: true })))
+  })
+
+  it('이름과 값 사이가 16px보다 좁아지는 줄이 하나라도 있으면 그 표의 값을 모두 이름 아래 줄로 내린다(칸이 섞이지 않게) — 카드는 내린 줄만큼 높아진다', () => {
+    const e: PanelEntity = {
+      kind: 'panel',
+      title: T('겹쳐 쓰는 방법', 'Layer the fixes'),
+      lines: [
+        { label: T('근거 문장', 'Cite notes'), value: T('답마다', 'always'), word: true },
+        { label: T('사람 확인', 'Human check'), value: T('규정 답', 'policy'), word: true },
+      ],
+      width: { wide: 260, tall: 250 },
+      stackTight: true,
+      at,
+    }
+    const roomy = measurePanel({ entity: e, lang: 'en', mode: 'tall', maxWidth: 250, compact: true })
+    expect(roomy.rows.map((r) => r.stacked)).toEqual([false, false])
+    // 안쪽 폭 = 135 − 24 = 111: "Cite notes"(63) + "always"(47)도, "Human check"(86) + "policy"(39)도 16px을 남기지 못한다
+    const tight = measurePanel({ entity: e, lang: 'en', mode: 'tall', maxWidth: 135, compact: true })
+    expect(tight.rows.map((r) => r.stacked)).toEqual([true, true])
+    const d = panelDims(true)
+    expect(tight.h - roomy.h).toBe(2 * d.labelH)
+    expect(tight.rows[1].y - tight.rows[0].y).toBe(tight.caseH + d.labelH + d.caseGap)
+    // 안쪽 135: "Cite notes"(63 + 47 + 16 = 126)는 들어가도 "Human check"(86 + 39 + 16 = 141)가 넘는다 → 둘 다 내린다
+    const one = measurePanel({ entity: e, lang: 'en', mode: 'tall', maxWidth: 159, compact: true })
+    expect(one.rows.map((r) => r.stacked)).toEqual([true, true])
+    // 한국어는 더 짧아 160에서는 한 줄 그대로(안쪽 136 ≥ 55 + 42 + 16)
+    const ko = measurePanel({ entity: e, lang: 'ko', mode: 'tall', maxWidth: 160, compact: true })
+    expect(ko.rows.map((r) => r.stacked)).toEqual([false, false])
+    // 켜지 않은 표(1~3강)는 좁아도 내리지 않는다
+    const off = measurePanel({ entity: { ...e, stackTight: undefined }, lang: 'en', mode: 'tall', maxWidth: 135, compact: true })
+    expect(off.rows.map((r) => r.stacked)).toEqual([false, false])
+    expect(off.h).toBe(roomy.h)
+    const { container } = render(
+      <svg>
+        <Panel entity={e} body={tight} lang="en" />
+      </svg>,
+    )
+    const value = container.querySelectorAll('.panel-value')[1]
+    // 내린 값은 이름과 다른 글자(옅은 색)로 — 두 줄 이름으로 읽히지 않게
+    expect(value.classList.contains('is-below')).toBe(true)
+    expect(value.getAttribute('text-anchor')).toBe('start')
+    expect(value.getAttribute('x')).toBe(String(d.pad))
+    expect(Number(value.getAttribute('y'))).toBeGreaterThan(Number(container.querySelectorAll('.panel-label')[1].getAttribute('y')))
   })
 })

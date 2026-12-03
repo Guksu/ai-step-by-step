@@ -211,7 +211,15 @@ export type BarsEntity = EntityBase & {
 }
 
 /** split이 있으면 줄 아래에 두 부분으로 나뉜 막대를 그린다(예: 읽기 · 쓰기 초). detail은 그 아래의 글자 줄 */
-export type PanelLine = { label: Text; value: Text; strong?: boolean; split?: [number, number]; detail?: Text }
+export type PanelLine = {
+  label: Text
+  value: Text
+  strong?: boolean
+  split?: [number, number]
+  detail?: Text
+  /** 값이 숫자가 아니라 낱말이다(4강 10단계 "고칠 때"). 본문 글꼴로 그린다 — 고정폭이면 띄어쓰기가 벌어진다 */
+  word?: true
+}
 
 export type PanelEntity = EntityBase & {
   kind: 'panel'
@@ -223,6 +231,8 @@ export type PanelEntity = EntityBase & {
   width?: PerMode<number>
   /** 작은 막대 그림(0~1 값들): 줄 아래에 세로 막대로 그린다 — 3강 9단계 표의 뽑힐 가능성 모양(첫 막대가 1등) */
   spark?: number[]
+  /** 이름과 값이 붙을 만큼 좁은 줄은 값을 이름 아래로 내린다(4강). 켜지 않은 표(1~3강)는 늘 한 줄 그대로 */
+  stackTight?: true
 }
 
 /** 시험 질문 판(4강)의 칸 하나의 결과: 근거 있는 답 · 모른다고 한 답 · 지어낸 답 */
