@@ -38,7 +38,7 @@ export const MODULES: CourseModule[] = [
       en: 'What happens inside the model between text going in and the next token coming out',
     },
     lessons: [
-      L('words-as-numbers', '낱말이 숫자가 되는 법', 'How words become numbers', everyone),
+      L('words-as-numbers', '낱말이 숫자가 되는 법', 'How words become numbers', { ...everyone, ready: true, steps: 11 }),
       L('looking-around', '앞뒤를 보는 법', 'How it reads the words around a word', everyone),
       L('stacking-layers', '층을 쌓으면', 'What stacking layers does', everyone),
       L('where-it-learned', '어디서 배웠나', 'Where it learned', everyone),

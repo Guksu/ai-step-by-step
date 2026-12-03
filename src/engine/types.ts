@@ -60,6 +60,10 @@ export type IconName =
   | 'rank'
   | 'pick'
   | 'alert'
+  // 5강의 칩: 보는 낱말(과녁) · 가장 가까운 낱말(붙은 두 점) · 거리(자)
+  | 'focus'
+  | 'near'
+  | 'ruler'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 
@@ -130,6 +134,37 @@ export type StripEntity = EntityBase & {
   legendAt: Placement
 }
 
+/** 낱말 지도의 점 하나(5강). x·y는 데이터 좌표(0~10) — 판 윗면에 같은 비율로 펼친다 */
+export type MapDot = { id: string; label: Text; x: number; y: number }
+
+/** 거리 선: 두 점 사이의 가는 선과 가운데 알약(거리 글자, 두 언어 같다) */
+export type MapLine = { from: string; to: string; text: string }
+
+/**
+ * 낱말 지도(5강): 바닥에 누운 넓고 낮은 판. 윗면에 점(작은 원판)이 데이터 좌표대로 놓이고, 이름은 화면 글자다(12px 이상).
+ * 보는 낱말(focus)은 강조 색 점 + 굵은 이름, 가까운 낱말(near)은 보통 점 + 보통 이름, dim이면 나머지는 옅게.
+ * 좁은 배치에서 이름이 겹치면 이름의 자리를 옮기고 점은 옮기지 않는다
+ */
+export type MapEntity = EntityBase & {
+  kind: 'map'
+  /** 이름 알약 */
+  label: Text
+  dots: MapDot[]
+  /** 판 안쪽(여백을 뺀 곳)에 펼칠 데이터 범위. 가로·세로 같은 비율이라 거리가 그대로 보인다 */
+  domain: { x: [number, number]; y: [number, number] }
+  /** 판의 바닥 크기(한 변) */
+  size: PerMode<number>
+  /** 그릴 점(없으면 모두) */
+  shown?: string[]
+  focus?: string
+  near?: string[]
+  /** 보는 낱말·가까운 낱말이 아닌 점과 이름을 옅게 */
+  dim?: true
+  lines?: MapLine[]
+  /** 이 점들이 dots의 순서대로 하나씩 나타난다(opacity + 작은 scale). 앞 단계에서 이미 보이던 점은 넣지 않는다. 동작 줄이기면 바로 */
+  appear?: string[]
+}
+
 // ── 떠 있는 카드(화면 격자 칸) ────────────────────────────
 
 export type BubbleEntity = EntityBase & {
@@ -167,6 +202,10 @@ export type TokensEntity = EntityBase & {
   kind: 'tokens'
   /** 조각들. 언어마다 조각 수가 다르면 { ko: [...], en: [...] } */
   items: Text[] | { ko: string[]; en: string[] }
+  /** 조각 아래의 작은 번호 줄(5강의 토큰 번호). items와 같은 수. 없으면 1강과 같은 치수다 */
+  numbers?: Text[] | { ko: string[]; en: string[] }
+  /** 타일 아래 한 줄 덧말(5강: "환불 30552 · 9072: 숫자"). 없으면 1강과 같은 치수다 */
+  note?: Text
   caption?: Text
   shown?: number
   highlight?: number
@@ -251,6 +290,18 @@ export type BoardEntity = EntityBase & {
   names: Record<BoardResult, Text>
 }
 
+/**
+ * 빈칸 문장 카드(5강 7·10단계): 문장 한 줄(빈칸은 밑줄 칸) + 아래에 그 빈칸에 들어갈 수 있는 낱말 알약.
+ * text의 "___"가 빈칸이다(한 번)
+ */
+export type BlankEntity = EntityBase & {
+  kind: 'blank'
+  title?: Text
+  text: Text
+  options: Text[]
+  maxWidth?: PerMode<number>
+}
+
 export type Entity =
   | CardEntity
   | DeviceEntity
@@ -261,13 +312,15 @@ export type Entity =
   | BarsEntity
   | PanelEntity
   | BoardEntity
+  | MapEntity
+  | BlankEntity
 
 export type EntityKind = Entity['kind']
 
-export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity
-export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity
+export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity | MapEntity
+export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity | BlankEntity
 
-export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip'])
+export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip', 'map'])
 export const isThing = (e: Entity): e is ThingEntity => THING_KINDS.has(e.kind)
 
 // ── 선 ────────────────────────────────────────────────────
@@ -290,7 +343,7 @@ export type Side = 'top' | 'bottom' | 'left' | 'right'
  * 선의 끝점. `{ roof }`는 다리 선(over)에서 지붕 위의 자리(바닥 x를 따라 0~1, y는 가운데).
  * 다리 선에서는 `{ segment }`·'content-end'도 그 구간의 지붕을 뜻한다
  */
-export type Anchor = 'auto' | Side | 'content-end' | { side: Side; at: number } | { segment: string } | { roof: number }
+export type Anchor = 'auto' | Side | 'content-end' | { side: Side; at: number } | { segment: string } | { roof: number; across?: number }
 
 export type Link = {
   from: string
@@ -304,10 +357,13 @@ export type Link = {
   /**
    * 다리 선: 바닥을 지나지 않고 출발 물건의 지붕에서 올라가 건너간 뒤 도착 물건의 지붕에 내려앉는다.
    * 값은 두 지붕 가운데 높은 쪽에서 더 올라가는 높이(바닥 단위). 다리 선은 물건 위에 그린다.
-   * 뒤에 있는 물건에서 앞에 있는 물건으로 갈 때 바닥 선은 보이는 변까지 멀리 돌아야 하므로 이것을 쓴다
+   * 뒤에 있는 물건에서 앞에 있는 물건으로 갈 때 바닥 선은 보이는 변까지 멀리 돌아야 하므로 이것을 쓴다.
+   * 한 배치의 값이 false면 그 배치에서는 바닥 선이다(물건의 앞뒤가 배치마다 바뀌는 경우)
    */
-  over?: PerMode<number>
- label?: Text
+  over?: PerMode<number | false>
+  label?: Text
+  /** 이름을 이 배치에서만 그린다(다른 배치에서는 선만 — 이름이 들어갈 자리가 없는 배치) */
+  labelOnly?: Mode
   style?: 'solid' | 'dashed' | 'off'
   heads?: 'end' | 'both' | 'none'
 }

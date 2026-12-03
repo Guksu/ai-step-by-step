@@ -80,6 +80,12 @@ const pairs = () => {
     graphic.push(['iso-good', bg], ['pk-bad', bg], ['iso-ink-2', bg])
   }
   graphic.push(['iso-card', 'iso-good'], ['iso-card', 'pk-bad'])
+  // 5강: 낱말 지도(무채색 판 윗면 위의 이름·점·거리 선), 빈칸 카드의 밑줄
+  for (const face of ['iso-slab-1', 'iso-slab-2']) {
+    text.push(['iso-ink', face], ['iso-ink-2', face], ['iso-user-ink', face])
+    graphic.push(['iso-model-5', face], ['iso-user-5', face], ['iso-line', face])
+  }
+  graphic.push(['iso-ink-2', 'iso-track'])
   return { text, graphic }
 }
 

@@ -3,6 +3,8 @@
 import type React from 'react'
 import { boxPolygons, cylinderShape, project, type Box3, type Fit, type Point } from '../iso'
 import { THING, type ThingLayout } from '../layout'
+import { labelTextAnchor, MAP, type MapDotLayout } from '../mapLayout'
+import { FONT, FONT_SMALL } from '../measure'
 import type { CardEntity, IconName, Role } from '../types'
 import type { Ramp } from './Defs'
 import { STAGE_ICON_PATHS } from './StageIcon'
@@ -236,6 +238,56 @@ const StripThing = ({ t, fit, motions, hide = [] }: { t: ThingLayout; fit: Fit; 
   )
 }
 
+/**
+ * 낱말 지도(5강): 낮은 판(무채색) + 윗면의 점·거리 선·이름. 점은 모델 색 한 가지, 보는 낱말만 질문 색(파랑)으로 크게.
+ * 거리 선의 끝 낱말은 이름 뒤에 거리를 고정폭 숫자로 조금 옅게 붙인다("환불 0.6").
+ * 옅게 하는 것은 점과 이름의 불투명도뿐이다(이름 색은 옅은 회색 — 4.5:1을 지킨다).
+ * appear에 든 점은 차례로 나타난다(불투명도 + 작은 크기). 동작 줄이기면 CSS가 움직임을 끈다
+ */
+const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
+  const f = t.geom.foot
+  const m = t.map
+  return (
+    <g className="iso-map">
+      <IsoBox box={{ ...f, z0: 0, z1: THING.map.h }} ramp="slab" r={8} fit={fit} />
+      {m && (
+        <g className="map-top">
+          {m.lines.map((l) => (
+            <path key={`${l.from}-${l.to}`} className="map-line" data-map-line={`${l.from}-${l.to}`} d={`M${l.a.x.toFixed(1)} ${l.a.y.toFixed(1)}L${l.b.x.toFixed(1)} ${l.b.y.toFixed(1)}`} />
+          ))}
+          {m.dots.map((d) => (
+            <g
+              key={d.id}
+              className={`map-dot is-${d.state}${d.enter !== undefined ? ' is-entering' : ''}`}
+              data-map-dot={d.id}
+              data-state={d.state}
+              style={d.enter !== undefined ? { animationDelay: `${d.enter * 70}ms` } : undefined}
+            >
+              {/* 작은 원판: 아래 한 겹(두께)과 윗면 */}
+              <ellipse className="map-dot-side" cx={d.c.x} cy={d.c.y + 1.6} rx={d.rx} ry={d.ry} />
+              <ellipse className="map-dot-face" cx={d.c.x} cy={d.c.y} rx={d.rx} ry={d.ry} />
+              <text className="map-label" {...mapLabelAt(d)} y={d.label.y + 12.5} fontSize={FONT}>
+                {d.text}
+                {d.dist && (
+                  <tspan className="map-dist" dx={MAP.distGap} fontSize={FONT_SMALL}>
+                    {d.dist}
+                  </tspan>
+                )}
+              </text>
+            </g>
+          ))}
+        </g>
+      )}
+    </g>
+  )
+}
+
+/** 이름 글자의 x와 붙는 끝 — 제 점에 가까운 쪽(mapLayout의 labelTextAnchor) */
+const mapLabelAt = (d: MapDotLayout) => {
+  const { x, anchor } = labelTextAnchor({ box: d.label, own: d.c })
+  return { x, textAnchor: anchor }
+}
+
 /** 아직 나오지 않은 물건의 자리: 실루엣의 점선 윤곽만 */
 export const GhostThing = ({ t }: { t: ThingLayout }) => (
   <g className="iso-ghost">
@@ -258,6 +310,8 @@ export const ThingShape = ({ t, fit, motions, hide }: { t: ThingLayout; fit: Fit
       return <StoreThing role={e.role} t={t} fit={fit} />
     case 'strip':
       return <StripThing t={t} fit={fit} motions={motions} hide={hide} />
+    case 'map':
+      return <MapThing t={t} fit={fit} />
   }
 }
 

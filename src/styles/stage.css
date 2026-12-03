@@ -487,6 +487,95 @@
   font-weight: 800;
 }
 
+/* 5강: 토큰 번호(타일 아래 작은 고정폭 글자)와 덧말 — 카드 면(역할 색) 위라 역할의 글자 색(4.5:1) */
+.stage-svg .tile-num {
+  fill: var(--ci);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+.stage-svg .tile-note {
+  fill: var(--ci);
+  font-weight: 700;
+}
+
+/* 5강: 빈칸 문장 카드 — 빈칸은 옅은 칸 + 굵은 밑줄, 들어갈 수 있는 말은 모델 색 알약 */
+.blank-slot rect {
+  fill: var(--iso-track);
+}
+.blank-slot path {
+  stroke: var(--iso-ink-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.blank-option rect {
+  fill: var(--iso-model-1);
+  stroke: var(--iso-model-3);
+  stroke-width: 1.25;
+}
+.stage-svg .blank-option text {
+  fill: var(--iso-model-ink);
+  font-weight: 800;
+}
+
+/* 5강: 낱말 지도 — 점은 모델 색, 보는 낱말은 질문 색(파랑). 옅은 점은 불투명도만 낮춘다(이름은 회색 글자로 4.5:1) */
+.map-dot-face {
+  fill: var(--iso-model-5);
+}
+.map-dot-side {
+  fill: var(--iso-model-ink);
+}
+.map-dot.is-focus .map-dot-face {
+  fill: var(--iso-user-5);
+}
+.map-dot.is-focus .map-dot-side {
+  fill: var(--iso-user-ink);
+}
+.map-dot.is-dim ellipse {
+  opacity: 0.4;
+}
+.stage-svg .map-label {
+  fill: var(--iso-ink);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--iso-slab-1);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.stage-svg .map-dot.is-focus .map-label,
+.stage-svg .map-dot.is-near .map-label {
+  font-weight: 800;
+}
+.stage-svg .map-dot.is-focus .map-label {
+  fill: var(--iso-user-ink);
+}
+.stage-svg .map-dot.is-dim .map-label {
+  fill: var(--iso-ink-2);
+  font-weight: 500;
+}
+.map-dot ellipse {
+  transition: opacity var(--motion-base) linear;
+}
+/* 5단계: 점이 차례로 나타난다(불투명도 + 작은 크기) */
+.map-dot.is-entering {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dot-in var(--motion-enter) var(--ease-out) both;
+}
+.map-line {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 1 4;
+  animation: fade-in var(--motion-enter) var(--ease-out) both;
+}
+/* 이름 뒤의 거리: 고정폭 숫자, 이름보다 조금 옅게(같은 줄의 덧말) */
+.stage-svg .map-label .map-dist {
+  fill: var(--iso-ink-2);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
 .bar-track,
 .split-track {
   fill: var(--iso-track);
@@ -923,6 +1012,17 @@
   }
 }
 
+@keyframes dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card,
   .bar-fill,
@@ -938,6 +1038,13 @@
   .entity-motion,
   .tile-motion,
   .link {
+    animation: fade-in 150ms linear both;
+  }
+  /* 5강: 지도의 점은 차례 없이 바로, 거리 선은 짧게 */
+  .map-dot.is-entering {
+    animation: none;
+  }
+  .map-line {
     animation: fade-in 150ms linear both;
   }
   .entity-motion.is-exiting,
