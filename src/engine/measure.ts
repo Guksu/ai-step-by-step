@@ -1,7 +1,7 @@
 // 부품의 크기를 글자 수로 어림한다. 그리기 전에 크기를 알아야 배치·선·라벨 자리를 정할 수 있고,
 // 같은 함수를 테스트에서도 돌려 겹침을 미리 잡을 수 있다. 어림은 실제보다 조금 넓게 잡는다(겹침보다 여백이 낫다).
 import { legendEntries, type LegendSwatch } from './strip'
-import type { BarsEntity, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PerMode, StripEntity, Tag, TokensEntity } from './types'
+import type { BarsEntity, BoardEntity, BoardResult, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerMode, StripEntity, Tag, TokensEntity } from './types'
 
 export const FONT = 13
 export const FONT_SMALL = 12
@@ -83,6 +83,10 @@ export const clampLines = ({ lines, maxLines, size, maxWidth }: { lines: string[
 export const CARD_R = 18
 export const TAG = { h: 20, padX: 8, gap: 6, top: 6 }
 export const BUBBLE = { padX: 16, padY: 12, nameH: 18, nameLineH: 16, barH: 8, barGap: 8, moreH: 18 }
+/** 근거 줄 알약의 높이(줄이 둘이면 한 줄만큼 높다) */
+export const sourceHeight = (lines: number) => SOURCE.h + (lines - 1) * SOURCE.lineH
+/** 말풍선의 근거 줄(4강): 말풍선 안 아래쪽 흰 알약 안에 아이콘 14 + 글자 12. 좁으면 "근거 ·" 다음에서 줄을 바꾼다 */
+export const SOURCE = { gap: 9, h: 20, lineH: 15, icon: 14, iconGap: 5, inset: 4, padIn: 6 }
 export const TILE = { h: 28, padX: 9, gap: 6, captionH: 18, captionGap: 8, pad: 14 }
 export const LEGEND = { pad: 12, titleH: 18, titleGap: 6, rowH: 20, swatch: 12, swatchGap: 6, itemGap: 12, valueGap: 5 }
 export const BARS = { pad: 16, titleH: 16, titleGap: 10, rowH: 24, barW: 74, barH: 11, pctW: 36, colGap: 12 }
@@ -126,6 +130,8 @@ export type BubbleLayout = {
   /** 본문 글자 크기와 줄 높이(좁은 배치는 13/18) */
   font: number
   lineH: number
+  /** 근거 줄(4강). 없으면 1~3강과 같은 치수다 */
+  source?: { text: string; lines: string[]; bad: boolean; unknown: boolean }
 }
 export type TokensLayout = {
   kind: 'tokens'
@@ -139,7 +145,7 @@ export type LegendLayout = {
   w: number
   h: number
   title?: string
-  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch }[]
+  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch; id?: string }[]
 }
 export type BarsLayout = {
   kind: 'bars'
@@ -175,9 +181,34 @@ export type PanelLayout = {
   /** 좁은 꼴에서 이름 칸과 합계 칸의 폭 */
   labelW: number
   valueW: number
+  /** 줄마다 위쪽(첫 줄 위에서부터)과 값을 이름 아래로 내렸는가 */
+  rows: { y: number; stacked: boolean }[]
+  /** 줄들이 차지하는 높이(줄 사이 틈 포함) */
+  linesH: number
 }
 
-export type CardBody = BubbleLayout | TokensLayout | LegendLayout | BarsLayout | PanelLayout
+/** 표 카드에서 이름과 값 사이에 남겨야 하는 틈. 이보다 좁으면 그 줄만 값을 이름 아래로 내린다 */
+export const PANEL_ROW_GAP = 16
+
+/** 시험 질문 판(4강). 칸의 자리(카드 안), 아래 세 수 줄의 위쪽 */
+export type BoardLayout = {
+  kind: 'board'
+  w: number
+  h: number
+  compact: boolean
+  /** 칸의 열 수(넓은 꼴 1, 좁은 꼴 5) */
+  cols: number
+  pad: number
+  cellW: number
+  cellH: number
+  /** 번호 칸의 폭(고정폭 글꼴) */
+  numW: number
+  cells: { x: number; y: number }[]
+  /** 아래 세 수의 첫 줄 위쪽 */
+  countsY: number
+}
+
+export type CardBody = BubbleLayout | TokensLayout | LegendLayout | BarsLayout | PanelLayout | BoardLayout
 
 const MORE = { ko: (n: number) => `… +${n.toLocaleString('en-US')}조각`, en: (n: number) => `… +${n.toLocaleString('en-US')} more tokens` }
 
@@ -228,17 +259,31 @@ export const measureBubble = ({
   const nameLines = !name ? [] : nameFull > inner ? wrapText({ text: name, size: FONT_SMALL, maxWidth: inner, bold: true }) : [name]
   const nameW = Math.max(0, ...nameLines.map((l) => textWidth({ text: l, size: FONT_SMALL, bold: true })))
   const moreW = more ? textWidth({ text: more, size: FONT_SMALL, bold: true }) : 0
-  const textW = Math.max(nameW, moreW, ...lines.map((l) => textWidth({ text: l, size: font })))
+  // 근거 줄: 한 줄에 들어가지 않으면(320 화면의 좁은 말풍선) "근거 ·" 다음에서 줄을 바꾼다 — 말풍선을 넓히면 옆 카드와 겹쳐 그림이 줄어든다
+  const sourceText = entity.source ? pick({ text: entity.source.text, lang }) : ''
+  const sourceRoom = limit - (SOURCE.inset + SOURCE.padIn) * 2 - SOURCE.icon - SOURCE.iconGap
+  const sourceLines = !entity.source
+    ? []
+    : textWidth({ text: sourceText, size: FONT_SMALL, bold: true }) <= sourceRoom || !sourceText.includes(' · ')
+      ? [sourceText]
+      : [`${sourceText.slice(0, sourceText.indexOf(' · '))} ·`, sourceText.slice(sourceText.indexOf(' · ') + 3)]
+  const source = entity.source ? { text: sourceText, lines: sourceLines, bad: entity.source.tone === 'bad', unknown: entity.source.tone === 'unknown' } : undefined
+  const sourceW = source ? SOURCE.icon + SOURCE.iconGap + Math.max(...sourceLines.map((l) => textWidth({ text: l, size: FONT_SMALL, bold: true }))) : 0
+  const textW = Math.max(nameW, moreW, sourceW, ...lines.map((l) => textWidth({ text: l, size: font })))
   // 조각 수 막대가 있으면 폭을 값과 상관없이 고정한다(막대의 길이로 값을 견줄 수 있게)
-  const w = entity.pieces ? limit : Math.min(limit, textW + BUBBLE.padX * 2)
+  // 근거 줄은 위에서 "근거 ·" 다음에서 줄을 바꿨다. 그래도 가장 긴 줄이 폭 한도보다 길면 말풍선이 그만큼 넓어진다(근거 줄이 없으면 1~3강과 같다).
+  // 알약은 말풍선 가장자리 가까이(inset)까지 써서 좁은 말풍선에도 짧은 근거 줄이 들어간다
+  const sourceMin = source ? sourceW + (SOURCE.inset + SOURCE.padIn) * 2 : 0
+  const w = entity.pieces ? limit : Math.max(sourceMin, Math.min(limit, textW + BUBBLE.padX * 2))
   const bar = entity.pieces ? Math.max(0, Math.min(1, entity.pieces.total / Math.max(1, entity.pieces.max))) : undefined
   const h =
     BUBBLE.padY * 2 +
     (name ? BUBBLE.nameH + (nameLines.length - 1) * BUBBLE.nameLineH : 0) +
     (bar !== undefined ? BUBBLE.barH + BUBBLE.barGap : 0) +
     lines.length * lineH +
-    (more ? BUBBLE.moreH : 0)
-  return { kind: 'bubble', w, h, name, nameLines, lines, pending, more, bar, font, lineH }
+    (more ? BUBBLE.moreH : 0) +
+    (source ? SOURCE.gap + sourceHeight(source.lines.length) : 0)
+  return { kind: 'bubble', w, h, name, nameLines, lines, pending, more, bar, font, lineH, ...(source ? { source } : {}) }
 }
 
 const measureTokens = ({ entity, lang, mode, maxWidth }: { entity: TokensEntity; lang: Lang; mode: Mode; maxWidth: number }): TokensLayout => {
@@ -296,7 +341,7 @@ export const measureLegend = ({
     const col = i % cols
     const row = Math.floor(i / cols)
     const x = LEGEND.pad + widths.slice(0, col).reduce((a, b) => a + b + LEGEND.itemGap, 0)
-    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost, swatch: c.swatch }
+    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost, swatch: c.swatch, ...(c.id ? { id: c.id } : {}) }
   })
   const rows = Math.ceil(cells.length / cols)
   const gridW = widths.reduce((a, b) => a + b, 0) + LEGEND.itemGap * (cols - 1)
@@ -364,7 +409,7 @@ export const panelDims = (compact: boolean) =>
     ? { ...PANEL, pad: 12, titleH: 16, titleGap: 6, legendH: 0, labelH: 18, detailH: 15, barH: 8, barGap: 0, caseGap: 6 }
     : PANEL
 
-const measurePanel = ({
+export const measurePanel = ({
   entity,
   lang,
   mode,
@@ -390,17 +435,81 @@ const measurePanel = ({
   // 좁은 꼴은 막대를 이름과 합계 사이에 둔다(줄이 하나 준다)
   const caseH = d.labelH + (hasDetail ? d.detailH : 0) + (hasSplit && !compact ? d.barGap + d.barH : 0)
   const labelW = compact ? Math.max(...entity.lines.map((l) => textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }))) : 0
-  const valueW = compact ? Math.max(...entity.lines.map((l) => textWidth({ text: pick({ text: l.value, lang }), size: FONT, mono: true }))) : 0
+  const widthOf = (l: PanelLine) => ({
+    label: textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }),
+    // 낱말 값은 본문 글꼴(굵게), 숫자 값은 고정폭
+    value: l.word ? textWidth({ text: pick({ text: l.value, lang }), size: FONT, bold: true }) : textWidth({ text: pick({ text: l.value, lang }), size: FONT, mono: true }),
+  })
+  const valueW = compact ? Math.max(...entity.lines.map((l) => widthOf(l).value)) : 0
+  // 이름과 값이 한 줄에 붙을 만큼 좁은 줄이 하나라도 있으면 그 표의 값을 모두 이름 아래로 내린다(4강 10단계의 좁은 배치).
+  // 한 줄만 내리면 값 칸이 섞여 표로 읽히지 않는다. 표가 stackTight를 켰을 때만 — 1~3강의 표는 그림이 그대로여야 한다.
+  // 막대·설명 줄이 있는 줄은 자리가 따로 정해져 있어 내리지 않는다
+  const inner = w - d.pad * 2
+  const canStack = (l: PanelLine) => !!entity.stackTight && !l.split && !l.detail
+  const tight = entity.lines.some((l) => {
+    const { label, value } = widthOf(l)
+    return canStack(l) && label + value + PANEL_ROW_GAP > inner
+  })
+  let y = 0
+  const rows = entity.lines.map((l) => {
+    const stacked = tight && canStack(l)
+    const row = { y, stacked }
+    y += caseH + (stacked ? d.labelH : 0) + d.caseGap
+    return row
+  })
+  const linesH = y - d.caseGap
   const h =
     d.pad * 2 +
     d.titleH +
     d.titleGap +
     (entity.splitParts && !compact ? d.legendH : 0) +
-    entity.lines.length * caseH +
-    (entity.lines.length - 1) * d.caseGap +
+    linesH +
     (noteLines.length ? d.noteGap + noteLines.length * 16 : 0) +
     (entity.spark ? SPARK.top + SPARK.h : 0)
-  return { kind: 'panel', w, h, noteLines, caseH, compact, labelW, valueW }
+  return { kind: 'panel', w, h, noteLines, caseH, compact, labelW, valueW, rows, linesH }
+}
+
+// ── 시험 질문 판(4강) ─────────────────────────────────────
+
+/** 세 결과의 순서(칸의 아이콘을 겹쳐 두는 순서, 아래 세 수의 순서) */
+export const BOARD_RESULTS: BoardResult[] = ['grounded', 'unknown', 'made-up']
+
+/**
+ * 판의 치수. 넓은 꼴: 칸마다 번호 · 짧은 이름 · 아이콘(한 열 열 줄). 좁은 꼴: 번호 · 아이콘만(다섯 열 두 줄).
+ * 아래 세 수는 아이콘 · 이름 · 수를 한 줄씩 — 좁은 꼴에서는 이 줄이 아이콘의 뜻을 말하는 범례다
+ */
+export const BOARD = { font: FONT, small: FONT_SMALL, icon: 16, titleH: 18, titleGap: 10, cellGap: 3, numGap: 8, iconGap: 12, cellPadX: 8, countH: 20, countsGap: 10 }
+
+/** 아래 세 수는 칸에서 센다 — 칸과 어긋날 수 없게 */
+export const boardCounts = (entity: BoardEntity): Record<BoardResult, number> => {
+  const out: Record<BoardResult, number> = { grounded: 0, unknown: 0, 'made-up': 0 }
+  for (const c of entity.cells) out[c.result] += 1
+  return out
+}
+
+export const measureBoard = ({ entity, lang, compact, tight }: { entity: BoardEntity; lang: Lang; compact: boolean; tight: boolean }): BoardLayout => {
+  const pad = tight ? 10 : compact ? 12 : 16
+  const n = entity.cells.length
+  const numW = textWidth({ text: String(n), size: FONT_SMALL, mono: true, bold: true })
+  const labelW = compact ? 0 : Math.max(...entity.cells.map((c) => textWidth({ text: pick({ text: c.label, lang }), size: FONT, bold: true })))
+  const cols = compact ? 5 : 1
+  const rows = Math.ceil(n / cols)
+  const padX = compact ? 5 : BOARD.cellPadX
+  const cellW = compact ? padX * 2 + numW + 4 + BOARD.icon : padX * 2 + numW + BOARD.numGap + labelW + BOARD.iconGap + BOARD.icon
+  const cellH = compact ? 30 : 22
+  const gap = compact ? 4 : BOARD.cellGap
+  const top = pad + BOARD.titleH + BOARD.titleGap
+  const cells = entity.cells.map((_, i) => ({ x: pad + (i % cols) * (cellW + gap), y: top + Math.floor(i / cols) * (cellH + gap) }))
+  const gridW = cols * cellW + (cols - 1) * gap
+  const countsY = top + rows * cellH + (rows - 1) * gap + BOARD.countsGap
+  // 세 수 줄: 아이콘 · 이름 · (틈) · 수. 수는 오른쪽 끝에 맞춘다
+  const countW = Math.max(
+    ...BOARD_RESULTS.map((r) => BOARD.icon + 6 + textWidth({ text: pick({ text: entity.names[r], lang }), size: FONT_SMALL, bold: true }) + 14 + textWidth({ text: String(n), size: FONT, mono: true, bold: true })),
+  )
+  const titleW = textWidth({ text: pick({ text: entity.title, lang }), size: FONT, bold: true })
+  const w = pad * 2 + Math.max(gridW, countW, titleW)
+  const h = countsY + BOARD_RESULTS.length * BOARD.countH + pad - 4
+  return { kind: 'board', w, h, compact, cols, pad, cellW, cellH, numW, cells, countsY }
 }
 
 /** 이보다 좁은 넓은 배치(1024·1280 화면의 무대)에서는 카드를 좁은 배치처럼 줄인다 */
@@ -439,5 +548,7 @@ export const measureCard = ({
       return measureBars({ entity, lang, compact, tight, vertical: mode === 'tall' })
     case 'panel':
       return measurePanel({ entity, lang, mode, maxWidth: narrowWide ? Math.min(maxWidth, 270) : Math.min(maxWidth, limit), compact, stretchTo: stageWidth ? stageWidth - 24 : undefined })
+    case 'board':
+      return measureBoard({ entity, lang, compact, tight })
   }
 }

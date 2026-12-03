@@ -63,6 +63,12 @@ describe('띠의 구간', () => {
     expect(parts[parts.length - 1].x1).toBeCloseTo(380)
     expect(parts[0].x1 - parts[0].x0).toBeGreaterThan(parts[1].x1 - parts[1].x0)
   })
+  it('창이 없는 띠도 구간의 옅은 면(tone)을 그대로 넘긴다 — 4강 규칙 구간(창이 있는 띠만 넘기면 범례만 옅고 띠는 짙었다)', () => {
+    const e = strip({ segments: [...strip().segments, { id: 'rule', label: T('규칙', 'Rule'), size: 40, role: 'system', tone: 'light' }] })
+    const parts = stripParts({ entity: e, lang: 'ko', length: 340 })
+    expect(parts.find((p) => p.id === 'rule')!.tone).toBe('light')
+    expect(parts.find((p) => p.id === 'notes')!.tone).toBeUndefined()
+  })
   it('작은 구간도 수가 늘면 함께 자란다(9단계 답 길이)', () => {
     const widths = [20, 40, 120, 250, 430].map((n) => {
       const e = strip({ segments: [...strip().segments, { id: 'answer', label: T('답', 'Answer'), size: n, role: 'model' }] })

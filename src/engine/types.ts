@@ -155,6 +155,12 @@ export type BubbleEntity = EntityBase & {
   pieces?: { total: number; max: number; partial?: boolean }
   /** 'bad': 틀린 답(3강 7단계 — 규정과 다른 숫자). 빨간 테두리 + 빨간 이름 줄, 이름이 글로도 무엇이 틀렸는지 말한다 */
   tone?: 'bad'
+  /**
+   * 근거 줄(4강): 말풍선 아래쪽의 작은 줄 — 답이 기대는 곳("근거 · 행사 안내") 또는 "근거 없음"(tone 'bad').
+   * 'bad'는 빨간 글자 + 세모 느낌표 아이콘이라 색만으로 말하지 않는다. 글을 다 쓰기 전에는 감춰 둔다(자리는 잡아 둔다)
+   */
+  /** 4강의 근거 줄. tone: 'bad'는 근거 없음(빨간 세모), 'unknown'은 모른다고 한 답(물음표 원 — 시험 질문 판의 "모름"과 같은 모양) */
+  source?: { text: Text; tone?: 'bad' | 'unknown' }
 }
 
 export type TokensEntity = EntityBase & {
@@ -206,7 +212,15 @@ export type BarsEntity = EntityBase & {
 }
 
 /** split이 있으면 줄 아래에 두 부분으로 나뉜 막대를 그린다(예: 읽기 · 쓰기 초). detail은 그 아래의 글자 줄 */
-export type PanelLine = { label: Text; value: Text; strong?: boolean; split?: [number, number]; detail?: Text }
+export type PanelLine = {
+  label: Text
+  value: Text
+  strong?: boolean
+  split?: [number, number]
+  detail?: Text
+  /** 값이 숫자가 아니라 낱말이다(4강 10단계 "고칠 때"). 본문 글꼴로 그린다 — 고정폭이면 띄어쓰기가 벌어진다 */
+  word?: true
+}
 
 export type PanelEntity = EntityBase & {
   kind: 'panel'
@@ -218,6 +232,23 @@ export type PanelEntity = EntityBase & {
   width?: PerMode<number>
   /** 작은 막대 그림(0~1 값들): 줄 아래에 세로 막대로 그린다 — 3강 9단계 표의 뽑힐 가능성 모양(첫 막대가 1등) */
   spark?: number[]
+  /** 이름과 값이 붙을 만큼 좁은 줄은 값을 이름 아래로 내린다(4강). 켜지 않은 표(1~3강)는 늘 한 줄 그대로 */
+  stackTight?: true
+}
+
+/** 시험 질문 판(4강)의 칸 하나의 결과: 근거 있는 답 · 모른다고 한 답 · 지어낸 답 */
+export type BoardResult = 'grounded' | 'unknown' | 'made-up'
+
+/**
+ * 시험 질문 판(4강 9단계): 제목 + 칸(짧은 이름과 결과 아이콘) + 아래 세 수. 세 수는 칸에서 센다(따로 적지 않는다).
+ * 넓은 배치는 짧은 이름이 있는 한 열, 좁은 꼴은 번호와 아이콘만 다섯 열 두 줄 — 아래 세 수가 아이콘의 뜻을 말한다
+ */
+export type BoardEntity = EntityBase & {
+  kind: 'board'
+  title: Text
+  cells: { label: Text; result: BoardResult }[]
+  /** 세 결과의 이름(아래 세 수의 이름표) */
+  names: Record<BoardResult, Text>
 }
 
 export type Entity =
@@ -229,11 +260,12 @@ export type Entity =
   | StripEntity
   | BarsEntity
   | PanelEntity
+  | BoardEntity
 
 export type EntityKind = Entity['kind']
 
 export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity
-export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity
+export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity
 
 export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip'])
 export const isThing = (e: Entity): e is ThingEntity => THING_KINDS.has(e.kind)

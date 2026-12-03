@@ -12,7 +12,7 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
   const barX = inline ? PANEL.pad + body.labelW + 10 : PANEL.pad
   const barW = inline ? body.w - PANEL.pad * 2 - body.labelW - body.valueW - 20 : body.w - PANEL.pad * 2
   const max = Math.max(...entity.lines.map((l) => (l.split ? l.split[0] + l.split[1] : 0)), 1e-9)
-  const linesEnd = top + entity.lines.length * body.caseH + (entity.lines.length - 1) * PANEL.caseGap
+  const linesEnd = top + body.linesH
   // 작은 막대 그림(3강 9단계)은 줄 아래, 덧말 위에 둔다
   const sparkTop = linesEnd + SPARK.top
   const noteTop = linesEnd + PANEL.noteGap + (entity.spark ? SPARK.top + SPARK.h : 0)
@@ -35,7 +35,8 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
         </g>
       )}
       {entity.lines.map((line, i) => {
-        const y = top + i * (body.caseH + PANEL.caseGap)
+        const { y: rowY, stacked } = body.rows[i]
+        const y = top + rowY
         const a = line.split ? (line.split[0] / max) * barW : 0
         const b = line.split ? (line.split[1] / max) * barW : 0
         const barY = inline ? 5 : PANEL.labelH + (line.detail ? PANEL.detailH : 0) + PANEL.barGap
@@ -44,7 +45,14 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
             <text className="card-text panel-label" x={PANEL.pad} y={14} fontSize={FONT}>
               {line.label[lang]}
             </text>
-            <text className="card-text panel-value mono" x={body.w - PANEL.pad} y={14} fontSize={FONT} textAnchor="end">
+            {/* 내린 값은 이름 아래 줄 왼쪽에서 시작한다 — 이름과 짝인 것이 보이게 */}
+            <text
+              className={`card-text panel-value${line.word ? '' : ' mono'}${stacked ? ' is-below' : ''}`}
+              x={stacked ? PANEL.pad : body.w - PANEL.pad}
+              y={stacked ? 14 + PANEL.labelH : 14}
+              fontSize={FONT}
+              textAnchor={stacked ? 'start' : 'end'}
+            >
               {line.value[lang]}
             </text>
             {line.detail && (

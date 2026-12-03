@@ -119,6 +119,10 @@
   --iso-system-4: #ebbd60;
   --iso-system-5: #a6761f;
   --iso-system-ink: #6e4e0f;
+  /* 4강 규칙 구간(옅은 면): 밝은 테마는 시스템 옅은 면 그대로, 어두운 테마만 쇼핑몰 안내(같은 시스템 색)와 갈리게 더 밝힌다 */
+  --iso-rule-1: var(--iso-system-1);
+  --iso-rule-2: var(--iso-system-2);
+  --iso-rule-3: var(--iso-system-3);
   --iso-data-1: #e6f9f1;
   --iso-data-2: #c6efdf;
   --iso-data-3: #9bdcc4;
@@ -148,6 +152,7 @@
   --pk-tool: #b45a32;
   --pk-chunk: #2f8f6e;
   --pk-bad: #c0321d;
+  --iso-good: #13795b; /* 4강 근거 있는 답의 원 — 흰 카드 위 3:1, 그 위의 흰 체크도 3:1 */
   --pk-ring: #ffffff;
 
   color-scheme: light;
@@ -224,6 +229,9 @@
     --iso-system-4: #473616;
     --iso-system-5: #e3b85e;
     --iso-system-ink: #f5dfae;
+    --iso-rule-1: #a08447;
+    --iso-rule-2: #8c7239;
+    --iso-rule-3: #79622f;
     --iso-data-1: #255e4e;
     --iso-data-2: #1f5244;
     --iso-data-3: #1a4639;
@@ -253,6 +261,7 @@
     --pk-tool: #f0a283;
     --pk-chunk: #62cfa8;
     --pk-bad: #ff8b76;
+    --iso-good: #5cc89a;
     --pk-ring: #20263a;
     color-scheme: dark;
   }
@@ -327,6 +336,9 @@
   --iso-system-4: #473616;
   --iso-system-5: #e3b85e;
   --iso-system-ink: #f5dfae;
+  --iso-rule-1: #a08447;
+  --iso-rule-2: #8c7239;
+  --iso-rule-3: #79622f;
   --iso-data-1: #255e4e;
   --iso-data-2: #1f5244;
   --iso-data-3: #1a4639;
@@ -356,6 +368,7 @@
   --pk-tool: #f0a283;
   --pk-chunk: #62cfa8;
   --pk-bad: #ff8b76;
+  --iso-good: #5cc89a;
   --pk-ring: #20263a;
   color-scheme: dark;
 }

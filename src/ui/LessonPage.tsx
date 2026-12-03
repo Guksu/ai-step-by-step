@@ -88,6 +88,10 @@ export const LessonPage = ({
   const controlKey = s.control ? `${step}:${s.control.id}` : ''
   const controlValue = s.control ? (values[controlKey] ?? s.control.initial) : undefined
   const view = s.control && s.view && controlValue !== undefined ? s.view(controlValue) : { scene: s.scene, metrics: s.metrics }
+  // 조절이 알릴 글을 주는 단계(4강 9단계)에만 알림 영역을 둔다. 처음 열 때는 비워 두고, 값을 바꾼 뒤에만 채운다 —
+  // 단계 제목 알림과 겹쳐 읽히지 않게
+  const announce = 'announce' in view ? view.announce : undefined
+  const changed = !!s.control && values[controlKey] !== undefined
 
   const goStep = (n: number) => {
     const next = Math.max(1, Math.min(total, n))
@@ -219,6 +223,11 @@ export const LessonPage = ({
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {copy.live(step, total, s.title[lang])}
       </p>
+      {announce && (
+        <p className="sr-only" aria-live="polite" aria-atomic="true" data-live="control">
+          {changed ? announce[lang] : ''}
+        </p>
+      )}
     </div>
   )
 }

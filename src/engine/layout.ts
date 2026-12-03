@@ -111,8 +111,8 @@ export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang
   const w = segs.map((s, i) => (small[i] ? min + share[i] / 3 : (s.size / bigSum) * Math.max(0, room - smallW)))
   let x = 0
   return segs.map((s, i) => {
-    // 표시(mark)는 창이 없는 띠에도 붙을 수 있다(3강: 쇼핑몰 안내의 "환불 7일")
-    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size, ...(s.mark ? { mark: s.mark[lang] } : {}) }
+    // 표시(mark)는 창이 없는 띠에도 붙을 수 있다(3강: 쇼핑몰 안내의 "환불 7일"). 옅은 면(tone)도 — 4강 규칙 구간
+    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size, ...(s.mark ? { mark: s.mark[lang] } : {}), ...(s.tone ? { tone: s.tone } : {}) }
     x += w[i]
     return part
   })

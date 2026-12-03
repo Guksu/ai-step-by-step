@@ -74,6 +74,12 @@ const pairs = () => {
   // 3강: 뽑기의 강조 띠(면 위의 글자·막대, 띠 테두리), 누구의 뽑기인지 동그라미, 틀린 답 말풍선, 잘라 낸 경계의 금
   text.push(['iso-ink', 'iso-pick'], ['iso-ink-2', 'iso-pick'], ['iso-ink-2', 'iso-track'], ['iso-card', 'iso-model-ink'], ['pk-bad', 'iso-card'])
   graphic.push(['iso-bar', 'iso-pick'], ['iso-bar', 'iso-card'], ['pk-bad', 'iso-card'], ['iso-line', 'iso-card'], ['iso-line', 'iso-track'])
+  // 4강: 시험 질문 판(칸 면 위의 번호·이름, 아이콘과 그 안의 표시), 말풍선 근거 줄(흰 알약 위의 회색·빨강 글자 — 위 iso-card 짝)
+  for (const bg of ['iso-card', 'iso-track']) {
+    text.push(['iso-ink', bg], ['iso-ink-2', bg])
+    graphic.push(['iso-good', bg], ['pk-bad', bg], ['iso-ink-2', bg])
+  }
+  graphic.push(['iso-card', 'iso-good'], ['iso-card', 'pk-bad'])
   return { text, graphic }
 }
 
@@ -108,4 +114,17 @@ describe.each([
 
 it('어두운 테마 값은 시스템 설정 블록과 data-theme 블록이 같다', () => {
   expect(darkMedia).toEqual(dark)
+})
+
+// 4강 규칙 구간(시스템 색의 옅은 면)은 쇼핑몰 안내(같은 시스템 색의 보통 면) 바로 옆에 놓인다.
+// 어두운 테마에서 두 면이 거의 같아 보였기에, 규칙만의 토큰으로 면마다 1.8:1 이상 벌린다
+it('어두운 테마에서 규칙 구간의 면은 쇼핑몰 안내의 면과 갈린다', () => {
+  const low = [1, 2, 3]
+    .map((i) => [i, contrast(dark[`iso-rule-${i}`], dark[`iso-system-${i + 1}`])] as const)
+    .filter(([, c]) => c < 1.8)
+  expect(low).toEqual([])
+})
+
+it('밝은 테마의 규칙 구간 토큰은 시스템 옅은 면 그대로다(다른 레슨과 밝은 테마는 바뀌지 않는다)', () => {
+  for (const i of [1, 2, 3]) expect(css).toContain(`--iso-rule-${i}: var(--iso-system-${i});`)
 })

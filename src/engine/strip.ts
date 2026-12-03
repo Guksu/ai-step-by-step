@@ -162,7 +162,8 @@ export const capacityLayout = ({ entity, lang, length }: { entity: StripEntity; 
 // ── 범례 ──────────────────────────────────────────────────
 
 export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dropped'
-export type LegendEntry = { label: string; value: string; role: string; swatch: LegendSwatch }
+/** id: 띠 구간의 id(구간 칸만). 스타일이 한 구간의 색 조각만 고를 수 있게(4강 규칙) */
+export type LegendEntry = { label: string; value: string; role: string; swatch: LegendSwatch; id?: string }
 
 export const LEGEND_TEXT: Record<'room' | 'over' | 'dropped', Text> = {
   room: { ko: '남은 자리', en: 'Room left' },
@@ -180,6 +181,7 @@ export const legendEntries = ({ entity, lang }: { entity: StripEntity; lang: Lan
     value: num(sizeOf(s.size, lang)),
     role: s.role,
     swatch: s.reserved ? 'reserved' : s.tone === 'light' ? 'light' : 'role',
+    ...(s.id ? { id: s.id } : {}),
   }))
   if (!entity.capacity) return out
   const t = stripTotals({ entity, lang })
