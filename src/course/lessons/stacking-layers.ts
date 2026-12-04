@@ -82,11 +82,11 @@ const allChips = (id: ModelId): Metrics =>
 // 작은 더미는 큰 더미의 왼쪽 뒤에 둔다(이름표 둘이 같은 높이에 서지 않게).
 
 export const AT: Record<string, Placement> = {
-  window: { wide: [93,  226], tall: [150, 20] },
+  window: { wide: [-200, 170], tall: [150, 20] },
   legend: { wide: [0.2, 0.15], tall: [0.12, 8.4] },
   big: { wide: [0, 0], tall: [0, 0] },
   // 작은 더미: 1단계 · 7단계(혼자, 괄호와 함께) · 10~11단계의 자리가 다르다(단계 사이에 들어오고 나가므로 옮겨 가지 않는다)
-  small: { wide: [-211,  82], tall: [289, 289] },
+  small: { wide: [-300, 0], tall: [289, 289] },
   small7: { wide: [-132,  100], tall: [241, 241] },
   small10: { wide: [-333,  -36], tall: [204, -108] },
   phone: { wide: [-100,  299], tall: [373, 107] },
