@@ -78,22 +78,25 @@ const allChips = (id: ModelId): Metrics =>
 
 // ── 자리 ──────────────────────────────────────────────────
 // 물건은 바닥 좌표 [x, y](뒤 모서리), 카드는 격자 칸 [열, 행]. 층 더미가 그림의 가장 큰 물건이다.
-// 띠는 큰 더미의 왼쪽 앞에 놓는다 — 한꺼번에 읽기 선이 바닥을 따라 더미의 앞 변(맨 아래 판)으로 들어간다.
-// 작은 더미는 큰 더미의 왼쪽 뒤에 둔다(이름표 둘이 같은 높이에 서지 않게).
+// 넓은 배치: 더미가 왼쪽, 말풍선·표·후보 막대는 오른쪽 열(8.2열)에 모은다. 띠는 더미의 오른쪽(+x)에서 곧은 선으로 들어간다.
+// 좁은 배치: 더미가 위, 띠는 더미의 오른쪽 앞, 카드는 아래쪽 행에 둔다. 한꺼번에 읽기 선은 꺾여 더미의 앞 변(맨 아래 판)으로 들어간다.
+// 8단계(좁은 배치)는 휴대폰이 더미의 오른쪽 뒤에 서므로 띠를 조금 뒤로 물린다(window8) — 답 말풍선이 왼쪽 아래에 들어간다
 
 export const AT: Record<string, Placement> = {
-  window: { wide: [134, -101], tall: [251, 120] },
+  window: { wide: [134, -101], tall: [250, 200] },
+  window8: { wide: [134, -101], tall: [270, 126] },
   legend: { wide: [0.2, 0.15], tall: [0.12, 8.55] },
   big: { wide: [0, 0], tall: [0, 0] },
-  // 작은 더미: 1단계 · 7단계(혼자, 괄호와 함께) · 10~11단계의 자리가 다르다(단계 사이에 들어오고 나가므로 옮겨 가지 않는다)
-  small: { wide: [-338, -108], tall: [267, 253] },
-  small7: { wide: [-162, 70], tall: [284, 223] },
-  small10: { wide: [-445, -214], tall: [-73, -312] },
-  phone: { wide: [-161, 94], tall: [57, -200] },
+  // 작은 더미: 1단계 · 7단계(혼자, 괄호와 함께) · 10~11단계의 자리가 다르다(단계 사이에 들어오고 나가므로 옮겨 가지 않는다).
+  // 1단계의 작은 더미는 넓은 배치에만 있어 small의 좁은 배치 값은 쓰이지 않는다
+  small: { wide: [-338, -108], tall: [258, 277] },
+  small7: { wide: [-162, 70], tall: [239, 252] },
+  small10: { wide: [-445, -214], tall: [-111, -327] },
+  phone: { wide: [-161, 94], tall: [15, -215] },
   ask: { wide: [8.2, 0.15], tall: [0.12, 6.45] },
   answerSmall: { wide: [8.2, 1.45], tall: [3.4, 0.2] },
   answerBig: { wide: [8.2, 2.9], tall: [3.4, 1.9] },
-  answerBig8: { wide: [8.2, 1.45], tall: [0.12, 6.6] },
+  answerBig8: { wide: [8.2, 1.45], tall: [0.12, 6.55] },
   panel: { wide: [8.2, 0.6], tall: [0.12, 5.7] },
   // 7단계: 큰 더미가 없어 좁은 배치에서는 표와 후보 막대가 위에 선다
   panel7: { wide: [8.2, 0.6], tall: [0.12, 0.12] },
@@ -106,7 +109,7 @@ export const AT: Record<string, Placement> = {
   recap: { wide: [8.2, 0.6], tall: [0.12, 5.7] },
 }
 /** 띠 길이(넓은 배치 · 좁은 배치) */
-const STRIP_WIDTH = { wide: 196, tall: 168 }
+const STRIP_WIDTH = { wide: 196, tall: 232 }
 
 // ── 부품(id는 단계 사이에 유지한다) ────────────────────────
 
@@ -141,18 +144,18 @@ const bigAnswer = ({ live, at = AT.answerBig }: { live?: BubbleEntity['live']; a
 
 const seg = {
   notes: ({ mark }: { mark: boolean }): StripSegment =>
-    segment({ id: 'notes', label: T('쇼핑몰 안내', 'Shop notes'), size: STRIP_SIZE.notes, role: 'system', ...(mark ? { mark: MARK_RULE, markSide: 'left' as const } : {}) }),
+    segment({ id: 'notes', label: T('쇼핑몰 안내', 'Shop notes'), size: STRIP_SIZE.notes, role: 'system', ...(mark ? { mark: MARK_RULE, markSide: { wide: 'left', tall: 'right' } as const } : {}) }),
   date: ({ mark }: { mark: boolean }): StripSegment =>
     segment({ id: 'date', label: T('오늘 날짜', "Today's date"), size: STRIP_SIZE.date, role: 'data', ...(mark ? { mark: MARK_TODAY } : {}) }),
   question: (): StripSegment => segment({ id: 'question', label: T('질문', 'Question'), size: STRIP_SIZE.question, role: 'user' }),
 }
 
-/** mark: 쇼핑몰 안내의 "환불·교환: 7일"과 오늘 날짜의 "오늘: 12월 3일" 표시(1·8단계) */
-const windowStrip = ({ mark = false }: { mark?: boolean } = {}): StripEntity =>
+/** mark: 쇼핑몰 안내의 "환불·교환: 7일"과 오늘 날짜의 "오늘: 12월 3일" 표시(1단계). at: 8단계는 좁은 배치의 자리가 다르다 */
+const windowStrip = ({ mark = false, at = AT.window }: { mark?: boolean; at?: Placement } = {}): StripEntity =>
   strip({
     name: WINDOW_NAME,
     segments: [seg.notes({ mark }), seg.date({ mark }), seg.question()],
-    at: AT.window,
+    at,
     legendAt: AT.legend,
     width: STRIP_WIDTH,
     unit: T('토큰', ' tokens'),
@@ -173,7 +176,7 @@ const layerCard: PanelEntity = {
   at: AT.panel,
 }
 
-const GATHER_TITLE = T('"?" 토큰이 모은 것', 'What the "?" token gathered')
+const GATHER_TITLE = T('"?" 토큰이 모은 것', 'What the "?" token got')
 const GROUP_SHORT: Record<'lower' | 'middle' | 'upper', Text> = { lower: T('아래', 'Lower'), middle: T('가운데', 'Middle'), upper: T('위', 'Upper') }
 
 /** 5·7단계: 묶음마다 "?" 토큰의 목록이 다룬 것(한 낱말 + 그 아래 한 줄) */
@@ -235,17 +238,20 @@ const easyAnswer = ({ id, at }: { id: ModelId; at: Placement }): BubbleEntity =>
 
 // ── 선과 흐름 ─────────────────────────────────────────────
 
-/** 받는 글 전체를 큰 모델의 맨 아래 판으로 읽는다(띠는 더미의 왼쪽 앞, 바닥 선이 더미의 앞 변으로) */
-const readLink: Link = {
+/** 받는 글 전체를 큰 모델의 맨 아래 판으로 읽는다. viaY: 좁은 배치에서 선이 꺾이는 점의 y(띠의 자리마다 다르다) */
+const readLinkAt = (viaY: number): Link => ({
   from: 'window',
   to: 'big',
   // 넓은 배치: 띠가 더미의 오른쪽(+x) — 띠 앞머리에서 더미의 오른쪽 변으로 곧게.
-  // 좁은 배치: 띠가 더미의 오른쪽 앞 — 띠 앞머리의 아래쪽에서 왼쪽으로 가다 꺾여 더미의 앞 변으로(쇼핑몰 안내 표시 알약 밑을 지나게)
-  fromAnchor: { wide: 'left', tall: { side: 'left', at: 0.9 } },
-  toAnchor: { wide: { side: 'right', at: 0.45 }, tall: { side: 'bottom', at: 0.75 } },
-  via: { tall: [[72, 131]] },
+  // 좁은 배치: 띠가 더미의 오른쪽 앞 — 띠 앞머리에서 왼쪽으로 가다 꺾여 더미의 앞 변으로
+  fromAnchor: 'left',
+  toAnchor: { wide: { side: 'right', at: 0.45 }, tall: { side: 'bottom', at: 0.85 } },
+  via: { tall: [[82, viaY]] },
   label: T('한꺼번에 읽기', 'read all at once'),
-}
+})
+/** 꺾이는 점의 y는 띠의 좁은 배치 y + 25(띠 앞머리의 가운데) */
+const readLink = readLinkAt(AT.window.tall[1] + 25)
+const readLink8 = readLinkAt(AT.window8.tall[1] + 25)
 
 /** 큰 모델에서 고객의 휴대폰으로 */
 const writeLink: Link = {
@@ -255,7 +261,7 @@ const writeLink: Link = {
   // 좁은 배치: 휴대폰이 더미의 오른쪽 뒤(화면 오른쪽 위) — 맨 위 판에서 다리 선으로 건너가 휴대폰에 내려앉는다(답은 맨 위 층을 지나 나온다)
   fromAnchor: { wide: { side: 'bottom', at: 0.9 }, tall: { roof: 0.5 } },
   toAnchor: { wide: { side: 'right', at: 0.5 }, tall: { roof: 0.5 } },
-  over: { wide: false, tall: 30 },
+  over: { wide: false, tall: 0 },
 }
 
 const writeStream: Flow = { id: 'write', route: ['write'], kind: 'token', mode: 'stream', rate: 2, delay: 1.2 }
@@ -320,19 +326,23 @@ const steps: Step[] = [
       text: T('이 레슨의 층 수·맞힌 비율·속도는 모두 설명을 위한 견본이에요. 실제 값은 모델마다 달라요.', 'Every layer count, accuracy rate and speed in this lesson is an example. Real values vary from model to model.'),
     },
     changes: [
-      T(`+ 질문: "${ASK.ko}"`, `+ The question: "${ASK.en}"`),
+      T(`+ 질문 말풍선(넓은 화면에만): "${ASK.ko}"`, `+ The question bubble (wide screens only): "${ASK.en}"`),
       T(
         `+ 띠: 쇼핑몰 안내 ${STRIP_SIZE.notes} · 오늘 날짜 ${STRIP_SIZE.date} · 질문 ${STRIP_SIZE.question}`,
         `+ The strip: shop notes ${STRIP_SIZE.notes} · today's date ${STRIP_SIZE.date} · question ${STRIP_SIZE.question}`,
       ),
       T(`+ 띠의 표시 둘: ${MARK_RULE.ko} · ${MARK_TODAY.ko}`, `+ Two tags on the strip: ${MARK_RULE.en} · ${MARK_TODAY.en}`),
-      T(`+ 층 더미 둘: ${stackName('small').ko}, ${stackName('big').ko}`, `+ Two layer stacks: ${stackName('small').en}, ${stackName('big').en}`),
+      T(
+        `+ 층 더미: ${stackName('big').ko}(넓은 화면에는 ${stackName('small').ko}도)`,
+        `+ Layer stacks: ${stackName('big').en} (on wide screens, also ${stackName('small').en})`,
+      ),
       T('+ 답 둘: 작은 모델은 틀린 답(빨간 테두리), 큰 모델은 맞는 답', '+ Two answers: the small model wrong (red border), the big model right'),
     ],
     metrics: chips({ values: {} }),
     scene: {
       // 휴대폰은 두지 않는다 — 이 단계에서 하는 일이 없다(질문은 말풍선이 보인다). 휴대폰은 답이 써지는 8단계에 나온다
-      entities: { window: windowStrip({ mark: true }), small: smallStack(), big: bigStack(), ask: { ...ask(), only: 'wide' }, answerSmall: smallAnswer(), answerBig: bigAnswer() },
+      // 좁은 배치에는 작은 더미와 질문 말풍선을 두지 않는다 — 큰 더미, 표시가 붙은 띠, 두 답이 무대를 다 쓴다(질문은 본문에 있다)
+      entities: { window: windowStrip({ mark: true }), small: { ...smallStack(), only: 'wide' }, big: bigStack(), ask: { ...ask(), only: 'wide' }, answerSmall: smallAnswer(), answerBig: bigAnswer() },
       links: {},
       flows: [],
     },
@@ -356,7 +366,7 @@ const steps: Step[] = [
       "Each layer is a transformer block. Tokens enter the first block as embeddings, and each block's output has the same shape as its input (tokens × d_model).",
     ),
     changes: [
-      T('- 말풍선 셋, 작은 모델, 띠의 표시 둘', "- The three bubbles, the small model and the strip's two tags"),
+      T('- 말풍선, 작은 모델, 띠의 표시 둘', "- The bubbles, the small model and the strip's two tags"),
       T('+ 띠 → 큰 모델의 맨 아래: 한꺼번에 읽기', '+ Strip → bottom of the big model: read all at once'),
       T(`~ 큰 모델: 판 ${BIG.layers}장이 아래부터 하나씩 쌓여요`, `~ Big model: ${BIG.layers} slabs stack up from the bottom`),
       T(`~ 층 수 ${BIG.layers}`, `~ Layers: ${BIG.layers}`),
@@ -563,8 +573,8 @@ const steps: Step[] = [
         "Back to the question the shop owner tried first. This time, watch the chatbot write the answer with the big model again.",
       ),
       T(
-        `큰 모델에는 띠의 두 표시와 질문의 날짜, 7일 규칙을 이어 붙일 가운데 층이 있었고, 받은 지 5일을 세어 "네" 쪽으로 기울 위 층이 있었어요. 큰 모델로 맞게 답한 까닭 가운데 하나예요.`,
-        "The big model had middle layers to join the strip's two tags, the date in the question and the 7-day rule, and upper layers to count the 5 days and lean toward \"Yes.\" That's one of the reasons the chatbot answered correctly with the big model.",
+        `큰 모델에는 오늘 날짜와 질문 속 받은 날, 쇼핑몰 안내의 7일 규칙을 이어 붙일 가운데 층이 있었고, 받은 지 5일을 세어 "네" 쪽으로 기울 위 층이 있었어요. 큰 모델로 맞게 답한 까닭 가운데 하나예요.`,
+        "The big model had middle layers to join today's date, the delivery date in the question and the 7-day rule in the shop notes, and upper layers to count the 5 days and lean toward \"Yes.\" That's one of the reasons the chatbot answered correctly with the big model.",
       ),
       T(
         `그림에서 띠 전체가 큰 모델의 맨 아래 층으로 들어가고, 답이 다시 자라요. 모델은 토큰마다 ${BIG.layers}층을 모두 지난 뒤 후보마다 가능성을 매기고, 챗봇이 하나씩 뽑아 이어 붙여요.`,
@@ -577,8 +587,9 @@ const steps: Step[] = [
     ),
     changes: [
       T(`- 작은 모델, 괄호 셋, 표 "${GATHER_TITLE.ko}", 후보 막대`, `- The small model, the three brackets, the panel "${GATHER_TITLE.en}" and the options`),
-      T('+ 휴대폰, 질문 말풍선(넓은 화면에만)', '+ The phone and the question bubble (wide screens only)'),
-      T(`+ 띠, 표시 둘: ${MARK_RULE.ko} · ${MARK_TODAY.ko}`, `+ The strip, with two tags: ${MARK_RULE.en} · ${MARK_TODAY.en}`),
+      T('+ 휴대폰', '+ The phone'),
+      T('+ 질문 말풍선(넓은 화면에만)', '+ The question bubble (wide screens only)'),
+      T('+ 띠(표시 없이)', '+ The strip, without the tags'),
       T(`+ ${stackName('big').ko}, 띠 → 맨 아래: 한꺼번에 읽기`, `+ ${stackName('big').en}, with the strip → bottom: read all at once`),
       T('+ 큰 모델 → 고객: 답을 다시 써요', '+ Big model → customer: the answer is written again'),
       T(`~ 층 수 ${BIG.layers}`, `~ Layers: ${BIG.layers}`),
@@ -587,13 +598,13 @@ const steps: Step[] = [
     scene: {
       entities: {
         phone,
-        window: windowStrip({ mark: true }),
+        window: windowStrip({ at: AT.window8 }),
         big: bigStack(),
         // 좁은 배치에는 질문 말풍선을 두지 않는다 — 띠에 질문이 있고, 왼쪽 아래를 답 말풍선이 쓴다
         ask: { ...ask(), only: 'wide' },
         answerBig: bigAnswer({ live: { flow: 'write', from: 0 }, at: AT.answerBig8 }),
       },
-      links: { read: readLink, write: writeLink },
+      links: { read: readLink8, write: writeLink },
       flows: [readBurst(10), writeStream],
     },
   },

@@ -6,6 +6,7 @@ import { legendEntries, stripTotals } from '../engine/strip'
 import { FONT, measureBubble, panelDims, textWidth } from '../engine/measure'
 import { boxToPoint, labelInk, mapFlats } from '../engine/mapLayout'
 import { rowFlats } from '../engine/rowLayout'
+import { stackFlats } from '../engine/stackLayout'
 import type { Lang, Scene } from '../engine/types'
 import { controlValues, dropOldest, fmt, lessonScenes } from './lib'
 import { ANSWER_ROOM, TURNS, WINDOW_SIZES } from './lessons/tokens-and-memory'
@@ -36,6 +37,9 @@ import type { Lesson, Step } from './types'
 import { ASK as ASK_6, ANSWER as ANSWER_6, SIZE as SIZE_6, TOTAL as TOTAL_6 } from './lessons/looking-around'
 import { CONTEXT_ROWS, FOCUS_IDS, focusIndex, LINK_TABLE, linkCount, MIXED_FROM, mixedNearest, mixedPulls, ROW as ROW_6, strengthsOf, strongestOf } from './lib'
 import type { RowEntity } from '../engine/types'
+import { ANSWER_BIG as ANSWER_7, ANSWER_SMALL as WRONG_7, ASK as ASK_7, EASY_ANSWER as EASY_ANSWER_7, EASY_ASK as EASY_ASK_7 } from './lessons/stacking-layers'
+import { computeText, firstOf, GATHER, groupsOf, MODEL_IDS, MODELS, numbersOf, numbersText, STRIP_SIZE as SIZE_7, STRIP_TOTAL as TOTAL_7 } from './lib'
+import type { StackEntity } from '../engine/types'
 
 const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힣]/
 /** 모든 레슨·무대·언어를 한꺼번에 놓아 보는 시험의 시간 한도(5강의 낱말 지도는 좁은 배치에서 이름 자리 찾기에 수십 ms가 든다) */
@@ -1090,7 +1094,7 @@ describe('표 카드의 줄', () => {
                 // 내린 줄은 이름과 값이 저마다 한 줄로 카드 안에 든다(6강 영어 "This question · 7 words"가 294 무대의 카드 밖으로 나갔다).
                 // 6강부터 본다 — 4강 294 무대의 내린 줄 셋은 어림으로는 넘지만 브라우저에서는 카드 안이고, 4강의 그림은 바꾸지 않는다
                 if (body.rows[j].stacked) {
-                  if (lesson.id === 'looking-around' && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
+                  if (['looking-around', 'stacking-layers'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
                   return void stacked.push(where)
                 }
                 // 1~3강의 표는 그림을 바꾸지 않는다(내리지 않는다) — 이 시험은 4강의 표에만
@@ -1104,8 +1108,8 @@ describe('표 카드의 줄', () => {
     }
     expect(tight).toEqual([])
     // 1~3강의 표는 한 줄 그대로(그림이 바뀌지 않는다). 내려가는 줄은 4강의 좁은 배치와,
-    // 카드를 좁게 써서 낱말 줄 옆에 두는 6강(값이 늘 이름 아래)에만
-    expect(stacked.filter((w) => !w.startsWith('why-it-makes-things-up') && !w.startsWith('looking-around'))).toEqual([])
+    // 카드를 좁게 써서 낱말 줄 옆에 두는 6강(값이 늘 이름 아래), 낱말 값이 긴 7강의 표(한 층이 하는 일 · 모델 카드 · 복습 표)에만
+    expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers'].some((id) => w.startsWith(id)))).toEqual([])
   }, SLOW)
 })
 
@@ -1379,6 +1383,10 @@ describe('말풍선의 글', () => {
   it('6강의 말풍선도 모든 배치·언어에서 글 전체를 보인다', () => {
     expect(cut(lessons.find((l) => l.id === 'looking-around')!)).toEqual([])
   }, SLOW)
+
+  it('7강의 말풍선도 모든 배치·언어에서 글 전체를 보인다', () => {
+    expect(cut(lessons.find((l) => l.id === 'stacking-layers')!)).toEqual([])
+  }, SLOW)
 })
 
 describe('표 카드의 제목', () => {
@@ -1643,6 +1651,253 @@ describe('6강 — 단계별로 지킬 것', () => {
   })
 })
 
+describe('7강 — 단계별로 지킬 것', () => {
+  const lesson = () => lessons.find((l) => l.id === 'stacking-layers')!
+  const step = (n: number) => lesson().steps[n - 1]
+  const view = (v: number) => step(9).view!(v)
+  const plain = (t: string) => t.replace(/<[^>]+>/g, '')
+  const bodyOf = (n: number, lang: 'ko' | 'en' = 'ko') => step(n).body.map((b) => plain(b[lang])).join(' ')
+  const chips = (m: unknown, lang: 'ko' | 'en' = 'ko') =>
+    ['layers', 'correct', 'speed'].map((id) => {
+      const v = (m as Record<string, { value: { ko: string; en: string } } | null>)[id]
+      return v ? v.value[lang] : null
+    })
+  const stackOf = (scene: Scene, id: string) => scene.entities[id] as StackEntity | undefined
+  const prose = (lang: 'ko' | 'en') => lesson().steps.flatMap((s) => [...s.body, ...(s.callout ? [s.callout.text] : [])].map((t) => plain(t[lang])))
+  const fitAt = (width: number, height: number) => fitScenes({ scenes: lessonScenes(lesson()), width, height })
+
+  it('단계 꼬리표(글쓰기 안내 7.8절): 1 문제 · 2 준비 · 3~7 원리 · 8 해결 · 9 원리 · 10 맞바꿈 · 11 복습', () => {
+    expect(lesson().steps.map((s) => s.chapter)).toEqual(['problem', 'setup', 'insight', 'insight', 'insight', 'insight', 'insight', 'solution', 'insight', 'tradeoff', 'recap'])
+  })
+
+  it('설계 3절의 수: 띠 800 · 6 · 14 = 820, 모델 셋의 층 수·목록 길이·맞힌 비율·속도, 숫자 수 = 12 × 층 수 × 목록 길이²', () => {
+    expect(SIZE_7).toEqual({ notes: 800, date: 6, question: 14 })
+    expect(TOTAL_7).toBe(820)
+    expect(MODEL_IDS.map((id) => [MODELS[id].layers, MODELS[id].width, MODELS[id].correct, MODELS[id].speed])).toEqual([
+      [12, 768, 24, 150],
+      [32, 4096, 71, 80],
+      [80, 8192, 93, 50],
+    ])
+    for (const id of MODEL_IDS) expect(numbersOf(id)).toBe(12 * MODELS[id].layers * MODELS[id].width ** 2)
+    expect(ASK_7.ko).toBe('11월 28일에 받은 운동화, 오늘 반품할 수 있나요?')
+    expect(ANSWER_7.ko).toBe('네, 받은 지 5일이라 12월 5일까지 반품할 수 있어요.')
+    expect(WRONG_7.ko).toBe('아니요, 반품 기간이 지났어요.')
+    // 첫 토큰 후보: 큰 모델은 "네"가 1등, 작은 모델은 틀린 답의 첫 토큰 "아니요"가 1등
+    expect(firstOf('big').map((c) => [c.label.ko, c.pct])).toEqual([['네', 88], ['아니요', 9], ['음', 3]])
+    expect(firstOf('small').map((c) => [c.label.ko, c.pct, !!c.wrong])).toEqual([['아니요', 52, true], ['네', 40, false], ['음', 8, false]])
+    for (const id of MODEL_IDS) expect(firstOf(id).reduce((a, c) => a + c.pct, 0), id).toBe(100)
+  })
+
+  it('띠 제목은 820토큰, "환불·교환: 7일"·"오늘: 12월 3일" 표시는 1단계만', () => {
+    const strips = lesson().steps.map((s) => s.scene.entities.window as StripEntity | undefined)
+    for (const w of strips) if (w) expect(w.title).toEqual({ ko: '모델이 받는 글 · 820토큰', en: 'Model input · 820 tokens' })
+    const marks = strips.map((w) => w?.segments.filter((x) => x.mark).map((x) => x.mark!.ko).join() ?? '')
+    expect(marks).toEqual(['환불·교환: 7일,오늘: 12월 3일', '', '', '', '', '', '', '', '', '', ''])
+    // 띠는 1·2·8단계에만
+    expect(strips.map((w) => !!w)).toEqual([true, true, false, false, false, false, false, true, false, false, false])
+  })
+
+  it('지표 칩: 1·11단계 모두 —, 2~6·8단계 층 수 80, 7단계 12, 9단계 셋 다, 10단계 쉬운 질문의 맞힌 비율', () => {
+    for (const n of [1, 11]) expect(chips(step(n).metrics), `step ${n}`).toEqual([null, null, null])
+    for (const n of [2, 3, 4, 5, 6, 8]) expect(chips(step(n).metrics), `step ${n}`).toEqual(['80', null, null])
+    expect(chips(step(7).metrics)).toEqual(['12', null, null])
+    expect(chips(step(9).metrics)).toEqual(['80', '93%', '초당 50토큰'])
+    expect(chips(step(9).metrics, 'en')).toEqual(['80', '93%', '50 tokens/s'])
+    expect(chips(step(10).metrics)).toEqual(['80', '99%', '초당 50토큰'])
+  })
+
+  it('층 더미: 큰 모델은 1~6·8~11단계, 작은 모델은 1·7·10·11단계(1단계는 넓은 배치에만), 3단계 꺼낸 판 40층, 5·7단계 괄호 셋', () => {
+    expect(lesson().steps.map((s) => !!stackOf(s.scene, 'big'))).toEqual([true, true, true, true, true, true, false, true, true, true, true])
+    expect(lesson().steps.map((s) => !!stackOf(s.scene, 'small'))).toEqual([true, false, false, false, false, false, true, false, false, true, true])
+    expect(stackOf(step(1).scene, 'small')!.only).toBe('wide')
+    expect(step(1).scene.entities.ask!.only).toBe('wide')
+    expect(step(8).scene.entities.ask!.only).toBe('wide')
+    expect(stackOf(step(3).scene, 'big')!.pick).toBe(40)
+    expect(stackOf(step(2).scene, 'big')!.build).toBe(true)
+    for (const [n, id] of [[5, 'big'], [7, 'small']] as const) {
+      const groups = stackOf(step(n).scene, id)!.groups!
+      expect(groups.map((g) => [g.from, g.to]), `step ${n}`).toEqual(groupsOf(id).map((g) => [g.from, g.to]))
+      expect(groups.filter((g) => g.active).map((g) => g.from), `step ${n}`).toEqual([groupsOf(id)[1].from])
+    }
+    // 묶음은 맨 아래부터 맨 위까지 빈틈없이 이어진다
+    for (const id of ['small', 'big'] as const) {
+      const g = groupsOf(id)
+      expect(g[0].from).toBe(1)
+      expect(g[2].to).toBe(MODELS[id].layers)
+      expect([g[1].from, g[2].from]).toEqual([g[0].to + 1, g[1].to + 1])
+    }
+  })
+
+  it('표 "?" 토큰이 모은 것: 5단계 큰 모델, 7단계 작은 모델. 7단계 후보 막대의 1등(틀린 답)만 빨강', () => {
+    const rows = (n: number) => (step(n).scene.entities.panel as PanelEntity).lines.map((l) => l.value.ko)
+    expect(rows(5)).toEqual(['낱말 묶기', '이어 붙이기', '답 준비'])
+    expect(rows(7)).toEqual(['낱말 묶기', '일부만 잇기', '흔한 답'])
+    expect(rows(5)).toEqual(Object.values(GATHER.big).map((g) => g.word.ko))
+    const bars = step(7).scene.entities.bars as BarsEntity
+    expect(bars.items.map((x) => [x.label.ko, x.tone ?? ''])).toEqual([['아니요', 'bad'], ['네', ''], ['음', '']])
+    expect((step(6).scene.entities.bars as BarsEntity).items.some((x) => x.tone === 'bad')).toBe(false)
+  })
+
+  it('8단계: 큰 모델이 고객의 휴대폰으로 답을 다시 쓴다(말풍선은 흐름을 따라 자란다)', () => {
+    const s = step(8).scene
+    expect(s.links.write).toMatchObject({ from: 'big', to: 'phone' })
+    expect(s.links.read).toMatchObject({ from: 'window', to: 'big' })
+    expect((s.entities.answerBig as BubbleEntity).live).toEqual({ flow: 'write', from: 0 })
+    expect(s.flows.map((f) => f.id)).toContain('write')
+    // 휴대폰은 8단계에만 나온다(1단계에는 하는 일이 없다)
+    expect(lesson().steps.map((x) => !!x.scene.entities.phone)).toEqual([false, false, false, false, false, false, false, true, false, false, false])
+  })
+
+  it('9단계 만져 보기: 층 수 12 · 32 · 80(기본 80). 칩·모델 카드·후보 막대·알리는 글이 같은 모델의 값을 쓴다', () => {
+    expect(step(9).control).toMatchObject({ type: 'slider', id: 'layers', min: 1, max: 3, step: 1, initial: 3 })
+    expect(JSON.stringify(step(9).scene)).toBe(JSON.stringify(view(3).scene))
+    MODEL_IDS.forEach((id, i) => {
+      const v = view(i + 1)
+      const m = MODELS[id]
+      expect(chips(v.metrics), id).toEqual([String(m.layers), `${m.correct}%`, `초당 ${m.speed}토큰`])
+      expect(stackOf(v.scene, 'big')!.layers, id).toBe(m.layers)
+      const card = v.scene.entities.card as PanelEntity
+      expect(card.lines[0].value.ko).toBe(fmt(m.width))
+      expect(card.lines[1].value.ko).toBe(`${numbersText(id).ko} 개`)
+      expect(card.lines[2].value.ko).toBe(`${computeText(id).ko} 번`)
+      const bars = v.scene.entities.bars as BarsEntity
+      expect(bars.items.map((x) => x.label.ko)).toEqual(firstOf(id).map((c) => c.label.ko))
+      for (const lang of LANGS) {
+        expect(v.announce![lang]).toContain(`${m.correct}%`)
+        expect(v.announce![lang]).toContain(String(m.layers))
+        expect(v.announce![lang]).toContain(`"${firstOf(id)[0].label[lang]}" ${firstOf(id)[0].pct}%`)
+      }
+    })
+    expect(view(1).announce!.ko).toBe(`작은 모델: 층 수 12 · 맞힌 비율 24% · 쓰는 속도 초당 150토큰 · 숫자 수 ${numbersText('small').ko} 개 · 첫 후보 "아니요" 52%(틀린 답)`)
+    expect((step(9).control as { format: (v: number) => { ko: string; en: string } }).format(1)).toEqual({ ko: '12층 · 작은 모델', en: '12 layers · small model' })
+    // 작은 모델만 맞힌 비율이 나빠진 값
+    expect(view(1).metrics.correct?.tone).toBe('bad')
+    expect(view(2).metrics.correct?.tone).toBeUndefined()
+    expect(view(3).metrics.correct?.tone).toBeUndefined()
+  })
+
+  it('10단계: 두 기둥의 점은 쓰는 속도에 맞춰 오른다(작은 모델이 세 배 빠르다), 쉬운 질문의 답은 두 모델이 같다', () => {
+    const s = step(10).scene
+    const small = stackOf(s, 'small')!.climb!
+    const big = stackOf(s, 'big')!.climb!
+    expect(big.seconds / small.seconds).toBeCloseTo(MODELS.small.speed / MODELS.big.speed)
+    expect(MODELS.small.speed / MODELS.big.speed).toBe(3)
+    expect((s.entities.easyAsk as BubbleEntity).text).toEqual(EASY_ASK_7)
+    expect((s.entities.answerSmall as BubbleEntity).text).toEqual(EASY_ANSWER_7)
+    expect((s.entities.answerBig as BubbleEntity).text).toEqual(EASY_ANSWER_7)
+  })
+
+  it('본문의 수는 계산과 같다: 1단계 820, 5·7단계 묶음 범위, 6·7단계 후보, 9단계 숫자 수, 10단계 계산·속도, 11단계', () => {
+    expect(bodyOf(1)).toContain('820토큰')
+    expect(bodyOf(1, 'en')).toContain('820 tokens')
+    for (const g of groupsOf('big')) expect(bodyOf(5)).toContain(`(${g.from}–${g.to}층)`)
+    for (const g of groupsOf('small')) expect(bodyOf(7)).toContain(`(${g.from}–${g.to}층)`)
+    expect(bodyOf(6)).toContain('"네" 토큰에 88%')
+    expect(bodyOf(6, 'en')).toContain('the "Yes" token 88%')
+    expect(bodyOf(7)).toContain('"아니요" 토큰에 52%')
+    expect(bodyOf(9)).toContain(`작은 모델은 ${numbersText('small').ko} 개, 큰 모델은 ${numbersText('big').ko} 개`)
+    expect(bodyOf(9)).toContain('24%, 71%, 93%')
+    expect(bodyOf(10)).toContain(`큰 모델은 ${computeText('big').ko} 번`)
+    expect(bodyOf(10)).toContain('초당 150토큰')
+    expect(bodyOf(10)).toContain('97%')
+    expect(bodyOf(11)).toContain('24%')
+    expect(step(11).callout!.text.ko).toContain(`${numbersText('big').ko} 개`)
+  })
+
+  it('계산에서 온 수 바로 뒤에 받침 따라 바뀌는 조사가 없다', () => {
+    const texts = [
+      ...lesson().steps.flatMap((s) => [s.title, ...s.body, ...(s.callout ? [s.callout.text] : []), ...(s.changes ?? [])].map((t) => plain(t.ko))),
+      ...[1, 2, 3].map((v) => view(v).announce!.ko),
+    ]
+    const bad = texts.flatMap((t) => [...t.matchAll(/\d(이에요|예요|이고|과|와|으로|로|을|를|은|는|이|가)(?=[\s.,)]|$)/g)].map((m) => t.slice(Math.max(0, m.index! - 12), m.index! + 6)))
+    expect(bad).toEqual([])
+  })
+
+  it('대조는 둘까지, 수사 의문문이 없다(따옴표 안 질문은 인용), 쓰지 않는 말이 없다', () => {
+    const ko = prose('ko').flatMap((t) => t.match(/뜻이지|이지 [^.]*아니|뿐[^.]*(지는|지 않|아니)|아니라|, not |지 않고|만 하지 않|지는 않|만이 아니|지 않거든/g) ?? [])
+    // 7단계 "층 수만이 아니에요" 하나(설계 6절: 두 번까지)
+    expect(ko).toEqual(['만이 아니'])
+    const en = prose('en').flatMap((t) => t.match(/, not |\bnot [^.]*, but\b|\bIt'?s not\b[^.]*—|doesn't mean|\b(doesn't|isn't|don't)\b[^.]*\.\s+(It|They)\b|isn't the only|never at|doesn't make/g) ?? [])
+    expect(en).toEqual(["isn't the only"])
+    for (const t of [...prose('ko'), ...prose('en')]) expect(t.replace(/"[^"]*"/g, '""'), t).not.toMatch(/\?/)
+    for (const t of prose('en')) expect(t, t).not.toMatch(/\blet'?s\b|\bdive\b|\bcrucial\b/i)
+  })
+
+  it('"누구나" 본문에 개발자 낱말이 없고, 한국어 본문에 로마자가 없다', () => {
+    for (const t of prose('ko')) {
+      expect(t, t).not.toMatch(/트랜스포머|블록|어텐션|피드포워드|임베딩|벡터|파라미터|잔차|정규화|로짓|소프트맥스|캐시|GPU/)
+      expect(t, t).not.toMatch(/[A-Za-z]/)
+    }
+    for (const t of prose('en')) expect(t, t).not.toMatch(/transformer|\bblock|attention|feed-forward|embedding|vector|parameter|residual|logit|softmax|cache|GPU|MLP|d_model/i)
+  })
+
+  it('"모델이 받는 글"은 줄이지 않고 쓴다(영어는 "model input")', () => {
+    for (const t of prose('ko')) expect(t.replace(/모델이 받는 글/g, ''), t).not.toMatch(/받는 글/)
+    for (const t of prose('en')) expect(t, t).not.toMatch(/\bthe input\b|\bprompt\b/i)
+    expect(bodyOf(1)).toContain('모델이 받는 글')
+    expect(bodyOf(1, 'en')).toContain('model input')
+  })
+
+  it('8·11단계: 맞힌 까닭 "가운데 하나". 모델은 매기고 챗봇이 뽑는다', () => {
+    expect(bodyOf(8)).toContain('까닭 가운데 하나')
+    expect(bodyOf(8, 'en')).toContain('one of the reasons')
+    expect(bodyOf(11)).toContain('까닭 가운데 하나')
+    expect(bodyOf(11, 'en')).toContain('One reason')
+    for (const t of prose('ko'))
+      for (const sentence of t.split(/(?<=요\.)\s/)) expect(/모델(이|은|는)/.test(sentence) && /뽑(아요|았|고|는다|을)/.test(sentence), sentence).toBe(false)
+    expect(bodyOf(8)).toContain('챗봇이 하나씩 뽑아')
+    expect(bodyOf(6)).toContain('챗봇이 후보 하나를 뽑아')
+  })
+
+  it('6강 마지막 콜아웃이 7강을, 7강 마지막 콜아웃이 "어디서 배웠나"를 가리킨다', () => {
+    const l6 = lessons.find((l) => l.id === 'looking-around')!
+    expect(l6.steps[10].callout!.text.ko).toContain(lesson().title.ko)
+    expect(step(11).callout).toMatchObject({ kind: 'next' })
+    expect(step(11).callout!.text.ko).toContain('어디서 배웠나')
+    expect(step(11).callout!.text.en).toContain('Where it learned')
+  })
+
+  it('층 더미가 그림의 가장 큰 물건이다(큰 더미가 있는 단계, 넓은 배치 822 · 좁은 배치 356)', () => {
+    for (const [w, h] of [[822, 522], [356, 600]] as const) {
+      const fit = fitAt(w, h)
+      lesson().steps.forEach((s, i) => {
+        if (!stackOf(s.scene, 'big')) return
+        const l = layoutScene({ scene: s.scene, lang: 'ko', width: w, height: h, fit })
+        const area = (id: string) => {
+          const pts = l.things[id].outlines.flat()
+          const xs = pts.map((p) => p.x)
+          const ys = pts.map((p) => p.y)
+          return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))
+        }
+        for (const id of Object.keys(l.things)) if (id !== 'big') expect(area('big'), `${w} step ${i + 1} big vs ${id}`).toBeGreaterThan(area(id))
+      })
+    }
+  })
+
+  it('맞춤: 넓은 배치 822·662에서 0.74 이상, 좁은 배치 584·356에서 0.62, 326에서 0.60, 294에서 0.54 이상(레슨 전체에서 크기마다 하나)', () => {
+    const want: [number, number, number][] = [[822, 522, 0.74], [662, 520, 0.74], [584, 600, 0.62], [356, 600, 0.62], [326, 640, 0.6], [294, 640, 0.54]]
+    for (const [w, h, k] of want) {
+      const fit = fitAt(w, h)
+      expect(fit.ok, `${w}`).toBe(true)
+      expect(fit.k, `${w}`).toBeGreaterThanOrEqual(k)
+    }
+  })
+
+  it('이름이 있는 선("한꺼번에 읽기")은 모든 배치·언어에서 이름이 그려진다', () => {
+    const missing: string[] = []
+    for (const [width, height] of SIZES) {
+      const fit = fitAt(width, height)
+      lessonScenes(lesson()).forEach((scene, i) => {
+        for (const lang of LANGS) {
+          const l = layoutScene({ scene, lang, width, height, fit })
+          for (const [id, link] of Object.entries(scene.links)) if (link.label && !l.links[id]?.label) missing.push(`${width} ${lang} scene ${i} ${id}`)
+        }
+      })
+    }
+    expect(missing).toEqual([])
+  }, SLOW)
+})
+
 // ── 글쓰기 점검(docs/writing.md 2·5절) ─────────────────────
 
 describe('글쓰기 점검', () => {
@@ -1716,6 +1971,8 @@ const problemsOf = ({ l, scene, where }: { l: SceneLayout; scene: Scene; where: 
     ...things.filter((t) => t.map).flatMap((t) => mapFlats(t.map!).map((f) => [f.id, f.box] as [string, Box])),
     // 낱말 줄(6강)의 이름(세기 글자 포함)
     ...things.filter((t) => t.row).flatMap((t) => rowFlats(t.row!).map((f) => [`${t.id}:${f.id}`, f.box] as [string, Box])),
+    // 층 더미(7강)의 판 번호·괄호 이름
+    ...things.filter((t) => t.stack).flatMap((t) => stackFlats(t.stack!).map((f) => [`${t.id}:${f.id}`, f.box] as [string, Box])),
     ...Object.values(l.links)
       .filter((g) => g.label)
       .map((g) => [`label:${g.id}`, g.label!.box] as [string, Box]),

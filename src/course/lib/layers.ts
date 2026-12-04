@@ -108,7 +108,7 @@ export const GATHER: Record<'small' | 'big', Record<GroupId, Gathered>> = {
   big: {
     lower: LOWER,
     middle: { word: { ko: '이어 붙이기', en: 'Joining facts' }, detail: { ko: '11월 28일 · 12월 3일 · 7일', en: 'Nov 28 · Dec 3 · 7 days' } },
-    upper: { word: { ko: '답 준비', en: 'Readying the answer' }, detail: { ko: '5일 → 7일 안 → "네"', en: '5 days → within 7 → "Yes"' } },
+    upper: { word: { ko: '답 준비', en: 'Answer prep' }, detail: { ko: '5일 → 7일 안 → "네"', en: '5 days → within 7 → "Yes"' } },
   },
   small: {
     lower: LOWER,
