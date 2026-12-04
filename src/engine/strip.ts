@@ -29,6 +29,7 @@ export type StripPart = {
   /** 구간 위 알약의 글 */
   mark?: string
   markAccent?: true
+  markSide?: 'left'
   tone?: 'light'
 }
 
@@ -115,6 +116,7 @@ export const capacityLayout = ({ entity, lang, length }: { entity: StripEntity; 
     ...(s.reserved ? { reserved: true } : {}),
     ...(s.mark ? { mark: s.mark[lang] } : {}),
     ...(s.mark && s.markAccent ? { markAccent: true as const } : {}),
+    ...(s.mark && s.markSide ? { markSide: s.markSide } : {}),
     ...(s.tone ? { tone: s.tone } : {}),
   })
   let x = 0

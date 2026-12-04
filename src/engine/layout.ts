@@ -121,7 +121,7 @@ export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang
   let x = 0
   return segs.map((s, i) => {
     // 표시(mark)는 창이 없는 띠에도 붙을 수 있다(3강: 쇼핑몰 안내의 "환불 7일"). 옅은 면(tone)도 — 4강 규칙 구간
-    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size, ...(s.mark ? { mark: s.mark[lang] } : {}), ...(s.mark && s.markAccent ? { markAccent: true as const } : {}), ...(s.tone ? { tone: s.tone } : {}) }
+    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size, ...(s.mark ? { mark: s.mark[lang] } : {}), ...(s.mark && s.markAccent ? { markAccent: true as const } : {}), ...(s.mark && s.markSide ? { markSide: s.markSide } : {}), ...(s.tone ? { tone: s.tone } : {}) }
     x += w[i]
     return part
   })
@@ -220,6 +220,14 @@ export const thingOutlines = (g: ThingGeom, fit: Fit): Point[][] => {
 /** 이름 알약이 매달리는 점: 바닥의 앞 꼭짓점(화면에서 가장 낮은 곳). 그 아래에 두면 자기 몸과 겹치지 않는다 */
 const pillAnchor = (g: ThingGeom): Point => ({ x: g.foot.x1, y: g.foot.y1 })
 
+/**
+ * 이름 알약의 자리(단위 좌표의 매달리는 점 + 그 점에서 알약 윗변까지의 px). 보통은 바닥 앞 꼭짓점 아래.
+ * 층 더미(7강)는 맨 위 뒤 꼭짓점(화면에서 가장 높은 곳) 위에 단다 — 기둥이 높아 발치가 띠·선·휴대폰이 모이는 자리라서,
+ * 이름이 그 사이에 끼면 선을 덮는다. 더미가 둘이면 높이가 달라 두 이름이 저절로 다른 높이에 선다
+ */
+const pillPlace = (e: ThingEntity, g: ThingGeom): { at: P3; dy: number } =>
+  e.kind === 'stack' ? { at: { x: g.foot.x0, y: g.foot.y0, z: g.h }, dy: -PILL.gap - PILL.h } : { at: pillAnchor(g), dy: PILL.gap }
+
 // ── 구간 표시(mark) ───────────────────────────────────────
 
 /**
@@ -246,14 +254,14 @@ export type MarkLayout = {
 
 export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, bold: true }) + MARK.padX * 2
 
-type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true }
+type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true }
 
 const markSources = (g: ThingGeom): MarkSource[] => {
   const cy = (g.foot.y0 + g.foot.y1) / 2
   const roof = (p: StripPart) => ({ x: (p.x0 + p.x1) / 2, y: cy, z: g.h })
   const kept = (g.parts ?? [])
     .filter((p) => p.mark)
-    .map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0, ...(p.markAccent ? { accent: true as const } : {}) }))
+    .map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0, ...(p.markAccent ? { accent: true as const } : {}), ...(p.markSide === 'left' ? { left: true as const } : {}) }))
   const gone = (g.strip?.dropped ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: true, home: p.home, x0: p.x0 }))
   return [...kept, ...gone]
 }
@@ -634,7 +642,8 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       geoms[id] = g
       for (const o of thingOutlines(g, unit)) mine.add(add(id, { kind: 'poly', pts: o }))
       const widest = Math.max(...LANGS.map((l) => thingLabel(e, l, mode) ?? '').map((t) => (t ? pillWidth(t) : 0)))
-      if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(pillAnchor(g)), dx: -widest / 2, dy: PILL.gap, w: widest, h: PILL.h }))
+      const place = pillPlace(e, g)
+      if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(place.at), dx: -widest / 2, dy: place.dy, w: widest, h: PILL.h }))
       // 낱말 줄의 이름(px 크기)과 연결 곡선 — 판보다 밖으로 나가므로 맞춤에 넣는다
       if (e.kind === 'row' && !e.ghost) for (const r of rowFitShapes({ entity: e, foot: g.foot, mode })) mine.add(add(`${id}:${r.name}`, r.shape))
       // 층 더미의 괄호 이름(px 크기) — 기둥 오른쪽 밖으로 나가므로 맞춤에 넣는다
@@ -645,7 +654,7 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
           const gl = thingGeom({ entity: e, mode, lang })
           for (const m of markSources(gl)) {
             const w = Math.max(...LANGS.map((l) => markWidth(markSources(thingGeom({ entity: e, mode, lang: l })).find((x) => x.seg === m.seg)?.text ?? m.text)))
-            mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: -MARK.lead, dy: -(MARK.rise + MARK.h), w, h: MARK.rise + MARK.h }))
+            mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: m.left ? MARK.lead - w : -MARK.lead, dy: -(MARK.rise + MARK.h), w, h: MARK.rise + MARK.h }))
           }
           const tag = dropTagSource({ g: gl, lang })
           if (tag) mine.add(add(`droptag:${id}:${lang}`, { kind: 'rect', at: unitProject(tag.at), dx: tag.dx, dy: tag.dy, w: tag.w, h: MARK.h }))
@@ -761,7 +770,7 @@ const layoutMarks = ({ geom, fit, width }: { geom: ThingGeom; fit: Fit; width: n
   markSources(geom).map((m) => {
     const tip = project(m.roof, fit)
     const w = markWidth(m.text)
-    const x = clamp(tip.x - MARK.lead, 4, Math.max(4, width - 4 - w))
+    const x = clamp(m.left ? tip.x + MARK.lead - w : tip.x - MARK.lead, 4, Math.max(4, width - 4 - w))
     const dist = m.home !== undefined ? m.home - m.x0 : 0
     return {
       seg: m.seg,
@@ -805,7 +814,8 @@ export const layoutScene = ({
     if (!isThing(e)) continue
     const geom = thingGeom({ entity: e, mode, lang })
     const text = thingLabel(e, lang, mode)
-    const anchor = project(pillAnchor(geom), fit)
+    const place = pillPlace(e, geom)
+    const anchor = project(place.at, fit)
     const pw = text ? pillWidth(text) : 0
     things[id] = {
       id,
@@ -813,7 +823,7 @@ export const layoutScene = ({
       geom,
       outlines: thingOutlines(geom, fit),
       depth: geom.foot.x1 + geom.foot.y1,
-      pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + PILL.gap, w: pw, h: PILL.h }, text } : undefined,
+      pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + place.dy, w: pw, h: PILL.h }, text } : undefined,
       ...(e.kind === 'strip' && !e.ghost && (geom.strip || geom.parts?.some((p) => p.mark)) ? { marks: layoutMarks({ geom, fit, width }) } : {}),
       ...(e.kind === 'strip' && !e.ghost ? dropTagLayout({ g: geom, lang, fit }) : {}),
     }
