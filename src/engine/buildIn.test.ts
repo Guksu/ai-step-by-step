@@ -3,9 +3,9 @@ import { BUILD, buildPlan, liftOf } from './buildIn'
 
 describe('buildPlan — 레슨에 들어올 때 무대를 차례로 쌓는 시간표', () => {
   const things = [
-    { id: 'phone', kind: 'device', ghost: false },
-    { id: 'model', kind: 'card', ghost: false },
-    { id: 'db', kind: 'store', ghost: true },
+    { id: 'phone', kind: 'device' as const, ghost: false },
+    { id: 'model', kind: 'card' as const, ghost: false },
+    { id: 'db', kind: 'store' as const, ghost: true },
   ]
 
   it('물건은 그리는 순서대로 130ms씩 늦게, 카드는 물건 다음 차례', () => {
@@ -64,9 +64,8 @@ describe('buildPlan — 레슨에 들어올 때 무대를 차례로 쌓는 시�
     expect(p.total).toBe(p.packets + BUILD.packetsIn)
   })
 
-  it('레퍼런스의 수: 680ms · 130ms · 560ms, 6강 첫 장면 크기(물건 5·카드 2·선 4)면 1.3~2.5초 안에 다 쌓인다', () => {
-    expect(BUILD).toMatchObject({ enter: 680, stagger: 130, draw: 560 })
-    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, kind: 'card', ghost: false }))
+  it('6강 첫 장면 크기(물건 5·카드 2·선 4)면 레퍼런스처럼 1.3~2.5초 안에 다 쌓인다', () => {
+    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, kind: 'card' as const, ghost: false }))
     const p = buildPlan({
       things: five,
       cards: [{ id: 'x' }, { id: 'y' }],

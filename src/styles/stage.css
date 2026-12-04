@@ -1101,6 +1101,9 @@
   animation: fade-in var(--motion-enter) var(--ease-out) backwards;
 }
 
+/* 내려앉기는 따로 떨어진 translate 속성으로 움직인다. translate도 transform의 하나다(합성기에서 움직인다).
+   transform 속성은 part-in이 쓰고 있어서, 같은 속성에 두 애니메이션을 걸면 뒤의 것이 앞의 것을 덮는다 —
+   따로 두면 둘이 더해진다 */
 @keyframes build-drop {
   from {
     translate: 0 var(--build-y, 0px);

@@ -110,6 +110,10 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
     expect(note.classList.contains('build-in')).toBe(false)
     expect(delayOf(note)).toBe('')
     expect(container.querySelector('[data-link="write"]')!.classList.contains('build-in')).toBe(false)
+    // 패킷은 바로 보인다 — 쌓기의 기다림을 들고 있지 않는다
+    const packets = container.querySelector('.stage-packets') as SVGElement
+    expect(packets.hasAttribute('data-build')).toBe(false)
+    expect(packets.style.animationDelay).toBe('')
     // 나가는 부품은 예전 그대로(쌓기 없이)
     rerender(<Stage scene={B} {...props} buildIn />)
     expect(container.querySelectorAll('.is-exiting').length).toBeGreaterThan(0)
@@ -122,6 +126,7 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
     expect(container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(true)
     rerender(<Stage scene={A} {...props} paused replayKey={1} buildIn />)
     expect(container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(false)
+    expect(container.querySelector('.stage-packets')!.hasAttribute('data-build')).toBe(false)
   })
 
   it('처음 그린 뒤와 쌓는 동안만 필터 묶음에 무대 크기의 빈 사각형을 둔다(검은 네모 막기), 끝나면 뺀다', () => {

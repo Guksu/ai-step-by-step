@@ -19,7 +19,14 @@ export const App = () => {
   const { route, navigate } = useRoute()
   const { settings, theme, update } = useSettings()
   // 화면에 보이는 것. 새 레슨을 기다리는 동안은 앞 화면 그대로다(주소는 이미 바뀌었다)
-  const { shown, slow } = useShownView({ route, cached: cachedLesson, load: loadLesson })
+  // 받지 못하면(오프라인·배포 중 파일 교체) 알림과 함께 첫 화면으로 보내고 주소도 #/로 고친다(기록은 쌓지 않는다).
+  // 주소가 레슨에 남으면 같은 레슨을 다시 눌러도 주소가 바뀌지 않아 다시 불러오지 않는다
+  const { shown, slow } = useShownView({
+    route,
+    cached: cachedLesson,
+    load: loadLesson,
+    onFail: (id) => navigate({ view: 'home', missing: id }, { replace: true }),
+  })
   const shownRoute: Route =
     shown === null || shown.view === 'home' ? (shown ?? { view: 'home' }) : { view: 'lesson', id: shown.lesson.id, step: shown.step }
   const progress = useProgress(shownRoute)
@@ -38,8 +45,9 @@ export const App = () => {
     },
     [page],
   )
-  // 새 화면이 들어오는 동안(ENTER_MS)만 전환 움직임을 붙인다 — 끝나면 떼어 내 단계 사이의 그림은 그대로다
-  const entering = useEnterFlag({ key: page, ms: ENTER_MS })
+  // 새 화면이 들어오는 동안(ENTER_MS)만, 그리고 들어온 단계에 있는 동안만 전환 움직임을 붙인다 —
+  // 끝나거나 단계를 넘기면 떼어 내 단계 사이의 그림은 그대로다
+  const entering = useEnterFlag({ key: page, step: shown?.view === 'lesson' ? shown.step : 0, ms: ENTER_MS })
   useRestoreAfterSwitch({ pageKey: page, reducedMotion })
   usePrefetchLessons({ current: route.view === 'lesson' ? route.id : null, ids: READY_IN_ORDER, isLoaded, load: loadLesson })
 
@@ -95,7 +103,7 @@ export const App = () => {
         />
       ) : (
         // 주소로 바로 들어왔는데 레슨이 아직 오지 않았다: 빈 자리만(글자를 보이지 않는다 — 대개 곧 온다)
-        <main className="lesson-pending" id="main" tabIndex={-1} />
+        <main id="main" tabIndex={-1} />
       )}
       <p className="sr-only" aria-live="polite" aria-atomic="true" data-live="lesson">
         {meta && moved ? meta.title[lang] : ''}

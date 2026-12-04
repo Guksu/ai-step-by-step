@@ -349,8 +349,6 @@ const PacketLayer = ({
   /** 레슨에 들어와 쌓는 중이면: 무대를 다 쌓은 뒤 나타난다(패킷은 그 사이에도 흐르고 있다) */
   buildDelay?: number
 }) => {
-  // 쌓기의 기다림은 생길 때 한 번 정한다(BuildG와 같은 까닭)
-  const [pkDelay] = useState(buildDelay)
   // 매 프레임 바뀌는 값은 ref에 두고, 그리기만 상태로 일으킨다
   const stateRef = useRef(emptyPacketState())
   const prevFlowsRef = useRef<Flow[]>([])
@@ -461,8 +459,10 @@ const PacketLayer = ({
       viewBox={`0 0 ${width} ${height}`}
       aria-hidden="true"
       focusable="false"
-      data-build={pkDelay !== undefined ? '' : undefined}
-      style={pkDelay !== undefined ? { animationDelay: `${pkDelay}ms` } : undefined}
+      // 쌓기를 따라간다(물건처럼 붙잡지 않는다): 쌓는 중에 단계를 넘기거나 다시 재생하면 쌓기가 풀려 패킷이 바로 보인다.
+      // 패킷 층은 필터가 없는 따로 그린 층이라 기다림을 떼어도 물건 가장자리의 칠이 바뀌지 않는다
+      data-build={buildDelay !== undefined ? '' : undefined}
+      style={buildDelay !== undefined ? { animationDelay: `${buildDelay}ms` } : undefined}
     >
       <defs>
         {(['prompt', 'token'] as const).map((k) => (

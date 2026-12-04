@@ -2,6 +2,7 @@
 // 물건마다 680ms 동안 위에서 내려앉으며 나타나고, 그리는 순서대로 130ms씩 늦게 들어온다.
 // 선은 두 끝이 거의 다 들어온 뒤(680ms의 80%) 60ms에, 선마다 90ms씩 더 늦게 560ms 동안 나타난다. 패킷은 다 쌓은 뒤 흐른다.
 // 단계 사이(같은 레슨 안)에는 쓰지 않는다 — 그때는 예전처럼 새 부품만 420ms 동안 떠오른다.
+import type { ThingEntity } from './types'
 
 export const BUILD = {
   enter: 680,
@@ -19,11 +20,24 @@ export const BUILD = {
  * 내려앉는 높이(바닥 단위, 화면에서는 k배). 레퍼런스: 상자 120, 사람 무리 26, 기기 40, 자리 표시 0, 카드 −14(아래에서).
  * 넓고 납작한 바닥판(지도·낱말 줄)은 레퍼런스의 사람 무리 판처럼 낮게 — 큰 판이 높이서 떨어지면 무겁게 보인다
  */
-export const liftOf = ({ kind, ghost }: { kind: string; ghost: boolean }) => {
+export const liftOf = ({ kind, ghost }: { kind: ThingEntity['kind']; ghost: boolean }) => {
   if (ghost) return 0
-  if (kind === 'device') return 40
-  if (kind === 'map' || kind === 'row') return 26
-  return 120
+  // 모든 종류를 적는다 — 새 물건 종류를 더하면 여기서 컴파일이 막혀 높이를 정하게 한다
+  switch (kind) {
+    case 'device':
+      return 40
+    case 'map':
+    case 'row':
+      return 26
+    case 'card':
+    case 'store':
+    case 'strip':
+      return 120
+    default: {
+      const unknownKind: never = kind
+      return unknownKind
+    }
+  }
 }
 const CARD_LIFT = -14
 
@@ -48,7 +62,7 @@ export const buildPlan = ({
   k,
 }: {
   /** 그리는 순서(깊이 순) */
-  things: { id: string; kind: string; ghost: boolean }[]
+  things: { id: string; kind: ThingEntity['kind']; ghost: boolean }[]
   /** of: 짝인 물건(띠의 범례) — 그 물건과 함께 들어온다 */
   cards: { id: string; of?: string }[]
   links: { id: string; from: string; to: string }[]

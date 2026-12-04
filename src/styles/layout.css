@@ -235,24 +235,12 @@ html {
    차례로 나타난다(130ms부터 30ms 간격, 360ms). 무대는 첫 장면을 차례로 쌓는다(engine/buildIn.ts, stage.css).
    목록·위 줄·이전·다음 버튼은 움직이지 않는다 — 누른 자리는 그대로여야 한다.
    transform·opacity만 쓰고, 채우기는 backwards만 — 끝나면 원래 그림과 똑같다.
-   레퍼런스는 바뀐 첫 프레임에 새 화면이 불투명도 0이라 한 프레임 거의 빈 화면이 된다. 우리는 0.2에서 시작해
-   바뀐 첫 프레임부터 새 레슨이 옅게 보인다(기다리는 동안의 설명 글도 0.2) */
+   레퍼런스처럼 불투명도 0에서 시작한다. 바뀐 첫 프레임에도 위 줄·목록·버튼과 무대의 바탕·격자는 그대로 보여
+   화면이 통째로 비지 않는다 */
 @keyframes switch-rise {
   from {
-    opacity: 0.2;
-    transform: translateY(4px);
-  }
-}
-
-@keyframes switch-faint {
-  from {
-    opacity: 0.2;
-  }
-}
-
-@keyframes switch-fade {
-  from {
     opacity: 0;
+    transform: translateY(4px);
   }
 }
 
@@ -261,7 +249,7 @@ html {
 }
 
 .app[data-entering] .step-panel > :is(.step-title, .step-body, .callout, .builders, .changes) {
-  animation: switch-faint 360ms var(--ease-out) 130ms backwards;
+  animation: fade-in 360ms var(--ease-out) 130ms backwards;
 }
 
 .app[data-entering] .step-panel > .step-body {
@@ -280,7 +268,7 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .app[data-entering] :is(.lesson-header, .metrics, .legend, .rail, .goals, .home),
   .app[data-entering] .step-panel > :is(.step-title, .step-body, .callout, .builders, .changes) {
-    animation: switch-faint 150ms linear backwards;
+    animation: fade-in 150ms linear backwards;
   }
 }
 
@@ -294,7 +282,7 @@ html {
   height: 2px;
   overflow: hidden;
   pointer-events: none;
-  animation: switch-fade var(--motion-base) linear both;
+  animation: fade-in var(--motion-base) linear both;
 }
 
 .switch-progress::before {

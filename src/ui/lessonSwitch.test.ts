@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Lesson } from '../course/types'
 import {
-  createSwitcher,
   focusRestoreSelector,
   lessonIdFromHref,
   pickShown,
@@ -9,6 +8,8 @@ import {
   sameShown,
   schedulePrefetch,
   shownKey,
+  SLOW_MS,
+  slowDelay,
 } from './lessonSwitch'
 
 const lesson = (id: string) => ({ id }) as unknown as Lesson
@@ -32,31 +33,25 @@ describe('보일 화면 고르기(pickShown)', () => {
   const cachedOf = (map: Record<string, Lesson>) => (id: string) => map[id] ?? null
 
   it('첫 화면 주소는 바로 첫 화면이다', () => {
-    const r = pickShown({ route: { view: 'home' }, cached: cachedOf({}), failedId: null, prev: null })
+    const r = pickShown({ route: { view: 'home' }, cached: cachedOf({}), prev: null })
     expect(r).toEqual({ shown: { view: 'home' }, pending: false })
   })
 
   it('불러 둔 레슨이면 바로 그 레슨·그 단계다', () => {
-    const r = pickShown({ route: { view: 'lesson', id: 'a', step: 3 }, cached: cachedOf({ a: A }), failedId: null, prev: null })
+    const r = pickShown({ route: { view: 'lesson', id: 'a', step: 3 }, cached: cachedOf({ a: A }), prev: null })
     expect(r).toEqual({ shown: { view: 'lesson', lesson: A, step: 3 }, pending: false })
   })
 
   it('아직 없는 레슨이면 앞 화면을 그대로 두고 기다린다', () => {
     const prev = { view: 'lesson' as const, lesson: A, step: 4 }
-    const r = pickShown({ route: { view: 'lesson', id: 'b', step: 1 }, cached: cachedOf({ a: A }), failedId: null, prev })
+    const r = pickShown({ route: { view: 'lesson', id: 'b', step: 1 }, cached: cachedOf({ a: A }), prev })
     expect(r.shown).toBe(prev)
     expect(r.pending).toBe(true)
   })
 
   it('앞 화면이 없으면(주소로 바로 들어옴) 빈 자리로 기다린다', () => {
-    const r = pickShown({ route: { view: 'lesson', id: 'b', step: 1 }, cached: cachedOf({}), failedId: null, prev: null })
+    const r = pickShown({ route: { view: 'lesson', id: 'b', step: 1 }, cached: cachedOf({}), prev: null })
     expect(r).toEqual({ shown: null, pending: true })
-  })
-
-  it('불러오지 못한 레슨은 첫 화면으로 간다', () => {
-    const prev = { view: 'lesson' as const, lesson: A, step: 4 }
-    const r = pickShown({ route: { view: 'lesson', id: 'b', step: 1 }, cached: cachedOf({ a: A }), failedId: 'b', prev })
-    expect(r).toEqual({ shown: { view: 'home' }, pending: false })
   })
 
   it('같은 레슨의 단계만 바뀌면 같은 화면 열쇠다(전환이 아니다)', () => {
@@ -73,56 +68,14 @@ describe('보일 화면 고르기(pickShown)', () => {
   })
 })
 
-describe('마지막 요청만 이긴다(createSwitcher)', () => {
-  it('두 레슨을 빠르게 누르면, 먼저 누른 것이 나중에 와도 화면을 바꾸지 않는다', async () => {
-    const loads: Record<string, ReturnType<typeof deferred<Lesson | null>>> = { a: deferred(), b: deferred() }
-    const switcher = createSwitcher({ load: (id) => loads[id].promise })
-    const ready = vi.fn()
-    const fail = vi.fn()
-    switcher.request({ id: 'a', onReady: ready, onFail: fail })
-    switcher.request({ id: 'b', onReady: ready, onFail: fail })
-    loads.b.resolve(B)
-    await flush()
-    loads.a.resolve(A)
-    await flush()
-    expect(ready).toHaveBeenCalledTimes(1)
-    expect(ready).toHaveBeenCalledWith(B)
-    expect(fail).not.toHaveBeenCalled()
+describe('느림 표시까지 기다릴 시간(slowDelay)', () => {
+  it('앞 화면이 있으면(레슨을 누름) 누른 때부터 SLOW_MS', () => {
+    expect(slowDelay({ hasPrev: true, sinceStart: 5000 })).toBe(SLOW_MS)
   })
-
-  it('먼저 누른 것의 실패도 무시한다', async () => {
-    const loads: Record<string, ReturnType<typeof deferred<Lesson | null>>> = { a: deferred(), b: deferred() }
-    const switcher = createSwitcher({ load: (id) => loads[id].promise })
-    const ready = vi.fn()
-    const fail = vi.fn()
-    switcher.request({ id: 'a', onReady: ready, onFail: fail })
-    switcher.request({ id: 'b', onReady: ready, onFail: fail })
-    loads.a.reject(new Error('net'))
-    loads.b.resolve(B)
-    await flush()
-    expect(fail).not.toHaveBeenCalled()
-    expect(ready).toHaveBeenCalledWith(B)
-  })
-
-  it('지금 요청이 실패하거나 레슨이 없으면 onFail', async () => {
-    const switcher = createSwitcher({ load: (id) => (id === 'x' ? Promise.resolve(null) : Promise.reject(new Error('net'))) })
-    const fail = vi.fn()
-    switcher.request({ id: 'x', onReady: vi.fn(), onFail: fail })
-    await flush()
-    switcher.request({ id: 'y', onReady: vi.fn(), onFail: fail })
-    await flush()
-    expect(fail).toHaveBeenCalledTimes(2)
-  })
-
-  it('cancel 뒤에 온 결과는 버린다(첫 화면으로 돌아갔을 때)', async () => {
-    const d = deferred<Lesson | null>()
-    const switcher = createSwitcher({ load: () => d.promise })
-    const ready = vi.fn()
-    switcher.request({ id: 'a', onReady: ready, onFail: vi.fn() })
-    switcher.cancel()
-    d.resolve(A)
-    await flush()
-    expect(ready).not.toHaveBeenCalled()
+  it('앞 화면이 없으면(주소로 바로 들어옴) 페이지를 연 때부터 센다 — 첫 그림 전에 기다린 시간을 빼고', () => {
+    expect(slowDelay({ hasPrev: false, sinceStart: 100 })).toBe(SLOW_MS - 100)
+    // 이미 SLOW_MS가 지났으면 바로
+    expect(slowDelay({ hasPrev: false, sinceStart: SLOW_MS + 30 })).toBe(0)
   })
 })
 

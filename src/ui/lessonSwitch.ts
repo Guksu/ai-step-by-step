@@ -15,24 +15,28 @@ export const SLOW_MS = 400
 /** 전환 움직임이 모두 끝나는 때(가장 늦은 설명 칸 넷째 줄: 220ms 기다림 + 360ms) 뒤. 이때 전환 표시를 뗀다 */
 export const ENTER_MS = 700
 
+/** 받지 못한 레슨은 여기서 고르지 않는다 — 훅이 부르는 쪽(App)에 알리고, App이 알림과 함께 첫 화면으로 보낸다 */
 export const pickShown = ({
   route,
   cached,
-  failedId,
   prev,
 }: {
   route: Route
   cached: (id: string) => Lesson | null
-  failedId: string | null
   prev: Shown | null
 }): { shown: Shown | null; pending: boolean } => {
   if (route.view === 'home') return { shown: route, pending: false }
   const lesson = cached(route.id)
   if (lesson) return { shown: { view: 'lesson', lesson, step: route.step }, pending: false }
-  // 불러오지 못하면 빈 화면 대신 첫 화면(예전과 같다)
-  if (failedId === route.id) return { shown: { view: 'home' }, pending: false }
   return { shown: prev, pending: true }
 }
+
+/**
+ * 느림 표시까지 기다릴 시간. 레슨을 눌러 기다리면 누른 때부터 SLOW_MS다.
+ * 주소로 바로 들어오면(앞 화면이 없다) 첫 그림 전에 이미 기다렸으므로(main.tsx) 페이지를 연 때부터 센다
+ */
+export const slowDelay = ({ hasPrev, sinceStart }: { hasPrev: boolean; sinceStart: number }) =>
+  hasPrev ? SLOW_MS : Math.max(0, SLOW_MS - sinceStart)
 
 /** 화면이 바뀌었는지 가르는 열쇠. 같은 레슨의 단계만 바뀌면 같다 — 그건 단계 넘기기이지 전환이 아니다 */
 export const shownKey = (s: Shown | null) => (s === null ? 'none' : s.view === 'home' ? 'home' : `lesson:${s.lesson.id}`)
@@ -41,32 +45,6 @@ export const sameShown = (a: Shown | null, b: Shown | null) => {
   if (a === null || b === null) return a === b
   if (a.view === 'home' || b.view === 'home') return a.view === b.view && (a as { missing?: string }).missing === (b as { missing?: string }).missing
   return a.lesson === b.lesson && a.step === b.step
-}
-
-/**
- * 마지막에 누른 레슨만 화면에 오른다. 빠르게 두 레슨을 누르면 먼저 누른 것이 늦게 도착해도 버린다.
- * 실패도 마지막 요청의 것만 알린다
- */
-export const createSwitcher = ({ load }: { load: (id: string) => Promise<Lesson | null> }) => {
-  let latest = 0
-  const request = ({ id, onReady, onFail }: { id: string; onReady: (lesson: Lesson) => void; onFail: () => void }) => {
-    latest += 1
-    const mine = latest
-    load(id).then(
-      (lesson) => {
-        if (mine !== latest) return
-        if (lesson) onReady(lesson)
-        else onFail()
-      },
-      () => {
-        if (mine === latest) onFail()
-      },
-    )
-  }
-  const cancel = () => {
-    latest += 1
-  }
-  return { request, cancel }
 }
 
 /** 미리 불러올 차례: 지금 레슨 다음 것부터(마지막 단계의 "다음 레슨"이 가장 먼저 쓰인다), 끝에 닿으면 앞의 것 */
