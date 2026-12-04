@@ -124,7 +124,7 @@ export const Home = ({
           <a href="https://designed-to-scale.vercel.app/" rel="noreferrer">
             {copy.home.creditLink}
           </a>
-          {lang === 'ko' ? '(Dilum Sanjaya)에서 빌려 왔어요. 코드와 그림은 새로 만들었어요.' : ' by Dilum Sanjaya. The code and pictures here are our own.'}
+          {copy.home.creditAfter}
         </p>
       </footer>
     </main>
