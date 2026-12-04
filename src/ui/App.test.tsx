@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { PROGRESS_KEY } from '../state/progress'
 import { SETTINGS_KEY } from '../state/settings'
+import { loadLesson } from '../course/lessons'
 import { App } from './App'
 
 const open = async (hash: string, lang: 'ko' | 'en' = 'ko') => {
@@ -384,11 +385,12 @@ describe('3차 — 다시 재생·칩 줄·불러오기', () => {
     expect(window.location.hash).toBe('#/question-journey/5')
   })
 
-  it('레슨 데이터를 불러오는 동안에는 자리와 알림을 보인다', async () => {
+  it('레슨 주소로 바로 들어와도 "불러오는 중" 글자를 보이지 않는다(빈 자리였다가 레슨)', async () => {
     window.history.replaceState(null, '', '#/question-journey/2')
     render(<App />)
-    // 처음 그리는 순간(불러오기 전이거나 이미 기억된 뒤) 어느 쪽이든 빈 화면이 아니다
-    expect(document.querySelector('.lesson-loading, .lesson-layout')).not.toBeNull()
+    expect(document.querySelector('.lesson-loading')).toBeNull()
+    expect(screen.queryByText('레슨을 불러오는 중이에요…')).toBeNull()
+    expect(document.querySelector('.lesson-pending, .lesson-layout')).not.toBeNull()
     expect(await screen.findByRole('img', {}, { timeout: 3000 })).toBeInTheDocument()
   })
 
@@ -437,5 +439,83 @@ describe('첫 화면', () => {
     await open('#/')
     await act(async () => {})
     expect(screen.getByRole('link', { name: /이어 보기/ })).toHaveAttribute('href', '#/question-journey/4')
+  })
+})
+
+describe('레슨 사이 옮기기', () => {
+  it('목록에서 다른 레슨을 누르면(불러 둔 레슨) 그 자리에서 바뀌고, 불러오는 중 자리가 없다', async () => {
+    const user = userEvent.setup()
+    await loadLesson('tokens-and-memory')
+    await open('#/question-journey/4')
+    const sidebar = document.querySelector<HTMLElement>('.sidebar')!
+    await user.click(within(sidebar).getByRole('link', { name: '토큰과 기억의 한계' }))
+    expect(window.location.hash).toBe('#/tokens-and-memory/1')
+    expect(document.querySelector('.lesson-loading, .lesson-pending')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('토큰과 기억의 한계')
+    expect(stepTitle()).toHaveTextContent(/./)
+    expect(document.title).toContain('토큰과 기억의 한계')
+  })
+
+  it('목록 링크로 옮기면 포커스가 새 목록의 지금 레슨에 남고, 새 레슨 이름을 조용히 알린다', async () => {
+    const user = userEvent.setup()
+    await loadLesson('tokens-and-memory')
+    await open('#/question-journey/4')
+    const live = document.querySelector('[data-live="lesson"]')!
+    expect(live).toHaveAttribute('aria-live', 'polite')
+    // 처음 연 화면은 알리지 않는다
+    expect(live).toHaveTextContent('')
+    const sidebar = document.querySelector<HTMLElement>('.sidebar')!
+    const link = within(sidebar).getByRole('link', { name: '토큰과 기억의 한계' })
+    link.focus()
+    await user.keyboard('{Enter}')
+    expect(window.location.hash).toBe('#/tokens-and-memory/1')
+    const current = document.querySelector('.sidebar a[aria-current="page"]')!
+    expect(current).toHaveTextContent('토큰과 기억의 한계')
+    expect(document.activeElement).toBe(current)
+    expect(document.querySelector('[data-live="lesson"]')).toHaveTextContent('토큰과 기억의 한계')
+  })
+
+  it('마지막 단계의 "다음 레슨"으로 옮기면 포커스가 새 레슨의 같은 버튼에 남는다(Enter로 이어서 넘긴다)', async () => {
+    const user = userEvent.setup()
+    await loadLesson('tokens-and-memory')
+    await open('#/question-journey/10')
+    const next = document.querySelector<HTMLAnchorElement>('[data-nav="panel-next"]')!
+    next.focus()
+    await user.keyboard('{Enter}')
+    expect(window.location.hash).toBe('#/tokens-and-memory/1')
+    expect(document.activeElement).toBe(document.querySelector('[data-nav="panel-next"]'))
+    await user.keyboard('{Enter}')
+    expect(window.location.hash).toBe('#/tokens-and-memory/2')
+  })
+
+  it('뒤로 가기로 앞 레슨에 돌아간다(기록에 쌓인 레슨 옮기기)', async () => {
+    const user = userEvent.setup()
+    await loadLesson('tokens-and-memory')
+    await open('#/question-journey/4')
+    await user.click(within(document.querySelector<HTMLElement>('.sidebar')!).getByRole('link', { name: '토큰과 기억의 한계' }))
+    expect(window.location.hash).toBe('#/tokens-and-memory/1')
+    await act(async () => {
+      window.history.back()
+      await new Promise((r) => window.addEventListener('hashchange', r, { once: true }))
+    })
+    expect(window.location.hash).toBe('#/question-journey/4')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('질문 하나의 여행')
+    expect(screen.getByText(/10단계 중 4단계/)).toHaveAttribute('aria-live', 'polite')
+    // 처음 연 레슨으로 돌아와도 알린다
+    expect(document.querySelector('[data-live="lesson"]')).toHaveTextContent('질문 하나의 여행')
+  })
+
+  it('전환 움직임은 새 화면이 들어오는 동안만 붙고, 단계 넘기기에는 다시 붙지 않는다', async () => {
+    const user = userEvent.setup()
+    await loadLesson('tokens-and-memory')
+    await open('#/question-journey/4')
+    const app = document.querySelector('.app')!
+    await waitFor(() => expect(app).not.toHaveAttribute('data-entering'), { timeout: 2000 })
+    await user.click(within(document.querySelector<HTMLElement>('.sidebar')!).getByRole('link', { name: '토큰과 기억의 한계' }))
+    expect(app).toHaveAttribute('data-entering')
+    await waitFor(() => expect(app).not.toHaveAttribute('data-entering'), { timeout: 2000 })
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(window.location.hash).toBe('#/tokens-and-memory/2')
+    expect(app).not.toHaveAttribute('data-entering')
   })
 })
