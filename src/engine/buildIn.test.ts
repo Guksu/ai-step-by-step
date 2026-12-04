@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import { BUILD, buildPlan, liftOf } from './buildIn'
+
+describe('buildPlan — 레슨에 들어올 때 무대를 차례로 쌓는 시간표', () => {
+  const things = [
+    { id: 'phone', kind: 'device', ghost: false },
+    { id: 'model', kind: 'card', ghost: false },
+    { id: 'db', kind: 'store', ghost: true },
+  ]
+
+  it('물건은 그리는 순서대로 130ms씩 늦게, 카드는 물건 다음 차례', () => {
+    const p = buildPlan({ things, cards: [{ id: 'note' }], links: [], k: 1 })
+    expect(p.parts.phone.delay).toBe(0)
+    expect(p.parts.model.delay).toBe(130)
+    expect(p.parts.db.delay).toBe(260)
+    expect(p.parts.note.delay).toBe(390)
+  })
+
+  it('내려앉는 높이: 상자 120, 기기 40, 바닥판(지도·낱말 줄) 26, 자리 표시는 0, 카드는 아래에서 14 — 모두 무대 배율 k를 곱한다', () => {
+    expect(liftOf({ kind: 'card', ghost: false })).toBe(120)
+    expect(liftOf({ kind: 'store', ghost: false })).toBe(120)
+    expect(liftOf({ kind: 'strip', ghost: false })).toBe(120)
+    expect(liftOf({ kind: 'device', ghost: false })).toBe(40)
+    expect(liftOf({ kind: 'map', ghost: false })).toBe(26)
+    expect(liftOf({ kind: 'row', ghost: false })).toBe(26)
+    expect(liftOf({ kind: 'card', ghost: true })).toBe(0)
+    const p = buildPlan({ things, cards: [{ id: 'note' }], links: [], k: 0.8 })
+    // 위에서 내려오므로 화면 y는 음수(위), 카드는 양수(아래)
+    expect(p.parts.model.y).toBeCloseTo(-96)
+    expect(p.parts.phone.y).toBeCloseTo(-32)
+    expect(p.parts.db.y).toBe(0)
+    expect(p.parts.note.y).toBeCloseTo(11.2)
+  })
+
+  it('범례 카드(띠의 짝)는 제 띠와 함께 들어온다', () => {
+    const p = buildPlan({ things: [{ id: 'win', kind: 'strip', ghost: false }], cards: [{ id: 'note' }, { id: 'win:legend', of: 'win' }], links: [], k: 1 })
+    expect(p.parts['win:legend'].delay).toBe(p.parts.win.delay)
+    expect(p.parts.note.delay).toBe(130)
+  })
+
+  it('선은 두 끝이 거의 다 들어온 뒤(680ms의 80%) 60ms에, 선마다 90ms씩 더 늦게 560ms 동안', () => {
+    const p = buildPlan({
+      things,
+      cards: [],
+      links: [
+        { id: 'a', from: 'phone', to: 'model' },
+        { id: 'b', from: 'model', to: 'db' },
+        { id: 'c', from: 'phone', to: 'nowhere' },
+      ],
+      k: 1,
+    })
+    const ready = (d: number) => d + BUILD.enter * 0.8
+    expect(p.links.a).toBe(ready(130) + 60)
+    expect(p.links.b).toBe(ready(260) + 60 + 90)
+    // 모르는 끝은 0으로 친다
+    expect(p.links.c).toBe(ready(0) + 60 + 180)
+  })
+
+  it('패킷은 다 쌓은 뒤 흐른다. 끝 = 가장 늦은 물건·선이 끝난 때, 쌓기가 풀리는 때는 패킷이 다 나타난 뒤', () => {
+    const p = buildPlan({ things, cards: [], links: [{ id: 'a', from: 'phone', to: 'model' }], k: 1 })
+    const lastPart = 260 + BUILD.enter
+    const lastLink = p.links.a + BUILD.draw
+    expect(p.packets).toBe(Math.max(lastPart, lastLink))
+    expect(p.total).toBe(p.packets + BUILD.packetsIn)
+  })
+
+  it('레퍼런스의 수: 680ms · 130ms · 560ms, 6강 첫 장면 크기(물건 5·카드 2·선 4)면 1.3~2.5초 안에 다 쌓인다', () => {
+    expect(BUILD).toMatchObject({ enter: 680, stagger: 130, draw: 560 })
+    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, kind: 'card', ghost: false }))
+    const p = buildPlan({
+      things: five,
+      cards: [{ id: 'x' }, { id: 'y' }],
+      links: [
+        { id: 'l1', from: 'a', to: 'b' },
+        { id: 'l2', from: 'b', to: 'c' },
+        { id: 'l3', from: 'c', to: 'd' },
+        { id: 'l4', from: 'd', to: 'e' },
+      ],
+      k: 1,
+    })
+    expect(p.packets).toBeGreaterThanOrEqual(1300)
+    expect(p.packets).toBeLessThanOrEqual(2500)
+  })
+
+  it('아무것도 없으면 바로 끝난다', () => {
+    const p = buildPlan({ things: [], cards: [], links: [], k: 1 })
+    expect(p.packets).toBe(0)
+  })
+})

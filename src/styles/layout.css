@@ -232,13 +232,21 @@ html {
 /* ── 레슨 사이 옮기기 ─────────────────────────────────────
    새 화면이 들어오는 동안(App의 data-entering, 700ms)만 붙는다. 앞 화면은 새 레슨이 준비될 때까지 그대로 있다가
    한 번에 바뀌고, 새 화면의 머리·칩·범례·단계 줄·목표는 아래에서 4px 떠오르며(450ms), 설명 칸의 글은 조금 늦게
-   차례로 나타난다(130ms부터 30ms 간격, 360ms). 무대는 레슨과 함께 새로 그려져 스스로 들어온다.
+   차례로 나타난다(130ms부터 30ms 간격, 360ms). 무대는 첫 장면을 차례로 쌓는다(engine/buildIn.ts, stage.css).
    목록·위 줄·이전·다음 버튼은 움직이지 않는다 — 누른 자리는 그대로여야 한다.
-   transform·opacity만 쓰고, 채우기는 backwards(시작 전 숨김)만 — 끝나면 원래 그림과 똑같다 */
+   transform·opacity만 쓰고, 채우기는 backwards만 — 끝나면 원래 그림과 똑같다.
+   레퍼런스는 바뀐 첫 프레임에 새 화면이 불투명도 0이라 한 프레임 거의 빈 화면이 된다. 우리는 0.2에서 시작해
+   바뀐 첫 프레임부터 새 레슨이 옅게 보인다(기다리는 동안의 설명 글도 0.2) */
 @keyframes switch-rise {
   from {
-    opacity: 0;
+    opacity: 0.2;
     transform: translateY(4px);
+  }
+}
+
+@keyframes switch-faint {
+  from {
+    opacity: 0.2;
   }
 }
 
@@ -253,7 +261,7 @@ html {
 }
 
 .app[data-entering] .step-panel > :is(.step-title, .step-body, .callout, .builders, .changes) {
-  animation: switch-fade 360ms var(--ease-out) 130ms backwards;
+  animation: switch-faint 360ms var(--ease-out) 130ms backwards;
 }
 
 .app[data-entering] .step-panel > .step-body {
@@ -272,7 +280,7 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .app[data-entering] :is(.lesson-header, .metrics, .legend, .rail, .goals, .home),
   .app[data-entering] .step-panel > :is(.step-title, .step-body, .callout, .builders, .changes) {
-    animation: switch-fade 150ms linear backwards;
+    animation: switch-faint 150ms linear backwards;
   }
 }
 

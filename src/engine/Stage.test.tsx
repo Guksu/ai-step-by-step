@@ -60,6 +60,103 @@ describe('Stage — 단계 사이', () => {
   })
 })
 
+describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  const delayOf = (el: Element | null) => (el as HTMLElement | SVGElement | null)?.style.animationDelay ?? ''
+  const thingDelays = (c: HTMLElement) =>
+    [...c.querySelectorAll('.thing[data-entity] > .entity-motion')].map((el) => delayOf(el)).sort()
+
+  it('물건은 그리는 순서대로 0·130ms, 카드는 그 다음, 선은 두 끝 뒤, 패킷은 다 쌓은 뒤에 나타난다', () => {
+    const { container } = render(<Stage scene={A} {...props} buildIn />)
+    const svg = container.querySelector('.stage-svg')!
+    expect(svg.hasAttribute('data-build')).toBe(true)
+    expect(thingDelays(container)).toEqual(['0ms', '130ms'])
+    // 내려앉는 높이: 화면 px(위가 음수)
+    const drops = [...container.querySelectorAll('.thing[data-entity] > .entity-motion')].map((el) => (el as SVGElement).style.getPropertyValue('--build-y'))
+    expect(drops.every((v) => v.startsWith('-'))).toBe(true)
+    expect(delayOf(container.querySelector('[data-entity="note"] > .entity-motion'))).toBe('260ms')
+    // 선: 두 끝(0·130ms) 중 늦은 것 130 + 680×0.8 + 60
+    expect(delayOf(container.querySelector('[data-link="write"]'))).toBe(`${130 + 544 + 60}ms`)
+    // 바닥 그림자도 제 물건과 함께(내려앉지 않고 나타나기만)
+    expect(container.querySelectorAll('.layer-shadows > .build-fade')).toHaveLength(2)
+    const packets = container.querySelector('.stage-packets') as SVGElement
+    expect(packets.style.animationDelay).toBe(`${130 + 544 + 60 + 560}ms`)
+  })
+
+  it('다 쌓으면 무대의 쌓기 표시를 떼고, 쌓은 요소의 시간은 그대로 둔다(끝난 움직임을 바꾸지 않는다)', () => {
+    const { container } = render(<Stage scene={A} {...props} buildIn />)
+    act(() => {
+      vi.advanceTimersByTime(130 + 544 + 60 + 560 + 420)
+    })
+    expect(container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(false)
+    // 끝난 움직임의 시간을 바꾸면 크로미움이 가장자리를 다르게 칠한다 — 그래서 요소에 남는다
+    expect(thingDelays(container)).toEqual(['0ms', '130ms'])
+    expect(container.querySelectorAll('.thing .build-in')).toHaveLength(2)
+  })
+
+  it('쌓는 중에 단계를 넘기면: 쌓기 표시를 떼고, 남은 요소는 제 쌓기를 마저 하고, 새 단계의 요소는 예전처럼 들어온다', () => {
+    const { container, rerender } = render(<Stage scene={B} {...props} buildIn />)
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    rerender(<Stage scene={A} {...props} buildIn />)
+    expect(container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(false)
+    // 1단계부터 있던 물건은 그대로
+    expect(thingDelays(container)).toEqual(['0ms', '130ms'])
+    // 새로 들어온 말풍선과 선은 쌓기가 없다
+    const note = container.querySelector('[data-entity="note"] > .entity-motion')!
+    expect(note.classList.contains('build-in')).toBe(false)
+    expect(delayOf(note)).toBe('')
+    expect(container.querySelector('[data-link="write"]')!.classList.contains('build-in')).toBe(false)
+    // 나가는 부품은 예전 그대로(쌓기 없이)
+    rerender(<Stage scene={B} {...props} buildIn />)
+    expect(container.querySelectorAll('.is-exiting').length).toBeGreaterThan(0)
+    expect(container.querySelectorAll('.is-exiting.build-in')).toHaveLength(0)
+  })
+
+  it('같은 장면으로 다시 그리는 것(멈춤 등)은 쌓기를 끊지 않는다. 다시 재생은 끊는다', () => {
+    const { container, rerender } = render(<Stage scene={A} {...props} buildIn />)
+    rerender(<Stage scene={A} {...props} paused buildIn />)
+    expect(container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(true)
+    rerender(<Stage scene={A} {...props} paused replayKey={1} buildIn />)
+    expect(container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(false)
+  })
+
+  it('처음 그린 뒤와 쌓는 동안만 필터 묶음에 무대 크기의 빈 사각형을 둔다(검은 네모 막기), 끝나면 뺀다', () => {
+    const { container, rerender } = render(<Stage scene={A} {...props} buildIn />)
+    expect(container.querySelectorAll('.layer-cards > .filter-guard, .layer-pills > .filter-guard')).toHaveLength(2)
+    // 중간에 단계를 넘겨도 남은 요소가 쌓기를 마저 하므로 쌓기가 끝날 때까지 둔다
+    rerender(<Stage scene={B} {...props} buildIn />)
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(container.querySelectorAll('.filter-guard')).toHaveLength(2)
+    act(() => {
+      vi.advanceTimersByTime(2000)
+    })
+    expect(container.querySelectorAll('.filter-guard')).toHaveLength(0)
+    // 쌓지 않는 무대(동작 줄이기)도 처음 몇 프레임은 둔다
+    const r = render(<Stage scene={A} {...props} reducedMotion />)
+    expect(r.container.querySelectorAll('.filter-guard')).toHaveLength(2)
+    act(() => {
+      vi.advanceTimersByTime(450)
+    })
+    expect(r.container.querySelectorAll('.filter-guard')).toHaveLength(0)
+  })
+
+  it('동작 줄이기면 쌓지 않는다. buildIn이 없으면(예전처럼) 쌓지 않는다', () => {
+    const a = render(<Stage scene={A} {...props} reducedMotion buildIn />)
+    expect(a.container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(false)
+    expect(thingDelays(a.container)).toEqual(['', ''])
+    expect(a.container.querySelectorAll('.build-in')).toHaveLength(0)
+    a.unmount()
+    const b = render(<Stage scene={A} {...props} />)
+    expect(b.container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(false)
+  })
+})
+
 describe('Stage — 창이 있는 띠(2강)', () => {
   const seg = (id: string, size: number, over: object = {}) => ({ id, label: T(id, id), size, role: 'data' as const, ...over })
   const win = (segments: ReturnType<typeof seg>[]): Scene['entities'][string] => ({

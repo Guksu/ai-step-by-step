@@ -1,0 +1,82 @@
+// 레슨에 들어올 때 무대를 차례로 쌓는 시간표. 레퍼런스의 첫 장면 쌓기와 같은 수를 쓴다(조사 문서 1.2절):
+// 물건마다 680ms 동안 위에서 내려앉으며 나타나고, 그리는 순서대로 130ms씩 늦게 들어온다.
+// 선은 두 끝이 거의 다 들어온 뒤(680ms의 80%) 60ms에, 선마다 90ms씩 더 늦게 560ms 동안 나타난다. 패킷은 다 쌓은 뒤 흐른다.
+// 단계 사이(같은 레슨 안)에는 쓰지 않는다 — 그때는 예전처럼 새 부품만 420ms 동안 떠오른다.
+
+export const BUILD = {
+  enter: 680,
+  stagger: 130,
+  draw: 560,
+  /** 선이 기다리는 끝 물건의 "다 들어온" 때(들어오는 시간의 비율) */
+  ready: 0.8,
+  linkGap: 60,
+  linkStep: 90,
+  /** 패킷이 나타나는 시간(무대의 들어옴 시간과 같다) */
+  packetsIn: 420,
+} as const
+
+/**
+ * 내려앉는 높이(바닥 단위, 화면에서는 k배). 레퍼런스: 상자 120, 사람 무리 26, 기기 40, 자리 표시 0, 카드 −14(아래에서).
+ * 넓고 납작한 바닥판(지도·낱말 줄)은 레퍼런스의 사람 무리 판처럼 낮게 — 큰 판이 높이서 떨어지면 무겁게 보인다
+ */
+export const liftOf = ({ kind, ghost }: { kind: string; ghost: boolean }) => {
+  if (ghost) return 0
+  if (kind === 'device') return 40
+  if (kind === 'map' || kind === 'row') return 26
+  return 120
+}
+const CARD_LIFT = -14
+
+export type BuildPart = { delay: number; y: number }
+export type BuildPlan = {
+  /** 물건·카드 id → 기다림(ms)과 출발 높이(화면 px, 음수 = 위) */
+  parts: Record<string, BuildPart>
+  /** 선 id → 기다림(ms) */
+  links: Record<string, number>
+  /** 패킷이 나타나기 시작하는 때 */
+  packets: number
+  /** 쌓기가 다 끝나는 때(이 뒤에는 단계 사이의 그림과 똑같다) */
+  total: number
+}
+
+const round1 = (v: number) => Math.round(v * 10) / 10 || 0
+
+export const buildPlan = ({
+  things,
+  cards,
+  links,
+  k,
+}: {
+  /** 그리는 순서(깊이 순) */
+  things: { id: string; kind: string; ghost: boolean }[]
+  /** of: 짝인 물건(띠의 범례) — 그 물건과 함께 들어온다 */
+  cards: { id: string; of?: string }[]
+  links: { id: string; from: string; to: string }[]
+  k: number
+}): BuildPlan => {
+  const parts: Record<string, BuildPart> = {}
+  let i = 0
+  for (const t of things) {
+    parts[t.id] = { delay: i * BUILD.stagger, y: round1(-liftOf(t) * k) }
+    i += 1
+  }
+  for (const c of cards) {
+    const mate = c.of ? parts[c.of] : undefined
+    if (mate) {
+      parts[c.id] = { delay: mate.delay, y: round1(-CARD_LIFT * k) }
+      continue
+    }
+    parts[c.id] = { delay: i * BUILD.stagger, y: round1(-CARD_LIFT * k) }
+    i += 1
+  }
+  const ready = (id: string) => (parts[id] ? parts[id].delay + BUILD.enter * BUILD.ready : 0)
+  const out: Record<string, number> = {}
+  let end = 0
+  for (const p of Object.values(parts)) end = Math.max(end, p.delay + BUILD.enter)
+  links.forEach((l, n) => {
+    const d = Math.max(ready(l.from), ready(l.to)) + BUILD.linkGap + n * BUILD.linkStep
+    out[l.id] = d
+    end = Math.max(end, d + BUILD.draw)
+  })
+  return { parts, links: out, packets: end, total: end === 0 ? 0 : end + BUILD.packetsIn }
+}
