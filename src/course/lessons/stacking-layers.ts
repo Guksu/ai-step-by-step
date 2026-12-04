@@ -61,7 +61,7 @@ export const ANSWER_SMALL = T('아니요, 반품 기간이 지났어요.', 'No, 
 export const EASY_ASK = T('영업시간이 언제예요?', 'What are your hours?')
 export const EASY_ANSWER = T('평일 오전 10시부터 오후 6시까지예요.', 'Weekdays, 10 a.m. to 6 p.m.')
 
-const MARK_RULE = T('환불·교환: 7일', 'Refunds: 7 days')
+const MARK_RULE = T('환불·교환: 7일', '7-day refunds')
 const MARK_TODAY = T('오늘: 12월 3일', 'Today: Dec 3')
 
 // ── 지표 ──────────────────────────────────────────────────
@@ -82,26 +82,28 @@ const allChips = (id: ModelId): Metrics =>
 // 작은 더미는 큰 더미의 왼쪽 뒤에 둔다(이름표 둘이 같은 높이에 서지 않게).
 
 export const AT: Record<string, Placement> = {
-  window: { wide: [-200, 170], tall: [150, 20] },
-  legend: { wide: [0.2, 0.15], tall: [0.12, 8.4] },
+  window: { wide: [134, -101], tall: [251, 120] },
+  legend: { wide: [0.2, 0.15], tall: [0.12, 8.55] },
   big: { wide: [0, 0], tall: [0, 0] },
   // 작은 더미: 1단계 · 7단계(혼자, 괄호와 함께) · 10~11단계의 자리가 다르다(단계 사이에 들어오고 나가므로 옮겨 가지 않는다)
-  small: { wide: [-300, 0], tall: [289, 289] },
-  small7: { wide: [-132,  100], tall: [241, 241] },
-  small10: { wide: [-333,  -36], tall: [204, -108] },
-  phone: { wide: [-100,  299], tall: [373, 107] },
+  small: { wide: [-338, -108], tall: [267, 253] },
+  small7: { wide: [-162, 70], tall: [284, 223] },
+  small10: { wide: [-445, -214], tall: [-73, -312] },
+  phone: { wide: [-161, 94], tall: [57, -200] },
   ask: { wide: [8.2, 0.15], tall: [0.12, 6.45] },
   answerSmall: { wide: [8.2, 1.45], tall: [3.4, 0.2] },
   answerBig: { wide: [8.2, 2.9], tall: [3.4, 1.9] },
-  answerBig8: { wide: [8.2, 1.45], tall: [0.12, 5.5] },
-  panel: { wide: [8.2, 0.6], tall: [0.12, 5.4] },
+  answerBig8: { wide: [8.2, 1.45], tall: [0.12, 6.6] },
+  panel: { wide: [8.2, 0.6], tall: [0.12, 5.7] },
   // 7단계: 큰 더미가 없어 좁은 배치에서는 표와 후보 막대가 위에 선다
   panel7: { wide: [8.2, 0.6], tall: [0.12, 0.12] },
-  bars: { wide: [8.2, 3.4], tall: [0.12, 7.4] },
+  bars: { wide: [8.2, 3.4], tall: [0.12, 7.6] },
   bars7: { wide: [8.2, 3.4], tall: [0.12, 2.9] },
-  card: { wide: [8.2, 0.6], tall: [0.12, 5.4] },
-  easyAsk: { wide: [8.2, 0.15], tall: [0.12, 9] },
-  recap: { wide: [8.2, 0.6], tall: [0.12, 7] },
+  card: { wide: [8.2, 0.6], tall: [0.12, 5.6] },
+  easySmall: { wide: [8.2, 1.45], tall: [0.12, 7.1] },
+  easyBig: { wide: [8.2, 2.9], tall: [3.2, 7.1] },
+  easyAsk: { wide: [8.2, 0.15], tall: [0.12, 5.7] },
+  recap: { wide: [8.2, 0.6], tall: [0.12, 5.7] },
 }
 /** 띠 길이(넓은 배치 · 좁은 배치) */
 const STRIP_WIDTH = { wide: 196, tall: 168 }
@@ -119,6 +121,8 @@ const stackGroups = (id: 'small' | 'big'): StackGroup[] =>
 const stack = ({ id, at, ...opts }: { id: ModelId; at: Placement } & Partial<Pick<StackEntity, 'slots' | 'pick' | 'groups' | 'climb' | 'build'>>): StackEntity => ({
   kind: 'stack',
   label: stackName(id),
+  // 좁은 배치: 영어 이름에서 "model"을 뺀다(알약이 좁은 무대의 폭을 덜 쓰게). 한국어는 그대로
+  shortLabel: { ko: stackName(id).ko, en: `${MODEL_NAME[id].en.replace(' model', '')} · ${MODELS[id].layers} layers` },
   layers: MODELS[id].layers,
   at,
   ...opts,
@@ -235,9 +239,11 @@ const easyAnswer = ({ id, at }: { id: ModelId; at: Placement }): BubbleEntity =>
 const readLink: Link = {
   from: 'window',
   to: 'big',
-  // 넓은 배치: 띠가 더미의 왼쪽 앞 — 띠 끝에서 더미의 앞 변으로. 좁은 배치: 띠가 더미의 오른쪽(+x) — 띠 앞머리에서 더미의 오른쪽 변으로 곧게
-  fromAnchor: { wide: 'content-end', tall: 'left' },
-  toAnchor: { wide: { side: 'bottom', at: 0.5 }, tall: { side: 'right', at: 0.45 } },
+  // 넓은 배치: 띠가 더미의 오른쪽(+x) — 띠 앞머리에서 더미의 오른쪽 변으로 곧게.
+  // 좁은 배치: 띠가 더미의 오른쪽 앞 — 띠 앞머리의 아래쪽에서 왼쪽으로 가다 꺾여 더미의 앞 변으로(쇼핑몰 안내 표시 알약 밑을 지나게)
+  fromAnchor: { wide: 'left', tall: { side: 'left', at: 0.9 } },
+  toAnchor: { wide: { side: 'right', at: 0.45 }, tall: { side: 'bottom', at: 0.75 } },
+  via: { tall: [[72, 131]] },
   label: T('한꺼번에 읽기', 'read all at once'),
 }
 
@@ -245,9 +251,11 @@ const readLink: Link = {
 const writeLink: Link = {
   from: 'big',
   to: 'phone',
-  fromAnchor: { wide: { side: 'bottom', at: 0.9 }, tall: { side: 'right', at: 0.88 } },
-  toAnchor: { side: 'right', at: 0.5 },
-  via: { tall: [[500, 157]] },
+  // 넓은 배치: 휴대폰이 더미의 왼쪽 앞 — 앞 변에서 휴대폰의 오른쪽 변으로.
+  // 좁은 배치: 휴대폰이 더미의 오른쪽 뒤(화면 오른쪽 위) — 맨 위 판에서 다리 선으로 건너가 휴대폰에 내려앉는다(답은 맨 위 층을 지나 나온다)
+  fromAnchor: { wide: { side: 'bottom', at: 0.9 }, tall: { roof: 0.5 } },
+  toAnchor: { wide: { side: 'right', at: 0.5 }, tall: { roof: 0.5 } },
+  over: { wide: false, tall: 30 },
 }
 
 const writeStream: Flow = { id: 'write', route: ['write'], kind: 'token', mode: 'stream', rate: 2, delay: 1.2 }
@@ -324,7 +332,7 @@ const steps: Step[] = [
     metrics: chips({ values: {} }),
     scene: {
       // 휴대폰은 두지 않는다 — 이 단계에서 하는 일이 없다(질문은 말풍선이 보인다). 휴대폰은 답이 써지는 8단계에 나온다
-      entities: { window: windowStrip({ mark: true }), small: smallStack(), big: bigStack(), ask: ask(), answerSmall: smallAnswer(), answerBig: bigAnswer() },
+      entities: { window: windowStrip({ mark: true }), small: smallStack(), big: bigStack(), ask: { ...ask(), only: 'wide' }, answerSmall: smallAnswer(), answerBig: bigAnswer() },
       links: {},
       flows: [],
     },
@@ -673,8 +681,8 @@ const steps: Step[] = [
         small: smallStack({ at: AT.small10, climb: { kind: 'token', seconds: climbSeconds('small') } }),
         big: bigStack({ climb: { kind: 'token', seconds: climbSeconds('big') } }),
         easyAsk: easyAsk(),
-        answerSmall: easyAnswer({ id: 'small', at: AT.answerSmall }),
-        answerBig: easyAnswer({ id: 'big', at: AT.answerBig }),
+        answerSmall: easyAnswer({ id: 'small', at: AT.easySmall }),
+        answerBig: easyAnswer({ id: 'big', at: AT.easyBig }),
       },
       links: {},
       flows: [],

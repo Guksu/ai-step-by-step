@@ -1,5 +1,5 @@
 // 장면 부품을 만드는 도구. 여러 레슨이 같은 꼴(받는 글의 띠, 말풍선, 후보 막대)을 쓴다.
-import type { BarItem, BarsEntity, BubbleEntity, PerLang, Placement, Role, StripEntity, StripSegment, Text } from '../../engine/types'
+import type { BarItem, BarsEntity, BubbleEntity, PerLang, PerMode, Placement, Role, StripEntity, StripSegment, Text } from '../../engine/types'
 import { stripTotals } from '../../engine/strip'
 import { fmt } from './text'
 
@@ -24,7 +24,7 @@ export const segment = ({
   dropped?: true
   mark?: Text
   markAccent?: true
-  markSide?: 'left'
+  markSide?: PerMode<'left' | 'right'>
   tone?: 'light'
   legend?: false
 }): StripSegment => ({

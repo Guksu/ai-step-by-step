@@ -112,8 +112,8 @@ export type StripSegment = {
   mark?: Text
   /** 알약을 강조 색 테두리로(6강 8단계: 낱말 줄의 가장 센 칸과 같은 색 — 둘이 이어진다는 표시) */
   markAccent?: true
-  /** 'left'면 알약이 가리키는 점에서 왼쪽으로 뻗는다(7강: 이웃한 두 구간의 표시가 서로 반대쪽으로 비켜 겹치지 않게) */
-  markSide?: 'left'
+  /** 'left'면 알약이 가리키는 점에서 왼쪽으로 뻗는다(7강 넓은 배치: 이웃한 두 구간의 표시가 서로 반대쪽으로 비켜 겹치지 않게). 배치마다 다를 수 있다 */
+  markSide?: PerMode<'left' | 'right'>
   /** 같은 역할의 이웃 구간과 갈리게 한 단계 옅은 면으로 그린다(범례 칸도 옅다). 2강의 "처음 주고받기" */
   tone?: 'light'
   /** false면 범례 칸을 두지 않는다(띠 제목이 그 수를 말할 때 — 3강 4단계의 "+ 답 1") */
@@ -228,6 +228,8 @@ export type StackEntity = EntityBase & {
   kind: 'stack'
   /** 이름 알약 */
   label: Text
+  /** 좁은 배치의 이름 알약(긴 영어 이름을 줄인다 — 7강 "Big · 80 layers") */
+  shortLabel?: Text
   /** 층 수(그리는 판 수) */
   layers: number
   /**

@@ -256,12 +256,12 @@ export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, b
 
 type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true }
 
-const markSources = (g: ThingGeom): MarkSource[] => {
+const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
   const cy = (g.foot.y0 + g.foot.y1) / 2
   const roof = (p: StripPart) => ({ x: (p.x0 + p.x1) / 2, y: cy, z: g.h })
   const kept = (g.parts ?? [])
     .filter((p) => p.mark)
-    .map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0, ...(p.markAccent ? { accent: true as const } : {}), ...(p.markSide === 'left' ? { left: true as const } : {}) }))
+    .map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0, ...(p.markAccent ? { accent: true as const } : {}), ...(pickMode(p.markSide, mode) === 'left' ? { left: true as const } : {}) }))
   const gone = (g.strip?.dropped ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: true, home: p.home, x0: p.x0 }))
   return [...kept, ...gone]
 }
@@ -289,7 +289,7 @@ const dropTagSource = ({ g, lang }: { g: ThingGeom; lang: Lang }) => {
 
 /** 이름 알약의 글자. 좁은 배치에서는 짧은 이름이 있으면 그것(3강: 휴대폰 둘의 "A"·"B" — 긴 알약이 이웃 휴대폰을 덮지 않게) */
 const thingLabel = (e: ThingEntity, lang: Lang, mode: Mode): string | undefined =>
-  e.kind === 'strip' ? undefined : (mode === 'tall' && e.kind === 'device' && e.shortLabel ? e.shortLabel : e.label)[lang]
+  e.kind === 'strip' ? undefined : (mode === 'tall' && (e.kind === 'device' || e.kind === 'stack') && e.shortLabel ? e.shortLabel : e.label)[lang]
 
 export const pillWidth = (text: string) => textWidth({ text, size: FONT, bold: true }) + PILL.padX * 2
 
@@ -652,8 +652,8 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       if (e.kind === 'strip' && !e.ghost) {
         for (const lang of LANGS) {
           const gl = thingGeom({ entity: e, mode, lang })
-          for (const m of markSources(gl)) {
-            const w = Math.max(...LANGS.map((l) => markWidth(markSources(thingGeom({ entity: e, mode, lang: l })).find((x) => x.seg === m.seg)?.text ?? m.text)))
+          for (const m of markSources(gl, mode)) {
+            const w = Math.max(...LANGS.map((l) => markWidth(markSources(thingGeom({ entity: e, mode, lang: l }), mode).find((x) => x.seg === m.seg)?.text ?? m.text)))
             mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: m.left ? MARK.lead - w : -MARK.lead, dy: -(MARK.rise + MARK.h), w, h: MARK.rise + MARK.h }))
           }
           const tag = dropTagSource({ g: gl, lang })
@@ -766,8 +766,8 @@ const placeLabel = ({
 
 // ── 장면 배치 ─────────────────────────────────────────────
 
-const layoutMarks = ({ geom, fit, width }: { geom: ThingGeom; fit: Fit; width: number }): MarkLayout[] =>
-  markSources(geom).map((m) => {
+const layoutMarks = ({ geom, fit, width, mode }: { geom: ThingGeom; fit: Fit; width: number; mode: Mode }): MarkLayout[] =>
+  markSources(geom, mode).map((m) => {
     const tip = project(m.roof, fit)
     const w = markWidth(m.text)
     const x = clamp(m.left ? tip.x + MARK.lead - w : tip.x - MARK.lead, 4, Math.max(4, width - 4 - w))
@@ -824,7 +824,7 @@ export const layoutScene = ({
       outlines: thingOutlines(geom, fit),
       depth: geom.foot.x1 + geom.foot.y1,
       pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + place.dy, w: pw, h: PILL.h }, text } : undefined,
-      ...(e.kind === 'strip' && !e.ghost && (geom.strip || geom.parts?.some((p) => p.mark)) ? { marks: layoutMarks({ geom, fit, width }) } : {}),
+      ...(e.kind === 'strip' && !e.ghost && (geom.strip || geom.parts?.some((p) => p.mark)) ? { marks: layoutMarks({ geom, fit, width, mode }) } : {}),
       ...(e.kind === 'strip' && !e.ghost ? dropTagLayout({ g: geom, lang, fit }) : {}),
     }
   }
