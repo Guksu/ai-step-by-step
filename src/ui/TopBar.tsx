@@ -1,4 +1,4 @@
-// 위 줄: 사이트 이름(첫 화면 링크), 강의 목록(좁은 화면), 언어, 테마. 없는 기능의 탭은 두지 않는다
+// 위 줄: 사이트 이름(첫 화면 링크), 레슨 목록 버튼(좁은 화면), 언어, 테마. 없는 기능의 탭은 두지 않는다
 import type { Lang } from '../engine/types'
 import { COPY } from '../i18n/ui'
 import type { Theme } from '../state/settings'

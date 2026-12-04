@@ -164,14 +164,14 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('다음: 앞뒤를 보는 법').length).toBeGreaterThan(0)
   })
 
-  it('6강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "전체 레슨"', async () => {
+  it('6강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "첫 화면"', async () => {
     await open('#/looking-around/11')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['looking-around'])
     expect(saved.last).toEqual({ id: 'looking-around', step: 11 })
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
-    expect(screen.getAllByText('전체 레슨').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('첫 화면').length).toBeGreaterThan(0)
   })
 
   it('4강 9단계의 고르기가 띠·시험 질문 판·칩을 함께 바꾼다', async () => {
@@ -429,7 +429,7 @@ describe('첫 화면', () => {
   it('모르는 레슨 주소는 첫 화면으로 보내고 알린다', async () => {
     await open('#/nope/2')
     expect(window.location.hash).toBe('#/')
-    expect(screen.getByRole('status')).toHaveTextContent('이 레슨은 열 수 없어요')
+    expect(screen.getByRole('status')).toHaveTextContent('그 레슨은 열 수 없어요')
   })
 
   it('이어 보기는 마지막으로 본 자리로 간다', async () => {

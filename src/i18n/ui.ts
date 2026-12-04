@@ -12,6 +12,9 @@ type Copy = {
   close: string
   lessons: string
   doneCount: (done: number, total: number) => string
+  /** 낭독용 완료 수. "1/40"을 분수로 읽지 않게 문장으로 */
+  doneCountSpoken: (done: number, total: number) => string
+  skipToContent: string
   comingSoon: string
   done: string
   level: Record<Level, string>
@@ -46,6 +49,7 @@ type Copy = {
     intro: string
     trackQuestion: string
     trackNote: string
+    firstForEveryone: (n: number) => string
     trackOption: Record<Track, { name: string; who: string; count: string }>
     continueTitle: string
     continueAt: (lesson: string, step: number) => string
@@ -69,6 +73,8 @@ export const COPY: Record<Lang, Copy> = {
     close: '닫기',
     lessons: '레슨',
     doneCount: (done, total) => `${done}/${total} 완료`,
+    doneCountSpoken: (done, total) => `${total}개 중 ${done}개 완료`,
+    skipToContent: '본문으로 건너뛰기',
     comingSoon: '준비 중',
     done: '완료',
     level: { beginner: '입문', intermediate: '중급', advanced: '고급' },
@@ -85,14 +91,14 @@ export const COPY: Record<Lang, Copy> = {
       tradeoff: '맞바꿈',
       recap: '복습',
     },
-    callout: { insight: '정리', tip: '참고', warn: '주의', next: '다음' },
+    callout: { insight: '정리', tip: '참고', warn: '주의', next: '다음 레슨' },
     forBuilders: '만드는 사람에게',
     changes: '바뀐 것',
     goals: '목표',
     back: '이전',
     next: '다음',
     nextLesson: (title) => `다음: ${title}`,
-    toList: '전체 레슨',
+    toList: '첫 화면',
     keys: '← → 단계 · R 다시 재생 · Space 멈춤/재생',
     replay: '다시 재생',
     pause: '멈춤',
@@ -109,15 +115,16 @@ export const COPY: Record<Lang, Copy> = {
     live: (step, total, title) => `${total}단계 중 ${step}단계: ${title}`,
     stepOf: (step, total) => `${step} / ${total}`,
     stepsNav: '단계',
-    stepNav: '단계 이동',
+    stepNav: '단계 넘기기',
     explain: '단계 설명',
     metrics: '지표',
     tryIt: '만져 보기',
     loading: '불러오는 중…',
     home: {
-      intro: 'AI가 질문에 답하는 과정, 단계별 그림으로',
+      intro: '그림으로 따라가는 AI의 답변 과정',
       trackQuestion: '길 고르기',
-      trackNote: '고른 길 밖의 레슨은 흐리게 보여요. 레슨은 모두 열 수 있어요.',
+      trackNote: '고른 길에 없는 레슨은 흐리게 보여요. 흐린 레슨도 열 수 있어요.',
+      firstForEveryone: (n) => `앞 ${n}개는 누구나`,
       trackOption: {
         everyone: { name: '누구나', who: 'AI를 쓰는 사람', count: '레슨 18개' },
         builder: { name: '만드는 사람', who: 'AI로 서비스를 만드는 개발자', count: '레슨 40개' },
@@ -127,10 +134,10 @@ export const COPY: Record<Lang, Copy> = {
       start: '첫 레슨 시작',
       startLine: '질문 하나의 여행 · 10분',
       map: '전체 레슨',
-      missing: '이 레슨은 열 수 없어요.',
+      missing: '그 레슨은 열 수 없어요.',
       credit: '가르치는 방식은',
       creditLink: 'System Design — an interactive course',
-      creditAfter: '(Dilum Sanjaya)에서 가져왔어요. 코드와 그림은 새로 만들었어요.',
+      creditAfter: '(Dilum Sanjaya)에서 빌려 왔어요. 코드와 그림은 새로 만들었어요.',
     },
   },
   en: {
@@ -142,13 +149,15 @@ export const COPY: Record<Lang, Copy> = {
     close: 'Close',
     lessons: 'Lessons',
     doneCount: (done, total) => `${done}/${total} done`,
+    doneCountSpoken: (done, total) => `${done} of ${total} done`,
+    skipToContent: 'Skip to content',
     comingSoon: 'Soon',
     done: 'Done',
     level: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' },
     track: { everyone: 'Everyone', builder: 'Builders' },
     minutes: (n) => `${n} min`,
     stepCount: (n) => `${n} steps`,
-    crumb: (index, count) => `Lesson ${index}/${count}`,
+    crumb: (index, count) => `Lesson ${index} of ${count}`,
     chapter: {
       problem: 'Problem',
       setup: 'Setup',
@@ -158,14 +167,14 @@ export const COPY: Record<Lang, Copy> = {
       tradeoff: 'Trade-off',
       recap: 'Recap',
     },
-    callout: { insight: 'Summary', tip: 'Note', warn: 'Caution', next: 'Next' },
+    callout: { insight: 'Summary', tip: 'Note', warn: 'Caution', next: 'Up next' },
     forBuilders: 'For builders',
     changes: 'Changes',
     goals: 'Goals',
     back: 'Back',
     next: 'Next',
     nextLesson: (title) => `Next: ${title}`,
-    toList: 'All lessons',
+    toList: 'Home',
     keys: '← → step · R replay · Space pause/play',
     replay: 'Replay',
     pause: 'Pause',
@@ -182,15 +191,16 @@ export const COPY: Record<Lang, Copy> = {
     live: (step, total, title) => `Step ${step} of ${total}: ${title}`,
     stepOf: (step, total) => `${step} / ${total}`,
     stepsNav: 'Steps',
-    stepNav: 'Step navigation',
+    stepNav: 'Step controls',
     explain: 'Step explanation',
     metrics: 'Metrics',
     tryIt: 'Try it',
     loading: 'Loading…',
     home: {
-      intro: 'How AI answers a question, step by step in pictures',
+      intro: 'How AI answers a question, one step at a time',
       trackQuestion: 'Choose a path',
-      trackNote: 'Lessons outside your path are dimmed. You can still open any lesson.',
+      trackNote: 'Lessons not in your path are dimmed. You can still open dimmed lessons.',
+      firstForEveryone: (n) => `First ${n} for everyone`,
       trackOption: {
         everyone: { name: 'Everyone', who: 'People who use AI', count: '18 lessons' },
         builder: { name: 'Builders', who: 'Developers building with AI', count: '40 lessons' },
@@ -200,7 +210,7 @@ export const COPY: Record<Lang, Copy> = {
       start: 'Start lesson 1',
       startLine: "A question's journey · 10 min",
       map: 'All lessons',
-      missing: "This lesson isn't available.",
+      missing: "That lesson isn't available.",
       credit: 'Teaching approach adapted from',
       creditLink: 'System Design — an interactive course',
       creditAfter: ' by Dilum Sanjaya. Code and illustrations are original.',

@@ -1,4 +1,4 @@
-// 서랍: 1199px 이하에서 강의 목록을 연다. 기본 <dialog>라 포커스 가두기·Esc·포커스 돌려주기가 브라우저 몫이다
+// 서랍: 1199px 이하에서 레슨 목록을 연다. 기본 <dialog>라 포커스 가두기·Esc·포커스 돌려주기가 브라우저 몫이다
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Lang } from '../engine/types'
 import { COPY } from '../i18n/ui'

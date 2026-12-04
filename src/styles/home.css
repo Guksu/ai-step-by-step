@@ -1,4 +1,4 @@
-/* 첫 화면: 소개 → 길 고르기 → 강의 지도 */
+/* 첫 화면: 소개 → 길 고르기 → 전체 레슨 */
 .home {
   width: 100%;
   max-width: 1120px;
@@ -152,7 +152,7 @@
   color: var(--color-text-2);
 }
 
-/* 강의 지도 */
+/* 전체 레슨(모듈 9개) */
 .map-head {
   display: flex;
   align-items: baseline;

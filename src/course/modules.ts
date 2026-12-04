@@ -98,8 +98,8 @@ export const MODULES: CourseModule[] = [
     number: '06',
     title: { ko: '평가', en: 'Evaluation' },
     line: {
-      ko: '좋아졌는지 숫자로 확인하기',
-      en: 'Measuring whether a change made it better',
+      ko: '바꾼 뒤 좋아졌는지 숫자로 확인하기',
+      en: 'Measuring whether a change helped',
     },
     lessons: [
       L('building-evals', '평가 세트 만들기', 'Building an eval set', builder),
@@ -143,8 +143,8 @@ export const MODULES: CourseModule[] = [
     number: '09',
     title: { ko: '시스템 설계', en: 'System design' },
     line: {
-      ko: '앞의 부품으로 제품 하나를 설계하기',
-      en: 'Designing one product from the earlier parts',
+      ko: '앞의 부품을 묶어 제품 하나 만들기',
+      en: 'Combining the earlier parts into one product',
     },
     lessons: [
       L('requirements-to-design', '요구에서 설계로', 'From requirements to design', advanced),

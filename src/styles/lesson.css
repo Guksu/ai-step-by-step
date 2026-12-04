@@ -1,4 +1,4 @@
-/* 레슨 화면의 부품: 머리, 지표 칩, 무대 틀, 만져 보기, 범례, 단계 줄, 설명 칸, 목표, 강의 목록 */
+/* 레슨 화면의 부품: 머리, 지표 칩, 무대 틀, 만져 보기, 범례, 단계 줄, 설명 칸, 목표, 레슨 목록 */
 
 /* 머리 */
 .lesson-header {
@@ -577,7 +577,7 @@
   color: var(--color-on-accent);
 }
 
-/* 강의 목록 */
+/* 레슨 목록 */
 .course-list-progress {
   padding: 0 var(--space-2) var(--space-3);
   font-size: var(--text-small);
