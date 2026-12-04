@@ -117,6 +117,10 @@ describe('층 묶음과 모은 것', () => {
     expect(GATHER.small.middle.detail.ko).not.toContain('12월 3일')
     expect(GATHER.big.upper.detail.ko).toContain('"네"')
     expect(GATHER.small.upper.detail.ko).toContain('"아니요"')
+    // 표는 "?" 토큰의 목록이 다룬 것: 아래 층에서는 "?" 곁의 낱말을 묶는다(날짜를 하나로 묶는 일은 날짜 토큰들의 일이라 적지 않는다)
+    expect(GATHER.big.lower.detail.ko).toContain('반품할 수 있나요')
+    expect(GATHER.big.lower.detail.en).toContain('return them today')
+    for (const lang of ['ko', 'en'] as const) expect(GATHER.big.lower.detail[lang]).not.toMatch(/11월 28일|November 28/)
   })
 })
 

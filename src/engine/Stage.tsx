@@ -176,6 +176,7 @@ const CardBodyView = ({ card, lang, reducedMotion, paused }: { card: CardLayout;
 const CardView = ({ card, lang, exiting, reducedMotion, paused }: { card: CardLayout; lang: Lang; exiting: boolean; reducedMotion: boolean; paused: boolean }) => {
   const legend = card.entity.kind === 'strip'
   const id = legend ? card.id.replace(/:legend$/, '') : card.id
+  const delay = !exiting && !reducedMotion && card.entity.enterDelay ? card.entity.enterDelay : undefined
   return (
     <g
       className={`card kind-${legend ? 'legend' : card.entity.kind}`}
@@ -185,10 +186,11 @@ const CardView = ({ card, lang, exiting, reducedMotion, paused }: { card: CardLa
     >
       <g
         key={card.entity.ghost ? 'ghost' : 'real'}
-        className={exiting ? 'entity-motion is-exiting' : 'entity-motion'}
-        // 늦게 들어오는 카드(3강 7단계의 틀린 답 — 뽑기가 멈춘 뒤에). 동작 줄이기면 늦추지 않는다
-        style={!exiting && !reducedMotion && card.entity.enterDelay ? { animationDelay: `${card.entity.enterDelay}ms` } : undefined}
-        data-enter-delay={!exiting && !reducedMotion && card.entity.enterDelay ? card.entity.enterDelay : undefined}
+        // 늦게 들어오는 카드(3강 7단계의 틀린 답 — 뽑기가 멈춘 뒤에, 7강 6단계의 후보 막대 — 점이 맨 위에 닿은 뒤에). 동작 줄이기면 늦추지 않는다.
+        // 멈추면 기다림도 멈춘다(is-paused) — 점은 멈췄는데 카드만 제때 들어오면 그림이 어긋난다
+        className={exiting ? 'entity-motion is-exiting' : `entity-motion${delay && paused ? ' is-paused' : ''}`}
+        style={delay ? { animationDelay: `${delay}ms` } : undefined}
+        data-enter-delay={delay}
       >
         <CardBodyView card={card} lang={lang} reducedMotion={reducedMotion} paused={paused} />
       </g>

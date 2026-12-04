@@ -15,7 +15,7 @@ import {
 } from './layout'
 import { boxPolygons, polygonHitsBox, polygonsOverlap } from './iso'
 import { textWidth, wrapText } from './measure'
-import type { BubbleEntity, CardEntity, DeviceEntity, Link, Scene, StripEntity } from './types'
+import type { BubbleEntity, CardEntity, DeviceEntity, Link, Scene, StackEntity, StripEntity } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
 
@@ -420,6 +420,36 @@ describe('3강 — 창이 없는 띠의 표시, 휴대폰의 짧은 이름', () 
   it('표시가 없는 창 없는 띠(1강)는 표시 목록이 없다', () => {
     const l = layoutScene({ scene: { entities: { window: strip() }, links: {}, flows: [] }, lang: 'ko', width: 822, height: 522, fit })
     expect(l.things.window.marks).toBeUndefined()
+  })
+  it('표시의 놓이는 쪽(markSide): left면 알약이 세로 선의 왼쪽으로, right(기본)면 오른쪽으로 뻗는다. 배치마다 다르게 줄 수 있다', () => {
+    const e = strip({
+      segments: [
+        { id: 'notes', label: T('안내', 'Notes'), size: 820, role: 'system', mark: T('7일', '7 days'), markSide: { wide: 'left', tall: 'right' } },
+        { id: 'question', label: T('질문', 'Question'), size: 9, role: 'user', mark: T('질문', 'Q') },
+      ],
+    })
+    const scene = { entities: { window: e }, links: {}, flows: [] }
+    const at = (w: number, h: number) => {
+      const marks = layoutScene({ scene, lang: 'ko', width: w, height: h, fit: { ox: w / 2, oy: 160, k: 0.6 } }).things.window.marks!
+      return Object.fromEntries(marks.map((m) => [m.seg, m]))
+    }
+    const wide = at(822, 522)
+    // 넓은 배치: 왼쪽으로 — 알약의 오른쪽 끝이 세로 선에서 lead(10)만큼 오른쪽
+    expect(wide.notes.box.x + wide.notes.box.w).toBeCloseTo(wide.notes.tip.x + 10, 4)
+    // 표시 쪽을 주지 않은 구간은 늘 오른쪽으로 — 알약의 왼쪽 끝이 세로 선에서 lead만큼 왼쪽
+    expect(wide.question.box.x).toBeCloseTo(wide.question.tip.x - 10, 4)
+    const tall = at(356, 600)
+    expect(tall.notes.box.x).toBeCloseTo(tall.notes.tip.x - 10, 4)
+  })
+  it('층 더미의 짧은 이름도 좁은 배치의 이름 알약에만 쓴다', () => {
+    const s: StackEntity = { kind: 'stack', label: T('큰 모델 · 80층', 'Big model · 80 layers'), shortLabel: T('큰 모델 · 80층', 'Big · 80 layers'), layers: 80, at: { wide: [0, 0], tall: [0, 0] } }
+    const scene = { entities: { s }, links: {}, flows: [] }
+    expect(layoutScene({ scene, lang: 'en', width: 822, height: 522, fit }).things.s.pill?.text).toBe('Big model · 80 layers')
+    expect(layoutScene({ scene, lang: 'en', width: 356, height: 600, fit }).things.s.pill?.text).toBe('Big · 80 layers')
+    expect(layoutScene({ scene, lang: 'ko', width: 356, height: 600, fit }).things.s.pill?.text).toBe('큰 모델 · 80층')
+    // 짧은 이름이 없으면 좁은 배치에서도 원래 이름
+    const plain: StackEntity = { ...s, shortLabel: undefined }
+    expect(layoutScene({ scene: { entities: { s: plain }, links: {}, flows: [] }, lang: 'en', width: 356, height: 600, fit }).things.s.pill?.text).toBe('Big model · 80 layers')
   })
   it('휴대폰의 짧은 이름은 좁은 배치의 이름 알약에만 쓴다', () => {
     const p: DeviceEntity = { ...phone, label: T('고객 A', 'Customer A'), shortLabel: T('A', 'A') }

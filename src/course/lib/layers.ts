@@ -102,7 +102,8 @@ export const groupsOf = (id: 'small' | 'big'): LayerGroup[] => {
 /** 묶음마다 마지막 토큰 "?"의 목록이 다루는 것(견본): 한 낱말로 줄인 일과 그 아래 한 줄 */
 export type Gathered = { word: Text; detail: Text }
 
-const LOWER: Gathered = { word: { ko: '낱말 묶기', en: 'Grouping words' }, detail: { ko: '"11월 28일"은 날짜 하나', en: '"November 28" is one date' } }
+// 아래 층의 묶기는 토큰마다 일어난다("11월 28일"의 토큰들이 날짜 하나가 되는 것은 날짜 토큰들의 일). 표는 "?" 토큰의 목록이 다룬 것이라 "?" 곁의 낱말을 적는다
+const LOWER: Gathered = { word: { ko: '낱말 묶기', en: 'Grouping words' }, detail: { ko: '곁의 "반품할 수 있나요"', en: 'Nearby "return them today"' } }
 
 export const GATHER: Record<'small' | 'big', Record<GroupId, Gathered>> = {
   big: {

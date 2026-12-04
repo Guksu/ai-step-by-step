@@ -1103,6 +1103,11 @@
   animation: part-in var(--motion-enter) var(--ease-out) both;
 }
 
+/* 늦게 들어오는 카드는 멈춤을 따른다(기다림과 들어옴 모두) — Stage.tsx가 늦추는 카드에만 단다 */
+.entity-motion.is-paused {
+  animation-play-state: paused;
+}
+
 .entity-motion.is-exiting,
 .link.is-exiting {
   animation: part-out var(--motion-base) var(--ease-out) forwards;

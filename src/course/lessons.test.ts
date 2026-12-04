@@ -1857,6 +1857,84 @@ describe('7강 — 단계별로 지킬 것', () => {
     expect(step(11).callout!.text.en).toContain('Where it learned')
   })
 
+  it('8단계: 답은 맨 위 층을 지나 나온다 — 두 배치 모두 답 선이 지붕에서 다리 선으로 건너간다', () => {
+    const write = step(8).scene.links.write!
+    expect(write.fromAnchor).toEqual({ roof: 0.5 })
+    expect(write.over).toBe(0)
+    for (const [w, h] of [[822, 522], [356, 600]] as const) {
+      const fit = fitAt(w, h)
+      const l = layoutScene({ scene: step(8).scene, lang: 'ko', width: w, height: h, fit })
+      const big = l.things.big.outlines.flat()
+      const top = Math.min(...big.map((p) => p.y))
+      // 선의 첫 점이 기둥의 윗부분(위 판)에 있다 — 바닥 쪽이 아니다
+      expect(l.links.write.pts[0].y, `${w}`).toBeLessThan(top + 60)
+    }
+  })
+
+  it('1·10단계 좁은 배치: 답 말풍선은 제 모델과 짝지어 선다(1단계 큰 모델의 답이 위, 10단계 작은 모델의 답이 작은 더미 쪽)', () => {
+    for (const [w, h] of [[356, 600], [584, 600], [294, 640]] as const) {
+      const fit = fitAt(w, h)
+      for (const lang of LANGS) {
+        const one = layoutScene({ scene: step(1).scene, lang, width: w, height: h, fit })
+        const box = (l: SceneLayout, id: string) => l.cards[id].box
+        expect(box(one, 'answerBig').y, `${w} ${lang}`).toBeLessThan(box(one, 'answerSmall').y)
+        const ten = layoutScene({ scene: step(10).scene, lang, width: w, height: h, fit })
+        const cx = (b: Box) => b.x + b.w / 2
+        const stackX = (id: string) => {
+          const xs = ten.things[id].outlines.flat().map((p) => p.x)
+          return (Math.min(...xs) + Math.max(...xs)) / 2
+        }
+        expect(stackX('small') > stackX('big'), `${w} ${lang}`).toBe(cx(box(ten, 'answerSmall')) > cx(box(ten, 'answerBig')))
+      }
+    }
+  })
+
+  it('10단계 답 말풍선 이름은 수와 단위 사이에서 줄이 바뀌지 않는다', () => {
+    for (const id of ['answerSmall', 'answerBig']) {
+      const name = (step(10).scene.entities[id] as BubbleEntity).name!
+      for (const lang of LANGS) {
+        expect(name[lang]).toMatch(/\u00a0/)
+        const m = measureBubble({ entity: step(10).scene.entities[id] as BubbleEntity, lang, mode: 'tall', maxWidth: 400 })
+        for (const line of m.nameLines) expect(line, `${id} ${lang}`).not.toMatch(/^(tokens|토큰)|(초당|\d)$/)
+      }
+    }
+  })
+
+  it('6단계: 후보 막대는 점이 맨 위에 닿을 때 들어오므로 넓은 배치에서 기둥 꼭대기 높이에 선다', () => {
+    const fit = fitAt(822, 522)
+    const l = layoutScene({ scene: step(6).scene, lang: 'ko', width: 822, height: 522, fit })
+    const ys = l.things.big.outlines.flat().map((p) => p.y)
+    const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
+    const bars = l.cards.bars.box
+    expect(bars.y).toBeLessThan(top + (bottom - top) / 3)
+  })
+
+  it('글: 바뀐 것에 겹친 따옴표가 없고, 영어 본문은 "tokens/s"를 쓰지 않으며, 맞힌 비율에 개수를 섞지 않는다', () => {
+    for (const s of lesson().steps) for (const c of s.changes ?? []) for (const lang of LANGS) expect(c[lang], c[lang]).not.toMatch(/""|"'|'"\?"'/)
+    for (const t of prose('en')) expect(t, t).not.toMatch(/tokens\/s/)
+    for (const t of prose('ko')) expect(t, t).not.toMatch(/100개 가운데/)
+    for (const t of prose('en')) expect(t, t).not.toMatch(/of 100|out of 100/)
+    // 여는 말 "이번에는"과 "-지만"은 한 번씩까지(글쓰기 안내 2절 — 같은 꼴이 되풀이되지 않게)
+    expect(prose('ko').join(' ').match(/이번에는/g) ?? []).toHaveLength(1)
+    expect(prose('ko').join(' ').match(/지만/g) ?? []).toHaveLength(1)
+  })
+
+  it('10단계는 점이 맨 위에 닿는 시간으로 견주고, 한 층의 계산은 한꺼번에 한다고 말한다', () => {
+    expect(bodyOf(10)).toContain('맨 위에 닿는 시간')
+    expect(bodyOf(10)).toContain('한꺼번에')
+    expect(bodyOf(10)).toContain('말풍선의 이름')
+    expect(bodyOf(10, 'en')).toContain('reach the top')
+    expect(bodyOf(10, 'en')).toContain('all at once')
+    expect(bodyOf(10)).not.toMatch(/빠르기/)
+  })
+
+  it('11단계 끝에서 1단계 운영자의 물음을 닫는다', () => {
+    expect(bodyOf(11)).toContain('운영자는')
+    expect(bodyOf(11)).toContain('영업시간')
+    expect(bodyOf(11, 'en')).toContain('shop owner')
+    expect(bodyOf(11, 'en')).toContain('store hours')
+  })
+
   it('층 더미가 그림의 가장 큰 물건이다(큰 더미가 있는 단계, 넓은 배치 822 · 좁은 배치 356)', () => {
     for (const [w, h] of [[822, 522], [356, 600]] as const) {
       const fit = fitAt(w, h)

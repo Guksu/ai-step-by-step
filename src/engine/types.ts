@@ -221,7 +221,7 @@ export type StackGroup = { from: number; to: number; label: Text; active?: true 
 
 /**
  * 층 더미(7강): 모델을 층으로 연 그림. 모델 색의 얇은 판을 층 수만큼 위로 쌓은 기둥이라 높이가 층 수를 말한다(판 하나 = 층 하나).
- * 이름 알약은 다른 물건처럼 바닥 앞 꼭짓점 아래에 단다("큰 모델 · 80층").
+ * 이름 알약("큰 모델 · 80층")은 다른 물건과 달리 지붕의 뒤 꼭짓점 위에 단다 — 기둥이 높아 바닥 아래에 달면 앞의 띠·카드와 부딪힌다(layout.ts pillPlace).
  * 괄호(groups)는 기둥 오른쪽 모서리 옆에 서고 이름은 그 오른쪽에 적는다. 이름끼리 겹칠 만큼 묶음이 낮으면 이름만 위아래로 벌리고 짧은 선으로 잇는다
  */
 export type StackEntity = EntityBase & {

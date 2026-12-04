@@ -21,7 +21,7 @@ const charEm = (ch: string, mono: boolean) => {
   const code = ch.codePointAt(0) ?? 0
   if (isHangul(code)) return 0.94
   if (mono) return 0.62
-  if (ch === ' ') return 0.27
+  if (ch === ' ' || ch === '\u00a0') return 0.27
   if (NARROW.has(ch)) return 0.3
   if (MID.has(ch)) return 0.45
   if (WIDE.has(ch)) return 0.88
@@ -36,12 +36,15 @@ export const textWidth = ({ text, size, mono = false, bold = false }: { text: st
   return Math.ceil(em * size * (bold ? 1.04 : 1))
 }
 
-/** 띄어쓰기에서 줄을 바꾼다(한글 keep-all과 같은 규칙). 한 낱말이 폭보다 길면 글자 단위로 자른다. */
+/**
+ * 띄어쓰기에서 줄을 바꾼다(한글 keep-all과 같은 규칙). 한 낱말이 폭보다 길면 글자 단위로 자른다.
+ * 줄바꿈하지 않는 띄어쓰기(U+00A0)에서는 바꾸지 않는다 — 수와 단위("초당 150토큰")를 한 줄에 두려고 글이 고른 자리
+ */
 export const wrapText = ({ text, size, maxWidth, bold = false }: { text: string; size: number; maxWidth: number; bold?: boolean }) => {
   const fits = (s: string) => textWidth({ text: s, size, bold }) <= maxWidth
   const lines: string[] = []
   let line = ''
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  for (const word of text.split(/[^\S\u00a0]+/).filter(Boolean)) {
     const candidate = line ? `${line} ${word}` : word
     if (fits(candidate)) {
       line = candidate

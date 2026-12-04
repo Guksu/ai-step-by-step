@@ -181,3 +181,27 @@ describe('Stage — 3강', () => {
     expect(container.querySelector('.bar.is-picked')?.getAttribute('data-bar')).toBe('1')
   })
 })
+
+describe('Stage — 늦게 들어오는 카드와 멈춤', () => {
+  const late: Scene = {
+    entities: { ...base, note: { kind: 'bubble', from: 'ai', text: T('네', 'Yes'), at: { wide: [0.2, 4], tall: [0.1, 7] }, enterDelay: 3000 } },
+    links: {},
+    flows: [],
+  }
+  const motionOf = (c: HTMLElement) => c.querySelector('[data-entity="note"] > .entity-motion')!
+
+  it('멈추면 늦게 들어오는 카드의 기다림도 멈춘다(is-paused), 다시 재생하면 이어서 기다린다', () => {
+    const { container, rerender } = render(<Stage scene={late} {...props} fitScenes={[late]} />)
+    expect(motionOf(container).getAttribute('data-enter-delay')).toBe('3000')
+    expect(motionOf(container).classList.contains('is-paused')).toBe(false)
+    rerender(<Stage scene={late} {...props} fitScenes={[late]} paused />)
+    expect(motionOf(container).classList.contains('is-paused')).toBe(true)
+    rerender(<Stage scene={late} {...props} fitScenes={[late]} />)
+    expect(motionOf(container).classList.contains('is-paused')).toBe(false)
+  })
+
+  it('늦추지 않는 카드는 멈춰도 is-paused를 달지 않는다', () => {
+    const { container } = render(<Stage scene={A} {...props} paused />)
+    expect(motionOf(container).classList.contains('is-paused')).toBe(false)
+  })
+})
