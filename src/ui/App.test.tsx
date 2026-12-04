@@ -156,11 +156,21 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('다음 레슨: 낱말이 숫자가 되는 법').length).toBeGreaterThan(0)
   })
 
-  it('5강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "목록으로"', async () => {
+  it('5강의 마지막 단계: 완료로 적고, 마지막 버튼은 다음 레슨(6강) 제목이다', async () => {
     await open('#/words-as-numbers/11')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['words-as-numbers'])
     expect(saved.last).toEqual({ id: 'words-as-numbers', step: 11 })
+    expect(screen.getAllByText('다음 레슨: 앞뒤를 보는 법').length).toBeGreaterThan(0)
+  })
+
+  it('6강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "목록으로"', async () => {
+    await open('#/looking-around/11')
+    const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+    expect(saved.completed).toEqual(['looking-around'])
+    expect(saved.last).toEqual({ id: 'looking-around', step: 11 })
+    const goals = screen.getByRole('heading', { name: '이 레슨에서 배우는 것' }).parentElement!
+    expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
     expect(screen.getAllByText('목록으로').length).toBeGreaterThan(0)
   })
 
@@ -254,6 +264,36 @@ describe('레슨 화면', () => {
     expect(metric('거리')).toBe('0.8')
     fireEvent.click(screen.getByRole('radio', { name: '할인' }))
     expect(live()!.textContent).toBe('"할인"에서 가까운 낱말: 쿠폰 0.8 · 유료 2.7 · 무료 3.2')
+  })
+
+  it('6강 9단계: 보는 낱말을 고르면 칩이 바뀌고 연결과 세기를 조용히(polite) 알린다 — 처음 열 때는 비어 있다', async () => {
+    await open('#/looking-around/9')
+    const live = () => document.querySelector('[data-live="control"]')
+    expect(live()).toHaveAttribute('aria-live', 'polite')
+    expect(live()).toHaveClass('sr-only')
+    expect(live()!.textContent).toBe('')
+    expect(screen.getByRole('radio', { name: '그건' })).toBeChecked()
+    expect(metric('가장 센 연결')).toContain('양말을')
+    fireEvent.click(screen.getByRole('radio', { name: '왔어요' }))
+    expect(live()!.textContent).toBe('"왔어요"에서 가는 연결: 운동화랑 10% · 양말을 12% · 주문했는데 14% · 운동화만 52% · 왔어요 12% · 가장 센 연결: 운동화만 52%')
+    expect(metric('보는 낱말')).toContain('왔어요')
+    expect(metric('가장 센 연결')).toBe('"운동화만" 52%')
+    fireEvent.click(screen.getByRole('radio', { name: '언제 와요' }))
+    expect(metric('가장 센 연결')).toBe('"그건" 38%')
+  })
+
+  it('6강 9단계: 고르기 위의 화살표는 다음 낱말을 고르고, 단계를 넘기지 않는다', async () => {
+    const user = userEvent.setup()
+    await open('#/looking-around/9')
+    const first = screen.getByRole('radio', { name: '그건' })
+    first.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(window.location.hash).toBe('#/looking-around/9')
+    expect(screen.getByRole('radio', { name: '왔어요' })).toBeChecked()
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: '왔어요' }))
+    await user.keyboard('{ArrowLeft}')
+    expect(window.location.hash).toBe('#/looking-around/9')
+    expect(first).toBeChecked()
   })
 
   it('5강 9단계: 고르기 위의 화살표는 다음 낱말을 고르고, 단계를 넘기지 않는다', async () => {
@@ -363,12 +403,13 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '강의 지도' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(35)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(34)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
     expect(within(map).getByRole('link', { name: '왜 지어내는가' })).toHaveAttribute('href', '#/why-it-makes-things-up/1')
     expect(within(map).getByRole('link', { name: '낱말이 숫자가 되는 법' })).toHaveAttribute('href', '#/words-as-numbers/1')
+    expect(within(map).getByRole('link', { name: '앞뒤를 보는 법' })).toHaveAttribute('href', '#/looking-around/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {

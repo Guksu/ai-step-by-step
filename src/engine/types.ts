@@ -64,6 +64,9 @@ export type IconName =
   | 'focus'
   | 'near'
   | 'ruler'
+  // 6강의 칩: 가장 센 연결 · 연결 수
+  | 'link'
+  | 'links'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 
@@ -105,6 +108,8 @@ export type StripSegment = {
   reserved?: true
   dropped?: true
   mark?: Text
+  /** 알약을 강조 색 테두리로(6강 8단계: 낱말 줄의 가장 센 칸과 같은 색 — 둘이 이어진다는 표시) */
+  markAccent?: true
   /** 같은 역할의 이웃 구간과 갈리게 한 단계 옅은 면으로 그린다(범례 칸도 옅다). 2강의 "처음 주고받기" */
   tone?: 'light'
   /** false면 범례 칸을 두지 않는다(띠 제목이 그 수를 말할 때 — 3강 4단계의 "+ 답 1") */
@@ -135,10 +140,18 @@ export type StripEntity = EntityBase & {
 }
 
 /** 낱말 지도의 점 하나(5강). x·y는 데이터 좌표(0~10) — 판 윗면에 같은 비율로 펼친다 */
-export type MapDot = { id: string; label: Text; x: number; y: number }
+export type MapDot = {
+  id: string
+  label: Text
+  /** 언어마다 다를 수 있다(6강의 섞은 자리는 두 언어의 세기가 달라 조금 다른 곳이다) */
+  x: PerLang<number>
+  y: PerLang<number>
+  /** 이 데이터 좌표에서 제자리로 미끄러져 온다(6강: 섞은 자리로 옮겨 가는 "그건"). 동작 줄이기면 바로 제자리 */
+  from?: { x: number; y: number }
+}
 
-/** 거리 선: 두 점 사이의 가는 선과 가운데 알약(거리 글자, 두 언어 같다) */
-export type MapLine = { from: string; to: string; text: string }
+/** 거리 선: 두 점 사이의 가는 선. 거리 글자는 끝 낱말의 이름 뒤에 붙는다(5강은 두 언어 같고, 6강의 섞은 자리는 언어마다 다르다) */
+export type MapLine = { from: string; to: string; text: string | Text }
 
 /**
  * 낱말 지도(5강): 바닥에 누운 넓고 낮은 판. 윗면에 점(작은 원판)이 데이터 좌표대로 놓이고, 이름은 화면 글자다(12px 이상).
@@ -163,6 +176,40 @@ export type MapEntity = EntityBase & {
   lines?: MapLine[]
   /** 이 점들이 dots의 순서대로 하나씩 나타난다(opacity + 작은 scale). 앞 단계에서 이미 보이던 점은 넣지 않는다. 동작 줄이기면 바로 */
   appear?: string[]
+  /** 이 점만 옅게, 이름 없이(6강: 옮겨 가기 전의 처음 자리 — 옮겨 간 점의 이름이 같은 낱말을 말한다) */
+  faint?: string[]
+  /**
+   * 당기는 선(6강 5단계): 옮겨 간 점(from)에서 섞인 낱말마다 세기(%)만큼 굵은 가는 선 — 점이 왜 그쪽으로 갔는지 보인다.
+   * 세기는 언어마다 다를 수 있고, 0이면 그 언어에서는 긋지 않는다. 같은 두 점 사이의 거리 선은 글자만 남는다
+   */
+  pulls?: { from: string; to: { id: string; pct: PerLang<number> }[] }
+}
+
+/**
+ * 낱말 줄(6강): 낱말마다 바닥에 누운 작은 정사각 받침(칸)이 바닥의 (1, 1) 방향 — 화면에서 위에서 아래로 — 한 줄로 놓인다.
+ * 판 하나에 담지 않는다(판의 폭이 줄 길이의 1.7배라 좁은 무대에 이름과 함께 들어가지 않는다).
+ * 이름은 칸의 왼쪽에 화면 글자로(12px 이상, 오른쪽 끝을 맞춘다), 연결은 칸 윗면 높이에 그은 곡선으로 칸의 오른쪽으로 솟는다.
+ * 보는 낱말은 강조 색 칸 + 굵은 이름, 보는 법(look)이 있으면 그 뒤의 낱말은 옅게(점선 칸). 낱말 수는 두 언어가 같다
+ */
+export type RowEntity = EntityBase & {
+  kind: 'row'
+  /** 이름 알약 */
+  label: Text
+  words: { ko: string[]; en: string[] }
+  /** 칸 사이(바닥 단위). 화면에서 칸 사이의 세로 거리는 step × k */
+  step: PerMode<number>
+  /** 보는 낱말(줄 안의 자리, 0부터) */
+  focus?: PerLang<number>
+  /** 보는 낱말에서 앞의 낱말·자기로 긋는 연결: even은 같은 굵기의 가는 선(세기 없이), strength는 세기만큼의 굵기 + 이름 뒤 세기 글자 */
+  look?: 'even' | 'strength'
+  /** 0..focus 낱말을 보는 세기(%, 합 100). look이 strength일 때 */
+  strengths?: PerLang<number[]>
+  /** 연결을 이 낱말들로만(자리 번호). 없으면 0..focus 모두(자기 포함) */
+  links?: PerLang<number[]>
+  /** 모든 낱말이 앞의 낱말·자기를 보는 연결을 모두 가늘고 옅게(세기 글자 없이) */
+  all?: true
+  /** false면 세기 글자를 그리지 않는다(굵기만) */
+  numbers?: false
 }
 
 // ── 떠 있는 카드(화면 격자 칸) ────────────────────────────
@@ -313,14 +360,15 @@ export type Entity =
   | PanelEntity
   | BoardEntity
   | MapEntity
+  | RowEntity
   | BlankEntity
 
 export type EntityKind = Entity['kind']
 
-export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity | MapEntity
+export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity | MapEntity | RowEntity
 export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity | BlankEntity
 
-export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip', 'map'])
+export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip', 'map', 'row'])
 export const isThing = (e: Entity): e is ThingEntity => THING_KINDS.has(e.kind)
 
 // ── 선 ────────────────────────────────────────────────────

@@ -6,7 +6,7 @@
 // 이름은 되도록 판 윗면 안에 두되, 빽빽한 곳에서는 판 밖으로 조금 나가도 된다(무대 안, 다른 물건·카드·선 밖이면).
 // 맞춤(ox·oy·k)은 판의 꼴만 보므로, 무대 밖으로 나가는 자리는 고르지 않는다.
 import { boxesOverlap, polygonHitsBox, project, segmentHitsBox, type Box, type Fit, type Point } from './iso'
-import { FONT, FONT_SMALL, pickMode, textWidth } from './measure'
+import { FONT, FONT_SMALL, pickLang, pickMode, textWidth } from './measure'
 import type { Lang, MapEntity, Mode } from './types'
 
 /**
@@ -17,7 +17,10 @@ import type { Lang, MapEntity, Mode } from './types'
  * far: 이름을 점에서 더 떼어 보는 거리(px). 8을 넘기면 이웃 점의 이름처럼 읽힌다,
  * nearer: 다른 점이 제 점보다 이만큼 더 멀어야 한다(이름 칸에서 점 가운데까지, px)
  */
-export const MAP = { h: 10, margin: 0.05, dot: 5.5, focus: 7.5, ratio: 0.577, labelH: 16, gap: 3, distGap: 4, inPlate: 2, far: [0, 2, 4, 6, 8], nearer: 2 } as const
+export const MAP = { h: 10, margin: 0.05, dot: 5.5, focus: 7.5, ratio: 0.577, labelH: 16, gap: 3, distGap: 4, inPlate: 2, far: [0, 2, 4, 6, 8], farther: [12, 16, 20], nearer: 2 } as const
+
+/** 당기는 선의 굵기(px): 세기에 따라. 낱말 줄의 연결보다 가늘게 — 지도 위 이름을 가리지 않게 */
+export const pullWidth = (pct: number) => Math.round((0.8 + pct * 0.06) * 10) / 10
 
 /** 지킬 것을 어긴 자리의 흠(찾기에서 쓰지 않는 자리 — 서로 겹칠 때의 흠 100보다 크다) */
 const HARD = 150
@@ -38,13 +41,21 @@ export type MapDotLayout = {
   dist?: string
   /** 나타나는 차례(appear에 든 점만, 0부터). 없으면 바로 보인다 */
   enter?: number
+  /** 미끄러져 오는 점(6강): 출발 자리 − 제자리(화면 px) */
+  from?: Point
+  /** 이름 없이 점만(faint로 남긴 처음 자리). label은 점 가운데의 빈 칸 */
+  bare?: true
 }
 
 export type MapLineLayout = { from: string; to: string; a: Point; b: Point; text: string }
 
+/** 당기는 선(6강): 옮겨 간 점에서 섞인 낱말로. strong은 세기가 가장 큰 것 하나 */
+export type MapPullLayout = { to: string; a: Point; b: Point; width: number; pct: number; strong: boolean }
+
 export type MapLayout = {
   dots: MapDotLayout[]
   lines: MapLineLayout[]
+  pulls: MapPullLayout[]
   /** 판 윗면의 화면 꼴(이름이 이 안에 든다) */
   top: Point[]
 }
@@ -66,6 +77,7 @@ export const mapFloor = ({ entity, foot, x, y }: { entity: MapEntity; foot: Foot
 export const mapSize = (entity: MapEntity, mode: Mode) => pickMode(entity.size, mode) ?? 300
 
 const stateOf = (entity: MapEntity, id: string): MapDotState => {
+  if (entity.faint?.includes(id)) return 'dim'
   if (entity.focus === id) return 'focus'
   if (entity.near?.includes(id)) return 'near'
   return entity.dim ? 'dim' : 'plain'
@@ -142,12 +154,12 @@ const dotBox = (d: { c: Point; rx: number; ry: number }, pad = 1): Box => ({ x: 
  * 이름 후보(점 가운데에서 이름 칸 가운데까지): 옆 → 위·아래 → 비스듬히 → 옆에서 조금 위·아래 → 조금 더 멀리(MAP.far까지).
  * 멀리 떼지 않는다 — 떼면 이웃 점의 이름처럼 읽힌다
  */
-const labelOffsets = ({ w, h, rx, ry }: { w: number; h: number; rx: number; ry: number }): Point[] => {
+const labelOffsets = ({ w, h, rx, ry, fars = MAP.far }: { w: number; h: number; rx: number; ry: number; fars?: readonly number[] }): Point[] => {
   const g = MAP.gap
   const side = rx + g + w / 2
   const vert = ry + g + h / 2
   const out: Point[] = []
-  for (const far of MAP.far) {
+  for (const far of fars) {
     out.push(
       { x: side + far, y: 0 },
       { x: -side - far, y: 0 },
@@ -430,6 +442,15 @@ export const layoutMap = (input: MapInput): MapLayout => {
   return out
 }
 
+/** 미끄러져 오는 점의 출발 자리(제자리에서 잰 화면 px) */
+const fromOffset = ({ entity, foot, fit, d, lang }: { entity: MapEntity; foot: Foot; fit: Fit; d: MapEntity['dots'][number]; lang: Lang }): Point => {
+  const a = mapFloor({ entity, foot, x: d.from!.x, y: d.from!.y })
+  const b = mapFloor({ entity, foot, x: pickLang(d.x, lang)!, y: pickLang(d.y, lang)! })
+  const pa = project({ x: a.x, y: a.y, z: MAP.h }, fit)
+  const pb = project({ x: b.x, y: b.y, z: MAP.h }, fit)
+  return { x: pa.x - pb.x, y: pa.y - pb.y }
+}
+
 const placeMap = ({ entity, foot, fit, lang, width, height, avoid }: MapInput): MapLayout => {
   const z = MAP.h
   const P = (x: number, y: number) => project({ x, y, z }, fit)
@@ -438,7 +459,7 @@ const placeMap = ({ entity, foot, fit, lang, width, height, avoid }: MapInput): 
   const appear = entity.appear ?? []
   const dots: MapDotLayout[] = shown.map((d) => {
     const state = stateOf(entity, d.id)
-    const f = mapFloor({ entity, foot, x: d.x, y: d.y })
+    const f = mapFloor({ entity, foot, x: pickLang(d.x, lang)!, y: pickLang(d.y, lang)! })
     const rx = state === 'focus' ? MAP.focus : MAP.dot
     const enter = appear.indexOf(d.id)
     return {
@@ -450,28 +471,43 @@ const placeMap = ({ entity, foot, fit, lang, width, height, avoid }: MapInput): 
       ry: rx * MAP.ratio,
       label: { x: 0, y: 0, w: 0, h: 0 },
       ...(enter >= 0 ? { enter: appear.filter((id) => shown.some((s) => s.id === id)).indexOf(d.id) } : {}),
+      ...(d.from ? { from: fromOffset({ entity, foot, fit, d, lang }) } : {}),
+      ...(entity.faint?.includes(d.id) ? { bare: true as const } : {}),
     }
   })
   const byId = new Map(dots.map((d) => [d.id, d]))
   // 거리 선의 끝 낱말은 이름 뒤에 거리를 붙인다
   for (const l of entity.lines ?? []) {
     const d = byId.get(l.to)
-    if (d) d.dist = l.text
+    if (d) d.dist = typeof l.text === 'string' ? l.text : l.text[lang]
   }
   const dotBoxes = dots.map((d) => dotBox(d))
 
-  // 거리 선: 점의 가장자리에서 가장자리까지(점 위에 선이 겹쳐 보이지 않게)
-  const segs = (entity.lines ?? []).flatMap((l) => {
-    const p = byId.get(l.from)
-    const q = byId.get(l.to)
-    if (!p || !q) return []
+  // 점의 가장자리에서 가장자리까지(점 위에 선이 겹쳐 보이지 않게)
+  const between = (p: MapDotLayout, q: MapDotLayout) => {
     const len = Math.hypot(q.c.x - p.c.x, q.c.y - p.c.y) || 1
     const ux = (q.c.x - p.c.x) / len
     const uy = (q.c.y - p.c.y) / len
     const cut = (d: MapDotLayout) => d.rx * 0.8 + 1
-    return [{ line: l, a: { x: p.c.x + ux * cut(p), y: p.c.y + uy * cut(p) }, b: { x: q.c.x - ux * cut(q), y: q.c.y - uy * cut(q) }, len }]
+    return { a: { x: p.c.x + ux * cut(p), y: p.c.y + uy * cut(p) }, b: { x: q.c.x - ux * cut(q), y: q.c.y - uy * cut(q) } }
+  }
+  // 당기는 선(6강): 섞인 낱말마다. 같은 두 점 사이의 거리 선은 굵은 당기는 선과 포개지므로 글자만 남긴다
+  const pullFrom = entity.pulls ? byId.get(entity.pulls.from) : undefined
+  const pullTo = pullFrom
+    ? entity.pulls!.to.map((t) => ({ id: t.id, pct: pickLang(t.pct, lang)! })).filter((t) => t.pct > 0 && byId.has(t.id))
+    : []
+  const top1 = Math.max(...pullTo.map((t) => t.pct))
+  const pulls: MapPullLayout[] = pullTo.map((t) => ({ to: t.id, ...between(pullFrom!, byId.get(t.id)!), width: pullWidth(t.pct), pct: t.pct, strong: t.pct === top1 }))
+  const pulled = (l: { from: string; to: string }) => !!pullFrom && l.from === pullFrom.id && pullTo.some((t) => t.id === l.to)
+  // 거리 선
+  const segs = (entity.lines ?? []).flatMap((l) => {
+    const p = byId.get(l.from)
+    const q = byId.get(l.to)
+    if (!p || !q || pulled(l)) return []
+    return [{ line: l, ...between(p, q) }]
   })
   const segLines = segs.map((s) => [s.a, s.b])
+  const pullLines = pulls.map((s) => [s.a, s.b])
 
   const inStage = (b: Box) => b.x >= 2 && b.y >= 2 && b.x + b.w <= width - 2 && b.y + b.h <= height - 2
   const clearOutside = (b: Box) =>
@@ -483,7 +519,10 @@ const placeMap = ({ entity, foot, fit, lang, width, height, avoid }: MapInput): 
   // 차례로만 놓으면 앞선 것이 뒤의 유일한 빈자리를 차지해 무리가 빽빽한 곳(반품·환불·교환)에서 겹친다.
   // 지킬 것(어기면 쓰지 않는 자리): 무대 안, 어느 점도 덮지 않기, 제 점이 가장 가깝기, 판 밖 물건·카드·선과 겹치지 않기.
   // 가벼운 흠: 판 밖으로 조금 나가기, 거리 선 덮기
-  const order = [...dots].sort((p, q) => RANK[p.state] - RANK[q.state])
+  // 옅게 남긴 처음 자리(faint)는 이름을 달지 않는다 — 옮겨 간 점의 이름("그건 · 섞은 뒤")이 같은 낱말을 말하고,
+  // 좁은 배치에서 이름 하나가 빽빽한 무리의 마지막 빈자리를 차지하지 않게
+  const order = dots.filter((d) => !d.bare).sort((p, q) => RANK[p.state] - RANK[q.state])
+  for (const d of dots) if (d.bare) d.label = { x: d.c.x, y: d.c.y, w: 0, h: 0 }
   const fixedFaults = (d: MapDotLayout, b: Box) => {
     let n = 0
     if (!inStage(b)) n += HARD
@@ -492,24 +531,48 @@ const placeMap = ({ entity, foot, fit, lang, width, height, avoid }: MapInput): 
     if (!clearOutside(b)) n += HARD
     if (!boxInside(top, b, MAP.inPlate)) n += 20
     for (const [a, c] of segLines) if (segmentHitsBox({ a, b: c, box: b, inset: -1 })) n += 25
+    // 당기는 선은 판 밖으로 나가는 것(20)보다 가벼운 흠 — 이름의 바탕 테두리가 가는 선 위에 그려져 읽히고,
+    // 판 가장자리의 이름("운동화")이 판 밖에 매달리지 않게
+    for (const [a, c] of pullLines) if (segmentHitsBox({ a, b: c, box: b, inset: -1 })) n += 8
     return n
   }
-  const options = order.map((d) => {
-    const w = labelWidth({ text: d.text, state: d.state, ...(d.dist ? { dist: d.dist } : {}) })
-    const h = MAP.labelH
-    // 가까운 후보를 조금 더 좋게 친다(같은 점수면 점에 붙은 자리)
-    return labelOffsets({ w, h, rx: d.rx, ry: d.ry }).map((o, i) => {
-      const box = { x: d.c.x + o.x - w / 2, y: d.c.y + o.y - h / 2, w, h }
-      return { box, base: fixedFaults(d, box) + i * 0.01 }
+  const optionsAt = (fars: readonly number[]) =>
+    order.map((d) => {
+      const w = labelWidth({ text: d.text, state: d.state, ...(d.dist ? { dist: d.dist } : {}) })
+      const h = MAP.labelH
+      // 가까운 후보를 조금 더 좋게 친다(같은 점수면 점에 붙은 자리)
+      return labelOffsets({ w, h, rx: d.rx, ry: d.ry, fars }).map((o, i) => {
+        const box = { x: d.c.x + o.x - w / 2, y: d.c.y + o.y - h / 2, w, h }
+        return { box, base: fixedFaults(d, box) + i * 0.01 }
+      })
     })
-  })
-  const pick = repair({ options, clash: 100, gap: 3 })
-  const lines: MapLineLayout[] = segs.map((s) => ({ from: s.line.from, to: s.line.to, a: s.a, b: s.b, text: s.line.text }))
+  /** 고른 자리의 흠: 겹치는 두 이름마다 100 + 어긴 자리(HARD) */
+  const faultsOf = (opts: { box: Box; base: number }[][], pick: number[]) => {
+    let n = 0
+    for (let i = 0; i < opts.length; i += 1) {
+      if (opts[i][pick[i]].base >= HARD) n += HARD
+      for (let j = i + 1; j < opts.length; j += 1) if (boxesOverlap(opts[i][pick[i]].box, opts[j][pick[j]].box, 3)) n += 100
+    }
+    return n
+  }
+  let options = optionsAt(MAP.far)
+  let pick = repair({ options, clash: 100, gap: 3 })
+  // 가까운 자리로는 겹침이 남을 때만 조금 더 먼 자리(12~20px)까지 본다 — 6강 좁은 배치(294)의 섞은 점 무리.
+  // 겹침 없이 풀리는 지도(5강 전부)는 이 갈래에 오지 않아 그림이 그대로다
+  if (faultsOf(options, pick) >= 100) {
+    const wider = optionsAt([...MAP.far, ...MAP.farther])
+    const again = repair({ options: wider, clash: 100, gap: 3 })
+    if (faultsOf(wider, again) < faultsOf(options, pick)) {
+      options = wider
+      pick = again
+    }
+  }
+  const lines: MapLineLayout[] = segs.map((s) => ({ from: s.line.from, to: s.line.to, a: s.a, b: s.b, text: typeof s.line.text === 'string' ? s.line.text : s.line.text[lang] }))
   order.forEach((d, i) => {
     d.label = options[i][pick[i]].box
   })
-  return { dots, lines, top }
+  return { dots, lines, pulls, top }
 }
 
 /** 판 위의 이름 칸(배치 점검과 다른 라벨이 피할 칸) */
-export const mapFlats = (m: MapLayout): { id: string; box: Box }[] => m.dots.map((d) => ({ id: `maplabel:${d.id}`, box: d.label }))
+export const mapFlats = (m: MapLayout): { id: string; box: Box }[] => m.dots.filter((d) => !d.bare).map((d) => ({ id: `maplabel:${d.id}`, box: d.label }))

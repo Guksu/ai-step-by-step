@@ -15,7 +15,7 @@ const motionProps = (m: ChunkMotion | null | undefined) =>
 export const Mark = ({ mark, motion }: { mark: MarkLayout; motion?: ChunkMotion }) => {
   const { box, tip } = mark
   return (
-    <g className={`mark ramp-${mark.role}${mark.dropped ? ' is-dropped' : ''}`}>
+    <g className={`mark ramp-${mark.role}${mark.dropped ? ' is-dropped' : ''}${mark.accent ? ' is-accent' : ''}`}>
       <g {...motionProps(motion)}>
         <path className="mark-pointer" d={`M${tip.x.toFixed(1)} ${(box.y + box.h).toFixed(1)}V${(tip.y - 2).toFixed(1)}`} />
         <circle className="mark-dot" cx={tip.x} cy={tip.y - 2} r={2.6} />

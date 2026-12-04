@@ -86,6 +86,9 @@ const pairs = () => {
     graphic.push(['iso-model-5', face], ['iso-user-5', face], ['iso-line', face])
   }
   graphic.push(['iso-ink-2', 'iso-track'])
+  // 6강: 낱말 줄의 강조 글자(보는 낱말 이름·가장 센 세기)는 바탕 위에, 가장 센 칸의 테두리는 바탕과 칸 면 위에
+  for (const c of canvas) text.push(['iso-row-ink', c])
+  graphic.push(['iso-user-5', 'iso-slab-1'], ['iso-user-5', 'iso-slab-2'])
   return { text, graphic }
 }
 
@@ -116,6 +119,13 @@ describe.each([
       .map(([fg, bg, c]) => `${fg} on ${bg}: ${c.toFixed(2)}`)
     expect(low).toEqual([])
   })
+})
+
+// 6강 낱말 줄: 어두운 테마의 질문 색 글자(#d2e0ff)는 본문 글자(#e8ebf5)와 거의 같아 보는 낱말 이름이 강조로 읽히지 않았다.
+// 강조 글자는 본문 글자와 색으로 갈려야 한다(빨강·파랑 차이가 본문 글자보다 확실히 크다)
+it('낱말 줄의 강조 글자는 두 테마 모두 본문 글자보다 확실히 파랗다', () => {
+  const blueness = (hex: string) => parseInt(hex.slice(5, 7), 16) - parseInt(hex.slice(1, 3), 16)
+  for (const t of [light, dark]) expect(blueness(t['iso-row-ink']) - blueness(t['iso-ink'])).toBeGreaterThan(60)
 })
 
 it('어두운 테마 값은 시스템 설정 블록과 data-theme 블록이 같다', () => {

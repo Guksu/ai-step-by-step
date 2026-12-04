@@ -11,6 +11,7 @@ export const segment = ({
   reserved,
   dropped,
   mark,
+  markAccent,
   tone,
   legend,
 }: {
@@ -21,6 +22,7 @@ export const segment = ({
   reserved?: true
   dropped?: true
   mark?: Text
+  markAccent?: true
   tone?: 'light'
   legend?: false
 }): StripSegment => ({
@@ -31,6 +33,7 @@ export const segment = ({
   ...(reserved ? { reserved } : {}),
   ...(dropped ? { dropped } : {}),
   ...(mark ? { mark } : {}),
+  ...(markAccent ? { markAccent } : {}),
   ...(tone ? { tone } : {}),
   ...(legend === false ? { legend } : {}),
 })
