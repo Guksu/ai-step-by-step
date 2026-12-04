@@ -6,8 +6,10 @@ import { THING, type ThingLayout } from '../layout'
 import { labelTextAnchor, MAP, type MapDotLayout } from '../mapLayout'
 import { ROW } from '../rowLayout'
 import { FONT, FONT_SMALL } from '../measure'
-import type { CardEntity, IconName, Role } from '../types'
+import { STACK } from '../stackLayout'
+import type { CardEntity, IconName, Role, StackEntity } from '../types'
 import type { Ramp } from './Defs'
+import { PacketShape } from './Packet'
 import { STAGE_ICON_PATHS } from './StageIcon'
 
 const pts = (a: Point[]) => a.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
@@ -373,6 +375,108 @@ const RowThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
   )
 }
 
+/**
+ * 층 더미(7강): 모델 색의 얇은 판을 아래부터 그린다(위 판이 아래 판의 윗면을 덮는다). 판마다 실루엣을 외곽선 색으로 먼저 깔아
+ * 판 사이에 가는 금이 생긴다 — 둥근 모서리로 부풀리는 IsoBox는 판이 2~3px이라 금이 묻힌다.
+ * 층 수를 넘는 자리의 판(off)은 투명하게 위로 비켜 있다가, 조절 막대로 층 수가 바뀌면 판이 쌓이거나 빠진다(transform·opacity만).
+ * 꺼낸 판(3단계)은 제자리에서 오른쪽 앞으로 미끄러져 나와 강조 색으로 남는다. 괄호와 이름은 기둥 오른쪽에,
+ * 올라가기(4·6·10단계)는 앞 모서리의 가는 안내 선 + 위쪽 화살촉, 그 위를 패킷이 판마다 멈추며 올라간다(동작 줄이기면 패킷 없이)
+ */
+const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEntity; t: ThingLayout; fit: Fit; paused: boolean; reducedMotion: boolean }) => {
+  const s = t.stack
+  if (!s) return null
+  const c = s.climb
+  const top = entity.layers * STACK.pitch * fit.k
+  const f = t.geom.foot
+  const base = project({ x: (f.x0 + f.x1) / 2, y: (f.y0 + f.y1) / 2, z: 0 }, fit)
+  return (
+    <g className={`iso-stack${entity.build && !reducedMotion ? ' is-building' : ''}${paused ? ' is-paused' : ''}`} data-layers={entity.layers}>
+      <g className="stack-slabs ramp-model">
+        {s.slabs.map((sl, i) => {
+          const p = boxPolygons(sl.box, fit)
+          const style = {
+            '--i': i,
+            ...(sl.picked ? { '--dx': `${(-sl.shift.dx).toFixed(1)}px`, '--dy': `${(-sl.shift.dy).toFixed(1)}px` } : {}),
+          } as React.CSSProperties
+          return (
+            <g
+              key={sl.layer}
+              className={`stack-slab${sl.off ? ' is-off' : ''}${sl.picked ? ' is-picked' : ''}`}
+              data-layer={sl.layer}
+              data-off={sl.off ? 'true' : undefined}
+              style={style}
+            >
+              <polygon className="stack-sil" points={pts(p.silhouette)} />
+              <polygon className="stack-front" points={pts(p.front)} />
+              <polygon className="stack-side" points={pts(p.side)} />
+              <polygon className="stack-top" points={pts(p.top)} />
+            </g>
+          )
+        })}
+      </g>
+      {/* 윗면의 모델 칩: 모델 상자(1~6강)와 같은 그림이라 이 기둥이 모델이라는 것이 보인다. 층 수가 바뀌면 맨 위를 따라 오르내린다 */}
+      <g className="stack-chip" style={{ transform: `translate(0px, ${(-top).toFixed(1)}px)` }}>
+        <Chip at={base} k={fit.k * 0.9} />
+      </g>
+      {s.guide && (
+        <g className="stack-guide" data-stack-guide={t.id}>
+          <path className="stack-guide-line" d={`M${s.guide.a.x.toFixed(1)} ${s.guide.a.y.toFixed(1)}V${(s.guide.b.y + 6).toFixed(1)}`} />
+          <path className="stack-guide-head" d="M0 0L-5 8.5L5 8.5Z" transform={`translate(${s.guide.b.x.toFixed(1)} ${(s.guide.b.y - 2).toFixed(1)})`} />
+        </g>
+      )}
+      {c && !reducedMotion && (
+        <g
+          className="stack-climb"
+          data-stack-climb={t.id}
+          data-seconds={c.seconds}
+          style={{ animationDuration: `${c.seconds}s`, animationDelay: `${c.delay}s` } as React.CSSProperties}
+        >
+          <g
+            className="stack-climb-move"
+            style={
+              {
+                '--climb-dy': `${(c.to.y - c.from.y).toFixed(1)}px`,
+                animationDuration: `${c.seconds}s`,
+                animationDelay: `${c.delay}s`,
+                animationTimingFunction: `steps(${Math.max(2, c.stops)}, jump-none)`,
+              } as React.CSSProperties
+            }
+          >
+            <g transform={`translate(${c.from.x.toFixed(1)} ${c.from.y.toFixed(1)})`}>
+              {c.kind === 'prompt' && <circle className="pk-glow pk-glow-prompt" r={11} />}
+              {c.kind === 'token' && <circle className="pk-glow pk-glow-token" r={11} />}
+              <PacketShape kind={c.kind} />
+            </g>
+          </g>
+        </g>
+      )}
+      {s.brackets.map((b, i) => {
+        const mid = (b.y0 + b.y1) / 2
+        const moved = Math.abs(b.lead.b.y - b.lead.a.y) > 0.5
+        return (
+          <g key={`${i}-${b.text}`} className={`stack-bracket${b.active ? ' is-active' : ''}`} data-stack-bracket={i} data-active={b.active ? 'true' : undefined}>
+            <path
+              className="stack-bracket-line"
+              d={`M${(b.x - STACK.tick).toFixed(1)} ${b.y0.toFixed(1)}H${b.x.toFixed(1)}V${b.y1.toFixed(1)}H${(b.x - STACK.tick).toFixed(1)}M${b.x.toFixed(1)} ${mid.toFixed(1)}H${(b.x + STACK.nub).toFixed(1)}`}
+            />
+            <path
+              className="stack-bracket-lead"
+              d={
+                moved
+                  ? `M${b.lead.a.x.toFixed(1)} ${b.lead.a.y.toFixed(1)}L${b.lead.b.x.toFixed(1)} ${b.lead.b.y.toFixed(1)}`
+                  : `M${b.lead.a.x.toFixed(1)} ${b.lead.a.y.toFixed(1)}H${b.lead.b.x.toFixed(1)}`
+              }
+            />
+            <text className="stack-label" x={b.label.x + 2} y={b.label.y + 12.5} fontSize={FONT}>
+              {b.text}
+            </text>
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
 /** 이름 글자의 x와 붙는 끝 — 제 점에 가까운 쪽(mapLayout의 labelTextAnchor) */
 const mapLabelAt = (d: MapDotLayout) => {
   const { x, anchor } = labelTextAnchor({ box: d.label, own: d.c })
@@ -389,7 +493,21 @@ export const GhostThing = ({ t }: { t: ThingLayout }) => (
 )
 
 /** hide: 그리지 않을 띠 구간 id(겹쳐 바꾸는 옛 꼴에서 — 새 꼴에서 밀려나 움직이는 구간이 제자리에 한 번 더 보이지 않게) */
-export const ThingShape = ({ t, fit, motions, hide }: { t: ThingLayout; fit: Fit; motions?: ReturnType<typeof chunkMotions>; hide?: string[] }) => {
+export const ThingShape = ({
+  t,
+  fit,
+  motions,
+  hide,
+  paused = false,
+  reducedMotion = false,
+}: {
+  t: ThingLayout
+  fit: Fit
+  motions?: ReturnType<typeof chunkMotions>
+  hide?: string[]
+  paused?: boolean
+  reducedMotion?: boolean
+}) => {
   const e = t.entity
   if (e.ghost) return <GhostThing t={t} />
   switch (e.kind) {
@@ -405,6 +523,8 @@ export const ThingShape = ({ t, fit, motions, hide }: { t: ThingLayout; fit: Fit
       return <MapThing t={t} fit={fit} />
     case 'row':
       return <RowThing t={t} fit={fit} />
+    case 'stack':
+      return <StackThing entity={e} t={t} fit={fit} paused={paused} reducedMotion={reducedMotion} />
   }
 }
 

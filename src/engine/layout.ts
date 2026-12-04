@@ -24,6 +24,7 @@ import {
 } from './iso'
 import { layoutMap, MAP, mapFlats, mapSize, type MapLayout } from './mapLayout'
 import { layoutRow, ROW, rowFitShapes, rowFlats, rowSide, rowTiles, type RowLayout } from './rowLayout'
+import { layoutStack, STACK, stackFitShapes, stackFlats, stackSolids, stackTop, type StackLayout } from './stackLayout'
 import { COMPACT_BELOW, FONT, FONT_SMALL, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
 import { capacityLayout, LEGEND_TEXT, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
 import {
@@ -77,6 +78,8 @@ export const THING = {
   map: { h: MAP.h },
   // 낱말 줄(6강): 칸마다 낮은 받침. 칸 줄의 발자국은 낱말 수와 칸 사이(step)에서 나온다
   row: { h: ROW.h },
+  // 층 더미(7강): 판을 쌓은 기둥. 높이는 층 수에서 나온다
+  stack: { w: STACK.w, d: STACK.d },
 } as const
 
 export type Foot = { x0: number; y0: number; x1: number; y1: number }
@@ -183,6 +186,11 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       const { h } = THING.row
       const foot = { x0: x, y0: y, x1: x + size, y1: y + size }
       return { foot, solids: rowTiles({ entity, foot, mode }).map((t) => solid(t, 0, h)), h }
+    }
+    case 'stack': {
+      const { w, d } = THING.stack
+      const foot = { x0: x, y0: y, x1: x + w, y1: y + d }
+      return { foot, solids: ghost ? [] : stackSolids({ entity, foot }), h: stackTop(entity.layers) }
     }
   }
 }
@@ -444,6 +452,8 @@ export type ThingLayout = {
   map?: MapLayout
   /** 낱말 줄의 칸·이름·연결(6강) */
   row?: RowLayout
+  /** 층 더미의 판·괄호·올라가기(7강) */
+  stack?: StackLayout
 }
 
 export type CardLayout = {
@@ -627,6 +637,8 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(pillAnchor(g)), dx: -widest / 2, dy: PILL.gap, w: widest, h: PILL.h }))
       // 낱말 줄의 이름(px 크기)과 연결 곡선 — 판보다 밖으로 나가므로 맞춤에 넣는다
       if (e.kind === 'row' && !e.ghost) for (const r of rowFitShapes({ entity: e, foot: g.foot, mode })) mine.add(add(`${id}:${r.name}`, r.shape))
+      // 층 더미의 괄호 이름(px 크기) — 기둥 오른쪽 밖으로 나가므로 맞춤에 넣는다
+      if (e.kind === 'stack' && !e.ghost) for (const r of stackFitShapes({ entity: e, foot: g.foot })) mine.add(add(`${id}:${r.name}`, r.shape))
       // 표시 알약(두 언어 가운데 넓은 쪽)과 세로 선 — 언어마다 구간 길이가 조금 달라도 무대 안에 들게
       if (e.kind === 'strip' && !e.ghost) {
         for (const lang of LANGS) {
@@ -858,6 +870,12 @@ export const layoutScene = ({
     t.row = layoutRow({ entity: t.entity, foot: t.geom.foot, fit, lang, mode })
     boxes.push(...rowFlats(t.row).map((f) => f.box))
     rowLines.push(...t.row.arcs.map((a) => a.pts))
+  }
+  // 층 더미(7강): 판·괄호 이름은 정해진 자리다. 다른 라벨이 괄호 이름을 피한다
+  for (const t of Object.values(things)) {
+    if (t.entity.kind !== 'stack' || t.entity.ghost) continue
+    t.stack = layoutStack({ entity: t.entity, foot: t.geom.foot, fit, lang })
+    boxes.push(...stackFlats(t.stack).map((f) => f.box))
   }
   // 낱말 지도의 이름: 판 밖의 물건·카드·알약·선을 피한다. 물건은 앞뒤 모두 피한다 —
   // 앞에 선 물건은 이름을 가리고, 뒤에 선 물건(좁은 배치의 모델) 몸 위에 얹힌 이름은 어느 물건의 것인지 헷갈린다

@@ -9,6 +9,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'why-it-makes-things-up': () => import('./why-it-makes-things-up').then((m) => m.whyItMakesThingsUp),
   'words-as-numbers': () => import('./words-as-numbers').then((m) => m.wordsAsNumbers),
   'looking-around': () => import('./looking-around').then((m) => m.lookingAround),
+  'stacking-layers': () => import('./stacking-layers').then((m) => m.stackingLayers),
 }
 
 export const READY_LESSON_IDS = Object.keys(LOADERS)

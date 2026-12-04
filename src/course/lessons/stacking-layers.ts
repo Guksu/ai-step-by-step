@@ -1,0 +1,752 @@
+// 7강 — 층을 쌓으면. 설계는 docs/lessons/07-stacking-layers.md(이야기·숫자·장면·11단계), 글은 docs/writing.md.
+// 같은 쇼핑몰이다. 운영자가 작은 모델과 큰 모델에 같은 날짜 질문을 넣었고, 작은 모델로는 챗봇이 틀리게 답했다.
+// 숫자는 견본이다. 층 수·목록 길이·맞힌 비율·쓰는 속도·첫 토큰 후보는 lib/layers.ts의 데이터이고, 숫자 수와 토큰 하나의 계산은
+// 그 파일이 계산한다. 본문·칩·층 더미·모델 카드·9단계 알리는 글·정산표가 같은 값을 쓰므로 서로 어긋날 수 없다.
+import type { BarsEntity, BubbleEntity, DeviceEntity, Flow, Lang, Link, PanelEntity, Placement, Scene, StackEntity, StackGroup, StripEntity, StripSegment, Text } from '../../engine/types'
+import {
+  bubble,
+  computeText,
+  firstOf,
+  fmt,
+  GATHER,
+  groupsOf,
+  metricsOf,
+  MODEL_IDS,
+  MODELS,
+  numbersText,
+  readBurst,
+  segment,
+  strip,
+  STRIP_SIZE,
+  STRIP_TOTAL,
+  T,
+  WINDOW_NAME,
+  type ModelId,
+} from '../lib'
+import type { ControlValue, Lesson, Metrics, Step } from '../types'
+
+// ── 숫자(견본, 설계 3절) ──────────────────────────────────
+
+const SMALL = MODELS.small
+const MEDIUM = MODELS.medium
+const BIG = MODELS.big
+const both = (f: (lang: Lang) => string): Text => ({ ko: f('ko'), en: f('en') })
+const pct = (n: number) => `${n}%`
+
+/** 3단계에서 꺼내 보이는 판(가운데쯤의 한 층) */
+const PICKED_LAYER = 40
+
+/** 모델 이름(작은 · 중간 · 큰) */
+const MODEL_NAME: Record<ModelId, Text> = {
+  small: T('작은 모델', 'Small model'),
+  medium: T('중간 모델', 'Medium model'),
+  big: T('큰 모델', 'Big model'),
+}
+/** 층 더미의 이름표: "큰 모델 · 80층" / "Big model · 80 layers" */
+const stackName = (id: ModelId) => both((lang) => (lang === 'ko' ? `${MODEL_NAME[id].ko} · ${MODELS[id].layers}층` : `${MODEL_NAME[id].en} · ${MODELS[id].layers} layers`))
+
+/** 쓰는 속도: "초당 50토큰" / "50 tokens/s" */
+const speedText = (id: ModelId) => T(`초당 ${MODELS[id].speed}토큰`, `${MODELS[id].speed} tokens/s`)
+
+/** 첫 후보(큰 것부터)의 한 줄 */
+const FIRST = Object.fromEntries(MODEL_IDS.map((id) => [id, firstOf(id)])) as Record<ModelId, ReturnType<typeof firstOf>>
+/** 후보를 따옴표로: '"네" 토큰'(인용한 토큰 뒤에는 "토큰"을 넣고 조사를 붙인다 — 글쓰기 안내 2절) */
+const qTok = ({ id, i, lang }: { id: ModelId; i: number; lang: Lang }) => `"${FIRST[id][i].label[lang]}"`
+
+// ── 글 ────────────────────────────────────────────────────
+
+export const ASK = T('11월 28일에 받은 운동화, 오늘 반품할 수 있나요?', 'My sneakers came on November 28. Can I still return them today?')
+export const ANSWER_BIG = T('네, 받은 지 5일이라 12월 5일까지 반품할 수 있어요.', "Yes. It's been 5 days, so you can return them until December 5.")
+export const ANSWER_SMALL = T('아니요, 반품 기간이 지났어요.', 'No, the return period has ended.')
+export const EASY_ASK = T('영업시간이 언제예요?', 'What are your hours?')
+export const EASY_ANSWER = T('평일 오전 10시부터 오후 6시까지예요.', 'Weekdays, 10 a.m. to 6 p.m.')
+
+const MARK_RULE = T('환불·교환: 7일', 'Refunds: 7 days')
+const MARK_TODAY = T('오늘: 12월 3일', 'Today: Dec 3')
+
+// ── 지표 ──────────────────────────────────────────────────
+
+type ChipId = 'layers' | 'correct' | 'speed'
+
+const chips = ({ values, bad = [] }: { values: Partial<Record<ChipId, Text>>; bad?: ChipId[] }): Metrics =>
+  metricsOf({ values: { layers: values.layers, correct: values.correct, speed: values.speed }, bad })
+const layersChip = (id: ModelId) => T(String(MODELS[id].layers), String(MODELS[id].layers))
+const correctChip = (n: number) => T(pct(n), pct(n))
+/** 맞힌 비율이 절반에 못 미치면 나빠진 값 */
+const allChips = (id: ModelId): Metrics =>
+  chips({ values: { layers: layersChip(id), correct: correctChip(MODELS[id].correct), speed: speedText(id) }, bad: MODELS[id].correct < 50 ? ['correct'] : [] })
+
+// ── 자리 ──────────────────────────────────────────────────
+// 물건은 바닥 좌표 [x, y](뒤 모서리), 카드는 격자 칸 [열, 행]. 층 더미가 그림의 가장 큰 물건이다.
+// 띠는 큰 더미의 왼쪽 앞에 놓는다 — 한꺼번에 읽기 선이 바닥을 따라 더미의 앞 변(맨 아래 판)으로 들어간다.
+// 작은 더미는 큰 더미의 왼쪽 뒤에 둔다(이름표 둘이 같은 높이에 서지 않게).
+
+export const AT: Record<string, Placement> = {
+  window: { wide: [-330, 150], tall: [240, 20] },
+  legend: { wide: [0.2, 0.15], tall: [0.12, 8.4] },
+  big: { wide: [0, 0], tall: [0, 0] },
+  // 작은 더미: 1단계 · 7단계(혼자, 괄호와 함께) · 10~11단계의 자리가 다르다(단계 사이에 들어오고 나가므로 옮겨 가지 않는다)
+  small: { wide: [-260, -40], tall: [177, 214] },
+  small7: { wide: [0, 0], tall: [0, 200] },
+  small10: { wide: [-260, -40], tall: [177, 214] },
+  phone: { wide: [-200, 280], tall: [230, 280] },
+  ask: { wide: [0.2, 5.9], tall: [0.12, 6.45] },
+  answerSmall: { wide: [8.2, 0.4], tall: [3.4, 0.2] },
+  answerBig: { wide: [8.2, 2.4], tall: [3.4, 1.9] },
+  panel: { wide: [8.2, 0.6], tall: [0.12, 5.6] },
+  // 7단계: 큰 더미가 없어 좁은 배치에서는 표와 후보 막대가 위에 선다
+  panel7: { wide: [8.2, 0.6], tall: [0.12, 0.12] },
+  bars: { wide: [8.2, 3.4], tall: [0.12, 7.7] },
+  bars7: { wide: [8.2, 3.4], tall: [0.12, 2.9] },
+  card: { wide: [8.2, 0.6], tall: [0.12, 5.6] },
+  easyAsk: { wide: [0.2, 5.9], tall: [0.12, 9] },
+  recap: { wide: [8.2, 0.6], tall: [0.12, 7] },
+}
+/** 띠 길이(넓은 배치 · 좁은 배치) */
+const STRIP_WIDTH = { wide: 196, tall: 168 }
+
+// ── 부품(id는 단계 사이에 유지한다) ────────────────────────
+
+const phone: DeviceEntity = { kind: 'device', label: T('고객', 'Customer'), at: AT.phone }
+
+const CUSTOMER = T('고객', 'Customer')
+
+/** 층 묶음(5·7단계): 아래 · 가운데 · 위, 켜진 묶음은 가운데(두 모델이 갈리는 곳) */
+const stackGroups = (id: 'small' | 'big'): StackGroup[] =>
+  groupsOf(id).map((g) => ({ from: g.from, to: g.to, label: { ...g.name }, ...(g.id === 'middle' ? { active: true as const } : {}) }))
+
+const stack = ({ id, at, ...opts }: { id: ModelId; at: Placement } & Partial<Pick<StackEntity, 'slots' | 'pick' | 'groups' | 'climb' | 'build'>>): StackEntity => ({
+  kind: 'stack',
+  label: stackName(id),
+  layers: MODELS[id].layers,
+  at,
+  ...opts,
+})
+const bigStack = (opts: Partial<Pick<StackEntity, 'slots' | 'pick' | 'groups' | 'climb' | 'build'>> = {}) => stack({ id: 'big', at: AT.big, ...opts })
+const smallStack = (opts: Partial<Pick<StackEntity, 'slots' | 'pick' | 'groups' | 'climb' | 'build' | 'at'>> = {}) => stack({ id: 'small', at: AT.small, ...opts })
+
+const ask = (): BubbleEntity => bubble({ from: 'user', name: CUSTOMER, text: ASK, maxWidth: { wide: 250, tall: 160 }, at: AT.ask })
+/** 1단계의 답 둘. 작은 모델의 답은 틀린 답(빨간 테두리) — 이름 줄이 글로도 틀렸다고 말한다 */
+const smallAnswer = (): BubbleEntity =>
+  bubble({ from: 'ai', name: T('작은 모델 · 틀림', 'Small model · wrong'), text: ANSWER_SMALL, maxWidth: { wide: 200, tall: 150 }, at: AT.answerSmall, tone: 'bad' })
+const bigAnswer = ({ live }: { live?: BubbleEntity['live'] } = {}): BubbleEntity =>
+  bubble({ from: 'ai', name: T('큰 모델', 'Big model'), text: ANSWER_BIG, maxWidth: { wide: 200, tall: 150 }, at: AT.answerBig, ...(live ? { live } : {}) })
+
+// ── 띠 ────────────────────────────────────────────────────
+
+const seg = {
+  notes: ({ mark }: { mark: boolean }): StripSegment =>
+    segment({ id: 'notes', label: T('쇼핑몰 안내', 'Shop notes'), size: STRIP_SIZE.notes, role: 'system', ...(mark ? { mark: MARK_RULE } : {}) }),
+  date: ({ mark }: { mark: boolean }): StripSegment =>
+    segment({ id: 'date', label: T('오늘 날짜', "Today's date"), size: STRIP_SIZE.date, role: 'data', ...(mark ? { mark: MARK_TODAY } : {}) }),
+  question: (): StripSegment => segment({ id: 'question', label: T('질문', 'Question'), size: STRIP_SIZE.question, role: 'user' }),
+}
+
+/** mark: 쇼핑몰 안내의 "환불·교환: 7일"과 오늘 날짜의 "오늘: 12월 3일" 표시(1·8단계) */
+const windowStrip = ({ mark = false }: { mark?: boolean } = {}): StripEntity =>
+  strip({
+    name: WINDOW_NAME,
+    segments: [seg.notes({ mark }), seg.date({ mark }), seg.question()],
+    at: AT.window,
+    legendAt: AT.legend,
+    width: STRIP_WIDTH,
+    unit: T('토큰', ' tokens'),
+  })
+
+// ── 카드 ──────────────────────────────────────────────────
+
+/** 3단계: 한 층이 하는 일 두 가지 */
+const layerCard: PanelEntity = {
+  kind: 'panel',
+  title: T('한 층이 하는 일', 'What one layer does'),
+  lines: [
+    { label: T('① 보고 섞기', '① Look and mix'), value: T('앞의 낱말과 자기', 'Earlier words, itself'), word: true },
+    { label: T('② 혼자 다듬기', '② Refine on its own'), value: T('자기 목록만', 'Its own list'), word: true },
+  ],
+  width: { wide: 230, tall: 332 },
+  stackTight: true,
+  at: AT.panel,
+}
+
+const GATHER_TITLE = T('"?" 토큰이 모은 것', 'What the "?" token gathered')
+const GROUP_SHORT: Record<'lower' | 'middle' | 'upper', Text> = { lower: T('아래', 'Lower'), middle: T('가운데', 'Middle'), upper: T('위', 'Upper') }
+
+/** 5·7단계: 묶음마다 "?" 토큰의 목록이 다룬 것(한 낱말 + 그 아래 한 줄) */
+const gatherCard = (id: 'small' | 'big', at: Placement = AT.panel): PanelEntity => ({
+  kind: 'panel',
+  title: GATHER_TITLE,
+  lines: groupsOf(id).map((g) => ({ label: GROUP_SHORT[g.id], value: { ...GATHER[id][g.id].word }, word: true as const, detail: { ...GATHER[id][g.id].detail } })),
+  width: { wide: 230, tall: 332 },
+  stackTight: true,
+  at,
+})
+
+const BARS_TITLE = T('첫 토큰 후보', 'First token options')
+
+/** 후보 막대(3강 꼴): 1등이 틀린 답의 첫 토큰이면 그 줄을 빨강으로 */
+const firstBars = (id: ModelId, at: Placement = AT.bars): BarsEntity => ({
+  kind: 'bars',
+  role: 'model',
+  size: 'large',
+  scale: 'whole',
+  title: BARS_TITLE,
+  items: FIRST[id].map((c, i) => ({ label: { ...c.label }, p: c.pct / 100, text: T(pct(c.pct), pct(c.pct)), ...(c.wrong && i === 0 ? { tone: 'bad' as const } : {}) })),
+  at,
+})
+
+/** 9단계: 모델 카드 — 목록 길이 · 숫자 수 · 토큰 하나의 계산 */
+const modelCard = (id: ModelId): PanelEntity => ({
+  kind: 'panel',
+  title: both((lang) => `${MODEL_NAME[id][lang]}`),
+  lines: [
+    { label: T('목록 길이', 'List length'), value: T(fmt(MODELS[id].width), fmt(MODELS[id].width)) },
+    { label: T('숫자 수', 'How many numbers'), value: both((lang) => (lang === 'ko' ? `${numbersText(id).ko} 개` : numbersText(id).en.replace(/^about /, '~'))) },
+    { label: T('토큰 하나의 계산', 'Math per token'), value: both((lang) => (lang === 'ko' ? `${computeText(id).ko} 번` : computeText(id).en.replace(/^about /, '~'))), strong: true },
+  ],
+  width: { wide: 230, tall: 332 },
+  stackTight: true,
+  at: AT.card,
+})
+
+const recap: PanelEntity = {
+  kind: 'panel',
+  title: T('층을 쌓으면', 'Stacking layers'),
+  lines: [
+    { label: T('한 층', 'One layer'), value: T('보고 섞기 · 혼자 다듬기', 'Look and mix, refine'), word: true },
+    { label: T('층 수', 'Layers'), value: T(`${SMALL.layers} · ${BIG.layers}`, `${SMALL.layers} · ${BIG.layers}`) },
+    { label: T('날짜 질문 맞힌 비율', 'Date question correct'), value: T(`${pct(SMALL.correct)} · ${pct(BIG.correct)}`, `${pct(SMALL.correct)} · ${pct(BIG.correct)}`) },
+    { label: T('쓰는 속도(초당 토큰)', 'Tokens per second'), value: T(`${SMALL.speed} · ${BIG.speed}`, `${SMALL.speed} · ${BIG.speed}`), strong: true },
+  ],
+  width: { wide: 230, tall: 332 },
+  stackTight: true,
+  at: AT.recap,
+}
+
+// ── 10단계: 쉬운 질문 ─────────────────────────────────────
+
+const easyAsk = (): BubbleEntity => bubble({ from: 'user', name: CUSTOMER, text: EASY_ASK, maxWidth: { wide: 220, tall: 160 }, at: AT.easyAsk })
+const easyAnswer = ({ id, at }: { id: ModelId; at: Placement }): BubbleEntity =>
+  bubble({ from: 'ai', name: both((lang) => `${MODEL_NAME[id][lang]} · ${speedText(id)[lang]}`), text: EASY_ANSWER, maxWidth: { wide: 200, tall: 150 }, at })
+
+// ── 선과 흐름 ─────────────────────────────────────────────
+
+/** 받는 글 전체를 큰 모델의 맨 아래 판으로 읽는다(띠는 더미의 왼쪽 앞, 바닥 선이 더미의 앞 변으로) */
+const readLink: Link = {
+  from: 'window',
+  to: 'big',
+  // 넓은 배치: 띠가 더미의 왼쪽 앞 — 띠 끝에서 더미의 앞 변으로. 좁은 배치: 띠가 더미의 오른쪽(+x) — 띠 앞머리에서 더미의 오른쪽 변으로 곧게
+  fromAnchor: { wide: 'content-end', tall: 'left' },
+  toAnchor: { wide: { side: 'bottom', at: 0.6 }, tall: { side: 'right', at: 0.45 } },
+  label: T('한꺼번에 읽기', 'read all at once'),
+}
+
+/** 큰 모델에서 고객의 휴대폰으로 */
+const writeLink: Link = {
+  from: 'big',
+  to: 'phone',
+  fromAnchor: { wide: { side: 'bottom', at: 0.15 }, tall: { side: 'right', at: 0.85 } },
+  toAnchor: { side: 'right', at: 0.5 },
+  via: { tall: [[370, 330]] },
+}
+
+const writeStream: Flow = { id: 'write', route: ['write'], kind: 'token', mode: 'stream', rate: 2, delay: 1.2 }
+
+/** 올라가기의 시간(초). 4단계는 천천히, 6단계는 맨 위에 닿은 뒤 후보 막대가 나온다 */
+const CLIMB = { step4: 6, step6: 4 }
+/** 올라가기는 한 바퀴의 86%에서 맨 위에 닿는다(stage.css의 stack-climb) — 그때 후보 막대가 들어온다 */
+const BARS_AFTER_CLIMB = Math.round(CLIMB.step6 * 0.86 * 1000)
+/** 10단계: 토큰 하나가 모든 층을 지나는 시간은 쓰는 속도에 반비례한다(150 : 50 → 1 : 3). 큰 모델은 눈으로 따라갈 수 있게 4.5초 */
+const BIG_CLIMB_SECONDS = 4.5
+const climbSeconds = (id: ModelId) => (BIG_CLIMB_SECONDS * BIG.speed) / MODELS[id].speed
+
+// ── 9단계: 만져 보기 ──────────────────────────────────────
+
+/** 조절 막대의 자리(1 · 2 · 3) → 작은 · 중간 · 큰 모델 */
+const modelAt = (v: ControlValue): ModelId => MODEL_IDS[Math.max(0, Math.min(MODEL_IDS.length - 1, Math.round(Number(v)) - 1))] ?? 'big'
+const DEFAULT_SLOT = MODEL_IDS.indexOf('big') + 1
+
+const layersView = (value: ControlValue) => {
+  const id = modelAt(value)
+  const scene: Scene = {
+    entities: { big: stack({ id, at: AT.big, slots: BIG.layers }), card: modelCard(id), bars: firstBars(id) },
+    links: {},
+    flows: [],
+  }
+  // 값을 바꾼 뒤 화면 읽기 프로그램이 조용히 읽어 준다(LessonPage의 aria-live 문단). 수 바로 뒤에는 조사를 붙이지 않는다
+  const top = FIRST[id][0]
+  const announce = both((lang) =>
+    lang === 'ko'
+      ? `${MODEL_NAME[id].ko}: 층 수 ${MODELS[id].layers} · 맞힌 비율 ${pct(MODELS[id].correct)} · 쓰는 속도 ${speedText(id).ko} · 숫자 수 ${numbersText(id).ko} 개 · 첫 후보 "${top.label.ko}" ${pct(top.pct)}${top.wrong ? '(틀린 답)' : ''}`
+      : `${MODEL_NAME[id].en}: ${MODELS[id].layers} layers · ${pct(MODELS[id].correct)} correct · ${speedText(id).en} · ${numbersText(id).en} numbers · top option "${top.label.en}" ${pct(top.pct)}${top.wrong ? ' (wrong answer)' : ''}`,
+  )
+  return { scene, metrics: allChips(id), announce }
+}
+
+// ── 단계 ──────────────────────────────────────────────────
+
+const G = { big: groupsOf('big'), small: groupsOf('small') }
+const range = ({ id, i }: { id: 'small' | 'big'; i: number }) => `${G[id][i].from}–${G[id][i].to}`
+
+const steps: Step[] = [
+  {
+    short: T('두 모델', 'Two models'),
+    chapter: 'problem',
+    title: T('작은 모델로만 틀렸어요', 'Only the small model got it wrong'),
+    body: [
+      T(
+        `다시 그 쇼핑몰이에요. 한 고객이 챗봇에게 <b>"${ASK.ko}"</b>라고 물었어요. 챗봇 뒤의 모델을 바꿀지 고민하던 운영자는 작은 모델과 큰 모델에 이 질문을 똑같이 넣어 봤어요.`,
+        `Back to the same online shop. A customer asked the chatbot, <b>"${ASK.en}"</b> The shop owner was thinking about switching the model behind the chatbot, so they gave this same question to a small model and a big model.`,
+      ),
+      T(
+        `두 모델이 받는 글은 같아요. 모델이 받는 글은 모두 ${fmt(STRIP_TOTAL)}토큰이고, 쇼핑몰 안내와 오늘 날짜, 질문이 차례로 들어 있어요. 그림의 띠(모델이 받는 글)에서 "${MARK_RULE.ko}"와 "${MARK_TODAY.ko}" 표시가 답에 필요한 내용이에요.`,
+        `Both models got the same model input: ${fmt(STRIP_TOTAL)} tokens holding the shop notes, today's date and the question, in that order. In the strip (the model input), the "${MARK_RULE.en}" and "${MARK_TODAY.en}" tags show what the answer needs.`,
+      ),
+      T(
+        `큰 모델로는 챗봇이 <b>"${ANSWER_BIG.ko}"</b>라고 맞게 답했어요. 작은 모델로는 더 빨리 답했지만 <b>"${ANSWER_SMALL.ko}"</b>라고 틀렸어요. 운영자는 두 모델 안에서 무엇이 다른지 궁금해요.`,
+        `With the big model, the chatbot answered correctly: <b>"${ANSWER_BIG.en}"</b> With the small model, it answered faster but got it wrong: <b>"${ANSWER_SMALL.en}"</b> The shop owner wonders what differs inside the two models.`,
+      ),
+    ],
+    callout: {
+      kind: 'tip',
+      text: T('이 레슨의 층 수·맞힌 비율·속도는 모두 설명을 위한 견본이에요. 실제 값은 모델마다 달라요.', 'Every layer count, accuracy rate and speed in this lesson is an example. Real values vary from model to model.'),
+    },
+    changes: [
+      T('+ 고객의 휴대폰', "+ The customer's phone"),
+      T(`+ 질문: "${ASK.ko}"`, `+ The question: "${ASK.en}"`),
+      T(
+        `+ 띠: 쇼핑몰 안내 ${STRIP_SIZE.notes} · 오늘 날짜 ${STRIP_SIZE.date} · 질문 ${STRIP_SIZE.question}`,
+        `+ The strip: shop notes ${STRIP_SIZE.notes} · today's date ${STRIP_SIZE.date} · question ${STRIP_SIZE.question}`,
+      ),
+      T(`+ 띠의 표시 둘: ${MARK_RULE.ko} · ${MARK_TODAY.ko}`, `+ Two tags on the strip: ${MARK_RULE.en} · ${MARK_TODAY.en}`),
+      T(`+ 층 더미 둘: ${stackName('small').ko}, ${stackName('big').ko}`, `+ Two layer stacks: ${stackName('small').en}, ${stackName('big').en}`),
+      T('+ 답 둘: 작은 모델은 틀린 답(빨간 테두리), 큰 모델은 맞는 답', '+ Two answers: the small model wrong (red border), the big model right'),
+    ],
+    metrics: chips({ values: {} }),
+    scene: {
+      // 좁은 배치에는 휴대폰과 질문 말풍선을 두지 않는다 — 질문은 띠의 질문 구간과 본문에 있고, 그 자리를 작은 더미가 쓴다
+      entities: { phone: { ...phone, only: 'wide' }, window: windowStrip({ mark: true }), small: smallStack(), big: bigStack(), ask: { ...ask(), only: 'wide' }, answerSmall: smallAnswer(), answerBig: bigAnswer() },
+      links: {},
+      flows: [],
+    },
+  },
+  {
+    short: T('층', 'Layers'),
+    chapter: 'setup',
+    title: T('모델 안에는 층이 쌓여 있어요', 'A model is a stack of layers'),
+    body: [
+      T(
+        `이번에는 큰 모델 안을 들여다볼게요. 지난 레슨들에서 상자 하나로 그린 모델 안에는 같은 꼴의 <span class="term">층</span>이 차례로 쌓여 있어요. 층은 모델 안에서 같은 꼴의 계산을 하는 한 단이에요. 큰 모델은 ${BIG.layers}층, 작은 모델은 ${SMALL.layers}층이에요.`,
+        `This time, a look inside the big model. The model the earlier lessons drew as one box holds a stack of <span class="term">layers</span>, all of the same shape. A layer is one level of the model that runs the same kind of computation as the others. The big model has ${BIG.layers} layers, and the small model has ${SMALL.layers}.`,
+      ),
+      T(
+        `그림은 층 하나를 얇은 판 하나로 그렸어요. 판이 ${BIG.layers}장이라 기둥이 높아요. 챗봇이 모델이 받는 글 ${fmt(STRIP_TOTAL)}토큰을 보내면, 토큰마다 숫자 목록 하나가 맨 아래 층으로 들어가요. 다섯 번째 레슨에서 본 그 숫자 목록이에요.`,
+        `The picture draws each layer as one thin slab, so ${BIG.layers} slabs make a tall column. When the chatbot sends the ${fmt(STRIP_TOTAL)}-token model input, each token's list of numbers goes into the bottom layer. These are the same lists of numbers you saw in the fifth lesson.`,
+      ),
+    ],
+    forBuilders: T(
+      '층 하나를 트랜스포머 블록(transformer block)이라고 해요. 토큰은 임베딩을 거쳐 첫 블록에 들어가고, 블록의 출력은 입력과 모양이 같아요(토큰 수 × d_model).',
+      "Each layer is a transformer block. Tokens enter the first block as embeddings, and each block's output has the same shape as its input (tokens × d_model).",
+    ),
+    changes: [
+      T('- 휴대폰, 말풍선 셋, 작은 모델, 띠의 표시 둘', "- The phone, the three bubbles, the small model and the strip's two tags"),
+      T('+ 띠 → 큰 모델의 맨 아래: 한꺼번에 읽기', '+ Strip → bottom of the big model: read all at once'),
+      T(`~ 큰 모델: 판 ${BIG.layers}장이 아래부터 하나씩 쌓여요`, `~ Big model: ${BIG.layers} slabs stack up from the bottom`),
+      T(`~ 층 수 ${BIG.layers}`, `~ Layers: ${BIG.layers}`),
+    ],
+    metrics: chips({ values: { layers: layersChip('big') } }),
+    scene: {
+      entities: { window: windowStrip(), big: bigStack({ build: true }) },
+      links: { read: readLink },
+      flows: [readBurst(10)],
+    },
+  },
+  {
+    short: T('한 층', 'One layer'),
+    chapter: 'insight',
+    title: T('한 층은 두 가지를 해요', 'Each layer does two things'),
+    body: [
+      T(
+        `판 하나를 꺼내 볼게요. 층 하나는 두 가지 일을 차례로 해요. 첫째는 지난 레슨에서 본 <span class="term">보고 섞기</span>예요. 낱말마다 앞의 낱말과 자기를 보고, 세기만큼 목록을 섞어요.`,
+        `Here's one slab pulled out. A layer does two things, one after the other. The first is the <span class="term">look and mix</span> from the last lesson: each word looks at the words before it and at itself, then mixes the lists by strength.`,
+      ),
+      T(
+        '둘째는 <span class="term">혼자 다듬기</span>예요. 낱말마다 자기 목록 하나만 가지고 계산을 한 번 더 해서 목록을 고쳐요. 이때는 다른 낱말을 보지 않아요. 모델이 많은 글을 읽으며 배운 것의 많은 부분이 이 계산에 쓰는 숫자에 들어 있어요.',
+        `The second is to <span class="term">refine on its own</span>. Each word runs one more computation on its own list and updates it, and it doesn't look at other words here. Much of what the model learned from reading a huge amount of text sits in the numbers this step uses.`,
+      ),
+      T(
+        `그림의 판 ${BIG.layers}장이 모두 이 두 가지 일을 하고, 층마다 계산에 쓰는 숫자가 달라요.`,
+        `All ${BIG.layers} slabs in the picture do these two things, each with its own numbers.`,
+      ),
+    ],
+    forBuilders: T(
+      '보고 섞기는 어텐션(attention), 혼자 다듬기는 피드포워드 신경망(feed-forward, MLP)이에요. 두 부분 모두 앞에 정규화(layer norm)를 두고, 결과를 입력에 더해요(잔차 연결, residual). 파라미터의 약 3분의 2가 피드포워드에 있어요.',
+      'Look and mix is attention, and refine on its own is the feed-forward network (MLP). Both parts sit behind a layer norm and add their result back to the input (a residual connection). About two thirds of the parameters live in the feed-forward parts.',
+    ),
+    changes: [
+      T('- 띠, 한꺼번에 읽기 선', '- The strip and the read line'),
+      T(`+ 꺼낸 판 하나(${PICKED_LAYER}층)와 괄호 "한 층"`, `+ One slab pulled out (layer ${PICKED_LAYER}) with the bracket "One layer"`),
+      T('+ 표 "한 층이 하는 일": ① 보고 섞기 · ② 혼자 다듬기', '+ Panel "What one layer does": ① look and mix · ② refine on its own'),
+    ],
+    metrics: chips({ values: { layers: layersChip('big') } }),
+    scene: {
+      entities: { big: bigStack({ pick: PICKED_LAYER, groups: [{ from: PICKED_LAYER, to: PICKED_LAYER, label: T('한 층', 'One layer'), active: true }] }), panel: layerCard },
+      links: {},
+      flows: [],
+    },
+  },
+  {
+    short: T('올라가기', 'Moving up'),
+    chapter: 'insight',
+    title: T('목록이 층을 올라가요', 'The lists move up the layers'),
+    body: [
+      T(
+        `한 층이 일을 마치면 그 결과가 바로 위 층으로 <span class="term">올라가요</span>. 위 층은 그 목록을 받아 다시 보고 섞고, 혼자 다듬어요. 이렇게 맨 아래 층부터 맨 위 ${BIG.layers}층까지 차례로 지나요.`,
+        `When a layer finishes, its result <span class="term">moves up</span> to the layer above. That layer takes the lists and looks and mixes, then refines, all over again. The lists pass through every layer in order, from the bottom to layer ${BIG.layers} at the top.`,
+      ),
+      T(
+        '층을 지나도 토큰 수와 목록 길이는 그대로이고, 목록에 든 숫자의 값만 바뀌어요. 다섯 번째 레슨의 낱말 지도로 말하면, 토큰의 자리가 층마다 조금씩 옮겨 가요.',
+        "The number of tokens and the length of each list stay the same from layer to layer. Only the values inside the lists change. On the word map from the fifth lesson, each token's spot shifts a little with every layer.",
+      ),
+      T(
+        '그림은 토큰 하나를 점 하나로 그려, 앞 모서리를 따라 판마다 잠깐 멈추며 올라가게 했어요. 실제로는 한 층 안에서 모든 토큰을 한꺼번에 계산하고, 모든 토큰이 함께 다음 층으로 가요.',
+        'The picture draws one token as a dot that climbs the front edge, pausing at each slab. In reality, a layer computes all the tokens at once, and they all move up to the next layer together.',
+      ),
+    ],
+    forBuilders: T(
+      '블록의 입력과 출력은 모양이 같아서 블록을 얼마든지 쌓을 수 있어요. 잔차 연결 덕분에 블록마다 목록에 조금씩 더하는 꼴이 되고, 이 흐름을 잔차 스트림(residual stream)이라고 불러요.',
+      "A block's input and output have the same shape, so blocks can be stacked as deep as you like. With residual connections, each block adds a little to the vectors, and people call this running sum the residual stream.",
+    ),
+    changes: [
+      T('- 꺼낸 판, 표 "한 층이 하는 일"', '- The pulled-out slab and the panel "What one layer does"'),
+      T('+ 앞 모서리의 점선과, 그 선을 따라 판마다 멈추며 올라가는 점', '+ A dotted line up the front edge, and a dot that climbs it, pausing at each slab'),
+    ],
+    metrics: chips({ values: { layers: layersChip('big') } }),
+    scene: {
+      entities: { big: bigStack({ climb: { kind: 'prompt', seconds: CLIMB.step4 } }) },
+      links: {},
+      flows: [],
+    },
+  },
+  {
+    short: T('층마다', 'By layer'),
+    chapter: 'insight',
+    title: T('층마다 다루는 것이 달라요', 'Different layers handle different things'),
+    body: [
+      T(
+        `이번에는 질문의 마지막 토큰 "?" 하나를 따라가 볼게요. 그림은 ${BIG.layers}층을 아래·가운데·위 세 묶음으로 나누고, 묶음마다 "?" 토큰의 목록이 다룬 것을 표에 적었어요.`,
+        `Now follow one token, the "?" at the end of the question. The picture splits the ${BIG.layers} layers into three groups (lower, middle and upper) and lists what the "?" token's list handled in each.`,
+      ),
+      T(
+        `<span class="term">아래 층</span>(${range({ id: 'big', i: 0 })}층)은 가까운 낱말을 묶어요. "11월 28일"을 날짜 하나로 읽는 식이에요. <span class="term">가운데 층</span>(${range({ id: 'big', i: 1 })}층)은 떨어진 정보를 이어 붙여서, 받은 날 11월 28일과 오늘 12월 3일, 쇼핑몰 안내의 7일 규칙이 한데 모여요. <span class="term">위 층</span>(${range({ id: 'big', i: 2 })}층)은 답을 준비해요. 받은 지 5일이고 7일 안이라 첫 토큰이 "네" 쪽으로 기울어요.`,
+        `The <span class="term">lower layers</span> (${range({ id: 'big', i: 0 })}) group nearby words, reading "November 28" as one date. The <span class="term">middle layers</span> (${range({ id: 'big', i: 1 })}) join facts that sit far apart: the delivery date of November 28, today's date of December 3 and the 7-day rule from the shop notes. The <span class="term">upper layers</span> (${range({ id: 'big', i: 2 })}) ready the answer. It's been 5 days, which is within 7, so the first token leans toward "Yes."`,
+      ),
+      T(
+        '실제 층의 일은 서로 많이 겹쳐요. 아래 층일수록 가까운 낱말과 낱말 모양을, 위 층일수록 답에 가까운 것을 다루는 경향이 있고, 표의 세 줄은 그 경향을 견본으로 적었어요.',
+        'In a real model, the work of the layers overlaps a lot. Lower layers tend to handle nearby words and word shapes, and higher layers tend to handle what is closer to the answer. The three rows of the panel are an example of that tendency.',
+      ),
+    ],
+    forBuilders: T(
+      '층마다 무엇을 다루는지는 탐침(probing) 연구로 살펴요. 한 층의 활성값에서 품사·날짜 같은 정보를 읽어 내는 작은 분류기를 학습시키는 방식이에요. 경향은 보이지만 층마다 일이 깔끔하게 나뉘지는 않고, 탐침이 읽어 낸다고 모델이 그 정보를 쓴다는 보장도 없어요.',
+      "Researchers study what each layer handles with probes: small classifiers trained to read information such as part of speech or dates from one layer's activations. The trends are real, but the layers don't split the work cleanly, and a probe reading something doesn't prove the model uses it.",
+    ),
+    changes: [
+      T('- 앞 모서리의 점선과 올라가는 점', '- The dotted line and the climbing dot'),
+      T(
+        `+ 괄호 셋: ${G.big.map((g) => g.name.ko).join(' · ')}(가운데를 강조)`,
+        `+ Three brackets: ${G.big.map((g) => g.name.en).join(' · ')}, with the middle one highlighted`,
+      ),
+      T(
+        `+ 표 "${GATHER_TITLE.ko}": ${G.big.map((g) => GATHER.big[g.id].word.ko).join(' · ')}`,
+        `+ Panel "${GATHER_TITLE.en}": ${G.big.map((g) => GATHER.big[g.id].word.en).join(' · ')}`,
+      ),
+    ],
+    metrics: chips({ values: { layers: layersChip('big') } }),
+    scene: {
+      entities: { big: bigStack({ groups: stackGroups('big') }), panel: gatherCard('big') },
+      links: {},
+      flows: [],
+    },
+  },
+  {
+    short: T('맨 위', 'The top'),
+    chapter: 'insight',
+    title: T('맨 위에서 다음 토큰을 매겨요', 'The top layer leads to the next token'),
+    body: [
+      T(
+        `맨 위 ${BIG.layers}층을 지난 "?" 토큰의 목록으로, 모델은 다음 토큰 후보마다 가능성을 매겨요. 세 번째 레슨에서 본 그 일이에요. 큰 모델은 ${qTok({ id: 'big', i: 0, lang: 'ko' })} 토큰에 ${pct(FIRST.big[0].pct)}, ${qTok({ id: 'big', i: 1, lang: 'ko' })} 토큰에 ${pct(FIRST.big[1].pct)}, ${qTok({ id: 'big', i: 2, lang: 'ko' })} 토큰에 ${pct(FIRST.big[2].pct)}를 매겼어요.`,
+        `From the "?" token's list after layer ${BIG.layers} at the top, the model gives each candidate for the next token a likelihood, as in the third lesson. The big model gave the ${qTok({ id: 'big', i: 0, lang: 'en' })} token ${pct(FIRST.big[0].pct)}, the ${qTok({ id: 'big', i: 1, lang: 'en' })} token ${pct(FIRST.big[1].pct)} and the ${qTok({ id: 'big', i: 2, lang: 'en' })} token ${pct(FIRST.big[2].pct)}.`,
+      ),
+      T(
+        `그림에서 점이 맨 위에 닿으면 후보 막대가 나타나요. 챗봇이 후보 하나를 뽑아 답 끝에 붙이면, 그 토큰도 맨 아래 층부터 ${BIG.layers}층을 모두 지나요. 답을 한 토큰 쓸 때마다 이 일을 처음부터 다시 해요.`,
+        `In the picture, the options appear once the dot reaches the top. When the chatbot picks one and adds it to the answer, that token also passes through all ${BIG.layers} layers from the bottom. The whole trip starts over for every token of the answer.`,
+      ),
+    ],
+    forBuilders: T(
+      '마지막 블록의 출력에 정규화를 한 뒤 언임베딩 행렬(unembedding, LM head)을 곱해 어휘 크기의 로짓을 내고, 소프트맥스로 확률로 바꿔요. 답을 쓸 때는 앞 토큰들의 키·값을 층마다 KV 캐시에 두어, 새 토큰 하나만 모든 층을 지나요.',
+      "The last block's output goes through a final norm and the unembedding matrix (the LM head) to give vocabulary-sized logits, which softmax turns into probabilities. While writing, each layer keeps earlier tokens' keys and values in a KV cache, so only the new token passes through every layer.",
+    ),
+    changes: [
+      T(`- 괄호 셋, 표 "${GATHER_TITLE.ko}"`, `- The three brackets and the panel "${GATHER_TITLE.en}"`),
+      T('+ 앞 모서리의 점선과 올라가는 점(다시)', '+ The dotted line and the climbing dot, back again'),
+      T(
+        `+ 후보 막대: ${FIRST.big.map((c) => `${c.label.ko} ${c.pct}`).join(' · ')}(점이 맨 위에 닿은 뒤)`,
+        `+ Options: ${FIRST.big.map((c) => `${c.label.en} ${c.pct}`).join(' · ')}, once the dot reaches the top`,
+      ),
+    ],
+    metrics: chips({ values: { layers: layersChip('big') } }),
+    scene: {
+      entities: { big: bigStack({ climb: { kind: 'prompt', seconds: CLIMB.step6 } }), bars: { ...firstBars('big'), enterDelay: BARS_AFTER_CLIMB } },
+      links: {},
+      flows: [],
+    },
+  },
+  {
+    short: T('층이 적으면', 'Fewer layers'),
+    chapter: 'insight',
+    title: T('층이 적으면 날짜를 잇지 못해요', 'Too few layers to join the dates'),
+    body: [
+      T(
+        `이번에는 작은 모델의 ${SMALL.layers}층을 같은 묶음으로 나눠 볼게요. 아래 층(${range({ id: 'small', i: 0 })}층)은 큰 모델처럼 낱말을 묶어요. 가운데 층(${range({ id: 'small', i: 1 })}층)은 "반품"과 "7일"을 이었지만, 받은 날과 오늘 날짜는 잇지 못했어요. 그러자 위 층(${range({ id: 'small', i: 2 })}층)은 "반품 기간"을 묻는 말에 흔히 나오는 답 쪽으로 기울었어요.`,
+        `Now split the small model's ${SMALL.layers} layers the same way. The lower layers (${range({ id: 'small', i: 0 })}) group words, as in the big model. The middle layers (${range({ id: 'small', i: 1 })}) joined "return" with "7 days" but never joined the delivery date to today's date. So the upper layers (${range({ id: 'small', i: 2 })}) leaned toward the answer that usually follows a question about a "return period."`,
+      ),
+      T(
+        `그래서 후보 막대의 1등이 틀린 답의 첫 토큰이에요. 작은 모델은 ${qTok({ id: 'small', i: 0, lang: 'ko' })} 토큰에 ${pct(FIRST.small[0].pct)}, ${qTok({ id: 'small', i: 1, lang: 'ko' })} 토큰에 ${pct(FIRST.small[1].pct)}를 매겼고, 그림은 틀린 후보를 빨갛게 칠했어요.`,
+        `That's why the top option is the first token of a wrong answer. The small model gave the ${qTok({ id: 'small', i: 0, lang: 'en' })} token ${pct(FIRST.small[0].pct)} and the ${qTok({ id: 'small', i: 1, lang: 'en' })} token ${pct(FIRST.small[1].pct)}, and the picture colors the wrong option red.`,
+      ),
+      T(
+        '두 모델의 차이는 층 수만이 아니에요. 큰 모델은 <span class="term">목록 길이</span>(숫자 목록 하나에 든 숫자의 개수)도 길고, 대개 더 많은 글로 배워요. 이 레슨은 그 가운데 층을 따라가요.',
+        "The number of layers isn't the only difference between the two models. The big model also has a longer <span class=\"term\">list length</span> (how many numbers each list holds), and it usually learns from more text. This lesson follows the layers.",
+      ),
+    ],
+    forBuilders: T(
+      '작은 모델이 여러 단계를 거치는 추론(multi-hop)에 약한 까닭으로 깊이(층 수)를 드는 연구가 있어요. 실제 성능 차이는 깊이·폭(d_model)·학습 데이터와 연산량이 함께 만들고, 스케일링 법칙(scaling laws)이 이 셋과 성능의 관계를 다뤄요.',
+      'Some studies point to depth (the number of layers) as one reason small models struggle with multi-hop reasoning. Real performance gaps come from depth, width (d_model), training data and compute together, and scaling laws describe how those relate to performance.',
+    ),
+    changes: [
+      T('- 큰 모델', '- The big model'),
+      T(
+        `+ ${stackName('small').ko}, 괄호 셋: ${G.small.map((g) => g.name.ko).join(' · ')}(가운데를 강조)`,
+        `+ ${stackName('small').en}, with three brackets: ${G.small.map((g) => g.name.en).join(' · ')}, the middle one highlighted`,
+      ),
+      T(
+        `+ 표 "${GATHER_TITLE.ko}"(작은 모델): ${G.small.map((g) => GATHER.small[g.id].word.ko).join(' · ')}`,
+        `+ Panel "${GATHER_TITLE.en}" (small model): ${G.small.map((g) => GATHER.small[g.id].word.en).join(' · ')}`,
+      ),
+      T(
+        `~ 후보 막대: ${FIRST.small.map((c) => `${c.label.ko} ${c.pct}`).join(' · ')}(1등이 틀린 답이라 빨강)`,
+        `~ Options: ${FIRST.small.map((c) => `${c.label.en} ${c.pct}`).join(' · ')}, the top one red because it starts a wrong answer`,
+      ),
+      T(`~ 층 수 ${SMALL.layers}`, `~ Layers: ${SMALL.layers}`),
+    ],
+    metrics: chips({ values: { layers: layersChip('small') } }),
+    scene: {
+      entities: { small: smallStack({ at: AT.small7, groups: stackGroups('small') }), panel: gatherCard('small', AT.panel7), bars: firstBars('small', AT.bars7) },
+      links: {},
+      flows: [],
+    },
+  },
+  {
+    short: T('맞힌 까닭', 'Why it was right'),
+    chapter: 'solution',
+    title: T('큰 모델은 날짜를 이었어요', 'The big model joined the dates'),
+    body: [
+      T(
+        '운영자가 처음 넣어 본 질문으로 돌아가요. 이번에는 큰 모델로 챗봇이 답을 쓰는 장면을 다시 봐요.',
+        "Back to the question the shop owner tried first. This time, watch the chatbot write the answer with the big model again.",
+      ),
+      T(
+        `큰 모델에는 띠의 두 표시와 질문의 날짜, 7일 규칙을 이어 붙일 가운데 층이 있었고, 받은 지 5일을 세어 "네" 쪽으로 기울 위 층이 있었어요. 큰 모델로 맞게 답한 까닭 가운데 하나예요.`,
+        "The big model had middle layers to join the strip's two tags, the date in the question and the 7-day rule, and upper layers to count the 5 days and lean toward \"Yes.\" That's one of the reasons the chatbot answered correctly with the big model.",
+      ),
+      T(
+        `그림에서 띠 전체가 큰 모델의 맨 아래 층으로 들어가고, 답이 다시 자라요. 모델은 토큰마다 ${BIG.layers}층을 모두 지난 뒤 후보마다 가능성을 매기고, 챗봇이 하나씩 뽑아 이어 붙여요.`,
+        `In the picture, the whole strip goes into the big model's bottom layer, and the answer grows again. For every token, the model passes through all ${BIG.layers} layers and gives each candidate a likelihood, and the chatbot picks one at a time and adds it on.`,
+      ),
+    ],
+    forBuilders: T(
+      '여러 사실을 잇는 계산이 층에 걸쳐 일어난다는 관찰은 회로(circuit) 분석 연구에서 나왔어요. 다만 실제 모델의 날짜 계산이 그림처럼 세 묶음으로 나뉘어 있다는 보장은 없어요.',
+      "The view that joining several facts happens across layers comes from circuit analysis research. Still, there's no guarantee a real model splits its date math into three groups like the picture.",
+    ),
+    changes: [
+      T(`- 작은 모델, 괄호 셋, 표 "${GATHER_TITLE.ko}", 후보 막대`, `- The small model, the three brackets, the panel "${GATHER_TITLE.en}" and the options`),
+      T('+ 휴대폰, 질문 말풍선(넓은 화면에만)', '+ The phone and the question bubble (wide screens only)'),
+      T(`+ 띠, 표시 둘: ${MARK_RULE.ko} · ${MARK_TODAY.ko}`, `+ The strip, with two tags: ${MARK_RULE.en} · ${MARK_TODAY.en}`),
+      T(`+ ${stackName('big').ko}, 띠 → 맨 아래: 한꺼번에 읽기`, `+ ${stackName('big').en}, with the strip → bottom: read all at once`),
+      T('+ 큰 모델 → 고객: 답을 다시 써요', '+ Big model → customer: the answer is written again'),
+      T(`~ 층 수 ${BIG.layers}`, `~ Layers: ${BIG.layers}`),
+    ],
+    metrics: chips({ values: { layers: layersChip('big') } }),
+    scene: {
+      entities: {
+        phone,
+        window: windowStrip({ mark: true }),
+        big: bigStack(),
+        // 좁은 배치에는 질문 말풍선을 두지 않는다 — 띠에 질문이 있고, 왼쪽 아래를 답 말풍선이 쓴다
+        ask: { ...ask(), only: 'wide' },
+        answerBig: bigAnswer({ live: { flow: 'write', from: 0 } }),
+      },
+      links: { read: readLink, write: writeLink },
+      flows: [readBurst(10), writeStream],
+    },
+  },
+  {
+    short: T('만져 보기', 'Try it'),
+    chapter: 'insight',
+    title: T('층 수를 바꿔 보세요', 'Change the number of layers'),
+    body: [
+      T(
+        `그림 아래의 조절 막대로 층 수를 ${MODEL_IDS.map((id) => `${MODELS[id].layers}층`).join(', ')} 가운데 하나로 바꿀 수 있어요. 차례로 작은 모델, 중간 모델, 큰 모델이에요. 층 더미의 높이와 모델 카드, 후보 막대, 칩이 함께 바뀌어요.`,
+        `With the slider under the picture, you can set the number of layers to ${SMALL.layers}, ${MEDIUM.layers} or ${BIG.layers}: the small, medium and big models. The height of the stack, the model card, the options and the chips change together.`,
+      ),
+      T(
+        `층이 많아질수록 날짜 질문의 맞힌 비율은 ${MODEL_IDS.map((id) => pct(MODELS[id].correct)).join(', ')}로 오르고, 쓰는 속도는 초당 ${MODEL_IDS.map((id) => `${MODELS[id].speed}토큰`).join(', ')}으로 내려가요. 작은 모델에서는 후보 막대의 1등이 틀린 답이에요.`,
+        `With more layers, the share of date questions answered correctly rises from ${MODEL_IDS.map((id) => pct(MODELS[id].correct)).join(' to ')}, and the writing speed falls from ${MODEL_IDS.map((id) => MODELS[id].speed).join(' to ')} tokens per second. With the small model, the top option starts a wrong answer.`,
+      ),
+      T(
+        `모델 카드의 <span class="term">숫자 수</span>(모델 안에 든 숫자 전체의 개수)는 층 수보다 훨씬 빨리 늘어요. 숫자 수는 층 수에 목록 길이를 두 번 곱한 만큼 커지거든요. 그래서 작은 모델은 ${numbersText('small').ko} 개, 큰 모델은 ${numbersText('big').ko} 개예요.`,
+        `The model card's <span class="term">how many numbers</span> (the count of all the numbers inside the model) grows much faster than the number of layers, because it scales with the layers times the list length times the list length again. The small model holds ${numbersText('small').en} numbers, and the big model ${numbersText('big').en}.`,
+      ),
+    ],
+    forBuilders: T(
+      '임베딩을 빼면 파라미터 수는 대략 12 × 층 수 × d_model²이에요(어텐션 4d², 피드포워드 8d²). 토큰 하나를 처리하는 연산은 약 2 × 파라미터 FLOPs예요. 모델 카드의 목록 길이가 d_model이에요.',
+      'Leaving out embeddings, the parameter count is roughly 12 × layers × d_model² (4d² for attention, 8d² for the feed-forward part). Processing one token takes about 2 × parameters FLOPs. The list length on the model card is d_model.',
+    ),
+    changes: [
+      T('- 휴대폰, 띠, 말풍선, 한꺼번에 읽기 선, 답을 쓰는 선', '- The phone, the strip, the bubbles, the read line and the answer line'),
+      T('+ 만져 보기: 층 수', '+ Try it: number of layers'),
+      T('+ 모델 카드: 목록 길이 · 숫자 수 · 토큰 하나의 계산', '+ Model card: list length · how many numbers · math per token'),
+      T('+ 후보 막대', '+ The options'),
+      T('~ 칩: 층 수 · 맞힌 비율 · 쓰는 속도', '~ Chips: layers · correct · writing speed'),
+    ],
+    control: {
+      type: 'slider',
+      id: 'layers',
+      label: T('층 수', 'Number of layers'),
+      min: 1,
+      max: MODEL_IDS.length,
+      step: 1,
+      initial: DEFAULT_SLOT,
+      format: (v) => {
+        const id = modelAt(v)
+        return T(`${MODELS[id].layers}층 · ${MODEL_NAME[id].ko}`, `${MODELS[id].layers} layers · ${MODEL_NAME[id].en.toLowerCase()}`)
+      },
+    },
+    view: layersView,
+    ...layersView(DEFAULT_SLOT),
+  },
+  {
+    short: T('속도', 'Speed'),
+    chapter: 'tradeoff',
+    title: T('큰 모델은 느리고 계산이 많아요', 'A big model is slower and does more math'),
+    body: [
+      T(
+        `답을 한 토큰 쓸 때마다 새 토큰은 모든 층을 차례로 지나요. 앞 층이 끝나야 다음 층을 계산할 수 있어서, 층이 많은 모델은 토큰 하나에 오래 걸리고 계산도 많아요. 토큰 하나에 큰 모델은 ${computeText('big').ko} 번, 작은 모델은 ${computeText('small').ko} 번을 계산해요.`,
+        `For every token of the answer, the new token passes through all the layers in order. A layer can't start until the one below it finishes, so a model with more layers takes longer per token and does more math. For one token, the big model does ${computeText('big').en} calculations and the small model ${computeText('small').en}.`,
+      ),
+      T(
+        `그림에서 두 기둥을 올라가는 점의 빠르기가 그 차이예요. 작은 모델은 ${speedText('small').ko}, 큰 모델은 ${speedText('big').ko}을 써요. 그림은 눈으로 따라갈 수 있게 실제보다 훨씬 느리게 그렸어요. 첫 레슨에서 본 ${speedText('big').ko}이 이 쇼핑몰이 쓰던 큰 모델의 속도였어요.`,
+        `In the picture, the dots climbing the two columns show the gap. The small model writes ${speedText('small').en}, and the big model ${speedText('big').en}. The picture is much slower than real life so your eyes can follow. The ${speedText('big').en} from the first lesson was this shop's big model.`,
+      ),
+      T(
+        `쉬운 질문에는 작은 모델로도 충분해요. "${EASY_ASK.ko}"에는 두 모델 모두 맞게 답했고, 이런 쉬운 질문 100개 가운데 작은 모델은 ${pct(SMALL.easy)}, 큰 모델은 ${pct(BIG.easy)}를 맞혀요. 이 단계의 맞힌 비율 칩은 쉬운 질문의 값이에요. 일에 맞는 크기의 모델을 쓰면 답이 빨리 와요.`,
+        `For easy questions, the small model is enough. Both models answered "${EASY_ASK.en}" correctly, and out of 100 easy questions like it, the small model gets ${pct(SMALL.easy)} right and the big model ${pct(BIG.easy)}. In this step, the correct chip shows the easy-question rate. Using a model sized for the job gets answers back faster.`,
+      ),
+    ],
+    forBuilders: T(
+      '층은 앞 층의 출력이 있어야 계산할 수 있어서, 층을 여러 GPU에 나누는 파이프라인 병렬(pipeline parallelism)은 처리량은 늘려도 토큰 하나의 지연은 줄이지 못해요. 그래서 큰 모델을 작게 만드는 증류(distillation)·양자화(quantization)를 쓰거나, 쉬운 요청은 작은 모델로 보내는 라우팅(routing)으로 응답 시간과 비용을 함께 줄여요. 전문가 혼합(MoE)은 토큰마다 피드포워드의 일부만 계산해서 숫자 수에 비해 계산을 줄여요.',
+      "A layer needs the previous layer's output, so splitting layers across GPUs (pipeline parallelism) raises throughput but can't cut the latency of one token. Teams shrink big models with distillation or quantization, or route easy requests to a small model, which lowers both response time and cost. Mixture of experts (MoE) computes only part of the feed-forward layers for each token, so it does less math for its parameter count.",
+    ),
+    changes: [
+      T('- 만져 보기, 모델 카드, 후보 막대', '- Try it, the model card and the options'),
+      T(`+ ${stackName('small').ko}`, `+ ${stackName('small').en}`),
+      T(
+        `+ 두 기둥을 올라가는 점: 작은 모델이 세 배 빨라요(${SMALL.speed} : ${BIG.speed})`,
+        `+ Dots climbing both columns: the small model's is three times as fast (${SMALL.speed} : ${BIG.speed})`,
+      ),
+      T(`+ 쉬운 질문: "${EASY_ASK.ko}"`, `+ An easy question: "${EASY_ASK.en}"`),
+      T(`+ 답 둘: "${EASY_ANSWER.ko}"(두 모델 같아요)`, `+ Two answers: "${EASY_ANSWER.en}" (the same from both)`),
+      T(`~ 맞힌 비율 ${pct(BIG.easy)}(쉬운 질문), 쓰는 속도 ${speedText('big').ko}`, `~ Correct: ${pct(BIG.easy)} (easy question), writing speed: ${speedText('big').en}`),
+    ],
+    metrics: chips({ values: { layers: layersChip('big'), correct: correctChip(BIG.easy), speed: speedText('big') } }),
+    scene: {
+      entities: {
+        small: smallStack({ at: AT.small10, climb: { kind: 'token', seconds: climbSeconds('small') } }),
+        big: bigStack({ climb: { kind: 'token', seconds: climbSeconds('big') } }),
+        easyAsk: easyAsk(),
+        answerSmall: easyAnswer({ id: 'small', at: AT.answerSmall }),
+        answerBig: easyAnswer({ id: 'big', at: AT.answerBig }),
+      },
+      links: {},
+      flows: [],
+    },
+  },
+  {
+    short: T('복습', 'Recap'),
+    chapter: 'recap',
+    title: T('층을 쌓으면', 'What stacking layers does'),
+    body: [
+      T(
+        '정리해 볼게요. 모델 안에는 같은 꼴의 층이 쌓여 있고, 층마다 보고 섞기와 혼자 다듬기를 해요. 토큰의 목록은 맨 아래 층부터 한 층씩 올라가며 바뀌고, 모델은 맨 위의 목록으로 다음 토큰 후보마다 가능성을 매겨요.',
+        'To sum up, a model is a stack of layers of the same shape, and each layer looks and mixes, then refines each word on its own. The tokens\' lists change as they move up one layer at a time, and the model uses the lists at the top to give each candidate for the next token a likelihood.',
+      ),
+      T(
+        `큰 모델(${BIG.layers}층)로 날짜 질문에 맞게 답한 까닭 가운데 하나는, 가운데 층이 받은 날과 오늘 날짜, 7일 규칙을 이은 일이에요. 작은 모델(${SMALL.layers}층)은 날짜 질문 100개 가운데 ${pct(SMALL.correct)}만 맞혔지만 ${speedText('small').ko}으로 세 배 빨리 써요. 쉬운 질문에는 작은 모델로도 충분해요.`,
+        `One reason the big model (${BIG.layers} layers) got the date question right is that its middle layers joined the delivery date, today's date and the 7-day rule. The small model (${SMALL.layers} layers) got only ${pct(SMALL.correct)} of 100 date questions right, but it writes three times as fast, at ${speedText('small').en}. For easy questions, the small model is enough.`,
+      ),
+    ],
+    callout: {
+      kind: 'next',
+      text: T(
+        `다음 레슨은 "어디서 배웠나"예요. 큰 모델의 층 안에 든 숫자 ${numbersText('big').ko} 개가 어떻게 정해졌는지 봐요.`,
+        `The next lesson is "Where it learned." It looks at how the big model's ${numbersText('big').en} numbers got their values.`,
+      ),
+    },
+    forBuilders: T(
+      '이 레슨의 모델 셋은 견본이에요. 실제 모델은 층 수·d_model·어텐션 갈래(head) 수·피드포워드 폭을 함께 정하고, 파라미터 수가 같아도 깊고 좁은 모델과 얕고 넓은 모델은 성질이 달라요.',
+      'The three models in this lesson are examples. Real models set the number of layers, d_model, the number of attention heads and the feed-forward width together, and at the same parameter count, deep narrow models behave differently from shallow wide ones.',
+    ),
+    changes: [
+      T('- 쉬운 질문과 답 둘, 올라가는 점', '- The easy question, the two answers and the climbing dots'),
+      T(
+        `+ 정산표: 한 층 · 층 수 ${SMALL.layers} · ${BIG.layers} · 날짜 질문 맞힌 비율 ${pct(SMALL.correct)} · ${pct(BIG.correct)} · 쓰는 속도 ${SMALL.speed} · ${BIG.speed}`,
+        `+ Panel: one layer · layers ${SMALL.layers} · ${BIG.layers} · date question correct ${pct(SMALL.correct)} · ${pct(BIG.correct)} · tokens per second ${SMALL.speed} · ${BIG.speed}`,
+      ),
+      T('~ 지표 칩: 모두 —', '~ Metric chips: all —'),
+    ],
+    metrics: chips({ values: {} }),
+    scene: {
+      entities: { small: smallStack({ at: AT.small10 }), big: bigStack(), recap },
+      links: {},
+      flows: [],
+    },
+  },
+]
+
+export const stackingLayers: Lesson = {
+  id: 'stacking-layers',
+  title: T('층을 쌓으면', 'What stacking layers does'),
+  summary: T(
+    '작은 모델과 큰 모델을 층이 쌓인 기둥으로 열어 보고, 같은 날짜 질문을 큰 모델로만 맞힌 까닭과 큰 모델이 느린 까닭을 찾아봐요.',
+    'Open a small and a big model as stacks of layers, and find out why only the big one got the same date question right and why it is slower.',
+  ),
+  minutes: 12,
+  level: 'beginner',
+  track: 'everyone',
+  // 칩 순서: 층 수 · 맞힌 비율 · 쓰는 속도(칩 이름은 짧게 — 390 화면에서 세 칩이 한 줄에 들게)
+  metrics: [
+    { id: 'layers', label: T('층 수', 'Layers'), icon: 'layers' },
+    { id: 'correct', label: T('맞힌 비율', 'Correct'), icon: 'pick' },
+    { id: 'speed', label: T('쓰는 속도', 'Writing speed'), icon: 'pen' },
+  ],
+  legend: ['prompt', 'token'],
+  legendNames: { prompt: T('모델이 읽는 토큰', 'Tokens being read'), token: T('모델이 쓴 토큰', 'Tokens written') },
+  goals: [
+    { text: T('한 층은 보고 섞기와 혼자 다듬기를 한다는 것을 알아요', 'Know that each layer looks and mixes, then refines each word on its own'), step: 3 },
+    { text: T('목록이 층을 올라가며 바뀌고, 맨 위의 목록으로 다음 토큰의 가능성을 매긴다는 것을 알아요', 'Know that the lists change as they move up, and the top lists give the next token its likelihoods'), step: 6 },
+    { text: T('층이 모자라면 여러 정보를 잇는 질문을 틀리기 쉬운 까닭을 말할 수 있어요', 'Explain why too few layers makes it easy to miss a question that joins several facts'), step: 7 },
+    { text: T('큰 모델은 층이 많고 목록이 길어 숫자가 훨씬 많다는 것을 알아요', 'Know that a big model has more layers and longer lists, and so far more numbers'), step: 9 },
+    { text: T('큰 모델이 느린 까닭과, 쉬운 질문에는 작은 모델로 충분하다는 것을 말할 수 있어요', 'Explain why a big model is slower, and why a small model is enough for easy questions'), step: 10 },
+  ],
+  steps,
+}
+
