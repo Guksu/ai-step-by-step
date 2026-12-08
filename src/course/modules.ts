@@ -40,7 +40,7 @@ export const MODULES: CourseModule[] = [
     lessons: [
       L('words-as-numbers', '낱말이 숫자가 되는 법', 'How words become numbers', { ...everyone, ready: true, steps: 11 }),
       L('looking-around', '앞뒤를 보는 법', 'How it reads the words around a word', { ...everyone, ready: true, steps: 11 }),
-      L('stacking-layers', '층을 쌓으면', 'What stacking layers does', everyone),
+      L('stacking-layers', '층을 쌓으면', 'What stacking layers does', { ...everyone, ready: true, steps: 11 }),
       L('where-it-learned', '어디서 배웠나', 'Where it learned', everyone),
     ],
   },
@@ -98,8 +98,8 @@ export const MODULES: CourseModule[] = [
     number: '06',
     title: { ko: '평가', en: 'Evaluation' },
     line: {
-      ko: '좋아졌는지 느낌이 아니라 숫자로 알기',
-      en: 'Using numbers, not a hunch, to tell whether it got better',
+      ko: '바꾼 뒤 좋아졌는지 숫자로 확인하기',
+      en: 'Measuring whether a change helped',
     },
     lessons: [
       L('building-evals', '평가 세트 만들기', 'Building an eval set', builder),
@@ -110,7 +110,7 @@ export const MODULES: CourseModule[] = [
   {
     id: 'running-it',
     number: '07',
-    title: { ko: '운영', en: 'Running it' },
+    title: { ko: '운영', en: 'Operations' },
     line: {
       ko: '느리고 비싸고 가끔 멈추는 서비스 다루기',
       en: 'Running a service that is slow, costly and sometimes down',
@@ -141,10 +141,10 @@ export const MODULES: CourseModule[] = [
   {
     id: 'whole-systems',
     number: '09',
-    title: { ko: '전체 시스템', en: 'Whole systems' },
+    title: { ko: '시스템 설계', en: 'System design' },
     line: {
-      ko: '앞의 부품으로 제품 하나를 설계하기',
-      en: 'Designing one product from the earlier parts',
+      ko: '앞의 부품을 묶어 제품 하나 만들기',
+      en: 'Combining the earlier parts into one product',
     },
     lessons: [
       L('requirements-to-design', '요구에서 설계로', 'From requirements to design', advanced),

@@ -71,7 +71,7 @@ export const App = () => {
         e.preventDefault()
         document.getElementById('main')?.focus()
       }}>
-        {lang === 'ko' ? '본문으로 건너뛰기' : 'Skip to content'}
+        {COPY[lang].skipToContent}
       </a>
       <TopBar
         lang={lang}

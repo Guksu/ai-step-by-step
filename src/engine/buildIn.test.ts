@@ -23,6 +23,8 @@ describe('buildPlan — 레슨에 들어올 때 무대를 차례로 쌓는 시�
     expect(liftOf({ kind: 'device', ghost: false })).toBe(40)
     expect(liftOf({ kind: 'map', ghost: false })).toBe(26)
     expect(liftOf({ kind: 'row', ghost: false })).toBe(26)
+    // 층 더미(7강)는 높은 기둥이라 기기처럼 낮게 — 높이 320짜리 기둥이 120 위에서 떨어지면 제 그림자에서 멀리 떠 있다가 내리꽂힌다
+    expect(liftOf({ kind: 'stack', ghost: false })).toBe(40)
     expect(liftOf({ kind: 'card', ghost: true })).toBe(0)
     const p = buildPlan({ things, cards: [{ id: 'note' }], links: [], k: 0.8 })
     // 위에서 내려오므로 화면 y는 음수(위), 카드는 양수(아래)

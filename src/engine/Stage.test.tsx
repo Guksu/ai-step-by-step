@@ -73,6 +73,10 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
     const svg = container.querySelector('.stage-svg')!
     expect(svg.hasAttribute('data-build')).toBe(true)
     expect(thingDelays(container)).toEqual(['0ms', '130ms'])
+    // 안쪽의 늦는 움직임(7강 판 쌓기·5·6강 지도 이름 등)이 쌓기 차례를 더할 수 있게 기다림을 변수로도 둔다
+    const vars = [...container.querySelectorAll('.thing[data-entity] > .entity-motion')].map((el) => (el as SVGElement).style.getPropertyValue('--build-delay'))
+    expect(vars.sort()).toEqual(['0ms', '130ms'])
+    expect((container.querySelector('[data-entity="note"] > .entity-motion') as SVGElement).style.getPropertyValue('--build-delay')).toBe('260ms')
     // 내려앉는 높이: 화면 px(위가 음수)
     const drops = [...container.querySelectorAll('.thing[data-entity] > .entity-motion')].map((el) => (el as SVGElement).style.getPropertyValue('--build-y'))
     expect(drops.every((v) => v.startsWith('-'))).toBe(true)
@@ -149,6 +153,23 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
       vi.advanceTimersByTime(450)
     })
     expect(r.container.querySelectorAll('.filter-guard')).toHaveLength(0)
+  })
+
+  it('안쪽의 늦는 움직임(7강 올라가는 패킷)은 제 기다림에 쌓기 차례를 더한다 — 아직 보이지 않는 기둥 위에서 먼저 돌지 않게', () => {
+    const tower: Scene = {
+      entities: {
+        phone: base.phone,
+        big: { kind: 'stack', label: T('큰 모델', 'Big'), layers: 20, climb: { kind: 'prompt', seconds: 2, delay: 0.3 }, at: { wide: [250, 200], tall: [160, 80] } },
+      },
+      links: {},
+      flows: [],
+    }
+    const { container } = render(<Stage scene={tower} {...props} fitScenes={[tower]} buildIn />)
+    const climb = container.querySelector('[data-stack-climb="big"]') as SVGElement
+    expect(climb.style.animationDelay).toBe('calc(var(--build-delay, 0ms) + 0.3s)')
+    // 기둥의 쌓기 기다림이 변수로 온다(그리는 순서대로 0·130ms 중 하나)
+    const motion = container.querySelector('[data-entity="big"] > .entity-motion') as SVGElement
+    expect(['0ms', '130ms']).toContain(motion.style.getPropertyValue('--build-delay'))
   })
 
   it('동작 줄이기면 쌓지 않는다. buildIn이 없으면(예전처럼) 쌓지 않는다', () => {
@@ -281,5 +302,29 @@ describe('Stage — 3강', () => {
     expect(container.querySelector('.pick-band')?.getAttribute('data-pick')).toBe('1')
     expect(container.querySelector('.bar.is-landing')).toBeNull()
     expect(container.querySelector('.bar.is-picked')?.getAttribute('data-bar')).toBe('1')
+  })
+})
+
+describe('Stage — 늦게 들어오는 카드와 멈춤', () => {
+  const late: Scene = {
+    entities: { ...base, note: { kind: 'bubble', from: 'ai', text: T('네', 'Yes'), at: { wide: [0.2, 4], tall: [0.1, 7] }, enterDelay: 3000 } },
+    links: {},
+    flows: [],
+  }
+  const motionOf = (c: HTMLElement) => c.querySelector('[data-entity="note"] > .entity-motion')!
+
+  it('멈추면 늦게 들어오는 카드의 기다림도 멈춘다(is-paused), 다시 재생하면 이어서 기다린다', () => {
+    const { container, rerender } = render(<Stage scene={late} {...props} fitScenes={[late]} />)
+    expect(motionOf(container).getAttribute('data-enter-delay')).toBe('3000')
+    expect(motionOf(container).classList.contains('is-paused')).toBe(false)
+    rerender(<Stage scene={late} {...props} fitScenes={[late]} paused />)
+    expect(motionOf(container).classList.contains('is-paused')).toBe(true)
+    rerender(<Stage scene={late} {...props} fitScenes={[late]} />)
+    expect(motionOf(container).classList.contains('is-paused')).toBe(false)
+  })
+
+  it('늦추지 않는 카드는 멈춰도 is-paused를 달지 않는다', () => {
+    const { container } = render(<Stage scene={A} {...props} paused />)
+    expect(motionOf(container).classList.contains('is-paused')).toBe(false)
   })
 })

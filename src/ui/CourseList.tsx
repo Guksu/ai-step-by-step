@@ -100,7 +100,10 @@ export const CourseList = ({
 
   return (
     <nav className="course-list" aria-label={copy.lessons}>
-      <p className="course-list-progress">{copy.doneCount(doneCount, ALL_LESSONS.length)}</p>
+      <p className="course-list-progress">
+        <span aria-hidden="true">{copy.doneCount(doneCount, ALL_LESSONS.length)}</span>
+        <span className="sr-only">{copy.doneCountSpoken(doneCount, ALL_LESSONS.length)}</span>
+      </p>
       <ul className="module-list">
         {MODULES.map((m) => {
           const expanded = open.has(m.id)

@@ -14,7 +14,7 @@ const moduleAudience = ({ lessons, lang }: { lessons: { track: Track }[]; lang: 
   const everyone = lessons.filter((l) => l.track === 'everyone').length
   if (everyone === lessons.length) return COPY[lang].track.everyone
   if (everyone === 0) return COPY[lang].track.builder
-  return lang === 'ko' ? `앞 ${everyone}개는 누구나` : `First ${everyone} for everyone`
+  return COPY[lang].home.firstForEveryone(everyone)
 }
 
 export const Home = ({
@@ -91,7 +91,10 @@ export const Home = ({
           <h2 id="map-title" className="section-title">
             {copy.home.map}
           </h2>
-          <p className="map-progress">{copy.doneCount(doneCount, ALL_LESSONS.length)}</p>
+          <p className="map-progress">
+            <span aria-hidden="true">{copy.doneCount(doneCount, ALL_LESSONS.length)}</span>
+            <span className="sr-only">{copy.doneCountSpoken(doneCount, ALL_LESSONS.length)}</span>
+          </p>
         </div>
         <ol className="map-grid">
           {MODULES.map((m) => (
@@ -124,7 +127,7 @@ export const Home = ({
           <a href="https://designed-to-scale.vercel.app/" rel="noreferrer">
             {copy.home.creditLink}
           </a>
-          {lang === 'ko' ? '(Dilum Sanjaya)에서 빌려 왔어요. 코드와 그림은 새로 만들었어요.' : ' by Dilum Sanjaya. The code and pictures here are our own.'}
+          {copy.home.creditAfter}
         </p>
       </footer>
     </main>

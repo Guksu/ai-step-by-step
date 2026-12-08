@@ -3,7 +3,7 @@
 // - 구간 합이 창보다 크면 넘친 만큼이 띠 끝 너머로 삐져나온다(작은 수도 보이게 최소 길이)
 // - 밀려난 구간은 띠에서 빠져 시작점 앞(−x) 바닥에 놓인다. 떠난 자리(home)를 알아야 빠져나오는 움직임을 그린다
 // 창이 없는 띠(1강)는 layout.ts의 stripParts가 그대로 맡는다 — 이 파일은 그 꼴을 바꾸지 않는다.
-import type { Lang, PerLang, Role, StripEntity, StripSegment, Text } from './types'
+import type { Lang, PerLang, PerMode, Role, StripEntity, StripSegment, Text } from './types'
 
 export const sizeOf = (v: PerLang<number>, lang: Lang) => (typeof v === 'number' ? v : v[lang])
 
@@ -29,6 +29,7 @@ export type StripPart = {
   /** 구간 위 알약의 글 */
   mark?: string
   markAccent?: true
+  markSide?: PerMode<'left' | 'right'>
   tone?: 'light'
 }
 
@@ -115,6 +116,7 @@ export const capacityLayout = ({ entity, lang, length }: { entity: StripEntity; 
     ...(s.reserved ? { reserved: true } : {}),
     ...(s.mark ? { mark: s.mark[lang] } : {}),
     ...(s.mark && s.markAccent ? { markAccent: true as const } : {}),
+    ...(s.mark && s.markSide ? { markSide: s.markSide } : {}),
     ...(s.tone ? { tone: s.tone } : {}),
   })
   let x = 0

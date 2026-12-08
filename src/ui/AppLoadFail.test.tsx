@@ -31,11 +31,11 @@ describe('레슨을 불러오지 못하면', () => {
     await screen.findByRole('img', {}, { timeout: 3000 })
     await user.click(within(document.querySelector<HTMLElement>('.sidebar')!).getByRole('link', { name: '토큰과 기억의 한계' }))
     await waitFor(() => expect(window.location.hash).toBe('#/'))
-    expect(screen.getByRole('status')).toHaveTextContent('찾는 레슨이 아직 없어요')
-    expect(screen.getByRole('heading', { name: '강의 지도' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('그 레슨은 열 수 없어요')
+    expect(screen.getByRole('heading', { name: '전체 레슨' })).toBeInTheDocument()
     // 다시 누르면(이번에는 받아진다) 그 레슨이 열린다
     failing.clear()
-    const map = screen.getByRole('heading', { name: '강의 지도' }).closest('section')!
+    const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     await user.click(within(map).getByRole('link', { name: '토큰과 기억의 한계' }))
     expect(await screen.findByRole('heading', { level: 1, name: '토큰과 기억의 한계' }, { timeout: 3000 })).toBeInTheDocument()
     expect(window.location.hash).toBe('#/tokens-and-memory/1')
@@ -46,6 +46,6 @@ describe('레슨을 불러오지 못하면', () => {
     open('#/words-as-numbers/3')
     await act(async () => {})
     await waitFor(() => expect(window.location.hash).toBe('#/'))
-    expect(screen.getByRole('status')).toHaveTextContent('찾는 레슨이 아직 없어요')
+    expect(screen.getByRole('status')).toHaveTextContent('그 레슨은 열 수 없어요')
   })
 })
