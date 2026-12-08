@@ -24,6 +24,7 @@ import {
 } from './iso'
 import { layoutMap, MAP, mapFlats, mapSize, type MapLayout } from './mapLayout'
 import { layoutRow, ROW, rowFitShapes, rowFlats, rowSide, rowTiles, type RowLayout } from './rowLayout'
+import { layoutStack, STACK, stackFitShapes, stackFlats, stackSolids, stackTop, type StackLayout } from './stackLayout'
 import { COMPACT_BELOW, FONT, FONT_SMALL, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
 import { capacityLayout, LEGEND_TEXT, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
 import {
@@ -77,6 +78,8 @@ export const THING = {
   map: { h: MAP.h },
   // 낱말 줄(6강): 칸마다 낮은 받침. 칸 줄의 발자국은 낱말 수와 칸 사이(step)에서 나온다
   row: { h: ROW.h },
+  // 층 더미(7강): 판을 쌓은 기둥. 높이는 층 수에서 나온다
+  stack: { w: STACK.w, d: STACK.d },
 } as const
 
 export type Foot = { x0: number; y0: number; x1: number; y1: number }
@@ -118,7 +121,7 @@ export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang
   let x = 0
   return segs.map((s, i) => {
     // 표시(mark)는 창이 없는 띠에도 붙을 수 있다(3강: 쇼핑몰 안내의 "환불 7일"). 옅은 면(tone)도 — 4강 규칙 구간
-    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size, ...(s.mark ? { mark: s.mark[lang] } : {}), ...(s.mark && s.markAccent ? { markAccent: true as const } : {}), ...(s.tone ? { tone: s.tone } : {}) }
+    const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size, ...(s.mark ? { mark: s.mark[lang] } : {}), ...(s.mark && s.markAccent ? { markAccent: true as const } : {}), ...(s.mark && s.markSide ? { markSide: s.markSide } : {}), ...(s.tone ? { tone: s.tone } : {}) }
     x += w[i]
     return part
   })
@@ -184,6 +187,11 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       const foot = { x0: x, y0: y, x1: x + size, y1: y + size }
       return { foot, solids: rowTiles({ entity, foot, mode }).map((t) => solid(t, 0, h)), h }
     }
+    case 'stack': {
+      const { w, d } = THING.stack
+      const foot = { x0: x, y0: y, x1: x + w, y1: y + d }
+      return { foot, solids: ghost ? [] : stackSolids({ entity, foot }), h: stackTop(entity.layers) }
+    }
   }
 }
 
@@ -212,12 +220,21 @@ export const thingOutlines = (g: ThingGeom, fit: Fit): Point[][] => {
 /** 이름 알약이 매달리는 점: 바닥의 앞 꼭짓점(화면에서 가장 낮은 곳). 그 아래에 두면 자기 몸과 겹치지 않는다 */
 const pillAnchor = (g: ThingGeom): Point => ({ x: g.foot.x1, y: g.foot.y1 })
 
+/**
+ * 이름 알약의 자리(단위 좌표의 매달리는 점 + 그 점에서 알약 윗변까지의 px). 보통은 바닥 앞 꼭짓점 아래.
+ * 층 더미(7강)는 맨 위 뒤 꼭짓점(화면에서 가장 높은 곳) 위에 단다 — 기둥이 높아 발치가 띠·선·휴대폰이 모이는 자리라서,
+ * 이름이 그 사이에 끼면 선을 덮는다. 더미가 둘이면 높이가 달라 두 이름이 저절로 다른 높이에 선다
+ */
+const pillPlace = (e: ThingEntity, g: ThingGeom): { at: P3; dy: number } =>
+  e.kind === 'stack' ? { at: { x: g.foot.x0, y: g.foot.y0, z: g.h }, dy: -PILL.gap - PILL.h } : { at: pillAnchor(g), dy: PILL.gap }
+
 // ── 구간 표시(mark) ───────────────────────────────────────
 
 /**
  * 구간 위에 뜬 작은 알약(높이 24, 글자 12)과 지붕 가운데를 가리키는 짧은 세로 선.
  * 알약은 가리키는 점에서 왼쪽으로 lead만큼에서 시작해 오른쪽으로 뻗는다 — 띠는 화면에서 오른쪽 아래로 내려가므로
- * 오른쪽 위가 비어 있다. 왼쪽 위로는 앞 구간의 지붕이 올라오므로 rise만큼 띄운다(자기 띠와 겹치지 않게)
+ * 오른쪽 위가 비어 있다. 왼쪽 위로는 앞 구간의 지붕이 올라오므로 rise만큼 띄운다(자기 띠와 겹치지 않게).
+ * 구간의 markSide가 left인 배치에서는 거꾸로, 가리키는 점에서 오른쪽으로 lead만큼에서 끝나 왼쪽으로 뻗는다(7강 — 띠 오른쪽에 카드 열이 있다)
  */
 export const MARK = { h: 24, padX: 10, rise: 32, lead: 10 } as const
 
@@ -238,14 +255,14 @@ export type MarkLayout = {
 
 export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, bold: true }) + MARK.padX * 2
 
-type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true }
+type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true }
 
-const markSources = (g: ThingGeom): MarkSource[] => {
+const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
   const cy = (g.foot.y0 + g.foot.y1) / 2
   const roof = (p: StripPart) => ({ x: (p.x0 + p.x1) / 2, y: cy, z: g.h })
   const kept = (g.parts ?? [])
     .filter((p) => p.mark)
-    .map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0, ...(p.markAccent ? { accent: true as const } : {}) }))
+    .map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0, ...(p.markAccent ? { accent: true as const } : {}), ...(pickMode(p.markSide, mode) === 'left' ? { left: true as const } : {}) }))
   const gone = (g.strip?.dropped ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: true, home: p.home, x0: p.x0 }))
   return [...kept, ...gone]
 }
@@ -273,7 +290,7 @@ const dropTagSource = ({ g, lang }: { g: ThingGeom; lang: Lang }) => {
 
 /** 이름 알약의 글자. 좁은 배치에서는 짧은 이름이 있으면 그것(3강: 휴대폰 둘의 "A"·"B" — 긴 알약이 이웃 휴대폰을 덮지 않게) */
 const thingLabel = (e: ThingEntity, lang: Lang, mode: Mode): string | undefined =>
-  e.kind === 'strip' ? undefined : (mode === 'tall' && e.kind === 'device' && e.shortLabel ? e.shortLabel : e.label)[lang]
+  e.kind === 'strip' ? undefined : (mode === 'tall' && (e.kind === 'device' || e.kind === 'stack') && e.shortLabel ? e.shortLabel : e.label)[lang]
 
 export const pillWidth = (text: string) => textWidth({ text, size: FONT, bold: true }) + PILL.padX * 2
 
@@ -444,6 +461,8 @@ export type ThingLayout = {
   map?: MapLayout
   /** 낱말 줄의 칸·이름·연결(6강) */
   row?: RowLayout
+  /** 층 더미의 판·괄호·올라가기(7강) */
+  stack?: StackLayout
 }
 
 export type CardLayout = {
@@ -624,16 +643,19 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       geoms[id] = g
       for (const o of thingOutlines(g, unit)) mine.add(add(id, { kind: 'poly', pts: o }))
       const widest = Math.max(...LANGS.map((l) => thingLabel(e, l, mode) ?? '').map((t) => (t ? pillWidth(t) : 0)))
-      if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(pillAnchor(g)), dx: -widest / 2, dy: PILL.gap, w: widest, h: PILL.h }))
+      const place = pillPlace(e, g)
+      if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(place.at), dx: -widest / 2, dy: place.dy, w: widest, h: PILL.h }))
       // 낱말 줄의 이름(px 크기)과 연결 곡선 — 판보다 밖으로 나가므로 맞춤에 넣는다
       if (e.kind === 'row' && !e.ghost) for (const r of rowFitShapes({ entity: e, foot: g.foot, mode })) mine.add(add(`${id}:${r.name}`, r.shape))
+      // 층 더미의 괄호 이름(px 크기) — 기둥 오른쪽 밖으로 나가므로 맞춤에 넣는다
+      if (e.kind === 'stack' && !e.ghost) for (const r of stackFitShapes({ entity: e, foot: g.foot })) mine.add(add(`${id}:${r.name}`, r.shape))
       // 표시 알약(두 언어 가운데 넓은 쪽)과 세로 선 — 언어마다 구간 길이가 조금 달라도 무대 안에 들게
       if (e.kind === 'strip' && !e.ghost) {
         for (const lang of LANGS) {
           const gl = thingGeom({ entity: e, mode, lang })
-          for (const m of markSources(gl)) {
-            const w = Math.max(...LANGS.map((l) => markWidth(markSources(thingGeom({ entity: e, mode, lang: l })).find((x) => x.seg === m.seg)?.text ?? m.text)))
-            mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: -MARK.lead, dy: -(MARK.rise + MARK.h), w, h: MARK.rise + MARK.h }))
+          for (const m of markSources(gl, mode)) {
+            const w = Math.max(...LANGS.map((l) => markWidth(markSources(thingGeom({ entity: e, mode, lang: l }), mode).find((x) => x.seg === m.seg)?.text ?? m.text)))
+            mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: m.left ? MARK.lead - w : -MARK.lead, dy: -(MARK.rise + MARK.h), w, h: MARK.rise + MARK.h }))
           }
           const tag = dropTagSource({ g: gl, lang })
           if (tag) mine.add(add(`droptag:${id}:${lang}`, { kind: 'rect', at: unitProject(tag.at), dx: tag.dx, dy: tag.dy, w: tag.w, h: MARK.h }))
@@ -745,11 +767,11 @@ const placeLabel = ({
 
 // ── 장면 배치 ─────────────────────────────────────────────
 
-const layoutMarks = ({ geom, fit, width }: { geom: ThingGeom; fit: Fit; width: number }): MarkLayout[] =>
-  markSources(geom).map((m) => {
+const layoutMarks = ({ geom, fit, width, mode }: { geom: ThingGeom; fit: Fit; width: number; mode: Mode }): MarkLayout[] =>
+  markSources(geom, mode).map((m) => {
     const tip = project(m.roof, fit)
     const w = markWidth(m.text)
-    const x = clamp(tip.x - MARK.lead, 4, Math.max(4, width - 4 - w))
+    const x = clamp(m.left ? tip.x + MARK.lead - w : tip.x - MARK.lead, 4, Math.max(4, width - 4 - w))
     const dist = m.home !== undefined ? m.home - m.x0 : 0
     return {
       seg: m.seg,
@@ -793,7 +815,8 @@ export const layoutScene = ({
     if (!isThing(e)) continue
     const geom = thingGeom({ entity: e, mode, lang })
     const text = thingLabel(e, lang, mode)
-    const anchor = project(pillAnchor(geom), fit)
+    const place = pillPlace(e, geom)
+    const anchor = project(place.at, fit)
     const pw = text ? pillWidth(text) : 0
     things[id] = {
       id,
@@ -801,8 +824,8 @@ export const layoutScene = ({
       geom,
       outlines: thingOutlines(geom, fit),
       depth: geom.foot.x1 + geom.foot.y1,
-      pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + PILL.gap, w: pw, h: PILL.h }, text } : undefined,
-      ...(e.kind === 'strip' && !e.ghost && (geom.strip || geom.parts?.some((p) => p.mark)) ? { marks: layoutMarks({ geom, fit, width }) } : {}),
+      pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + place.dy, w: pw, h: PILL.h }, text } : undefined,
+      ...(e.kind === 'strip' && !e.ghost && (geom.strip || geom.parts?.some((p) => p.mark)) ? { marks: layoutMarks({ geom, fit, width, mode }) } : {}),
       ...(e.kind === 'strip' && !e.ghost ? dropTagLayout({ g: geom, lang, fit }) : {}),
     }
   }
@@ -858,6 +881,12 @@ export const layoutScene = ({
     t.row = layoutRow({ entity: t.entity, foot: t.geom.foot, fit, lang, mode })
     boxes.push(...rowFlats(t.row).map((f) => f.box))
     rowLines.push(...t.row.arcs.map((a) => a.pts))
+  }
+  // 층 더미(7강): 판·괄호 이름은 정해진 자리다. 다른 라벨이 괄호 이름을 피한다
+  for (const t of Object.values(things)) {
+    if (t.entity.kind !== 'stack' || t.entity.ghost) continue
+    t.stack = layoutStack({ entity: t.entity, foot: t.geom.foot, fit, lang })
+    boxes.push(...stackFlats(t.stack).map((f) => f.box))
   }
   // 낱말 지도의 이름: 판 밖의 물건·카드·알약·선을 피한다. 물건은 앞뒤 모두 피한다 —
   // 앞에 선 물건은 이름을 가리고, 뒤에 선 물건(좁은 배치의 모델) 몸 위에 얹힌 이름은 어느 물건의 것인지 헷갈린다

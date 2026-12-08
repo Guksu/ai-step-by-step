@@ -13,6 +13,7 @@ import { StageDefs } from './entities/Defs'
 import { Legend } from './entities/Legend'
 import { DropTag, Mark } from './entities/Mark'
 import { Panel } from './entities/Panel'
+import { PacketShape } from './entities/Packet'
 import { Pill } from './entities/Pill'
 import { chunkMotions, FloorShadow, ThingShape, type ChunkMotion } from './entities/Thing'
 import { Tokens } from './entities/Tokens'
@@ -77,23 +78,7 @@ export const lessonFit = ({ scenes, width, height }: { scenes: Scene[]; width: n
 
 // ── 패킷 모양 ─────────────────────────────────────────────
 
-/** 패킷의 모양. 색만이 아니라 모양이 다르다. 묶음(burst)의 점은 작다(반지름 3) */
-export const PacketShape = ({ kind, small = false }: { kind: PacketKind; small?: boolean }) => {
-  switch (kind) {
-    case 'prompt':
-      return small ? <circle className="pk pk-prompt pk-small" r={3} /> : <circle className="pk pk-prompt" r={5} />
-    case 'token':
-      return <rect className="pk pk-token" x={-5} y={-5} width={10} height={10} rx={3} transform="rotate(30)" />
-    case 'call':
-      return <circle className="pk pk-call" r={4.5} />
-    case 'result':
-      return <rect className="pk pk-result" x={-4.5} y={-4.5} width={9} height={9} rx={2} />
-    case 'chunk':
-      return <rect className="pk pk-chunk" x={-3} y={-6.5} width={6} height={13} rx={2} />
-    case 'bad':
-      return <path className="pk pk-bad" d="M0 -6 L6 0 L0 6 L-6 0 Z" />
-  }
-}
+export { PacketShape }
 
 // ── 선 ────────────────────────────────────────────────────
 
@@ -126,7 +111,7 @@ const shapeKey = (t: ThingLayout, fit: Fit) =>
     t.geom.strip ? JSON.stringify([t.geom.strip.room?.x0, t.geom.strip.over?.x1, t.geom.strip.dropped.map((p) => [p.id, Math.round(p.x0)])]) : ''
   }:${fit.ox},${fit.oy},${fit.k}`
 
-const ThingView = ({ t, fit, exiting, snap }: { t: ThingLayout; fit: Fit; exiting: boolean; snap: boolean }) => {
+const ThingView = ({ t, fit, exiting, snap, paused, reducedMotion }: { t: ThingLayout; fit: Fit; exiting: boolean; snap: boolean; paused: boolean; reducedMotion: boolean }) => {
   const key = shapeKey(t, fit)
   const last = useRef({ key, t, fit })
   const [old, setOld] = useState<{ key: string; t: ThingLayout; fit: Fit } | null>(null)
@@ -161,7 +146,7 @@ const ThingView = ({ t, fit, exiting, snap }: { t: ThingLayout; fit: Fit; exitin
   return (
     <g className={`thing kind-${t.entity.kind}${t.entity.ghost ? ' is-ghost' : ''}`} data-entity={exiting ? undefined : t.id} data-depth={t.depth}>
       <g key={t.entity.ghost ? 'ghost' : 'real'} className={exiting ? 'entity-motion is-exiting' : 'entity-motion'}>
-        <ThingShape t={t} fit={fit} motions={motion.current.m} />
+        <ThingShape t={t} fit={fit} motions={motion.current.m} paused={paused} reducedMotion={reducedMotion} />
       </g>
       {old && !exiting && (
         // 옛 꼴에서는 밀려난 구간을 그리지 않는다(CSS) — 새 꼴의 구간이 움직이는 동안 같은 덩어리가 두 번 보이지 않게
@@ -191,6 +176,7 @@ const CardBodyView = ({ card, lang, reducedMotion, paused }: { card: CardLayout;
 const CardView = ({ card, lang, exiting, reducedMotion, paused }: { card: CardLayout; lang: Lang; exiting: boolean; reducedMotion: boolean; paused: boolean }) => {
   const legend = card.entity.kind === 'strip'
   const id = legend ? card.id.replace(/:legend$/, '') : card.id
+  const delay = !exiting && !reducedMotion && card.entity.enterDelay ? card.entity.enterDelay : undefined
   return (
     <g
       className={`card kind-${legend ? 'legend' : card.entity.kind}`}
@@ -200,10 +186,11 @@ const CardView = ({ card, lang, exiting, reducedMotion, paused }: { card: CardLa
     >
       <g
         key={card.entity.ghost ? 'ghost' : 'real'}
-        className={exiting ? 'entity-motion is-exiting' : 'entity-motion'}
-        // 늦게 들어오는 카드(3강 7단계의 틀린 답 — 뽑기가 멈춘 뒤에). 동작 줄이기면 늦추지 않는다
-        style={!exiting && !reducedMotion && card.entity.enterDelay ? { animationDelay: `${card.entity.enterDelay}ms` } : undefined}
-        data-enter-delay={!exiting && !reducedMotion && card.entity.enterDelay ? card.entity.enterDelay : undefined}
+        // 늦게 들어오는 카드(3강 7단계의 틀린 답 — 뽑기가 멈춘 뒤에, 7강 6단계의 후보 막대 — 점이 맨 위에 닿은 뒤에). 동작 줄이기면 늦추지 않는다.
+        // 멈추면 기다림도 멈춘다(is-paused) — 점은 멈췄는데 카드만 제때 들어오면 그림이 어긋난다
+        className={exiting ? 'entity-motion is-exiting' : `entity-motion${delay && paused ? ' is-paused' : ''}`}
+        style={delay ? { animationDelay: `${delay}ms` } : undefined}
+        data-enter-delay={delay}
       >
         <CardBodyView card={card} lang={lang} reducedMotion={reducedMotion} paused={paused} />
       </g>
@@ -635,7 +622,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
             </g>
             <g key={`things-${replayKey}`} className="layer-things">
               {drawThings.map(({ t, exiting }) => (
-                <ThingView key={exiting ? `leaving-${t.id}` : t.id} t={t} fit={fit} exiting={exiting} snap={snap} />
+                <ThingView key={exiting ? `leaving-${t.id}` : t.id} t={t} fit={fit} exiting={exiting} snap={snap} paused={paused} reducedMotion={reducedMotion} />
               ))}
             </g>
             {/* 다리 선은 물건 위로 넘어가므로 물건 다음에 그린다 */}
