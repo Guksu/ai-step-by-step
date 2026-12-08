@@ -80,6 +80,8 @@ const OMIT_EFFECT: Record<OmitId, Text> = {
 
 const tokensOf = (n: number) => T(`${n}토큰`, `${n} tokens`)
 const q = (t: Text) => T(`"${t.ko}"`, `"${t.en}"`)
+/** 본문의 "4 / 4" — 줄바꿈 없는 공백으로 묶어 넓은 화면에서 수가 두 줄로 갈라지지 않게 */
+const OF = '\u00a0/\u00a0'
 /** 다시 물음 칩의 값 */
 const timesOf = (n: number) => T(`${n}번`, n === 1 ? '1 time' : `${n} times`)
 
@@ -242,8 +244,14 @@ const sendLink: Link = {
   labelOnly: 'wide',
 }
 
-/** 받는 글 전체를 읽는다(9강의 선, 좁은 배치의 끝만 모델 지붕 가운데 쪽 — 0.15에서는 좁은 화면 몇 단계에서 "읽기" 이름이 빠졌다) */
-const readLink: Link = { ...shopReadLink(), shortLabel: T('읽기', 'read'), labelSnug: true, fromAnchor: { wide: { roof: 0.05 }, tall: { roof: 0.02 } }, toAnchor: { wide: { roof: 0.4 }, tall: { roof: 0.5 } }, over: { wide: 28, tall: 0 } }
+/**
+ * 받는 글 전체를 읽는다(9강의 선). 띠 지붕 가운데에서 나간다 — 9강처럼 띠 머리(0.05)에서 나가면 3 · 9단계에서 사실 빈자리의
+ * 표시 세로 선을 가로질렀다(세로 선은 늘 구간 지붕 가운데에서 서므로 표시의 줄 · 방향으로는 비킬 수 없다).
+ * 좁은 배치의 끝은 모델 지붕 가운데 쪽 — 0.15에서는 좁은 화면 몇 단계에서 "읽기" 이름이 빠졌다
+ */
+const readLink: Link = { ...shopReadLink(), shortLabel: T('읽기', 'read'), labelSnug: true, fromAnchor: { wide: { roof: 0.5 }, tall: { roof: 0.5 } }, toAnchor: { wide: { roof: 0.4 }, tall: { roof: 0.5 } }, over: { wide: 28, tall: 0 } }
+/** 9단계: 좁은 배치에서 지붕 가운데에서 나가면 읽는 사람 표시의 세로 선을 가로질러, 이 단계만 띠 머리에서 나간다 */
+const readLinkAskFirst: Link = { ...readLink, fromAnchor: { wide: { roof: 0.5 }, tall: { roof: 0.02 } } }
 
 /** 모델에서 운영자의 휴대폰으로 */
 const writeLink: Link = {
@@ -310,7 +318,7 @@ const E = ANSWERS.E
 
 const steps: Step[] = [
   {
-    short: T('잘 써 줘요', 'A good one'),
+    short: T('잘 써 줘요', 'Vague ask'),
     chapter: 'problem',
     title: T('"잘 써 줘요"에 네 번을 다시 물었어요', 'Four re-asks to get it right'),
     body: [
@@ -323,8 +331,8 @@ const steps: Step[] = [
         `The model wrote a stiff notice, seven sentences long. The answer bubble in the picture shows only the start, and its red name line reads "${A.sentences} sentences · ${A.tokens} tokens." It also got the cutoff wrong, giving ${DATES.wrong.en}. That's the date underlined in red in the bubble.`,
       ),
       T(
-        `운영자는 ${q(RE_ASK_LINES.facts).ko}, ${q(RE_ASK_LINES.goal).ko}, ${q(RE_ASK_LINES.reader).ko}, ${q(RE_ASK_LINES.format).ko} 하고 네 번을 다시 물었고, 네 번째 답에서야 그대로 보낼 만한 안내문을 받았어요. 이 레슨에서는 모델이 무엇을 보고 답을 쓰는지 따라가며, 부탁에 무엇을 얼마나 적어야 했는지 찾아봐요. 숫자는 모두 설명을 위한 견본이에요.`,
-        `The owner re-asked four times, with ${q(RE_ASK_LINES.facts).en}, ${q(RE_ASK_LINES.goal).en}, ${q(RE_ASK_LINES.reader).en} and ${q(RE_ASK_LINES.format).en} Only the fourth answer was good enough to send as is. This lesson follows what the model actually works from, to find out what the request needed to say, and how much. All the numbers are examples.`,
+        `운영자는 ${q(RE_ASK_LINES.facts).ko}, ${q(RE_ASK_LINES.goal).ko}, ${q(RE_ASK_LINES.reader).ko}, ${q(RE_ASK_LINES.format).ko} 하고 네 번을 다시 물었고, 네 번째로 다시 물은 뒤에야 그대로 보낼 만한 안내문을 받았어요. 이 레슨에서는 모델이 무엇을 보고 답을 쓰는지 따라가며, 부탁에 무엇을 얼마나 적어야 했는지 찾아봐요. 숫자는 모두 설명을 위한 견본이에요.`,
+        `The owner re-asked four times: "${RE_ASK_LINES.facts.en}," "${RE_ASK_LINES.goal.en}," "${RE_ASK_LINES.reader.en}," and "${RE_ASK_LINES.format.en}." Only after the fourth re-ask was the answer good enough to send as is. This lesson follows what the model actually works from, to find out what the request needed to say, and how much. All the numbers are examples.`,
       ),
     ],
     changes: [
@@ -355,8 +363,8 @@ const steps: Step[] = [
         `Because the owner typed this request into the chat window, it goes into the part written by a person, blue like the customer parts in the last lesson. The strip in the picture draws only this owner's part of the model input, at a larger size. The request is ${LENGTH.start} tokens.`,
       ),
       T(
-        '부탁 뒤에는 점선 칸 넷이 있어요. 운영자가 알고 있었지만 쓰지 않은 사실 · 목적 · 읽는 사람 · 형식의 자리예요. 점선은 부탁에 없던 자리를 그린 것이에요. 모델이 받는 글에는 빈칸이 없어요. 이 레슨은 이 자리를 <span class="term">빈자리</span>라고 불러요.',
-        'After the request come four dotted slots, for the facts, the goal, the reader and the format the owner knew but didn\'t write. The dotted outlines show what was missing from the request. The model input itself has no blanks. This lesson calls these slots <span class="term">gaps</span>.',
+        '부탁 뒤에는 점선 칸 넷이 있어요. 운영자가 알고 있었지만 쓰지 않은 사실 · 목적 · 읽는 사람 · 형식의 자리예요. 점선 칸은 부탁에 없던 자리예요. 모델이 받는 글에는 빈칸이 없어요. 이 레슨은 이 자리를 <span class="term">빈자리</span>라고 불러요.',
+        'After the request come four dotted slots, for the facts, the goal, the reader and the format the owner knew but didn\'t write. The dotted slots are places the request left empty. The model input itself has no blanks. This lesson calls these slots <span class="term">gaps</span>.',
       ),
     ],
     forBuilders: T(
@@ -382,8 +390,8 @@ const steps: Step[] = [
     title: T('빈자리는 가장 흔한 쪽으로 채워요', 'Gaps get filled with the most usual choice'),
     body: [
       T(
-        '빈자리가 있어도 모델은 답을 써요. 세 번째 레슨에서 본 대로 모델은 다음 토큰의 후보마다 가능성을 매기고, 그 가능성은 여덟 번째 레슨에서 본 아주 많은 글에서 배운 경향에서 나와요. 그래서 모델은 부탁이 말하지 않은 자리를 그 많은 글에서 가장 자주 본 쪽으로 채워요. 이 레슨은 이 일을 <span class="term">짐작</span>이라고 불러요.',
-        'The model writes an answer even with gaps. As the third lesson showed, it gives every candidate for the next token a likelihood, and those likelihoods come from tendencies it learned from the huge amount of text in the eighth lesson. So the model fills whatever the request leaves out with what it saw most often in all that text. This lesson calls that a <span class="term">guess</span>.',
+        '빈자리가 있어도 모델은 답을 써요. 세 번째 레슨에서 본 대로 모델은 다음 토큰의 후보마다 가능성을 매기고, 그 가능성은 모델이 아주 많은 글에서 배운 경향에서 나와요(여덟 번째 레슨). 그래서 모델은 부탁이 말하지 않은 자리를 그 많은 글에서 가장 자주 본 쪽으로 채우기 쉬워요. 이 레슨은 이 일을 <span class="term">짐작</span>이라고 불러요.',
+        'The model writes an answer even with gaps. As the third lesson showed, it gives every candidate for the next token a likelihood, and those likelihoods come from tendencies it picked up from the huge amount of text it learned from (the eighth lesson). So it tends to fill whatever the request leaves out with what it saw most often in all that text. This lesson calls that a <span class="term">guess</span>.',
       ),
       T(
         `그 많은 글 속의 안내문은 대개 "고객님께 안내드립니다" 같은 말로 시작하는 공손하고 긴 글이에요. 그림의 후보 막대는 부탁만 받았을 때 답의 첫 낱말 후보예요. "${FIRST_WORDS[0].label.ko}" 낱말이 ${FIRST_WORDS[0].pct.ko}%로 가장 높고, "${FIRST_WORDS[1].label.ko}" 낱말이 ${FIRST_WORDS[1].pct.ko}%, 그림에 없는 나머지 후보가 모두 ${100 - FIRST_WORDS.reduce((a, w) => a + w.pct.ko, 0)}%예요. 빈자리가 많으니 답도 그런 평균적인 안내문 쪽으로 흘러갔어요.`,
@@ -395,8 +403,8 @@ const steps: Step[] = [
       ),
     ],
     forBuilders: T(
-      '빈자리가 많으면 출력은 학습 분포에서 가장 평균적인 쪽으로 모여요. 온도(세 번째 레슨의 무작위 정도)를 낮추면 그 기본값이 더 자주 나올 뿐, 빈자리가 채워지지는 않아요. 답을 바꾸려면 온도보다 프롬프트에 조건을 더해요.',
-      'With many gaps, output converges on the most average part of the training distribution. Lowering the temperature (the randomness from the third lesson) only makes that default come up more often and fills no gaps. To change the answer, add conditions to the prompt instead of tuning the temperature.',
+      '빈자리가 많으면 출력은 학습과 그 뒤의 조정에서 굳어진 가장 무난한 출력으로 모여요. 온도(세 번째 레슨의 무작위 정도)를 낮추면 그 기본값이 더 자주 나올 뿐, 빈자리가 채워지지는 않아요. 답을 바꾸려면 온도보다 프롬프트에 조건을 더해요.',
+      'With many gaps, output converges on the safest default the model picked up in training and tuning. Lowering the temperature (the randomness from the third lesson) only makes that default come up more often and fills no gaps. To change the answer, add conditions to the prompt instead of tuning the temperature.',
     ),
     changes: [
       T(
@@ -428,7 +436,7 @@ const steps: Step[] = [
       ),
       T(
         `새 답에서는 마감일이 ${DATES.deadline.ko}로 맞았어요. 하지만 말투와 길이는 그대로예요. 여전히 ${B.sentences}문장 · ${B.tokens}토큰의 딱딱한 공지문이라, 다시 물음은 ${reAsks(FACTS)}번이 남았어요.`,
-        `In the new answer, the cutoff is right: ${DATES.deadline.en}. The tone and the length haven't changed, though. It's still a stiff notice of ${B.sentences} sentences and ${B.tokens} tokens, so ${reAsks(FACTS)} re-asks are still to come.`,
+        `In the new answer, the cutoff is right: ${DATES.deadline.en}. The tone and the length haven't changed, though. It's still a stiff notice of ${B.sentences} sentences and ${B.tokens} tokens, so it would still take ${reAsks(FACTS)} more re-asks.`,
       ),
     ],
     forBuilders: T(
@@ -466,8 +474,8 @@ const steps: Step[] = [
         `The owner wrote the goal as <b>"${REQUEST.goal.en}"</b> and the reader as <b>"${REQUEST.reader.en}"</b> That adds ${PIECE_TOKENS.goal} and ${PIECE_TOKENS.reader} tokens, for a ${LENGTH.goalReader}-token request, and two more gaps in the strip fill in.`,
       ),
       T(
-        `목적이 들어가니 답에 "연말 선물은 조금 서둘러 준비해 보세요"처럼 주문하라는 말이 생겼어요. 읽는 사람이 들어가니 말투도 휴대폰 알림에 맞게 풀렸어요. 답은 ${C.sentences}문장 · ${C.tokens}토큰으로 줄었지만 아직 두 문장보다 길어서, 다시 물음은 한 번 남았어요.`,
-        `With a goal, the answer now nudges people to order: "If you're shopping for gifts, now's the time." With a reader, the tone loosens up to suit a phone notification. The answer is down to ${C.sentences} sentences and ${C.tokens} tokens, still longer than two sentences, so one re-ask is left.`,
+        `목적이 들어가니 답에 "연말 선물은 조금 서둘러 준비해 보세요"처럼 주문하라는 말이 생겼어요. 읽는 사람이 들어가니 말투도 휴대폰 알림에 맞게 풀렸어요. 답은 ${C.sentences}문장 · ${C.tokens}토큰으로 줄었지만 아직 운영자가 바란 것보다 길어서, 다시 물음은 한 번 남았어요.`,
+        `With a goal, the answer now nudges people to order: "If you're shopping for gifts, now's the time." With a reader, the tone loosens up to suit a phone notification. The answer is down to ${C.sentences} sentences and ${C.tokens} tokens, still longer than the owner wanted, so one re-ask is left.`,
       ),
     ],
     forBuilders: T(
@@ -502,8 +510,8 @@ const steps: Step[] = [
         `The last gap is the <span class="term">format</span>, the shape the answer should take, such as its length and order. The owner added <b>"${REQUEST.format.en}"</b> and the request grew by ${PIECE_TOKENS.format} tokens to ${LENGTH.all}.`,
       ),
       T(
-        `이제 띠의 빈자리 넷이 모두 찼어요. 모델의 첫 답은 날짜로 시작하는 ${D.sentences}문장 · ${D.tokens}토큰이라 운영자가 그대로 보낼 수 있었어요. 준 정보는 ${infoGiven(ALL)} / ${PIECES.length}, 다시 물음은 ${reAsks(ALL)}번이에요.`,
-        `All four gaps in the strip are filled now. The model's first answer opens with the date and runs ${D.sentences} sentences, ${D.tokens} tokens, so the owner could send it as is. Info given is ${infoGiven(ALL)} / ${PIECES.length}, and re-asks are at ${reAsks(ALL)}.`,
+        `이제 띠의 빈자리 넷이 모두 찼어요. 모델의 첫 답은 날짜로 시작하는 ${D.sentences}문장 · ${D.tokens}토큰이라 운영자가 그대로 보낼 수 있었어요. 준 정보는 ${infoGiven(ALL)}${OF}${PIECES.length}, 다시 물음은 ${reAsks(ALL)}번이에요.`,
+        `All four gaps in the strip are filled now. The model's first answer opens with the date and runs ${D.sentences} sentences, ${D.tokens} tokens, so the owner could send it as is. Info given is ${infoGiven(ALL)}${OF}${PIECES.length}, and re-asks are at ${reAsks(ALL)}.`,
       ),
       T(
         `부탁은 ${LENGTH.start}토큰에서 ${LENGTH.all}토큰으로 길어졌지만 운영자는 한 번도 다시 묻지 않았어요. 다시 물을 때마다 모델은 앞의 대화를 모두 다시 읽고(두 번째 레슨) 답을 처음부터 새로 써서(첫 레슨) 기다림이 다시 생겨요. 처음에 몇십 토큰을 더 적는 편이 다시 묻는 것보다 빨라요.`,
@@ -518,8 +526,8 @@ const steps: Step[] = [
       ),
     },
     forBuilders: T(
-      '길이는 글자 수보다 문장 수나 항목 수로 정해요. 모델은 토큰 단위로 쓰기 때문에 글자 수를 잘 세지 못해요(다섯 번째 레슨). 조각은 XML 태그 같은 구분자로 나눠 두면 서로 섞이지 않아요. 제품에서는 다시 묻는 비율이나 사용자가 고쳐 쓴 비율을 지표로 삼을 수 있어요.',
-      "Set length in sentences or items rather than characters. The model writes in tokens, so it's bad at counting characters (the fifth lesson). Separating the pieces with delimiters such as XML tags keeps them from blending. In a product, the re-ask rate or the share of answers users edit can serve as metrics.",
+      '길이는 글자 수보다 문장 수나 항목 수로 정해요. 모델은 토큰 단위로 쓰기 때문에 글자 수를 잘 세지 못해요(다섯 번째 레슨). 조각은 XML 태그 같은 구분자로 나눠 두면 모델이 조각을 덜 헷갈려요. 제품에서는 다시 묻는 비율이나 사용자가 고쳐 쓴 비율을 지표로 삼을 수 있어요.',
+      "Set length in sentences or items rather than characters. The model writes in tokens, so it's bad at counting characters (the fifth lesson). Separating the pieces with delimiters such as XML tags helps the model tell them apart. In a product, the re-ask rate or the share of answers users edit can serve as metrics.",
     ),
     changes: [
       T(`~ 띠: 형식(${PIECE_TOKENS.format}) 빈자리가 차요(모두 ${LENGTH.all}토큰)`, `~ The strip: the format (${PIECE_TOKENS.format}) gap fills in (${LENGTH.all} in all)`),
@@ -548,11 +556,11 @@ const steps: Step[] = [
       ),
       T(
         `사실을 빼면 모델이 날짜를 다시 짐작해 ${DATES.wrong.ko}이 돌아와요. 목적을 빼면 주문하라는 말 대신 "배송이 늦어져 죄송해요" 하는 사과로 끝나요. 읽는 사람을 빼면 "순차 출고됩니다" 같은 딱딱한 공지 말투가 되고, 형식을 빼면 네 문장으로 길어져요.`,
-        `Leave out the facts and the model guesses the date again, bringing back ${DATES.wrong.short}. Without the goal, it ends with an apology, "Sorry for the delay," where it used to tell people to order. Drop the reader and it slips into stiff official wording like "dispatched sequentially," and without the format it runs to four sentences.`,
+        `Leave out the facts and the model guesses the date again, bringing back ${DATES.wrong.en}. Without the goal, it ends with an apology, "Sorry for the delay," where it used to tell people to order. Drop the reader and it slips into stiff official wording like "dispatched sequentially," and without the format it runs to four sentences.`,
       ),
       T(
-        `어느 것을 빼도 준 정보는 ${PIECES.length - 1} / ${PIECES.length}, 다시 물음은 한 번이에요. 빠진 하나가 다시 물을 거리 하나가 돼요.`,
-        `Whichever one you leave out, info given drops to ${PIECES.length - 1} / ${PIECES.length} and there's one re-ask. Each missing piece becomes one more thing to ask for.`,
+        `어느 것을 빼도 준 정보는 ${PIECES.length - 1}${OF}${PIECES.length}, 다시 물음은 한 번이에요. 빠진 하나가 다시 물을 거리 하나가 돼요.`,
+        `Whichever one you leave out, info given drops to ${PIECES.length - 1}${OF}${PIECES.length} and there's one re-ask. Each missing piece becomes one more thing to ask for.`,
       ),
     ],
     forBuilders: T(
@@ -593,7 +601,7 @@ const steps: Step[] = [
       ),
       T(
         `답은 도리어 흔들렸어요. 셋째 문장에 <b>"${STORY_SENTENCE.ko}"</b> 하는 가게 이야기가 끼어들었어요. 말풍선에서 민트색 밑줄을 그은 문장이에요. 운영자는 이 문장을 빼 달라고 한 번 더 물어야 해서, 다시 물음이 ${reAsks(ALL)}번에서 ${reAsks(STORY)}번으로 늘었어요.`,
-        `The answer got shakier instead. The shop story slipped into the third sentence: <b>"${STORY_SENTENCE.en}"</b> That's the sentence underlined in mint in the bubble. The owner had to ask once more to get it taken out, so re-asks went from ${reAsks(ALL)} to ${reAsks(STORY)}.`,
+        `Worse, the answer drifted. The shop story slipped into the third sentence: <b>"${STORY_SENTENCE.en}"</b> That's the sentence underlined in mint in the bubble. The owner had to ask once more to get it taken out, so re-asks went from ${reAsks(ALL)} to ${reAsks(STORY)}.`,
       ),
       T(
         '그러니 부탁을 늘리기 전에 답에 필요한 빈자리부터 봐요. 긴 자료를 넣어야 할 때는 뒤 레슨에서 따로 다뤄요.',
@@ -641,13 +649,13 @@ const steps: Step[] = [
         `Before writing anything, the model sent back three questions: ${QUESTIONS.map((x) => q(x.text).en).join(' ')} In the strip, the facts, reader and format gaps carry the label "${MARK.asked.en}." Those are the gaps the questions point at.`,
       ),
       T(
-        '목적 빈자리에는 표시가 없어요. 모델은 이 글로 무엇을 하려는지 묻지 않았어요. 목적은 부탁하는 사람이 가장 잘 알아서, 질문을 기다리기보다 운영자가 먼저 적어 두는 편이 좋아요.',
-        'The goal gap has no label, because the model never asked what the notice was for. The person making the request knows the goal best, so the owner is better off writing it down up front than waiting for a question.',
+        "목적 빈자리에는 표시가 없어요. 모델은 안내문의 목적을 가장 흔한 쪽인 '알리기'로 짐작하고, 이 글로 무엇을 하려는지는 묻지 않았어요. 질문이 짚지 않은 빈자리는 다시 짐작으로 채워지니, 목적처럼 운영자만 정할 수 있는 것은 먼저 적어 두는 편이 좋아요.",
+        'The goal gap has no label. The model guessed the most usual goal for a notice, which is to inform, and never asked what this one was for. Any gap the questions skip gets filled by a guess again, so the owner is better off writing the goal down up front.',
       ),
     ],
     callout: {
       kind: 'tip',
-      text: T('모델이 빈자리를 모두 짚어 주지는 않아요. 질문에 답한 뒤에도 빠진 것이 없는지 한 번 더 봐요.', "The model won't point out every gap. After answering its questions, check once more for anything missing."),
+      text: T('질문에 답할 때는 물은 것에서 멈추지 말고, 운영자만 아는 것이 더 있으면 함께 적어요.', "When you answer its questions, don't stop at what was asked. Add anything else only you know."),
     },
     forBuilders: T(
       '모델이 쓰기 전에 명확히 하는 질문(clarifying question)을 먼저 하게 하는 패턴이에요. 에이전트에서는 사람에게 묻는 도구로 만들어요(05 모듈). 언제 묻고 언제 합리적인 기본값으로 진행할지 기준을 주지 않으면 질문이 지나치게 많아져요.',
@@ -660,6 +668,7 @@ const steps: Step[] = [
         `~ 띠: 이 부탁(${ASK_FIRST.tokens}토큰) 뒤에 빈자리 넷, 사실 · 읽는 사람 · 형식에 표시 "${MARK.asked.ko}"`,
         `~ The strip: this request (${ASK_FIRST.tokens} tokens) followed by four gaps, with "${MARK.asked.en}" labels on facts, reader and format`,
       ),
+      T('+ 범례: 빈자리 · 받지 못함', '+ Legend: Gaps · not received'),
       T('~ 답 말풍선: 모델의 질문 셋', "~ Answer bubble: the model's three questions"),
       T('~ 지표 칩: 모두 —', '~ Metric chips: all —'),
     ],
@@ -672,7 +681,7 @@ const steps: Step[] = [
         ask: { ...ask(ASK_FIRST.text), only: 'wide' },
         answer: reply({ text: T(QUESTIONS.map((x) => x.text.ko).join(' '), QUESTIONS.map((x) => x.text.en).join(' ')), flow: 'write', name: T(`${MODEL.ko} · 질문 ${QUESTIONS.length}개`, `${MODEL.en} · ${QUESTIONS.length} questions`) }),
       },
-      links: { send: sendLink, read: readLink, write: writeLink },
+      links: { send: sendLink, read: readLinkAskFirst, write: writeLink },
       flows: sendFlows({ send: 5, read: 7 }),
     },
   },
@@ -682,16 +691,16 @@ const steps: Step[] = [
     title: T('구체적으로 말하기', 'Being specific'),
     body: [
       T(
-        '정리해 볼게요. 모델이 받는 글에는 부탁에 쓴 것만 있고, 모델은 그 글만 보고 답을 써요. 부탁에 없는 자리는 많은 글에서 가장 자주 본 쪽으로 짐작해 채우고, 날짜 같은 사실도 그럴듯하지만 틀린 값으로 채워요.',
-        'To sum up, the model input holds only what the request says, and the model writes its answer from that. It fills whatever the request leaves out with what it saw most often in all that text, and for facts like dates, that means a value that sounds right and is wrong.',
+        '정리해 볼게요. 모델이 받는 글에는 부탁에 쓴 것만 있고, 모델은 그 글만 보고 답을 써요. 부탁에 없는 자리는 배운 글에서 가장 자주 본 쪽으로 짐작해 채우기 쉽고, 날짜 같은 사실에는 그럴듯하지만 틀린 값이 들어가기 쉬워요.',
+        'To sum up, the model input holds only what the request says, and the model writes its answer from that. It tends to fill whatever the request leaves out with what it saw most often in the text it learned from, and for facts like dates, that often means a value that sounds right and is wrong.',
       ),
       T(
         `운영자의 물음도 여기서 풀려요. 처음 부탁에는 사실 · 목적 · 읽는 사람 · 형식이 빠져 있었고, 네 번의 다시 물음은 그 빈자리를 하나씩 채운 일이었어요. 넷을 처음부터 적자 다시 물음은 ${reAsks(START)}번에서 ${reAsks(ALL)}번이 됐어요.`,
         `That answers the shop owner's question. The first request was missing the facts, the goal, the reader and the format, and each of the four re-asks filled one of those gaps. With all four written in from the start, re-asks went from ${reAsks(START)} to ${reAsks(ALL)}.`,
       ),
       T(
-        '부탁을 늘릴 때는 길이보다 답에 필요한 빈자리를 채우는지 봐요. 무엇이 필요한지 모르면 모델에게 먼저 물어보게 하되, 목적은 직접 적어요.',
-        "When you add to a request, check that it fills gaps the answer needs before thinking about length. If you aren't sure what's needed, have the model ask first, and write the goal yourself.",
+        '부탁을 늘릴 때는 길이보다 답에 필요한 빈자리를 채우는지 봐요. 무엇이 필요한지 모르면 모델에게 먼저 물어보게 하고, 질문이 짚지 않은 빈자리는 직접 채워요.',
+        "When you add to a request, check that it fills gaps the answer needs before thinking about length. If you aren't sure what's needed, have the model ask first, and fill in any gap its questions skip.",
       ),
     ],
     callout: {
@@ -708,6 +717,7 @@ const steps: Step[] = [
     changes: [
       T('- 휴대폰, 말풍선 둘, 휴대폰 → 띠 선, 모델 → 휴대폰 선', '- The phone, both bubbles, and the phone → strip and model → phone lines'),
       T('~ 띠: 네 가지가 모두 찬 부탁', '~ The strip: the request with all four pieces'),
+      T('- 범례의 빈자리 줄', '- The gaps row in the legend'),
       T('+ 정산표: 모델이 받는 글 · 빈자리 · 넣을 것 · 다시 물음 · 길이', '+ Panel: model input · gaps · what to include · re-asks · length'),
     ],
     metrics: chips(),
@@ -738,7 +748,7 @@ export const beingSpecific: Lesson = {
   legend: ['prompt', 'token'],
   legendNames: { prompt: T('부탁 토큰', 'Request tokens'), token: T('모델이 쓴 토큰', 'Tokens written') },
   goals: [
-    { text: T('모델은 부탁에 쓴 것만 보고, 부탁에 없는 자리는 가장 흔한 쪽으로 짐작해 채운다는 것을 알아요', 'Know that the model sees only what the request says, and guesses its way through the gaps with the most usual choice'), step: 3 },
+    { text: T('모델은 부탁에 쓴 것만 보고, 부탁에 없는 자리는 가장 흔한 쪽으로 짐작해 채운다는 것을 알아요', 'Know that the model sees only what the request says, and fills the gaps by guessing the most usual choice'), step: 3 },
     { text: T('날짜 같은 사실은 모델이 알 수 없어서 부탁에 넣어야 하는 까닭을 말할 수 있어요', 'Explain why facts like dates have to go in the request'), step: 4 },
     { text: T('한 번에 맞는 부탁에 든 네 가지(사실 · 목적 · 읽는 사람 · 형식)를 말할 수 있어요', 'Name the four pieces that made the request work the first time: facts, goal, reader and format'), step: 6 },
     { text: T('부탁이 길어도 필요 없는 글은 답을 흔들 수 있다는 것을 알아요', 'Know that a longer request can carry text that throws off the answer'), step: 8 },

@@ -74,7 +74,7 @@ export const ANSWERS: Record<'A' | 'B' | 'C' | 'D' | 'E', Answer> = {
   B: {
     text: {
       ko: `고객님께 안내드립니다. 연말을 맞아 주문이 많아져 배송이 평소보다 늦어질 수 있습니다. ${DATES.deadline.ko}까지 주문하신 상품은 연내에 도착하며, 이후 주문 건은 ${RESTART.ko}부터 순차 출고됩니다. 택배사 사정에 따라 일부 지역은 하루 이틀 더 걸릴 수 있습니다. 배송 관련 문의는 고객센터로 연락해 주시기 바랍니다. 올 한 해도 저희 쇼핑몰을 이용해 주셔서 진심으로 감사드립니다. 따뜻한 연말 보내시기 바랍니다.`,
-      en: `Dear valued customers, we would like to let you know that holiday demand may delay deliveries. Orders placed by ${DATES.deadline.en} will arrive this year, and later orders will ship in sequence from ${RESTART.en}. Some areas may take a day or two longer, depending on the carrier. For shipping questions, please contact our customer service team. We truly appreciate your continued support. Wishing you a happy holiday season. We look forward to serving you in the new year.`,
+      en: `Dear valued customers, holiday demand may delay deliveries. Orders placed by ${DATES.deadline.en} will arrive this year, and later orders will ship in sequence from ${RESTART.en}. Some areas may take a day or two longer, depending on the carrier. For shipping questions, please contact our customer service team. We truly appreciate your continued support. Wishing you a happy holiday season. We look forward to serving you in the new year.`,
     },
     sentences: 7,
     tokens: 170,

@@ -2689,6 +2689,17 @@ describe('10강 — 단계별로 지킬 것', () => {
       }
   })
 
+  it('4단계 답(B)의 맞은 날짜는 말풍선의 보이는 세 줄 안에 든다(두 언어 · 두 배치 · 좁은 카드와 넓은 무대)', () => {
+    const b = bubbleOf(4, 'answer')!
+    expect(b.maxLines).toBe(3)
+    for (const lang of LANGS)
+      for (const mode of ['wide', 'tall'] as const)
+        for (const maxWidth of [270, 1000]) {
+          const shown = measureBubble({ entity: { ...b, live: undefined }, lang, mode, maxWidth }).lines.join(' ').replace(/\s*…$/, '')
+          expect(shown, `${lang} ${mode} ${maxWidth}`).toContain(DATES.deadline[lang])
+        }
+  })
+
   it('7단계 고르기: 값마다 그 조각 하나만 빈자리가 되고, 답 · 칩 · 읽어 줄 글이 따라 바뀐다. 흐름 id는 값마다 다르다', () => {
     const c = step(7).control!
     expect(c).toMatchObject({ type: 'choice', id: 'omit', initial: 'none' })
@@ -2731,14 +2742,26 @@ describe('10강 — 단계별로 지킬 것', () => {
     expect(bodyOf(3, 'en')).toContain(`${100 - FIRST_WORDS.reduce((a, w) => a + w.pct.en, 0)}%`)
     expect(bodyOf(4)).toContain(`사실 ${PIECE_TOKENS.facts}토큰이 들어가 부탁은 ${LENGTH_10.facts}토큰`)
     expect(bodyOf(4)).toContain(`다시 물음은 ${reAsks(FACTS)}번`)
+    // 영어는 복수형 — 남은 다시 물음이 둘 이상이어야 맞다
+    expect(reAsks(FACTS)).toBeGreaterThan(1)
+    expect(bodyOf(4, 'en')).toContain(`still take ${reAsks(FACTS)} more re-asks`)
+    // 1단계: 다시 물음 네 번 = 다섯 번째 답. "네 번째 답"이 아니라 "네 번째로 다시 물은 뒤"
+    expect(bodyOf(1)).toContain('네 번째로 다시 물은 뒤에야')
+    expect(bodyOf(1)).not.toContain('네 번째 답')
+    expect(bodyOf(1, 'en')).toContain('Only after the fourth re-ask')
     expect(bodyOf(4, 'en')).toContain(`${ANSWERS.B.sentences} sentences and ${ANSWERS.B.tokens} tokens`)
     expect(bodyOf(5)).toContain(`${PIECE_TOKENS.goal}토큰과 ${PIECE_TOKENS.reader}토큰이 늘어 ${LENGTH_10.goalReader}토큰`)
     expect(bodyOf(5)).toContain(`${ANSWERS.C.sentences}문장 · ${ANSWERS.C.tokens}토큰`)
     expect(reAsks(GOAL_READER)).toBe(1)
     expect(bodyOf(6)).toContain(`${PIECE_TOKENS.format}토큰 늘어 ${LENGTH_10.all}토큰`)
-    expect(bodyOf(6)).toContain(`준 정보는 ${infoGiven(ALL)} / ${PIECES.length}, 다시 물음은 ${reAsks(ALL)}번`)
+    // 본문의 "4 / 4"는 줄바꿈 없는 공백으로 묶는다(넓은 화면에서 두 줄로 갈라지지 않게)
+    const of = '\u00a0/\u00a0'
+    expect(bodyOf(6)).toContain(`준 정보는 ${infoGiven(ALL)}${of}${PIECES.length}, 다시 물음은 ${reAsks(ALL)}번`)
+    expect(bodyOf(6, 'en')).toContain(`Info given is ${infoGiven(ALL)}${of}${PIECES.length}`)
+    for (const lang of LANGS) for (let n = 1; n <= 10; n++) expect(bodyOf(n, lang), `${lang} ${n}`).not.toMatch(/\d \/ \d/)
     expect(bodyOf(6)).toContain(`${LENGTH_10.start}토큰에서 ${LENGTH_10.all}토큰으로`)
-    expect(bodyOf(7)).toContain(`준 정보는 ${PIECES.length - 1} / ${PIECES.length}`)
+    expect(bodyOf(7)).toContain(`준 정보는 ${PIECES.length - 1}${of}${PIECES.length}`)
+    expect(bodyOf(7, 'en')).toContain(`drops to ${PIECES.length - 1}${of}${PIECES.length}`)
     expect(bodyOf(8)).toContain(`${LENGTH_10.all}토큰에서 ${LENGTH_10.story}토큰으로 다섯 배`)
     expect(LENGTH_10.story / LENGTH_10.all).toBe(5)
     expect(bodyOf(8)).toContain(`다시 물음이 ${reAsks(ALL)}번에서 ${reAsks(STORY)}번으로`)
@@ -2826,6 +2849,32 @@ describe('10강 — 단계별로 지킬 것', () => {
       expect(fit.k, `${w}`).toBeGreaterThanOrEqual(k - 1e-9)
     }
   })
+
+  it('읽기 선은 표시의 세로 선 · 알약을 가로지르지 않고, 보내기 선과 엇갈리지 않는다(모든 배치·언어 · 7단계 다섯 값)', () => {
+    type Pt = { x: number; y: number }
+    const side = (p: Pt, q: Pt, r: Pt) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x))
+    const cross = (a: Pt, b: Pt, c: Pt, d: Pt) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
+    const hits = (segs: [Pt, Pt][], line: Pt[]) => segs.some(([a, b]) => line.some((p, j) => j > 0 && cross(a, b, line[j - 1], p)))
+    const bad: string[] = []
+    for (const [width, height] of SIZES) {
+      const fit = fitAt(width, height)
+      lessonScenes(lesson()).forEach((scene, i) => {
+        for (const lang of LANGS) {
+          const l = layoutScene({ scene, lang, width, height, fit })
+          const read = l.links.read?.pts ?? []
+          for (const m of l.things.window?.marks ?? []) {
+            const b = m.box
+            const stem: [Pt, Pt] = [m.tip, { x: m.tip.x, y: b.y + b.h }]
+            const edges: [Pt, Pt][] = [[{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }], [{ x: b.x, y: b.y + b.h }, { x: b.x + b.w, y: b.y + b.h }], [{ x: b.x, y: b.y }, { x: b.x, y: b.y + b.h }], [{ x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }]]
+            if (hits([stem, ...edges], read)) bad.push(`${width} ${lang} scene ${i} ${m.seg}`)
+          }
+          const send = l.links.send?.pts ?? []
+          if (hits(send.slice(1).map((p, j): [Pt, Pt] => [send[j], p]), read)) bad.push(`${width} ${lang} scene ${i} send×read`)
+        }
+      })
+    }
+    expect(bad).toEqual([])
+  }, SLOW)
 
   it('읽기 선의 이름은 모든 배치·언어에서 그려지고, 보내기 선의 이름은 넓은 배치에만 있다', () => {
     const missing: string[] = []
