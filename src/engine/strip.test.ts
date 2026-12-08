@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allocate, CAP, capacityLayout, legendEntries, minLength, stripTotals } from './strip'
+import { allocate, CAP, capacityLayout, legendEntries, minLength, stripTotals, TAGGED, taggedLayout } from './strip'
 import type { StripEntity, StripSegment } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -229,5 +229,70 @@ describe('legendEntries — 범례 칸', () => {
   })
   it('창을 아직 보이지 않으면 남은 자리 칸이 없다', () => {
     expect(labels(strip([notes], { hideRoom: true })).some((x) => x.includes('room'))).toBe(false)
+  })
+})
+
+// ── 9강: 이름표 구간 · 빈 칸 · 묶은 범례(tagged) ───────────────
+describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
+  const tag = (id: string, role: StripSegment['role']) => seg(id, 3, { role, tag: true, label: T('이름표', 'Tag') })
+  const part = (id: string, size: number, role: StripSegment['role'], label = id, over: Partial<StripSegment> = {}) =>
+    seg(id, size, { role, label: T(label, label), ...over })
+  const tagged = (segments: StripSegment[]): StripEntity => strip(segments, { capacity: undefined, tagged: true })
+  // 설계 3절의 앞 띠(1~6단계)
+  const before = tagged([
+    tag('tag-setup', 'system'),
+    part('notes', 800, 'system', '설정'),
+    tag('tag-c1', 'user'),
+    part('rule', 30, 'system', '규칙', { tone: 'light' }),
+    part('c1', 10, 'user', '고객'),
+    tag('tag-b1', 'model'),
+    part('b1', 24, 'model', '챗봇'),
+    tag('tag-c2', 'user'),
+    part('rule2', 30, 'system', '규칙', { tone: 'light' }),
+    part('c2', 26, 'user', '고객'),
+    tag('tag-b2', 'model'),
+    { ...part('empty', 0, 'model', '빈 칸'), empty: true, legend: false },
+  ])
+  const W = 380
+
+  it('이름표는 수와 상관없이 고정 길이, 빈 칸도 고정 길이, 나머지가 남은 길이를 나눠 띠를 꼭 채운다', () => {
+    const parts = taggedLayout({ entity: before, lang: 'ko', length: W })
+    const len = (id: string) => {
+      const p = parts.find((x) => x.id === id)!
+      return p.x1 - p.x0
+    }
+    for (const id of ['tag-setup', 'tag-c1', 'tag-b1', 'tag-c2', 'tag-b2']) expect(len(id)).toBeCloseTo(TAGGED.tag)
+    expect(len('empty')).toBeCloseTo(TAGGED.empty)
+    expect(parts[0].x0).toBe(0)
+    expect(parts[parts.length - 1].x1).toBeCloseTo(W)
+    for (let i = 1; i < parts.length; i += 1) expect(parts[i].x0).toBeCloseTo(parts[i - 1].x1)
+    // 작은 구간은 TAGGED.min + 몫/3, 큰 구간(설정)이 나머지
+    const rest = W - TAGGED.tag * 5 - TAGGED.empty
+    const total = 800 + 30 + 10 + 24 + 30 + 26
+    expect(len('c1')).toBeCloseTo(TAGGED.min + ((10 / total) * rest) / 3)
+    expect(len('notes')).toBeGreaterThan(len('rule') * 3)
+  })
+
+  it('이름표·빈 칸·옮겨 온 자리·채움이 구간에 실린다(그리기가 쓴다)', () => {
+    const moved = tagged([tag('tag-setup', 'system'), part('notes', 800, 'system'), part('rule', 30, 'system', 'rule', { tone: 'light', movedFrom: ['rule', 'rule2'] }), { ...part('empty', 0, 'model'), empty: true, fill: { flow: 'write', pieces: 6 } }])
+    const parts = taggedLayout({ entity: moved, lang: 'ko', length: W })
+    expect(parts[0].tag).toBe(true)
+    expect(parts[2].movedFrom).toEqual(['rule', 'rule2'])
+    expect(parts[3].empty).toBe(true)
+    expect(parts[3].fill).toEqual({ flow: 'write', pieces: 6 })
+    expect(parts[3].size).toBe(0)
+  })
+
+  it('범례: 이름·역할·면이 같은 구간을 한 줄로 묶고(같은 수면 "30×2", 다르면 합), 이름표는 맨 뒤 한 줄 "3×5", 빈 칸은 없다', () => {
+    const rows = legendEntries({ entity: before, lang: 'ko' }).map((x) => `${x.label} ${x.value} ${x.swatch}`)
+    expect(rows).toEqual(['설정 800 role', '규칙 30×2 light', '고객 36 role', '챗봇 24 role', '이름표 3×5 tag'])
+    expect(legendEntries({ entity: before, lang: 'en' }).at(-1)!.label).toBe('Tags')
+    // 범례의 합 = 띠의 합(935)
+    expect(stripTotals({ entity: before, lang: 'ko' }).used).toBe(935)
+  })
+
+  it('tagged가 아니면 범례를 묶지 않는다(1~8강 그대로)', () => {
+    const plain = strip([part('a', 30, 'system', '규칙'), part('b', 30, 'system', '규칙')], { capacity: undefined })
+    expect(legendEntries({ entity: plain, lang: 'ko' })).toHaveLength(2)
   })
 })

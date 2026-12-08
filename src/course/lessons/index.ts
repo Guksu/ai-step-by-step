@@ -11,6 +11,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'looking-around': () => import('./looking-around').then((m) => m.lookingAround),
   'stacking-layers': () => import('./stacking-layers').then((m) => m.stackingLayers),
   'where-it-learned': () => import('./where-it-learned').then((m) => m.whereItLearned),
+  'what-the-model-receives': () => import('./what-the-model-receives').then((m) => m.whatTheModelReceives),
 }
 
 export const READY_LESSON_IDS = Object.keys(LOADERS)

@@ -200,6 +200,8 @@ export type PanelLayout = {
 
 /** 표 카드에서 이름과 값 사이에 남겨야 하는 틈. 이보다 좁으면 그 줄만 값을 이름 아래로 내린다 */
 export const PANEL_ROW_GAP = 16
+/** 표 줄 이름 앞의 역할 색 점(9강): 반지름과 이름까지의 자리 */
+export const PANEL_DOT = { r: 5, w: 16 }
 
 /** 시험 질문 판(4강). 칸의 자리(카드 안), 아래 세 수 줄의 위쪽 */
 export type BoardLayout = {
@@ -497,9 +499,11 @@ export const measurePanel = ({
   const hasDetail = entity.lines.some((l) => l.detail)
   // 좁은 꼴은 막대를 이름과 합계 사이에 둔다(줄이 하나 준다)
   const caseH = d.labelH + (hasDetail ? d.detailH : 0) + (hasSplit && !compact ? d.barGap + d.barH : 0)
-  const labelW = compact ? Math.max(...entity.lines.map((l) => textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }))) : 0
+  // 역할 색 점이 있는 줄은 이름이 점만큼 오른쪽에서 시작한다
+  const dotW = (l: PanelLine) => (l.role ? PANEL_DOT.w : 0)
+  const labelW = compact ? Math.max(...entity.lines.map((l) => textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }) + dotW(l))) : 0
   const widthOf = (l: PanelLine) => ({
-    label: textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }),
+    label: textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }) + dotW(l),
     // 낱말 값은 본문 글꼴(굵게), 숫자 값은 고정폭
     value: l.word ? textWidth({ text: pick({ text: l.value, lang }), size: FONT, bold: true }) : textWidth({ text: pick({ text: l.value, lang }), size: FONT, mono: true }),
   })

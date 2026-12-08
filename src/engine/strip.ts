@@ -31,6 +31,12 @@ export type StripPart = {
   markAccent?: true
   markSide?: PerMode<'left' | 'right'>
   tone?: 'light'
+  /** 9강: 이름표 구간 · 빈 칸 · 빈 칸의 채움 · 옮겨 온 자리 · 표시 알약의 줄(StripSegment와 같은 뜻) */
+  tag?: true
+  empty?: true
+  fill?: { flow: string; pieces: number }
+  movedFrom?: string[]
+  markRow?: PerMode<0 | 1>
 }
 
 export type DroppedPart = StripPart & {
@@ -163,22 +169,94 @@ export const capacityLayout = ({ entity, lang, length }: { entity: StripEntity; 
   return { parts, room: roomSpan, over: overSpan, dropped, dropCapped, contentEnd }
 }
 
+// ── 이름표가 붙은 띠(9강, tagged) ───────────────────────────
+
+/**
+ * tag: 이름표 구간의 바닥 길이 — 이름표는 3토큰이라 실제 비율로는 보이지 않는다. 띠 높이(26)보다 짧은 마디로, 칸이 시작되는 금처럼 보이게
+ * empty: 빈 챗봇 칸의 바닥 길이(점선 윤곽이 칸으로 읽히는 가장 짧은 길이)
+ * min: 작은 구간의 최소 길이. 1강의 48이면 칸 여섯 개(규칙 둘 · 고객 둘 · 챗봇 · 빈 칸)가 띠의 절반을 넘게 먹어 설정 칸이 작아 보인다
+ */
+export const TAGGED = { tag: 10, empty: 34, min: 24 } as const
+
+/**
+ * 9강의 띠: 이름표와 빈 칸은 고정 길이, 나머지 구간이 남은 길이를 allocate로 나눈다(작은 것 = min + 몫/3). 띠를 꼭 채운다.
+ * 창이 없는 띠만(9강은 창을 다루지 않는다)
+ */
+export const taggedLayout = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): StripPart[] => {
+  const fixed = (s: StripSegment) => (s.tag ? TAGGED.tag : s.empty ? TAGGED.empty : 0)
+  const fixedSum = entity.segments.reduce((a, s) => a + fixed(s), 0)
+  const free = entity.segments.map((s) => (s.tag || s.empty ? 0 : sizeOf(s.size, lang)))
+  const total = free.reduce((a, b) => a + b, 0)
+  const w = allocate({ sizes: free, total, length: Math.max(0, length - fixedSum), min: TAGGED.min })
+  let x = 0
+  return entity.segments.map((s, i) => {
+    const len = fixed(s) || w[i]
+    const part: StripPart = {
+      id: s.id,
+      x0: x,
+      x1: x + len,
+      role: s.role,
+      label: s.label[lang],
+      size: sizeOf(s.size, lang),
+      ...(s.mark ? { mark: s.mark[lang] } : {}),
+      ...(s.mark && s.markAccent ? { markAccent: true as const } : {}),
+      ...(s.mark && s.markSide ? { markSide: s.markSide } : {}),
+      ...(s.mark && s.markRow ? { markRow: s.markRow } : {}),
+      ...(s.tone ? { tone: s.tone } : {}),
+      ...(s.tag ? { tag: true as const } : {}),
+      ...(s.empty ? { empty: true as const } : {}),
+      ...(s.empty && s.fill ? { fill: s.fill } : {}),
+      ...(s.movedFrom ? { movedFrom: s.movedFrom } : {}),
+    }
+    x += len
+    return part
+  })
+}
+
 // ── 범례 ──────────────────────────────────────────────────
 
-export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dropped'
+export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dropped' | 'tag'
 /** id: 띠 구간의 id(구간 칸만). 스타일이 한 구간의 색 조각만 고를 수 있게(4강 규칙) */
 export type LegendEntry = { label: string; value: string; role: string; swatch: LegendSwatch; id?: string }
 
-export const LEGEND_TEXT: Record<'room' | 'over' | 'dropped', Text> = {
+export const LEGEND_TEXT: Record<'room' | 'over' | 'dropped' | 'tag', Text> = {
   room: { ko: '남은 자리', en: 'Room left' },
   over: { ko: '넘침', en: 'Overflow' },
   dropped: { ko: '밀려남', en: 'Dropped' },
+  tag: { ko: '이름표', en: 'Tags' },
 }
 
 const num = (n: number) => n.toLocaleString('en-US')
 
+/**
+ * 9강의 범례: 이름·역할·면이 같은 구간을 처음 나온 자리에 한 줄로 묶는다. 수가 모두 같으면 "30×2"(같은 글이 두 번 붙었다),
+ * 다르면 합(고객 10 + 26 = 36). 이름표는 모두 맨 뒤 한 줄("3×5"), 빈 칸은 범례에 두지 않는다
+ */
+const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): LegendEntry[] => {
+  const groups: { key: string; seg: StripSegment; sizes: number[] }[] = []
+  for (const s of kept(entity)) {
+    if (s.tag || s.empty || s.legend === false) continue
+    const key = `${s.label[lang]}|${s.role}|${s.tone ?? ''}`
+    const g = groups.find((x) => x.key === key)
+    if (g) g.sizes.push(sizeOf(s.size, lang))
+    else groups.push({ key, seg: s, sizes: [sizeOf(s.size, lang)] })
+  }
+  const value = (sizes: number[]) => (sizes.length > 1 && sizes.every((v) => v === sizes[0]) ? `${num(sizes[0])}×${sizes.length}` : num(sizes.reduce((a, b) => a + b, 0)))
+  const out: LegendEntry[] = groups.map(({ seg, sizes }) => ({
+    label: seg.label[lang],
+    value: value(sizes),
+    role: seg.role,
+    swatch: seg.tone === 'light' ? 'light' : 'role',
+    ...(seg.id ? { id: seg.id } : {}),
+  }))
+  const tags = kept(entity).filter((s) => s.tag)
+  if (tags.length) out.push({ label: LEGEND_TEXT.tag[lang], value: value(tags.map((s) => sizeOf(s.size, lang))), role: tags[0].role, swatch: 'tag' })
+  return out
+}
+
 /** 범례 카드의 칸: 띠 안 구간 → 남은 자리 또는 넘침 → 밀려남(합). 창이 없는 띠는 구간만이다 */
 export const legendEntries = ({ entity, lang }: { entity: StripEntity; lang: Lang }): LegendEntry[] => {
+  if (entity.tagged && !entity.capacity) return taggedLegend({ entity, lang })
   // legend: false인 구간은 띠에만 그리고 범례 칸은 두지 않는다(3강 4단계의 뽑은 토큰 — 범례가 한 줄 늘면 좁은 배치의 그림이 줄어든다)
   const out: LegendEntry[] = kept(entity).filter((s) => s.legend !== false).map((s) => ({
     label: s.label[lang],

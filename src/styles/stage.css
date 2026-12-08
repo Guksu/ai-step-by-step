@@ -225,6 +225,40 @@
   fill: var(--c3);
   stroke: var(--c3);
 }
+/* 9강 이름표 구간: 그 칸 역할의 가장 짙은 단계(외곽선 색)로 칠한 짧은 마디 — 칸이 시작되는 곳이 보이게.
+   앞면·옆면은 같은 색을 조금 어둡게 해 입체가 남는다(밝은 테마·어두운 테마 모두 외곽선 색이 그 역할에서 가장 또렷하다) */
+.is-tag .iso-top {
+  fill: var(--c5);
+  stroke: var(--c5);
+}
+.is-tag .iso-front {
+  fill: color-mix(in srgb, var(--c5) 82%, #000000);
+  stroke: color-mix(in srgb, var(--c5) 82%, #000000);
+}
+.is-tag .iso-side {
+  fill: color-mix(in srgb, var(--c5) 68%, #000000);
+  stroke: color-mix(in srgb, var(--c5) 68%, #000000);
+}
+.is-tag .iso-sil {
+  fill: color-mix(in srgb, var(--c5) 68%, #000000);
+  stroke: color-mix(in srgb, var(--c5) 68%, #000000);
+}
+/* 9강 빈 챗봇 칸: 남은 자리(2강)와 같은 점선 윤곽, 면 없음. 채움 조각은 불투명도로만 나타난다 */
+.strip-empty polygon,
+.strip-empty path {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.strip-empty path {
+  stroke-width: 1.2;
+}
+.strip-fill-piece {
+  animation: fade-in var(--motion-base) var(--ease-out) both;
+}
 /* 4강 규칙 구간과 그 범례: 어두운 테마에서 옅은 면이 쇼핑몰 안내(같은 시스템 색)와 거의 같아 규칙만의 토큰으로.
    밝은 테마의 토큰은 시스템 옅은 면 그대로라 다른 레슨과 밝은 테마는 바뀌지 않는다 */
 [data-segment='rule'] .is-light,
@@ -1148,8 +1182,18 @@
   fill-opacity: 0.45;
   stroke-width: 2.6;
 }
+.legend-swatch.swatch-tag {
+  fill: var(--c5);
+  stroke: none;
+}
 .stage-svg .legend-label {
   font-weight: 700;
+}
+/* 9강 대화 예시 표: 줄 이름 앞의 역할 색 점(띠의 칸 색과 같은 면 + 짙은 테두리) */
+.panel-dot {
+  fill: var(--c3);
+  stroke: var(--c5);
+  stroke-width: 1.5;
 }
 
 /* 정산표: 앞 부분(읽기)은 짙게 채우고, 뒷 부분(쓰기)은 옅은 면 + 짙은 테두리 */
@@ -1543,7 +1587,8 @@
   }
   .move-lift,
   .move-slide,
-  .move-settle {
+  .move-settle,
+  .strip-fill-piece {
     animation: none;
   }
   /* 뽑기: 멈춘 그림(띠는 고른 줄에, 그 줄은 처음부터 짙게) — Bars.tsx가 움직임을 걸지 않는다 */

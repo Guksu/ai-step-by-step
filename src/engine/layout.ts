@@ -26,7 +26,7 @@ import { layoutMap, MAP, mapFlats, mapSize, type MapLayout } from './mapLayout'
 import { layoutRow, ROW, rowFitShapes, rowFlats, rowSide, rowTiles, type RowLayout } from './rowLayout'
 import { layoutStack, STACK, stackDims, stackFitShapes, stackFlats, stackSolids, stackTop, type StackLayout } from './stackLayout'
 import { COMPACT_BELOW, FONT, FONT_SMALL, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
-import { capacityLayout, LEGEND_TEXT, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
+import { capacityLayout, LEGEND_TEXT, taggedLayout, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
 import {
   isThing,
   type Anchor,
@@ -109,6 +109,8 @@ export { sizeOf }
 export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): StripPart[] => {
   // 창이 있는 띠는 따로 잰다(strip.ts). 아래는 창이 없는 띠(1강) — 띠 전체가 내용이다
   if (entity.capacity) return capacityLayout({ entity, lang, length }).parts
+  // 9강의 띠(이름표 구간·빈 칸)도 strip.ts가 잰다
+  if (entity.tagged) return taggedLayout({ entity, lang, length })
   const segs = entity.segments.map((s) => ({ ...s, size: sizeOf(s.size, lang) }))
   const min = THING.strip.minSeg
   const sum = Math.max(1, segs.reduce((a, s) => a + s.size, 0))
@@ -244,7 +246,7 @@ const pillPlace = (e: ThingEntity, g: ThingGeom): { at: P3; dy: number } =>
  * 오른쪽 위가 비어 있다. 왼쪽 위로는 앞 구간의 지붕이 올라오므로 rise만큼 띄운다(자기 띠와 겹치지 않게).
  * 구간의 markSide가 left인 배치에서는 거꾸로, 가리키는 점에서 오른쪽으로 lead만큼에서 끝나 왼쪽으로 뻗는다(7강 — 띠 오른쪽에 카드 열이 있다)
  */
-export const MARK = { h: 24, padX: 10, rise: 32, lead: 10 } as const
+export const MARK = { h: 24, padX: 10, rise: 32, lead: 10, row: 30 } as const
 
 export type MarkLayout = {
   /** 구간 id */
@@ -263,14 +265,25 @@ export type MarkLayout = {
 
 export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, bold: true }) + MARK.padX * 2
 
-type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true }
+/** lift: 한 줄 위에 띄운 알약(markRow 1)의 더 올라간 거리(px) — 세로 선이 그만큼 길다 */
+type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true; lift?: number }
 
 const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
   const cy = (g.foot.y0 + g.foot.y1) / 2
   const roof = (p: StripPart) => ({ x: (p.x0 + p.x1) / 2, y: cy, z: g.h })
   const kept = (g.parts ?? [])
     .filter((p) => p.mark)
-    .map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0, ...(p.markAccent ? { accent: true as const } : {}), ...(pickMode(p.markSide, mode) === 'left' ? { left: true as const } : {}) }))
+    .map((p) => ({
+      seg: p.id ?? '',
+      text: p.mark!,
+      role: p.role,
+      roof: roof(p),
+      dropped: false,
+      x0: p.x0,
+      ...(p.markAccent ? { accent: true as const } : {}),
+      ...(pickMode(p.markSide, mode) === 'left' ? { left: true as const } : {}),
+      ...(pickMode(p.markRow, mode) === 1 ? { lift: MARK.row } : {}),
+    }))
   const gone = (g.strip?.dropped ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: true, home: p.home, x0: p.x0 }))
   return [...kept, ...gone]
 }
@@ -670,7 +683,8 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
           const gl = thingGeom({ entity: e, mode, lang })
           for (const m of markSources(gl, mode)) {
             const w = Math.max(...LANGS.map((l) => markWidth(markSources(thingGeom({ entity: e, mode, lang: l }), mode).find((x) => x.seg === m.seg)?.text ?? m.text)))
-            mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: m.left ? MARK.lead - w : -MARK.lead, dy: -(MARK.rise + MARK.h), w, h: MARK.rise + MARK.h }))
+            const lift = m.lift ?? 0
+            mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: m.left ? MARK.lead - w : -MARK.lead, dy: -(MARK.rise + lift + MARK.h), w, h: MARK.rise + lift + MARK.h }))
           }
           const tag = dropTagSource({ g: gl, lang })
           if (tag) mine.add(add(`droptag:${id}:${lang}`, { kind: 'rect', at: unitProject(tag.at), dx: tag.dx, dy: tag.dy, w: tag.w, h: MARK.h }))
@@ -792,7 +806,7 @@ const layoutMarks = ({ geom, fit, width, mode }: { geom: ThingGeom; fit: Fit; wi
       seg: m.seg,
       text: m.text,
       role: m.role,
-      box: { x, y: tip.y - MARK.rise - MARK.h, w, h: MARK.h },
+      box: { x, y: tip.y - MARK.rise - (m.lift ?? 0) - MARK.h, w, h: MARK.h },
       tip,
       dropped: m.dropped,
       ...(m.accent ? { accent: true as const } : {}),

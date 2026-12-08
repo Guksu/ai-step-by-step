@@ -73,6 +73,10 @@ export type IconName =
   | 'pile'
   | 'curve'
   | 'calendar'
+  // 9강의 칩: 설정(조절 막대 둘) · 대화(말풍선 둘) · 지시 따름(체크한 종이)
+  | 'setup'
+  | 'chat'
+  | 'kept'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 
@@ -122,6 +126,22 @@ export type StripSegment = {
   tone?: 'light'
   /** false면 범례 칸을 두지 않는다(띠 제목이 그 수를 말할 때 — 3강 4단계의 "+ 답 1") */
   legend?: false
+  /**
+   * 이름표 구간(9강): 칸이 시작될 때 챗봇이 넣는 짧은 토큰. 수와 상관없이 짧은 고정 길이(TAGGED.tag)이고, 그 칸 역할의 가장 짙은 단계로 칠한다.
+   * 범례에는 이름표 모두를 한 줄로 묶는다. 띠가 tagged일 때만 쓴다
+   */
+  tag?: true
+  /** 빈 칸(9강): 띠 끝의 아직 쓰지 않은 칸. 고정 길이(TAGGED.empty)의 점선 윤곽(면 없음), 범례 칸은 없다. 띠가 tagged일 때만 쓴다 */
+  empty?: true
+  /** 빈 칸을 흐름의 도착 수로 채운다(9강 4단계): 도착할 때마다 칸의 1/pieces가 그 역할 색으로 찬다. 동작 줄이기면 꽉 찬다 */
+  fill?: { flow: string; pieces: number }
+  /**
+   * 앞 단계의 이 구간 id들에서 옮겨 왔다(9강 7단계: 고객 칸의 규칙 둘이 설정 칸 끝으로). 앞 단계에서 넘어올 때
+   * 첫 id의 자리에서 들려 나와 내려앉고, 나머지 id마다 같은 꼴의 사본이 그 자리에서 함께 날아와 겹친다
+   */
+  movedFrom?: string[]
+  /** 표시 알약을 한 줄 위에 띄운다(9강 6단계: 이웃한 구간 셋에 표시가 붙어 같은 높이면 겹친다). 배치마다 다를 수 있다 */
+  markRow?: PerMode<0 | 1>
 }
 
 export type StripEntity = EntityBase & {
@@ -145,6 +165,11 @@ export type StripEntity = EntityBase & {
   width?: PerMode<number>
   /** 범례 카드(제목 + 구간 이름과 수)가 놓이는 격자 칸 */
   legendAt: Placement
+  /**
+   * 9강 꼴: 이름표 구간·빈 칸을 쓸 수 있고, 작은 구간의 최소 길이가 짧으며(TAGGED.min), 범례는 이름·역할·면이 같은 구간을
+   * 한 줄로 묶는다("규칙 30×2"). 없으면 1~8강의 띠와 한 픽셀도 다르지 않다
+   */
+  tagged?: true
 }
 
 /** 낱말 지도의 점 하나(5강). x·y는 데이터 좌표(0~10) — 판 윗면에 같은 비율로 펼친다 */
@@ -383,6 +408,8 @@ export type PanelLine = {
   detail?: Text
   /** 값이 숫자가 아니라 낱말이다(4강 10단계 "고칠 때"). 본문 글꼴로 그린다 — 고정폭이면 띄어쓰기가 벌어진다 */
   word?: true
+  /** 이름 앞의 역할 색 점(9강 5단계 대화 예시: 설정 · 고객 · 챗봇 — 띠의 칸 색과 이어진다) */
+  role?: Role
 }
 
 export type PanelEntity = EntityBase & {
