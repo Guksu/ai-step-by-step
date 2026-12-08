@@ -228,3 +228,84 @@ html {
     padding-right: var(--space-3);
   }
 }
+
+/* ── 레슨 사이 옮기기 ─────────────────────────────────────
+   새 화면이 들어오는 동안(App의 data-entering, 700ms)만 붙는다. 앞 화면은 새 레슨이 준비될 때까지 그대로 있다가
+   한 번에 바뀌고, 새 화면의 머리·칩·범례·단계 줄·목표는 아래에서 4px 떠오르며(450ms), 설명 칸의 글은 조금 늦게
+   차례로 나타난다(130ms부터 30ms 간격, 360ms). 무대는 첫 장면을 차례로 쌓는다(engine/buildIn.ts, stage.css).
+   목록·위 줄·이전·다음 버튼은 움직이지 않는다 — 누른 자리는 그대로여야 한다.
+   transform·opacity만 쓰고, 채우기는 backwards만 — 끝나면 원래 그림과 똑같다.
+   레퍼런스처럼 불투명도 0에서 시작한다. 바뀐 첫 프레임에도 위 줄·목록·버튼과 무대의 바탕·격자는 그대로 보여
+   화면이 통째로 비지 않는다 */
+@keyframes switch-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.app[data-entering] :is(.lesson-header, .metrics, .legend, .rail, .goals, .home) {
+  animation: switch-rise 450ms var(--ease-out) backwards;
+}
+
+.app[data-entering] .step-panel > :is(.step-title, .step-body, .callout, .builders, .changes) {
+  animation: fade-in 360ms var(--ease-out) 130ms backwards;
+}
+
+.app[data-entering] .step-panel > .step-body {
+  animation-delay: 160ms;
+}
+
+.app[data-entering] .step-panel > .callout {
+  animation-delay: 190ms;
+}
+
+.app[data-entering] .step-panel > :is(.builders, .changes) {
+  animation-delay: 220ms;
+}
+
+/* 동작 줄이기: 움직이지 않고 짧게 밝아지기만(150ms, 기다림 없이) */
+@media (prefers-reduced-motion: reduce) {
+  .app[data-entering] :is(.lesson-header, .metrics, .legend, .rail, .goals, .home),
+  .app[data-entering] .step-panel > :is(.step-title, .step-body, .callout, .builders, .changes) {
+    animation: fade-in 150ms linear backwards;
+  }
+}
+
+/* 새 레슨이 400ms 넘게 오지 않을 때만: 위 줄 바로 아래의 가는 막대. 자리를 차지하지 않아 아무것도 밀리지 않는다 */
+.switch-progress {
+  position: fixed;
+  top: 56px;
+  left: 0;
+  right: 0;
+  z-index: var(--z-sticky);
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  animation: fade-in var(--motion-base) linear both;
+}
+
+.switch-progress::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-accent);
+  transform-origin: left center;
+  animation: switch-progress 1200ms var(--ease-out) infinite;
+}
+
+@keyframes switch-progress {
+  from {
+    transform: translateX(-100%) scaleX(0.4);
+  }
+  to {
+    transform: translateX(100%) scaleX(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-progress::before {
+    animation: none;
+    transform: scaleX(0.4);
+  }
+}

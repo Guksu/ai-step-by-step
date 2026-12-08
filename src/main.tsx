@@ -8,10 +8,24 @@ import './styles/layout.css'
 import './styles/lesson.css'
 import './styles/stage.css'
 import './styles/home.css'
+import { loadLesson } from './course/lessons'
+import { LESSON_STEPS } from './course/modules'
+import { parseHash } from './state/route'
 import { App } from './ui/App'
+import { SLOW_MS } from './ui/lessonSwitch'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+// 레슨 주소로 바로 들어오면 그 레슨을 받은 뒤에 처음 그린다 — "불러오는 중" 자리가 한 번 번쩍이지 않게.
+// 오래 걸리면(SLOW_MS) 기다리지 않고 그린다(그때는 화면 틀과 가는 막대가 먼저 보인다)
+const first = parseHash({ hash: window.location.hash, lessons: LESSON_STEPS }).route
+const firstLesson =
+  first.view === 'lesson'
+    ? Promise.race([loadLesson(first.id).catch(() => null), new Promise((resolve) => window.setTimeout(resolve, SLOW_MS))])
+    : Promise.resolve()
+
+firstLesson.then(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 )

@@ -4,7 +4,8 @@
 // 두 겹이다. 아래 SVG는 바탕·그림자·선·물건·알약·카드(단계가 바뀔 때만 다시 그린다),
 // 위 SVG는 패킷만(매 프레임 바뀐다). 위 겹을 따로 합성해 두어 패킷이 움직여도 아래의 필터를 다시 계산하지 않는다.
 // 패킷은 바닥 위를 지나므로 물건 뒤로 지나는 구간(layout의 hidden)에서는 그리지 않는다 — 물건에 가려진 것처럼 보인다.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type SVGProps } from 'react'
+import { buildPlan, type BuildPart, type BuildPlan } from './buildIn'
 import { Bars } from './entities/Bars'
 import { Blank } from './entities/Blank'
 import { Board } from './entities/Board'
@@ -29,6 +30,8 @@ const EXIT_MS_REDUCED = 150
 const CROSSFADE_MS = 250
 const RING_MS = 700
 const FADE_MS = 150
+/** 처음 그린 뒤 들어오는 움직임(420ms)이 다 끝날 때까지 */
+const FRESH_MS = 450
 /** jsdom처럼 크기를 잴 수 없는 곳에서 쓰는 크기 */
 const FALLBACK = { w: 800, h: 468 }
 
@@ -85,7 +88,33 @@ export { PacketShape }
 
 const ptsPath = (pts: { x: number; y: number }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('')
 
-const LinkView = ({ link, geom, exiting }: { link: Link; geom: LinkLayout; exiting: boolean }) => {
+// --build-delay: 안쪽의 늦는 움직임(7강 판 쌓기·모델 칩·올라가는 패킷, 5·6강 지도의 점·이름·당기는 선)이 제 기다림에
+// 쌓기 차례를 더한다(calc(var(--build-delay, 0ms) + …)). 더하지 않으면 아직 보이지 않는 물건 안에서 먼저 끝나 버린다
+const buildStyle = (b: BuildPart) => ({ animationDelay: `${b.delay}ms`, '--build-y': `${b.y}px`, '--build-delay': `${b.delay}ms` }) as CSSProperties
+
+/**
+ * 쌓기에 쓰는 <g>. 쌓을지·기다림·높이는 요소가 생길 때 한 번 정해 그 요소가 있는 동안 그대로 둔다.
+ * 다 끝난 움직임의 시간(길이·곡선·기다림)을 나중에 바꾸면 크로미움이 그 요소를 조금 다르게 칠해(가장자리 안티에일리어싱)
+ * 단계 그림이 예전과 한 픽셀씩 달라진다 — 그래서 쌓기를 마쳐도 이 요소의 시간은 그대로 두고, 새로 생기는 요소에만 쌓기를 붙이지 않는다.
+ * 쌓는 중에 단계를 넘기면 남은 요소는 제 쌓기를 마저 하고, 새 단계의 요소는 예전처럼 들어온다
+ */
+const BuildG = ({
+  build,
+  mark = 'build-in',
+  className,
+  style,
+  children,
+  ...rest
+}: SVGProps<SVGGElement> & { build?: BuildPart; mark?: 'build-in' | 'build-fade' }) => {
+  const [b] = useState(build)
+  return (
+    <g {...rest} className={b ? (className ? `${className} ${mark}` : mark) : className} style={b ? { ...style, ...buildStyle(b) } : style}>
+      {children}
+    </g>
+  )
+}
+
+const LinkView = ({ link, geom, exiting, buildDelay }: { link: Link; geom: LinkLayout; exiting: boolean; buildDelay?: number }) => {
   const style = link.style ?? 'solid'
   const heads = link.heads ?? 'end'
   const n = geom.pts.length
@@ -96,11 +125,16 @@ const LinkView = ({ link, geom, exiting }: { link: Link; geom: LinkLayout; exiti
   const s1 = geom.pts[1]
   const back = (Math.atan2(s0.y - s1.y, s0.x - s1.x) * 180) / Math.PI
   return (
-    <g className={`link link-${style}${exiting ? ' is-exiting' : ''}`} data-link={exiting ? undefined : geom.id} data-visible={geom.visible.toFixed(2)}>
+    <BuildG
+      className={`link link-${style}${exiting ? ' is-exiting' : ''}`}
+      data-link={exiting ? undefined : geom.id}
+      data-visible={geom.visible.toFixed(2)}
+      build={buildDelay !== undefined && !exiting ? { delay: buildDelay, y: 0 } : undefined}
+    >
       <path className="link-line" d={ptsPath(geom.pts)} />
       {heads !== 'none' && <path className="link-head" d="M1 0L-9 -5.5L-9 5.5Z" transform={`translate(${end.x.toFixed(1)} ${end.y.toFixed(1)}) rotate(${angle.toFixed(1)})`} />}
       {heads === 'both' && <path className="link-head" d="M1 0L-9 -5.5L-9 5.5Z" transform={`translate(${s0.x.toFixed(1)} ${s0.y.toFixed(1)}) rotate(${back.toFixed(1)})`} />}
-    </g>
+    </BuildG>
   )
 }
 
@@ -112,7 +146,23 @@ const shapeKey = (t: ThingLayout, fit: Fit) =>
     t.geom.strip ? JSON.stringify([t.geom.strip.room?.x0, t.geom.strip.over?.x1, t.geom.strip.dropped.map((p) => [p.id, Math.round(p.x0)])]) : ''
   }:${fit.ox},${fit.oy},${fit.k}`
 
-const ThingView = ({ t, fit, exiting, snap, paused, reducedMotion }: { t: ThingLayout; fit: Fit; exiting: boolean; snap: boolean; paused: boolean; reducedMotion: boolean }) => {
+const ThingView = ({
+  t,
+  fit,
+  exiting,
+  snap,
+  paused,
+  reducedMotion,
+  build,
+}: {
+  t: ThingLayout
+  fit: Fit
+  exiting: boolean
+  snap: boolean
+  paused: boolean
+  reducedMotion: boolean
+  build?: BuildPart
+}) => {
   const key = shapeKey(t, fit)
   const last = useRef({ key, t, fit })
   const [old, setOld] = useState<{ key: string; t: ThingLayout; fit: Fit } | null>(null)
@@ -146,9 +196,9 @@ const ThingView = ({ t, fit, exiting, snap, paused, reducedMotion }: { t: ThingL
   )
   return (
     <g className={`thing kind-${t.entity.kind}${t.entity.ghost ? ' is-ghost' : ''}`} data-entity={exiting ? undefined : t.id} data-depth={t.depth}>
-      <g key={t.entity.ghost ? 'ghost' : 'real'} className={exiting ? 'entity-motion is-exiting' : 'entity-motion'}>
+      <BuildG key={t.entity.ghost ? 'ghost' : 'real'} className={exiting ? 'entity-motion is-exiting' : 'entity-motion'} build={exiting ? undefined : build}>
         <ThingShape t={t} fit={fit} motions={motion.current.m} paused={paused} reducedMotion={reducedMotion} />
-      </g>
+      </BuildG>
       {old && !exiting && (
         // 옛 꼴에서는 밀려난 구간을 그리지 않는다(CSS) — 새 꼴의 구간이 움직이는 동안 같은 덩어리가 두 번 보이지 않게
         <g key={old.key} className="thing-crossfade" aria-hidden="true">
@@ -175,10 +225,24 @@ const CardBodyView = ({ card, lang, reducedMotion, paused }: { card: CardLayout;
   return null
 }
 
-const CardView = ({ card, lang, exiting, reducedMotion, paused }: { card: CardLayout; lang: Lang; exiting: boolean; reducedMotion: boolean; paused: boolean }) => {
+const CardView = ({
+  card,
+  lang,
+  exiting,
+  reducedMotion,
+  paused,
+  build,
+}: {
+  card: CardLayout
+  lang: Lang
+  exiting: boolean
+  reducedMotion: boolean
+  paused: boolean
+  build?: BuildPart
+}) => {
   const legend = card.entity.kind === 'strip'
   const id = legend ? card.id.replace(/:legend$/, '') : card.id
-  const delay = !exiting && !reducedMotion && card.entity.enterDelay ? card.entity.enterDelay : undefined
+  const late = !exiting && !reducedMotion && card.entity.enterDelay ? card.entity.enterDelay : 0
   return (
     <g
       className={`card kind-${legend ? 'legend' : card.entity.kind}`}
@@ -186,16 +250,18 @@ const CardView = ({ card, lang, exiting, reducedMotion, paused }: { card: CardLa
       data-legend={exiting || !legend ? undefined : id}
       style={{ transform: `translate(${card.box.x}px, ${card.box.y}px)` }}
     >
-      <g
+      <BuildG
         key={card.entity.ghost ? 'ghost' : 'real'}
         // 늦게 들어오는 카드(3강 7단계의 틀린 답 — 뽑기가 멈춘 뒤에, 7강 6단계의 후보 막대 — 점이 맨 위에 닿은 뒤에). 동작 줄이기면 늦추지 않는다.
-        // 멈추면 기다림도 멈춘다(is-paused) — 점은 멈췄는데 카드만 제때 들어오면 그림이 어긋난다
-        className={exiting ? 'entity-motion is-exiting' : `entity-motion${delay && paused ? ' is-paused' : ''}`}
-        style={delay ? { animationDelay: `${delay}ms` } : undefined}
-        data-enter-delay={delay}
+        // 멈추면 기다림도 멈춘다(is-paused) — 점은 멈췄는데 카드만 제때 들어오면 그림이 어긋난다.
+        // 쌓을 때는 쌓기 차례 뒤에 제 늦음을 더한다
+        className={exiting ? 'entity-motion is-exiting' : `entity-motion${late && paused ? ' is-paused' : ''}`}
+        style={late ? { animationDelay: `${late}ms` } : undefined}
+        build={build && !exiting ? { delay: build.delay + late, y: build.y } : undefined}
+        data-enter-delay={late || undefined}
       >
         <CardBodyView card={card} lang={lang} reducedMotion={reducedMotion} paused={paused} />
-      </g>
+      </BuildG>
     </g>
   )
 }
@@ -276,6 +342,7 @@ const PacketLayer = ({
   width,
   height,
   onArrive,
+  buildDelay,
 }: {
   flows: Flow[]
   links: Record<string, LinkLayout>
@@ -285,6 +352,8 @@ const PacketLayer = ({
   width: number
   height: number
   onArrive: (flow: string) => void
+  /** 레슨에 들어와 쌓는 중이면: 무대를 다 쌓은 뒤 나타난다(패킷은 그 사이에도 흐르고 있다) */
+  buildDelay?: number
 }) => {
   // 매 프레임 바뀌는 값은 ref에 두고, 그리기만 상태로 일으킨다
   const stateRef = useRef(emptyPacketState())
@@ -389,7 +458,18 @@ const PacketLayer = ({
   const still = reducedMotion ? staticPackets({ flows, links }) : []
 
   return (
-    <svg className="stage-packets" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
+    <svg
+      className="stage-packets"
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      aria-hidden="true"
+      focusable="false"
+      // 쌓기를 따라간다(물건처럼 붙잡지 않는다): 쌓는 중에 단계를 넘기거나 다시 재생하면 쌓기가 풀려 패킷이 바로 보인다.
+      // 패킷 층은 필터가 없는 따로 그린 층이라 기다림을 떼어도 물건 가장자리의 칠이 바뀌지 않는다
+      data-build={buildDelay !== undefined ? '' : undefined}
+      style={buildDelay !== undefined ? { animationDelay: `${buildDelay}ms` } : undefined}
+    >
       <defs>
         {(['prompt', 'token'] as const).map((k) => (
           <radialGradient key={k} id={`pk-glow-${k}`}>
@@ -467,6 +547,22 @@ const tagMotions = ({ layout, before }: { layout: SceneLayout; before: SceneLayo
   return out
 }
 
+// ── 쌓기 ──────────────────────────────────────────────────
+
+/** 처음 장면의 쌓기 시간표: 물건은 그리는 순서(깊이), 카드는 그 다음, 선은 장면에 적힌 순서 */
+const planBuild = ({ layout, scene, k }: { layout: SceneLayout; scene: Scene; k: number }) =>
+  buildPlan({
+    things: layout.order
+      .map((id) => layout.things[id])
+      .sort((a, b) => a.depth - b.depth)
+      .map((t) => ({ id: t.id, kind: t.entity.kind, ghost: !!t.entity.ghost })),
+    cards: Object.values(layout.cards).map((c) => (c.entity.kind === 'strip' ? { id: c.id, of: c.id.replace(/:legend$/, '') } : { id: c.id })),
+    links: Object.keys(scene.links)
+      .filter((id) => layout.links[id])
+      .map((id) => ({ id, from: scene.links[id].from, to: scene.links[id].to })),
+    k,
+  })
+
 // ── 무대 ──────────────────────────────────────────────────
 
 /** 나가는 중인 부품·선. 잡은 순간의 배치(크기·언어)가 지금과 다르면 그리지 않는다 */
@@ -488,12 +584,24 @@ export type StageProps = {
   paused: boolean
   replayKey: number
   reducedMotion: boolean
+  /**
+   * 레슨에 들어오며 처음 그리는 무대면 참: 첫 장면을 레퍼런스처럼 차례로 쌓는다(buildIn.ts).
+   * 같은 장면에 머무는 동안만 쌓는다 — 단계를 넘기거나 다시 재생하면 바로 풀고 예전 움직임으로 넘긴다
+   */
+  buildIn?: boolean
 }
 
-export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey, reducedMotion }: StageProps) => {
+export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey, reducedMotion, buildIn = false }: StageProps) => {
   const { ref, size } = useSize()
   const sceneKey = JSON.stringify(scene)
   const layoutKey = size ? `${size.w}x${size.h}:${lang}` : ''
+
+  // 쌓기: 처음 그린 장면·재생 번호를 기억하고, 둘 다 그대로이고 시간이 다 되지 않았을 때만 쌓는 중이다.
+  // 한 번 풀리면(시간·단계·재생·동작 줄이기) 다시 쌓지 않는다
+  const [build, setBuild] = useState<{ sceneKey: string; replayKey: number } | null>(() => (buildIn ? { sceneKey, replayKey } : null))
+  const building = build !== null && build.sceneKey === sceneKey && build.replayKey === replayKey && !reducedMotion
+  if (build !== null && !building) setBuild(null)
+
 
   // 말풍선이 흐름의 도착 수로 글을 늘린다. 단계가 바뀌거나 다시 재생하면 처음부터 센다
   const arrivalToken = `${replayKey}|${sceneKey}`
@@ -518,6 +626,32 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
 
   const fit = size ? lessonFit({ scenes: scenes.length ? scenes : [scene], width: size.w, height: size.h }) : null
   const layout: SceneLayout | null = size && fit ? layoutScene({ scene, lang, width: size.w, height: size.h, fit, shown }) : null
+  const plan: BuildPlan | null = building && layout && fit ? planBuild({ layout, scene, k: fit.k }) : null
+  const buildTotal = plan?.total ?? null
+  useEffect(
+    function finishBuild() {
+      if (buildTotal === null) return
+      const id = window.setTimeout(() => setBuild(null), buildTotal)
+      return () => window.clearTimeout(id)
+    },
+    [buildTotal],
+  )
+
+  // 그림자 필터를 건 묶음(알약·카드)의 안이 모두 불투명도 0이면 크로미움이 필터 영역을 잡지 못해 무대 왼쪽 위에
+  // 검은 네모를 칠한다(처음 그린 프레임, 그리고 쌓는 동안 내내). 처음 그린 뒤 들어오는 움직임이 끝날 때까지
+  // (쌓으면 쌓기가 끝날 때까지 — 중간에 단계를 넘겨도 남은 요소는 제 쌓기를 마저 한다) 무대 크기의 칠하지 않는
+  // 사각형을 넣어 영역을 붙잡는다. 그 뒤에는 빼서 필터 영역이 예전과 같다(작은 카드 묶음의 그림자 끝이 같게)
+  const [guardMs, setGuardMs] = useState<number | null>(null)
+  if (guardMs === null && layout) setGuardMs(Math.max(FRESH_MS, plan?.total ?? 0))
+  const [guarding, setGuarding] = useState(true)
+  useEffect(
+    function releaseGuard() {
+      if (guardMs === null) return
+      const id = window.setTimeout(() => setGuarding(false), guardMs)
+      return () => window.clearTimeout(id)
+    },
+    [guardMs],
+  )
 
   // 크기·언어가 바뀌면 모든 것을 한꺼번에 바꾼다(움직이지 않는다). 움직임은 단계가 바뀔 때만
   const seen = useRef({ layoutKey, sceneKey, snap: false })
@@ -581,6 +715,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   const goneLinks = gone.links.filter(([, l]) => !layout?.links[l.id])
   const w = size?.w ?? 0
   const h = size?.h ?? 0
+  const guard = guarding ? <rect className="filter-guard" width={w} height={h} fill="none" /> : null
 
   const things = layout ? layout.order.map((id) => layout.things[id]) : []
   const drawThings = [...goneThings.map((t) => ({ t, exiting: true })), ...things.map((t) => ({ t, exiting: false }))].sort(
@@ -600,6 +735,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
             viewBox={`0 0 ${w} ${h}`}
             data-mode={layout.mode}
             data-fit={`${fit.ox},${fit.oy},${fit.k}`}
+            data-build={plan ? '' : undefined}
           >
             <StageDefs k={fit.k} />
             <rect className="iso-canvas" width={w} height={h} fill="url(#iso-bg)" />
@@ -609,7 +745,11 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
               {things
                 .filter((t) => !t.entity.ghost)
                 .map((t) => (
-                  <FloorShadow key={t.id} t={t} fit={fit} />
+                  // 쌓을 때 그림자는 내려앉지 않고 제 물건과 함께 나타나기만 한다(바닥에 있으므로).
+                  // 감싸는 <g>는 예전에 없던 것이라 끝난 뒤 아무 효과도 남지 않게 한다(build-fade, stage.css)
+                  <BuildG key={t.id} mark="build-fade" build={plan?.parts[t.id] ? { delay: plan.parts[t.id].delay, y: 0 } : undefined}>
+                    <FloorShadow t={t} fit={fit} />
+                  </BuildG>
                 ))}
             </g>
             <g key={`links-${replayKey}`} className="layer-links">
@@ -619,12 +759,23 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                   <LinkView key={`leaving-${geom.id}`} link={link} geom={geom} exiting />
                 ))}
               {Object.entries(scene.links).map(([id, link]) =>
-                layout.links[id] && !layout.links[id].over ? <LinkView key={id} link={link} geom={layout.links[id]} exiting={false} /> : null,
+                layout.links[id] && !layout.links[id].over ? (
+                  <LinkView key={id} link={link} geom={layout.links[id]} exiting={false} buildDelay={plan?.links[id]} />
+                ) : null,
               )}
             </g>
             <g key={`things-${replayKey}`} className="layer-things">
               {drawThings.map(({ t, exiting }) => (
-                <ThingView key={exiting ? `leaving-${t.id}` : t.id} t={t} fit={fit} exiting={exiting} snap={snap} paused={paused} reducedMotion={reducedMotion} />
+                <ThingView
+                  key={exiting ? `leaving-${t.id}` : t.id}
+                  t={t}
+                  fit={fit}
+                  exiting={exiting}
+                  snap={snap}
+                  paused={paused}
+                  reducedMotion={reducedMotion}
+                  build={exiting ? undefined : plan?.parts[t.id]}
+                />
               ))}
             </g>
             {/* 다리 선은 물건 위로 넘어가므로 물건 다음에 그린다 */}
@@ -635,20 +786,21 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                   <LinkView key={`leaving-${geom.id}`} link={link} geom={geom} exiting />
                 ))}
               {Object.entries(scene.links).map(([id, link]) =>
-                layout.links[id]?.over ? <LinkView key={id} link={link} geom={layout.links[id]} exiting={false} /> : null,
+                layout.links[id]?.over ? <LinkView key={id} link={link} geom={layout.links[id]} exiting={false} buildDelay={plan?.links[id]} /> : null,
               )}
             </g>
             <g key={`pills-${replayKey}`} className="layer-pills" filter="url(#iso-soft)">
+              {guard}
               {things.map((t) =>
                 t.pill ? (
-                  <g key={t.id} className="entity-motion" data-pill={t.id}>
+                  <BuildG key={t.id} className="entity-motion" data-pill={t.id} build={plan?.parts[t.id]}>
                     <Pill
                       box={t.pill.box}
                       text={t.pill.text}
                       tone={t.entity.kind === 'card' && t.entity.role === 'model' ? 'model' : 'plain'}
                       ghost={!!t.entity.ghost}
                     />
-                  </g>
+                  </BuildG>
                 ) : null,
               )}
               {things.flatMap((t) =>
@@ -656,14 +808,15 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                   // 움직이면 다른 열쇠 — 새로 그려지며 앞 자리에서 출발한다. 처음 나오는 표시만 들어오는 움직임(entity-motion)
                   const tm = tagMotion[`${t.id}:${m.seg}`] ?? { motion: null, fresh: true }
                   return (
-                    <g
+                    <BuildG
                       key={`mark-${t.id}-${m.seg}-${m.dropped ? 'd' : 'k'}-${tm.motion ? `${tm.motion.kind}${Math.round(m.box.x)},${Math.round(m.box.y)}` : 'still'}`}
                       className={tm.fresh && !tm.motion ? 'entity-motion' : undefined}
+                      build={plan?.parts[t.id]}
                       data-mark={`${t.id}:${m.seg}`}
                       data-dropped={m.dropped ? 'true' : undefined}
                     >
                       <Mark mark={m} motion={tm.motion} />
-                    </g>
+                    </BuildG>
                   )
                 }),
               )}
@@ -671,13 +824,14 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                 if (!t.dropTag) return null
                 const tm = tagMotion[`${t.id}:droptag`] ?? { motion: null, fresh: true }
                 return (
-                  <g
+                  <BuildG
                     key={`droptag-${t.id}-${tm.motion ? `${tm.motion.kind}${Math.round(t.dropTag.box.x)},${Math.round(t.dropTag.box.y)}` : 'still'}`}
                     className={tm.fresh && !tm.motion ? 'entity-motion' : undefined}
+                    build={plan?.parts[t.id]}
                     data-droptag={t.id}
                   >
                     <DropTag box={t.dropTag.box} text={t.dropTag.text} motion={tm.motion} />
-                  </g>
+                  </BuildG>
                 )
               })}
               {goneLinks.map(([, geom]) =>
@@ -689,18 +843,19 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
               )}
               {Object.values(layout.links).map((l) =>
                 l.label ? (
-                  <g key={l.id} className="entity-motion" data-label={l.id}>
+                  <BuildG key={l.id} className="entity-motion" data-label={l.id} build={plan?.links[l.id] !== undefined ? { delay: plan.links[l.id], y: 0 } : undefined}>
                     <Pill box={l.label.box} text={l.label.text} tone={pillTone({ scene, linkId: l.id })} />
-                  </g>
+                  </BuildG>
                 ) : null,
               )}
             </g>
             <g key={`cards-${replayKey}`} className="layer-cards" filter="url(#iso-soft)">
+              {guard}
               {goneCards.map((c) => (
                 <CardView key={`leaving-${c.id}`} card={c} lang={lang} exiting reducedMotion={reducedMotion} paused={paused} />
               ))}
               {Object.values(layout.cards).map((c) => (
-                <CardView key={c.id} card={c} lang={lang} exiting={false} reducedMotion={reducedMotion} paused={paused} />
+                <CardView key={c.id} card={c} lang={lang} exiting={false} reducedMotion={reducedMotion} paused={paused} build={plan?.parts[c.id]} />
               ))}
             </g>
           </svg>
@@ -713,6 +868,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
             width={w}
             height={h}
             onArrive={onArrive}
+            buildDelay={plan?.packets}
           />
         </>
       )}

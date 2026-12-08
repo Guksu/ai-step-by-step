@@ -275,7 +275,7 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
               className={`map-dot is-${d.state}${d.enter !== undefined ? ' is-entering' : ''}${d.from ? ' is-moving' : ''}`}
               data-map-dot={d.id}
               data-state={d.state}
-              style={d.enter !== undefined ? { animationDelay: `${d.enter * 70}ms` } : undefined}
+              style={d.enter !== undefined ? { animationDelay: `calc(var(--build-delay, 0ms) + ${d.enter * 70}ms)` } : undefined}
             >
               {/* 작은 원판: 아래 한 겹(두께)과 윗면. 옮겨 가는 점(6강)은 원판만 출발 자리에서 미끄러져 오고 이름은 닿은 뒤에 나타난다 */}
               {d.from ? (
@@ -490,7 +490,7 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
           className="stack-climb"
           data-stack-climb={t.id}
           data-seconds={c.seconds}
-          style={{ animationDuration: `${c.seconds}s`, animationDelay: `${c.delay}s` } as React.CSSProperties}
+          style={{ animationDuration: `${c.seconds}s`, animationDelay: `calc(var(--build-delay, 0ms) + ${c.delay}s)` } as React.CSSProperties}
         >
           <g
             className="stack-climb-move"
@@ -498,7 +498,7 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
               {
                 '--climb-dy': `${(c.to.y - c.from.y).toFixed(1)}px`,
                 animationDuration: `${c.seconds}s`,
-                animationDelay: `${c.delay}s`,
+                animationDelay: `calc(var(--build-delay, 0ms) + ${c.delay}s)`,
                 animationTimingFunction: `steps(${Math.max(2, c.stops)}, jump-none)`,
               } as React.CSSProperties
             }
