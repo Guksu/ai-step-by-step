@@ -870,7 +870,8 @@
 .stack-fix-line {
   fill: none;
   stroke: var(--pk-fix);
-  stroke-width: 1.6;
+  /* 올라가기 안내 선(1.6)보다 굵게 — 고침 색이 옅어 1.6이면 기둥 모서리에 묻힌다(검토 2026-12-08) */
+  stroke-width: 2.2;
   stroke-dasharray: 2 3;
   opacity: 0.8;
 }

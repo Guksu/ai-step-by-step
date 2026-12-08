@@ -29,12 +29,12 @@ type Foot = { x0: number; y0: number; x1: number; y1: number }
 export const stackDims = (entity: Pick<StackEntity, 'paper'>): { w: number; d: number; pitch: number } =>
   entity.paper ? PAPER : { w: STACK.w, d: STACK.d, pitch: STACK.pitch }
 
-export const stackTop = (layers: number, pitch: number = STACK.pitch) => layers * pitch
+export const stackTop = ({ layers, pitch = STACK.pitch }: { layers: number; pitch?: number }) => layers * pitch
 
 /** 가림을 계산하는 몸: 기둥(맨 위 판까지) + 꺼낸 판 */
 export const stackSolids = ({ entity, foot }: { entity: StackEntity; foot: Foot }) => {
   const { pitch } = stackDims(entity)
-  const column = { kind: 'box' as const, ...foot, z0: 0, z1: stackTop(entity.layers, pitch) }
+  const column = { kind: 'box' as const, ...foot, z0: 0, z1: stackTop({ layers: entity.layers, pitch }) }
   if (!entity.pick) return [column]
   const z0 = (entity.pick - 1) * pitch
   return [column, { kind: 'box' as const, x0: foot.x0 + STACK.pull, y0: foot.y0, x1: foot.x1 + STACK.pull, y1: foot.y1, z0, z1: z0 + pitch }]
@@ -163,7 +163,7 @@ export type StackLayout = {
 
 export const layoutStack = ({ entity, foot, fit, lang }: { entity: StackEntity; foot: Foot; fit: Fit; lang: Lang }): StackLayout => {
   const { pitch } = stackDims(entity)
-  const top = stackTop(entity.layers, pitch)
+  const top = stackTop({ layers: entity.layers, pitch })
   const edge = (z: number) => project({ x: foot.x1, y: foot.y1, z }, fit)
   const leftEdge = (z: number) => project({ x: foot.x0, y: foot.y1, z }, fit)
   const c = entity.climb

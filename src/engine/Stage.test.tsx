@@ -172,6 +172,28 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
     expect(['0ms', '130ms']).toContain(motion.style.getPropertyValue('--build-delay'))
   })
 
+  it('고침(8강): 움직이면 내려가는 세모 셋, 동작 줄이기면 안내 선 위에 멈춘 세모 셋(본문이 "세모 셋"을 말한다)', () => {
+    const tower: Scene = {
+      entities: { big: { kind: 'stack', label: T('큰 모델', 'Big'), layers: 20, fix: { seconds: 3 }, at: { wide: [250, 200], tall: [160, 80] } } },
+      links: {},
+      flows: [],
+    }
+    const moving = render(<Stage scene={tower} {...props} fitScenes={[tower]} />)
+    expect(moving.container.querySelectorAll('[data-stack-fix="big"]')).toHaveLength(3)
+    expect(moving.container.querySelector('[data-stack-fix-still]')).toBeNull()
+    moving.unmount()
+    const still = render(<Stage scene={tower} {...props} fitScenes={[tower]} reducedMotion />)
+    expect(still.container.querySelectorAll('[data-stack-fix="big"]')).toHaveLength(0)
+    const triangles = [...still.container.querySelectorAll('[data-stack-fix-still="big"] > g')].map((g) => g.getAttribute('transform')!)
+    expect(triangles).toHaveLength(3)
+    // 위에서 아래로 같은 간격(1/4 · 1/2 · 3/4)
+    const ys = triangles.map((tr) => Number(/translate\(\S+ (\S+)\)/.exec(tr)![1]))
+    expect(ys[0]).toBeLessThan(ys[1])
+    expect(ys[1] - ys[0]).toBeCloseTo(ys[2] - ys[1], 0)
+    // 안내 선과 화살촉은 둘 다에서 보인다
+    expect(still.container.querySelector('[data-stack-fix-guide="big"] .stack-fix-head')).not.toBeNull()
+  })
+
   it('동작 줄이기면 쌓지 않는다. buildIn이 없으면(예전처럼) 쌓지 않는다', () => {
     const a = render(<Stage scene={A} {...props} reducedMotion buildIn />)
     expect(a.container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(false)

@@ -41,6 +41,8 @@ export const DATES = {
   today: { ko: '12월 8일', en: 'December 8', short: 'Dec 8' },
   deadline: { ko: '12월 19일', en: 'December 19', short: 'Dec 19' },
   wrong: { ko: '12월 23일', en: 'December 23', short: 'Dec 23' },
+  /** 지난 레슨(7강)의 오늘 날짜 — 운영자가 모델이 받는 글에 넣어 준 날짜(9단계가 되짚는다) */
+  lastLesson: { ko: '12월 3일', en: 'December 3', short: 'Dec 3' },
 } as const
 
 // ── 두 질문과 답 ──────────────────────────────────────────

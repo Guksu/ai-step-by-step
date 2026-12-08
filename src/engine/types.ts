@@ -234,6 +234,11 @@ export type StackEntity = EntityBase & {
   label: Text
   /** 좁은 배치의 이름 알약(긴 영어 이름을 줄인다 — 7강 "Big · 80 layers") */
   shortLabel?: Text
+  /**
+   * 무대 폭이 이보다 좁으면 넓은 배치에서도 짧은 이름을 쓴다. 알약은 그림 배율과 상관없이 글자 크기 그대로라,
+   * 가장 좁은 넓은 무대(600)에서는 낮은 더미 위의 긴 알약이 옆 기둥에 닿는다(8강 "Text collected · 15T tokens")
+   */
+  shortBelow?: number
   /** 층 수(그리는 판 수) */
   layers: number
   /**
@@ -508,6 +513,8 @@ export type Link = {
    */
   over?: PerMode<number | false>
   label?: Text
+  /** 이름이 들어갈 자리가 없을 때 대신 찾아 볼 짧은 이름(8강 10단계 "한꺼번에 읽기" → "읽기" — 320·360 화면의 짧은 꺾은선) */
+  shortLabel?: Text
   /** 이름을 이 배치에서만 그린다(다른 배치에서는 선만 — 이름이 들어갈 자리가 없는 배치) */
   labelOnly?: Mode
   style?: 'solid' | 'dashed' | 'off'

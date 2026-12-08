@@ -45,6 +45,7 @@ import {
   candidatesAt,
   CURVE,
   curveIndex,
+  DATES,
   errorAt,
   LEARNED,
   PRACTICE,
@@ -2056,8 +2057,8 @@ describe('8강 — 단계별로 지킬 것', () => {
     for (const n of [6, 7, 8]) expect(chips(step(n).metrics), `step ${n}`).toEqual(['15조 토큰', '18', null])
     for (const n of [9, 10]) expect(chips(step(n).metrics), `step ${n}`).toEqual(['15조 토큰', '18', '3월'])
     expect(chips(step(9).metrics, 'en')).toEqual(['15T tokens', '18', 'March'])
-    expect(step(4).metrics.error?.tone).toBe('bad')
-    expect(step(6).metrics.error?.tone).toBeUndefined()
+    // 틀린 정도 칩에는 나쁨 표시가 없다(높고 낮음은 본문과 곡선이 말한다 — 검토 2026-12-08)
+    for (const n of [4, 5, 6, 7, 8, 9, 10]) expect(step(n).metrics.error?.tone, `step ${n}`).toBeUndefined()
   })
 
   it('물건: 글 더미는 2~9·11단계, 떨어진 낱장은 9단계만, 휴대폰은 10단계만, 띠는 1·10단계', () => {
@@ -2069,7 +2070,7 @@ describe('8강 — 단계별로 지킬 것', () => {
     expect(lesson().steps.every((s) => modelOf(s.scene).layers === 80)).toBe(true)
     expect((step(9).scene.entities.sheet as SheetEntity).label).toEqual({ ko: '12월 5일 공지', en: 'Dec 5 notice' })
     expect(pileOf(step(9).scene)!.label).toEqual({ ko: '3월까지의 글', en: 'Text until March' })
-    expect(pileOf(step(2).scene)!.label).toEqual({ ko: '읽은 글 · 15조 토큰', en: 'Text read · 15T tokens' })
+    expect(pileOf(step(2).scene)!.label).toEqual({ ko: '모은 글 · 15조 토큰', en: 'Text collected · 15T tokens' })
     expect(pileOf(step(2).scene)!.paper).toBe(true)
   })
 
@@ -2082,10 +2083,10 @@ describe('8강 — 단계별로 지킬 것', () => {
     expect(ten.segments.find((s) => s.mark)!.mark).toEqual({ ko: '12월 19일 주문까지', en: 'Order by Dec 19' })
   })
 
-  it('낱장의 강조(읽은 부분): 4·5단계 0장, 6단계 20장, 7단계는 배운 정도만큼(0 · 1 · 2 · 20장)', () => {
+  it('낱장의 강조(읽은 부분): 4·5단계 0장, 6·8·9·11단계 20장, 7단계는 배운 정도만큼(0 · 1 · 2 · 20장)', () => {
     expect(pileOf(step(4).scene)!.lit).toBe(0)
     expect(pileOf(step(5).scene)!.lit).toBe(0)
-    expect(pileOf(step(6).scene)!.lit).toBe(SHEETS)
+    for (const n of [6, 8, 9, 11]) expect(pileOf(step(n).scene)!.lit, `step ${n}`).toBe(SHEETS)
     expect([1, 2, 3, 4].map((v) => pileOf(view(v).scene)!.lit)).toEqual([0, 1, 2, 20])
     expect(SHEETS).toBe(20)
   })
@@ -2125,10 +2126,9 @@ describe('8강 — 단계별로 지킬 것', () => {
     })
     expect(view(1).announce!.ko).toBe('배운 정도 처음 · 0토큰: 틀린 정도 100 · 1등 후보 "하늘" 2% · 정답 "안에" 1%')
     expect(view(4).announce!.ko).toBe('배운 정도 100% · 15조 토큰: 틀린 정도 18 · 1등 후보 "안에" 62%(정답)')
-    expect(view(4).announce!.en).toBe('Learned 100% · 15T tokens: error 18 · top option "days" 71% (right answer)')
-    expect(view(1).metrics.error?.tone).toBe('bad')
-    expect(view(2).metrics.error?.tone).toBe('bad')
-    expect(view(3).metrics.error?.tone).toBeUndefined()
+    expect(view(4).announce!.en).toBe('100% · 15 trillion tokens learned: error 18 · top candidate "days" 71% (right answer)')
+    expect(view(1).announce!.en).toBe('Start · 0 tokens learned: error 100 · top candidate "banana" 2% · right answer "days" 1%')
+    for (const v of [1, 2, 3, 4]) expect(view(v).metrics.error?.tone, `view ${v}`).toBeUndefined()
   })
 
   it('곡선 카드: 6·7단계, 눈금은 만져 보기의 네 자리', () => {
@@ -2171,6 +2171,22 @@ describe('8강 — 단계별로 지킬 것', () => {
     ]
     const bad = texts.flatMap((t) => [...t.matchAll(/\d(이에요|예요|이고|과|와|으로|로|을|를|은|는|이|가)(?=[\s.,)]|$)/g)].map((m) => t.slice(Math.max(0, m.index! - 12), m.index! + 6)))
     expect(bad).toEqual([])
+  })
+
+  it('따옴표로 든 낱말 바로 뒤에 조사를 붙이지 않는다(낱말에 받침이 있는지에 따라 조사가 갈린다)', () => {
+    const words = [...new Set([...LEARNED, 'once' as const].flatMap((at) => candidatesAt(at).map((c) => c.label.ko)).concat(PRACTICE.words.ko, [PRACTICE.answer.ko]))]
+    const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const quoted = new RegExp(`"(${words.map(escape).join('|')})"[이가을를은는의와과로도만]`, 'g')
+    const texts = lesson().steps.flatMap((s) => [s.title, ...s.body, ...(s.callout ? [s.callout.text] : []), ...(s.changes ?? []), ...(s.forBuilders ? [s.forBuilders] : [])].map((t) => plain(t.ko)))
+    const bad = texts.flatMap((t) => [...t.matchAll(quoted)].map((m) => t.slice(Math.max(0, m.index! - 8), m.index! + m[0].length + 4)))
+    expect(bad).toEqual([])
+    expect(bodyOf(6)).toContain('"안에" 토큰도, "이내" 토큰도')
+  })
+
+  it('9단계의 지난 레슨 날짜는 7강의 오늘 날짜와 같다', () => {
+    const l7 = JSON.stringify(lessons.find((l) => l.id === 'stacking-layers')!.steps.map((s) => s.scene))
+    expect(l7).toContain(DATES.lastLesson.ko)
+    expect(bodyOf(9)).toContain(`(${DATES.lastLesson.ko})`)
   })
 
   it('대조는 둘까지, 수사 의문문이 없다(따옴표 안 질문은 인용), 쓰지 않는 말이 없다', () => {
@@ -2217,7 +2233,7 @@ describe('8강 — 단계별로 지킬 것', () => {
     expect(step(11).callout!.text.en).toContain(next.title.en)
   })
 
-  it('이름이 있는 선(읽기 · 한꺼번에 읽기)은 모든 배치·언어에서 이름이 그려진다(10단계 한꺼번에 읽기만 326·294 무대에서 없다)', () => {
+  it('이름이 있는 선(읽기 · 한꺼번에 읽기)은 모든 배치·언어에서 이름이 그려진다(10단계 한꺼번에 읽기는 326·294 무대에서 짧은 이름 "읽기")', () => {
     const missing: string[] = []
     for (const [width, height] of SIZES) {
       const fit = fitAt(width, height)
@@ -2226,15 +2242,16 @@ describe('8강 — 단계별로 지킬 것', () => {
           const l = layoutScene({ scene, lang, width, height, fit })
           for (const [id, link] of Object.entries(scene.links)) {
             if (!link.label) continue
-            // 320·360 화면(326·294 무대)의 10단계는 띠와 기둥 사이 꺾은선이 짧아 "한꺼번에 읽기" 알약이 기둥·말풍선·띠 사이에 들지 않는다.
-            // 겹친 이름보다 없는 이름이 낫다(바뀐 것 목록이 "띠 → 큰 모델의 맨 아래: 한꺼번에 읽기"라고 말한다)
-            const want = !(id === 'input' && (width === 326 || width === 294))
-            if (!!l.links[id]?.label !== want) missing.push(`${width} ${lang} scene ${i} ${id} ${want ? '없음' : '그려짐'}`)
+            // 320·360 화면(326·294 무대)의 10단계는 띠와 기둥 사이 꺾은선이 짧아 "한꺼번에 읽기" 알약이 기둥·말풍선·띠 사이에 들지 않는다 — 짧은 이름 "읽기"
+            const short = id === 'input' && (width === 326 || width === 294)
+            const want = (short ? link.shortLabel! : link.label)[lang]
+            if (l.links[id]?.label?.text !== want) missing.push(`${width} ${lang} scene ${i} ${id}: ${l.links[id]?.label?.text ?? '없음'} ≠ ${want}`)
           }
         }
       })
     }
     expect(missing).toEqual([])
+    expect((step(10).scene.links.input as { shortLabel?: unknown }).shortLabel).toEqual({ ko: '읽기', en: 'read' })
   }, SLOW)
 
   it('맞춤: 넓은 배치 950 0.80 · 822 0.78 · 662 0.66 · 654 0.64, 좁은 배치 584 0.58 · 398 0.54 · 356 0.54 · 326 0.60 · 294 0.56 이상', () => {

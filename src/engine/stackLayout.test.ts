@@ -22,12 +22,12 @@ const groups = (e: StackEntity, ends: [number, number]) => [
 
 describe('층 더미의 몸', () => {
   it('높이는 층 수 × 판 사이 — 80층은 12층보다 화면에서 여섯 배 넘게 높다', () => {
-    expect(stackTop(80)).toBe(80 * STACK.pitch)
-    expect(stackTop(80) / stackTop(12)).toBeCloseTo(80 / 12, 6)
+    expect(stackTop({ layers: 80 })).toBe(80 * STACK.pitch)
+    expect(stackTop({ layers: 80 }) / stackTop({ layers: 12 })).toBeCloseTo(80 / 12, 6)
   })
 
   it('몸은 바닥 발자국 위의 상자 하나(맨 위 판까지), 꺼낸 판이 있으면 그 판의 상자를 더한다', () => {
-    expect(stackSolids({ entity: big(), foot })).toEqual([{ kind: 'box', ...foot, z0: 0, z1: stackTop(80) }])
+    expect(stackSolids({ entity: big(), foot })).toEqual([{ kind: 'box', ...foot, z0: 0, z1: stackTop({ layers: 80 }) }])
     const s = stackSolids({ entity: big({ pick: 40 }), foot })
     expect(s).toHaveLength(2)
     expect(s[1]).toMatchObject({ x0: STACK.pull, x1: STACK.w + STACK.pull, z0: 39 * STACK.pitch, z1: 40 * STACK.pitch })
@@ -123,7 +123,7 @@ describe('올라가기', () => {
     const l = layoutStack({ entity: e, foot, fit, lang: 'ko' })
     const at = (z: number) => project({ x: foot.x1, y: foot.y1, z }, fit)
     expect(l.climb!.from.y).toBeCloseTo(at(STACK.pitch / 2).y, 6)
-    expect(l.climb!.to.y).toBeCloseTo(at(stackTop(80) - STACK.pitch / 2).y, 6)
+    expect(l.climb!.to.y).toBeCloseTo(at(stackTop({ layers: 80 }) - STACK.pitch / 2).y, 6)
     expect(l.climb!.stops).toBe(80)
     expect(l.climb!.seconds).toBe(4.5)
   })
@@ -180,7 +180,7 @@ describe('글 더미(8강)', () => {
     expect(PAPER.w).toBeGreaterThan(STACK.w)
     expect(stackSolids({ entity: pile(), foot: pf })).toEqual([{ kind: 'box', ...pf, z0: 0, z1: 20 * PAPER.pitch }])
     // 80층 기둥 옆의 낮은 더미
-    expect(stackTop(20, PAPER.pitch)).toBeLessThan(stackTop(80) / 4)
+    expect(stackTop({ layers: 20, pitch: PAPER.pitch })).toBeLessThan(stackTop({ layers: 80 }) / 4)
   })
 
   it('읽은 부분은 아래부터 lit장: 0이면 없고, 20이면 모두', () => {
@@ -196,7 +196,7 @@ describe('글 더미(8강)', () => {
   it('고침: 왼쪽 모서리를 맨 위에서 맨 아래로 내려간다(판마다 멈춘다). 올라가기와 다른 모서리라 둘이 함께 보인다', () => {
     const l = layoutStack({ entity: big({ fix: { seconds: 3 }, climb: { kind: 'prompt', seconds: 4 } }), foot, fit, lang: 'ko' })
     const left = (z: number) => project({ x: foot.x0, y: foot.y1, z }, fit)
-    expect(l.fixGuide).toEqual({ a: left(stackTop(80)), b: left(0) })
+    expect(l.fixGuide).toEqual({ a: left(stackTop({ layers: 80 })), b: left(0) })
     expect(l.fall).toMatchObject({ stops: 80, seconds: 3, delay: 0 })
     // 아래로: 끝의 화면 y가 더 크다
     expect(l.fall!.to.y).toBeGreaterThan(l.fall!.from.y)

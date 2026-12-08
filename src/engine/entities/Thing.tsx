@@ -442,7 +442,18 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
         // 고침(8강): 왼쪽 모서리의 가는 안내 선 + 아래쪽 화살촉(늘 보인다, 동작 줄이기에서도)
         <g className="stack-fix-guide" data-stack-fix-guide={t.id}>
           <path className="stack-fix-line" d={`M${s.fixGuide.a.x.toFixed(1)} ${(s.fixGuide.a.y - 6).toFixed(1)}V${s.fixGuide.b.y.toFixed(1)}`} />
-          <path className="stack-fix-head" d="M0 0L-5 -8.5L5 -8.5Z" transform={`translate(${s.fixGuide.b.x.toFixed(1)} ${(s.fixGuide.b.y + 2).toFixed(1)})`} />
+          {/* 화살촉은 올라가기(7강)의 1.3배 — 고침 색이 옅어 같은 크기면 아래쪽이라는 것이 잘 안 보인다(검토 2026-12-08) */}
+          <path className="stack-fix-head" d="M0 0L-6.5 -11L6.5 -11Z" transform={`translate(${s.fixGuide.b.x.toFixed(1)} ${(s.fixGuide.b.y + 2).toFixed(1)})`} />
+        </g>
+      )}
+      {fall && reducedMotion && (
+        // 동작 줄이기: 내려가는 세모 대신 안내 선 위에 멈춘 세모 셋(1/4 · 1/2 · 3/4 자리). 본문이 "세모 셋"을 말하므로 그림에도 셋이 있어야 한다
+        <g className="stack-fix-still" data-stack-fix-still={t.id}>
+          {[0.25, 0.5, 0.75].map((f) => (
+            <g key={f} transform={`translate(${(fall.from.x + (fall.to.x - fall.from.x) * f).toFixed(1)} ${(fall.from.y + (fall.to.y - fall.from.y) * f).toFixed(1)})`}>
+              <PacketShape kind="fix" />
+            </g>
+          ))}
         </g>
       )}
       {fall &&
@@ -554,14 +565,15 @@ const SheetThing = ({ t, fit }: { entity: SheetEntity; t: ThingLayout; fit: Fit 
   const f = t.geom.foot
   const { h } = THING.sheet
   const p = boxPolygons({ ...f, z0: 0, z1: h }, fit)
-  const P = (y: number, z: number) => project({ x: f.x1, y, z }, fit)
-  const line = (z: number, len: number) => `M${pts([P(f.y0 + 12, z)])}L${pts([P(f.y0 + 12 + len, z)])}`
+  // 넓은 옆면(x = x1) 위의 한 점
+  const P = ({ y, z }: { y: number; z: number }) => project({ x: f.x1, y, z }, fit)
+  const line = ({ z, len }: { z: number; len: number }) => `M${pts([P({ y: f.y0 + 12, z })])}L${pts([P({ y: f.y0 + 12 + len, z })])}`
   return (
     <g className="iso-sheet ramp-paper" data-sheet={t.id}>
       <polygon className="sheet-front" points={pts(p.front)} />
       <polygon className="sheet-side" points={pts(p.side)} />
       <polygon className="sheet-top" points={pts(p.top)} />
-      <path className="sheet-lines" d={`${line(h - 22, 46)}${line(h - 38, 40)}${line(h - 54, 30)}`} />
+      <path className="sheet-lines" d={`${line({ z: h - 22, len: 46 })}${line({ z: h - 38, len: 40 })}${line({ z: h - 54, len: 30 })}`} />
       <polygon className="sheet-outline" points={pts(p.silhouette)} />
     </g>
   )
