@@ -447,16 +447,17 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
       )}
       {fall &&
         !reducedMotion &&
-        // 점 셋이 한 바퀴의 1/3씩 늦게 출발한다 — 고침이 끊이지 않고 이어진다는 느낌(올라가기와 같은 꼴, 방향만 거꾸로)
+        // 점 셋이 한 바퀴의 1/3씩 늦게 출발한다 — 고침이 끊이지 않고 이어진다는 느낌(올라가기와 같은 꼴, 방향만 거꾸로).
+        // 레슨에 들어오며 쌓을 때는 모델의 쌓기 차례(--build-delay) 뒤에 — 올라가기와 같은 때를 기준으로 해야 6단계의 "반쯤 간 뒤"가 맞는다
         [0, 1, 2].map((n) => {
-          const delay = fall.delay + (fall.seconds * n) / 3
+          const delay = `calc(var(--build-delay, 0ms) + ${fall.delay + (fall.seconds * n) / 3}s)`
           return (
             <g
               key={n}
               className="stack-climb stack-fall"
               data-stack-fix={t.id}
               data-seconds={fall.seconds}
-              style={{ animationDuration: `${fall.seconds}s`, animationDelay: `${delay}s` } as React.CSSProperties}
+              style={{ animationDuration: `${fall.seconds}s`, animationDelay: delay } as React.CSSProperties}
             >
               <g
                 className="stack-climb-move"
@@ -464,7 +465,7 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
                   {
                     '--climb-dy': `${(fall.to.y - fall.from.y).toFixed(1)}px`,
                     animationDuration: `${fall.seconds}s`,
-                    animationDelay: `${delay}s`,
+                    animationDelay: delay,
                     animationTimingFunction: `steps(${Math.max(2, fall.stops)}, jump-none)`,
                   } as React.CSSProperties
                 }

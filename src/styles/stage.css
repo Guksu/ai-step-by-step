@@ -744,10 +744,10 @@
   animation: fade-in var(--motion-enter) var(--ease-out) both;
   animation-delay: calc(var(--build-delay, 0ms) + 1150ms);
 }
-/* 글 더미(8강)의 맨 윗장 글줄: 낱장 스무 장이 다 내려앉은 뒤에(20 × 14ms + 260ms) */
+/* 글 더미(8강)의 맨 윗장 글줄: 낱장 스무 장이 다 내려앉은 뒤에(20 × 14ms + 260ms). 쌓을 때는 더미의 쌓기 차례 뒤에 */
 .iso-stack.is-building .stack-paper-lines {
   animation: fade-in var(--motion-enter) var(--ease-out) both;
-  animation-delay: 540ms;
+  animation-delay: calc(var(--build-delay, 0ms) + 540ms);
 }
 .stack-chip {
   transition: transform var(--motion-base) var(--ease-out);
