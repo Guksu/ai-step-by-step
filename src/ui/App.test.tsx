@@ -189,11 +189,26 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('Next: Where it learned').length).toBeGreaterThan(0)
   })
 
-  it('8강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "첫 화면"', async () => {
+  it('8강의 마지막 단계: 완료로 적고, 마지막 버튼은 다음 레슨(9강) 제목이다', async () => {
     await open('#/where-it-learned/11')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['where-it-learned'])
     expect(saved.last).toEqual({ id: 'where-it-learned', step: 11 })
+    const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
+    expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
+    expect(screen.getAllByText('다음: 모델이 받는 글의 구조').length).toBeGreaterThan(0)
+  })
+
+  it('8강의 마지막 버튼은 영어에서 "Next: The shape of what the model receives"', async () => {
+    await open('#/where-it-learned/11', 'en')
+    expect(screen.getAllByText('Next: The shape of what the model receives').length).toBeGreaterThan(0)
+  })
+
+  it('9강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "첫 화면"', async () => {
+    await open('#/what-the-model-receives/10')
+    const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+    expect(saved.completed).toEqual(['what-the-model-receives'])
+    expect(saved.last).toEqual({ id: 'what-the-model-receives', step: 10 })
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
     expect(screen.getAllByText('첫 화면').length).toBeGreaterThan(0)
@@ -453,7 +468,7 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(32)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(31)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
@@ -462,6 +477,7 @@ describe('첫 화면', () => {
     expect(within(map).getByRole('link', { name: '앞뒤를 보는 법' })).toHaveAttribute('href', '#/looking-around/1')
     expect(within(map).getByRole('link', { name: '층을 쌓으면' })).toHaveAttribute('href', '#/stacking-layers/1')
     expect(within(map).getByRole('link', { name: '어디서 배웠나' })).toHaveAttribute('href', '#/where-it-learned/1')
+    expect(within(map).getByRole('link', { name: '모델이 받는 글의 구조' })).toHaveAttribute('href', '#/what-the-model-receives/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {

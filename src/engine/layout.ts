@@ -26,7 +26,7 @@ import { layoutMap, MAP, mapFlats, mapSize, type MapLayout } from './mapLayout'
 import { layoutRow, ROW, rowFitShapes, rowFlats, rowSide, rowTiles, type RowLayout } from './rowLayout'
 import { layoutStack, STACK, stackDims, stackFitShapes, stackFlats, stackSolids, stackTop, type StackLayout } from './stackLayout'
 import { COMPACT_BELOW, FONT, FONT_SMALL, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
-import { capacityLayout, LEGEND_TEXT, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
+import { anchoredLength, capacityLayout, LEGEND_TEXT, taggedLayout, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
 import {
   isThing,
   type Anchor,
@@ -109,6 +109,8 @@ export { sizeOf }
 export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): StripPart[] => {
   // 창이 있는 띠는 따로 잰다(strip.ts). 아래는 창이 없는 띠(1강) — 띠 전체가 내용이다
   if (entity.capacity) return capacityLayout({ entity, lang, length }).parts
+  // 9강의 띠(이름표 구간·빈 칸)도 strip.ts가 잰다
+  if (entity.tagged) return taggedLayout({ entity, lang, length })
   const segs = entity.segments.map((s) => ({ ...s, size: sizeOf(s.size, lang) }))
   const min = THING.strip.minSeg
   const sum = Math.max(1, segs.reduce((a, s) => a + s.size, 0))
@@ -129,7 +131,11 @@ export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang
   })
 }
 
-export const stripLength = (entity: StripEntity, mode: Mode) => pickMode(entity.width, mode) ?? THING.strip[mode]
+export const stripLength = ({ entity, mode, lang }: { entity: StripEntity; mode: Mode; lang: Lang }) => {
+  const a = entity.tagged && entity.anchor
+  if (a) return anchoredLength({ entity, lang, id: a.id, length: pickMode(a.length, mode) ?? 0 })
+  return pickMode(entity.width, mode) ?? THING.strip[mode]
+}
 
 export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: Mode; lang: Lang }): ThingGeom => {
   const [x, y] = entity.at[mode]
@@ -153,7 +159,7 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       return { foot, solids: ghost ? [] : [{ kind: 'cylinder', cx: x + r, cy: y + r, r, z0: 0, z1: h }], h }
     }
     case 'strip': {
-      const length = stripLength(entity, mode)
+      const length = stripLength({ entity, mode, lang })
       const { d, h } = THING.strip
       if (!entity.capacity) {
         const foot = { x0: x, y0: y, x1: x + length, y1: y + d }
@@ -244,7 +250,7 @@ const pillPlace = (e: ThingEntity, g: ThingGeom): { at: P3; dy: number } =>
  * 오른쪽 위가 비어 있다. 왼쪽 위로는 앞 구간의 지붕이 올라오므로 rise만큼 띄운다(자기 띠와 겹치지 않게).
  * 구간의 markSide가 left인 배치에서는 거꾸로, 가리키는 점에서 오른쪽으로 lead만큼에서 끝나 왼쪽으로 뻗는다(7강 — 띠 오른쪽에 카드 열이 있다)
  */
-export const MARK = { h: 24, padX: 10, rise: 32, lead: 10 } as const
+export const MARK = { h: 24, padX: 10, rise: 32, lead: 10, row: 30 } as const
 
 export type MarkLayout = {
   /** 구간 id */
@@ -263,14 +269,25 @@ export type MarkLayout = {
 
 export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, bold: true }) + MARK.padX * 2
 
-type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true }
+/** lift: 한 줄 위에 띄운 알약(markRow 1)의 더 올라간 거리(px) — 세로 선이 그만큼 길다 */
+type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true; lift?: number }
 
 const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
   const cy = (g.foot.y0 + g.foot.y1) / 2
   const roof = (p: StripPart) => ({ x: (p.x0 + p.x1) / 2, y: cy, z: g.h })
   const kept = (g.parts ?? [])
     .filter((p) => p.mark)
-    .map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: false, x0: p.x0, ...(p.markAccent ? { accent: true as const } : {}), ...(pickMode(p.markSide, mode) === 'left' ? { left: true as const } : {}) }))
+    .map((p) => ({
+      seg: p.id ?? '',
+      text: p.mark!,
+      role: p.role,
+      roof: roof(p),
+      dropped: false,
+      x0: p.x0,
+      ...(p.markAccent ? { accent: true as const } : {}),
+      ...(pickMode(p.markSide, mode) === 'left' ? { left: true as const } : {}),
+      ...(pickMode(p.markRow, mode) === 1 ? { lift: MARK.row } : {}),
+    }))
   const gone = (g.strip?.dropped ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: true, home: p.home, x0: p.x0 }))
   return [...kept, ...gone]
 }
@@ -670,7 +687,8 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
           const gl = thingGeom({ entity: e, mode, lang })
           for (const m of markSources(gl, mode)) {
             const w = Math.max(...LANGS.map((l) => markWidth(markSources(thingGeom({ entity: e, mode, lang: l }), mode).find((x) => x.seg === m.seg)?.text ?? m.text)))
-            mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: m.left ? MARK.lead - w : -MARK.lead, dy: -(MARK.rise + MARK.h), w, h: MARK.rise + MARK.h }))
+            const lift = m.lift ?? 0
+            mine.add(add(`mark:${id}:${m.seg}`, { kind: 'rect', at: unitProject(m.roof), dx: m.left ? MARK.lead - w : -MARK.lead, dy: -(MARK.rise + lift + MARK.h), w, h: MARK.rise + lift + MARK.h }))
           }
           const tag = dropTagSource({ g: gl, lang })
           if (tag) mine.add(add(`droptag:${id}:${lang}`, { kind: 'rect', at: unitProject(tag.at), dx: tag.dx, dy: tag.dy, w: tag.w, h: MARK.h }))
@@ -734,6 +752,22 @@ const distToPolyline = (p: Point, pts: Point[]) => {
  * 선 옆에 라벨 알약을 둔다. 물건·카드·알약·다른 선을 피하고, 자기 선에 가장 가까워야 한다(어느 선의 이름인지 헷갈리지 않게).
  * 맞는 자리가 없으면 null — 겹친 라벨보다 없는 라벨이 낫다(설명 칸의 "바뀐 것"이 같은 말을 한다)
  */
+/** 바짝 붙인 선 이름(Link.labelSnug)과 선 사이의 보이는 틈 */
+const SNUG_GAP = 6
+
+/** 두 선분 사이의 가장 짧은 거리(서로 건너지 않는 경우 — 끝점과 상대 선분의 거리 가운데 가장 짧은 것, 건너면 0) */
+const segmentDistance = ({ a, b, c, d }: { a: Point; b: Point; c: Point; d: Point }) => {
+  const toSeg = ({ p, s, e }: { p: Point; s: Point; e: Point }) => {
+    const L = (e.x - s.x) ** 2 + (e.y - s.y) ** 2
+    const u = L > 0 ? Math.max(0, Math.min(1, ((p.x - s.x) * (e.x - s.x) + (p.y - s.y) * (e.y - s.y)) / L)) : 0
+    return Math.hypot(p.x - s.x - u * (e.x - s.x), p.y - s.y - u * (e.y - s.y))
+  }
+  const cross = (o: Point, p: Point, q: Point) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x)
+  const crosses = cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0
+  if (crosses) return 0
+  return Math.min(toSeg({ p: a, s: c, e: d }), toSeg({ p: b, s: c, e: d }), toSeg({ p: c, s: a, e: b }), toSeg({ p: d, s: a, e: b }))
+}
+
 const placeLabel = ({
   link,
   text,
@@ -742,6 +776,7 @@ const placeLabel = ({
   others,
   width,
   height,
+  snug = false,
 }: {
   link: LinkLayout
   text: string
@@ -750,6 +785,8 @@ const placeLabel = ({
   others: Point[][]
   width: number
   height: number
+  /** 알약 꼴(양끝 반원)로 틈을 잰다 — Link.labelSnug */
+  snug?: boolean
 }): Box | null => {
   const w = pillWidth(text)
   const h = PILL.h
@@ -759,7 +796,16 @@ const placeLabel = ({
     .sort((p, q) => q.len - p.len)
   const inside = (b: Box) => b.x >= 6 && b.y >= 6 && b.x + b.w <= width - 6 && b.y + b.h <= height - 6
   const all = [link.pts, ...others]
-  const clearOfLines = (b: Box) => all.every((pts) => pts.slice(1).every((q, i) => !segmentHitsBox({ a: pts[i], b: q, box: b, inset: -3 })))
+  // 바짝 붙일 때 제 선은 알약 꼴로 본다 — 상자로 보면 상자 모서리가 선에 걸려 바짝 붙은 자리를 모두 버린다
+  const pillGap = (b: Box) => {
+    const r = b.h / 2
+    const a = { x: b.x + r, y: b.y + r }
+    const e = { x: b.x + b.w - r, y: b.y + r }
+    return link.pts.slice(1).reduce((m, q, i) => Math.min(m, segmentDistance({ a, b: e, c: link.pts[i], d: q })), Infinity) - r
+  }
+  const clearOfLines = (b: Box) =>
+    (snug ? pillGap(b) >= SNUG_GAP - 0.5 : true) &&
+    (snug ? others : all).every((pts) => pts.slice(1).every((q, i) => !segmentHitsBox({ a: pts[i], b: q, box: b, inset: -3 })))
   const nearestIsOwn = (b: Box) => {
     const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
     const own = distToPolyline(c, link.pts)
@@ -769,7 +815,8 @@ const placeLabel = ({
     if (s.len < 1) continue
     const nx = -(s.b.y - s.a.y) / s.len
     const ny = (s.b.x - s.a.x) / s.len
-    const away = (Math.abs(nx) * w + Math.abs(ny) * h) / 2 + 6
+    // 기본: 알약을 감싼 상자가 선에서 6 떨어진다. 바짝: 알약 꼴(가운데 선분 ± 반지름)이 선에서 SNUG_GAP 떨어진다
+    const away = snug ? (Math.abs(nx) * (w - h)) / 2 + h / 2 + SNUG_GAP : (Math.abs(nx) * w + Math.abs(ny) * h) / 2 + 6
     for (const extra of [0, 10]) for (const t of T_CANDIDATES) for (const side of [1, -1]) {
       const cx = s.a.x + (s.b.x - s.a.x) * t + nx * (away + extra) * side
       const cy = s.a.y + (s.b.y - s.a.y) * t + ny * (away + extra) * side
@@ -792,7 +839,7 @@ const layoutMarks = ({ geom, fit, width, mode }: { geom: ThingGeom; fit: Fit; wi
       seg: m.seg,
       text: m.text,
       role: m.role,
-      box: { x, y: tip.y - MARK.rise - MARK.h, w, h: MARK.h },
+      box: { x, y: tip.y - MARK.rise - (m.lift ?? 0) - MARK.h, w, h: MARK.h },
       tip,
       dropped: m.dropped,
       ...(m.accent ? { accent: true as const } : {}),
@@ -929,7 +976,7 @@ export const layoutScene = ({
     // 긴 이름이 들 자리가 없으면 짧은 이름으로 한 번 더 찾는다 — 짧은 이름이 없는 선은 예전처럼 이름 없이
     const tries = [link.label[lang], ...(link.shortLabel ? [link.shortLabel[lang]] : [])]
     for (const text of tries) {
-      const box = placeLabel({ link: l, text, polys, boxes, others, width, height })
+      const box = placeLabel({ link: l, text, polys, boxes, others, width, height, snug: !!link.labelSnug })
       if (!box) continue
       boxes.push(box)
       l.label = { box, text }

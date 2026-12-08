@@ -2,7 +2,7 @@
 // 둥근 모서리는 면마다 같은 색의 굵은 선(둥근 이음)으로 부풀려 그리고, 그 뒤에 실루엣을 외곽선 색으로 한 단계 더 굵게 깐다.
 import type React from 'react'
 import { boxPolygons, cylinderShape, project, type Box3, type Fit, type Point } from '../iso'
-import { THING, type ThingLayout } from '../layout'
+import { THING, type StripPart, type ThingLayout } from '../layout'
 import { labelTextAnchor, MAP, type MapDotLayout } from '../mapLayout'
 import { ROW } from '../rowLayout'
 import { FONT, FONT_SMALL } from '../measure'
@@ -165,11 +165,22 @@ export const chunkMotions = ({ t, prev, fit }: { t: ThingLayout; prev: ThingLayo
     else dropped[p.id ?? ''] = { kind: 'lift', ...floorShift(p.home - p.x0, fit.k) }
   }
   const parts: Record<string, ChunkMotion> = {}
+  // 옮겨 온 구간(9강 7단계)의 사본: 두 번째 출발 id부터 — 열쇠는 "구간 id<출발 id"
+  const copies: Record<string, ChunkMotion> = {}
   for (const p of t.geom.parts ?? []) {
     const was = before.find((q) => q.id === p.id)
     if (was) parts[p.id ?? ''] = { kind: 'lift', ...floorShift(was.x0 - p.x0, fit.k) }
+    // 옮겨 온 구간은 앞 단계의 띠 안 자리에서 들려 나온다. 앞 꼴이 없으면(처음 그림·다시 재생) 제자리에 그대로 둔다
+    if (!p.movedFrom || !prev) continue
+    p.movedFrom.forEach((from, i) => {
+      const src = prev.geom.parts?.find((q) => q.id === from)
+      if (!src) return
+      const m: ChunkMotion = { kind: 'lift', ...floorShift(src.x0 - p.x0, fit.k) }
+      if (i === 0) parts[p.id ?? ''] = m
+      else copies[`${p.id}<${from}`] = m
+    })
   }
-  return { dropped, parts }
+  return { dropped, parts, copies }
 }
 
 const motionStyle = (m: ChunkMotion) =>
@@ -180,13 +191,66 @@ const motionClass = (m: ChunkMotion) => (m ? ` move-${m.kind}` : '')
  * 띠. 창이 있으면(2강) 구간 뒤의 남은 자리는 점선 윤곽만(면 없음), 답 자리는 빗금, 넘친 조각은 띠 끝 너머의 빨간 윤곽,
  * 밀려난 구간은 띠 시작점 바깥 바닥에 놓인다(또렷한 외곽선 + 반투명 면). motions는 앞 꼴에서 이어지는 움직임(chunkMotions)
  */
-const StripThing = ({ t, fit, motions, hide = [] }: { t: ThingLayout; fit: Fit; motions?: ReturnType<typeof chunkMotions>; hide?: string[] }) => {
+/**
+ * 9강 빈 칸: 점선 윤곽(남은 자리와 같은 꼴)에 옅은 윗면·앞면을 깐다. 면이 없으면 바로 앞 이름표의 옆면이 다 보여
+ * 마지막 이름표만 다른 이름표보다 커 보인다 — 옅은 면이 그 옆면을 덮어 다섯 이름표가 같은 크기로 읽힌다.
+ * 채움은 조각마다 상자를 따로 그리지 않는다(조각마다 테두리·흰 모서리·그러데이션이 생겨 줄무늬가 된다).
+ * 늘 상자 하나(칸 시작 ~ 찬 조각 끝)로 그리고, 새 조각이 닿을 때마다 한 조각 더 긴 상자가 바로 앞 길이의 상자 위로
+ * 불투명도로만 나타난다. 다 차면 그 상자가 칸 전체 = 챗봇 칸 하나다
+ */
+const EmptyPart = ({ p, t, fit, filled }: { p: StripPart; t: ThingLayout; fit: Fit; filled: number }) => {
+  const outline = bandPolygons({ x0: p.x0, x1: p.x1, t, fit })
+  const n = p.fill?.pieces ?? 1
+  const k = Math.min(n, filled)
+  const step = (p.x1 - p.x0) / n
+  const f = t.geom.foot
+  const box = (pieces: number) => ({ x0: p.x0, y0: f.y0, x1: p.x0 + pieces * step, y1: f.y1, z0: 0, z1: THING.strip.h })
+  return (
+    <g data-segment={p.id} data-filled={k} className="strip-part strip-empty-part">
+      <g className={`strip-empty-face ramp-${p.role}`}>
+        <polygon className="strip-empty-front" points={pts(outline.front)} />
+        <polygon className="strip-empty-top" points={pts(outline.top)} />
+      </g>
+      <g className="strip-empty">
+        <polygon points={pts(outline.silhouette)} />
+        <path d={`M${pts([outline.edge[0]])}L${pts([outline.edge[1]])}L${pts([outline.edge[2]])}`} />
+      </g>
+      {k > 1 && (
+        <g className="strip-fill-base">
+          <IsoBox box={box(k - 1)} ramp={p.role} r={5} fit={fit} />
+        </g>
+      )}
+      {k > 0 && (
+        // 열쇠에 찬 수를 넣어 조각이 닿을 때마다 새 상자가 다시 나타나게 한다
+        <g key={k} className="strip-fill-piece" data-pieces={k}>
+          <IsoBox box={box(k)} ramp={p.role} r={5} fit={fit} />
+        </g>
+      )}
+    </g>
+  )
+}
+
+const StripThing = ({
+  t,
+  fit,
+  motions,
+  hide = [],
+  fills = {},
+}: {
+  t: ThingLayout
+  fit: Fit
+  motions?: ReturnType<typeof chunkMotions>
+  hide?: string[]
+  /** 빈 칸마다 찬 조각 수(9강 4단계 — Stage가 흐름의 도착 수로 센다) */
+  fills?: Record<string, number>
+}) => {
   const f = t.geom.foot
   const extra = t.geom.strip
   const room = extra?.room ? bandPolygons({ x0: extra.room.x0, x1: extra.room.x1, t, fit }) : null
   const over = extra?.over ? bandPolygons({ x0: extra.over.x0, x1: extra.over.x1, t, fit }) : null
   const dropped = extra?.dropped ?? []
   const box = (p: { x0: number; x1: number }) => ({ x0: p.x0, y0: f.y0, x1: p.x1, y1: f.y1, z0: 0, z1: THING.strip.h })
+  const isMoving = (p: StripPart) => !!p.movedFrom && !!motions?.parts[p.id ?? '']
   // 움직임이 바뀌면 다시 그려 처음부터 움직이게 열쇠에 자리를 넣는다
   const chunkKey = (p: { id?: string; x0: number }, m: ChunkMotion) => `${p.id}:${Math.round(p.x0)}:${m?.kind ?? 'still'}`
   return (
@@ -197,15 +261,33 @@ const StripThing = ({ t, fit, motions, hide = [] }: { t: ThingLayout; fit: Fit; 
           <path d={`M${pts([room.edge[0]])}L${pts([room.edge[1]])}L${pts([room.edge[2]])}`} />
         </g>
       )}
-      {(t.geom.parts ?? []).filter((p) => !hide.includes(p.id ?? '')).map((p, i) => {
-        const m = motions?.parts[p.id ?? ''] ?? null
-        const cls = [p.reserved ? 'is-reserved' : '', p.tone === 'light' ? 'is-light' : ''].filter(Boolean).join(' ')
-        return (
-          <g key={chunkKey({ id: p.id ?? String(i), x0: p.x0 }, m)} data-segment={p.id ?? i} className={`strip-part${motionClass(m)}`} style={motionStyle(m)}>
-            <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className={cls || undefined} />
-          </g>
-        )
-      })}
+      {/* 옮겨 오는 중인 구간(9강 7단계)은 다른 구간 위로 날아가도록 맨 뒤에 그린다. 움직임이 없으면(1~8강 · 처음 그림) 차례가 그대로다 */}
+      {[...(t.geom.parts ?? []).filter((p) => !isMoving(p)), ...(t.geom.parts ?? []).filter(isMoving)]
+        .filter((p) => !hide.includes(p.id ?? ''))
+        .map((p, i) => {
+          if (p.empty) return <EmptyPart key={`empty:${p.id}`} p={p} t={t} fit={fit} filled={fills[p.id ?? ''] ?? 0} />
+          const m = motions?.parts[p.id ?? ''] ?? null
+          const cls = [p.reserved ? 'is-reserved' : '', p.tone === 'light' ? 'is-light' : '', p.tag ? 'is-tag' : ''].filter(Boolean).join(' ')
+          const copies = (p.movedFrom ?? []).slice(1).map((from) => ({ from, m: motions?.copies?.[`${p.id}<${from}`] ?? null })).filter((c) => c.m)
+          const key = chunkKey({ id: p.id ?? String(i), x0: p.x0 }, m)
+          const one = (
+            <g key={key} data-segment={p.id ?? i} className={`strip-part${motionClass(m)}`} style={motionStyle(m)}>
+              <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className={cls || undefined} />
+            </g>
+          )
+          if (!copies.length) return one
+          // 함께 옮겨 와 겹치는 사본(두 번째 규칙): 제 출발점에서 같은 자리로 날아와 내려앉는다(그 뒤에는 본 구간과 꼭 겹친다)
+          return (
+            <g key={`${key}:moved`}>
+              {copies.map((c) => (
+                <g key={c.from} className={`strip-part strip-move-copy${motionClass(c.m)}`} style={motionStyle(c.m)} aria-hidden="true">
+                  <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className={cls || undefined} />
+                </g>
+              ))}
+              {one}
+            </g>
+          )
+        })}
       {over && (
         <g className="strip-over" data-over={extra!.over!.size}>
           <polygon points={pts(over.silhouette)} />
@@ -602,6 +684,7 @@ export const ThingShape = ({
   hide,
   paused = false,
   reducedMotion = false,
+  fills,
 }: {
   t: ThingLayout
   fit: Fit
@@ -609,6 +692,8 @@ export const ThingShape = ({
   hide?: string[]
   paused?: boolean
   reducedMotion?: boolean
+  /** 띠의 빈 칸마다 찬 조각 수(9강) */
+  fills?: Record<string, number>
 }) => {
   const e = t.entity
   if (e.ghost) return <GhostThing t={t} />
@@ -620,7 +705,7 @@ export const ThingShape = ({
     case 'store':
       return <StoreThing role={e.role} t={t} fit={fit} />
     case 'strip':
-      return <StripThing t={t} fit={fit} motions={motions} hide={hide} />
+      return <StripThing t={t} fit={fit} motions={motions} hide={hide} fills={fills} />
     case 'map':
       return <MapThing t={t} fit={fit} />
     case 'row':

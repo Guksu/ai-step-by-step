@@ -12,7 +12,16 @@ export const Legend = ({ body, ghost }: { body: LegendLayout; ghost: boolean }) 
     )}
     {body.items.map((it, i) => (
       <g key={i} transform={`translate(${it.x} ${it.y})`}>
-        <rect className={`legend-swatch ramp-${it.role} swatch-${it.swatch}`} data-legend={it.id} y={3} width={LEGEND.swatch} height={LEGEND.swatch} rx={3} />
+        {it.swatch === 'tag' ? (
+          // 이름표(9강): 칸마다 그 칸의 가장 짙은 색이라 세 역할의 짙은 색을 나란히 — 설정 · 고객 · 챗봇
+          <g className="legend-swatch-tag">
+            {(['system', 'user', 'model'] as const).map((role, j) => (
+              <rect key={role} className={`legend-swatch swatch-tag ramp-${role}`} x={j * (LEGEND.swatch / 3)} y={3} width={LEGEND.swatch / 3} height={LEGEND.swatch} />
+            ))}
+          </g>
+        ) : (
+          <rect className={`legend-swatch ramp-${it.role} swatch-${it.swatch}`} data-legend={it.id} y={3} width={LEGEND.swatch} height={LEGEND.swatch} rx={3} />
+        )}
         <text className="card-text legend-label" x={LEGEND.swatch + LEGEND.swatchGap} y={13} fontSize={FONT_SMALL}>
           {it.label}
           <tspan className="card-sub mono" dx={LEGEND.valueGap}>

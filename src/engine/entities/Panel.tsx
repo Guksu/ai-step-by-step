@@ -1,7 +1,7 @@
 // 정산표: 경우마다 이름과 합계, "읽기 x초 · 쓰기 y초" 글자 줄, 두 부분으로 나뉜 막대를 위아래로 쌓는다.
 // 막대의 길이는 가장 큰 경우에 맞춘다. 앞 부분(읽기)은 짙게 채우고 뒷 부분(쓰기)은 옅은 면 + 짙은 테두리 — 색만이 아니라 채움으로도 갈린다.
 // 좁은 무대에서는 막대를 이름과 합계 사이에 두어 한 경우가 두 줄이 된다(글자 줄이 두 부분의 이름을 말한다)
-import { CARD_R, FONT, FONT_SMALL, panelDims, SPARK, type PanelLayout } from '../measure'
+import { CARD_R, FONT, FONT_SMALL, PANEL_DOT, panelDims, SPARK, type PanelLayout } from '../measure'
 import type { Lang, PanelEntity } from '../types'
 
 export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: PanelLayout; lang: Lang }) => {
@@ -42,7 +42,8 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
         const barY = inline ? 5 : PANEL.labelH + (line.detail ? PANEL.detailH : 0) + PANEL.barGap
         return (
           <g key={i} className={line.strong ? 'panel-case is-strong' : 'panel-case'} transform={`translate(0 ${y})`}>
-            <text className="card-text panel-label" x={PANEL.pad} y={14} fontSize={FONT}>
+            {line.role && <circle className={`panel-dot ramp-${line.role}`} cx={PANEL.pad + PANEL_DOT.r} cy={9} r={PANEL_DOT.r} />}
+            <text className="card-text panel-label" x={PANEL.pad + (line.role ? PANEL_DOT.w : 0)} y={14} fontSize={FONT}>
               {line.label[lang]}
             </text>
             {/* 내린 값은 이름 아래 줄 왼쪽에서 시작한다 — 이름과 짝인 것이 보이게 */}

@@ -285,6 +285,104 @@ describe('Stage — 창이 있는 띠(2강)', () => {
   })
 })
 
+describe('Stage — 이름표가 붙은 띠(9강)', () => {
+  const seg = (id: string, size: number, over: object = {}) => ({ id, label: T(id, id), size, role: 'user' as const, ...over })
+  const win = (segments: ReturnType<typeof seg>[]): Scene['entities'][string] => ({
+    kind: 'strip',
+    tagged: true,
+    segments,
+    width: 380,
+    at: { wide: [10, -10], tall: [-110, -66] },
+    legendAt: { wide: [8, 4.3], tall: [0.1, 0.1] },
+  })
+  const empty = (fill?: object) => seg('empty', 0, { role: 'model', empty: true, legend: false, ...(fill ? { fill } : {}) })
+  const beforeSegs = [
+    seg('tag-setup', 3, { role: 'system', tag: true }),
+    seg('notes', 800, { role: 'system' }),
+    seg('tag-c1', 3, { tag: true }),
+    seg('rule', 30, { role: 'system', tone: 'light' }),
+    seg('c1', 10),
+    seg('tag-c2', 3, { tag: true }),
+    seg('rule2', 30, { role: 'system', tone: 'light' }),
+    seg('c2', 26),
+    seg('tag-b', 3, { role: 'model', tag: true }),
+  ]
+  const before: Scene = { entities: { ...base, window: win([...beforeSegs, empty()]) }, links: {}, flows: [] }
+  const after: Scene = {
+    entities: {
+      ...base,
+      window: win([
+        seg('tag-setup', 3, { role: 'system', tag: true }),
+        seg('notes', 800, { role: 'system' }),
+        seg('rule', 30, { role: 'system', tone: 'light', movedFrom: ['rule', 'rule2'] }),
+        seg('tag-c1', 3, { tag: true }),
+        seg('c1', 10),
+        seg('tag-c2', 3, { tag: true }),
+        seg('c2', 26),
+        seg('tag-b', 3, { role: 'model', tag: true }),
+        empty(),
+      ]),
+    },
+    links: {},
+    flows: [],
+  }
+  const filling: Scene = {
+    entities: { ...base, window: win([...beforeSegs, empty({ flow: 'w', pieces: 4 })]) },
+    links: { write: { from: 'model', to: 'window', toAnchor: { segment: 'empty' }, over: 40 } },
+    flows: [{ id: 'w', route: ['write'], kind: 'token', mode: 'burst', count: 4, gap: 30 }],
+  }
+  const p = { ...props, fitScenes: [before, after, filling] }
+
+  it('이름표 구간은 따로 칠한 면(is-tag), 빈 칸은 점선 윤곽이고 범례는 이름표를 한 줄로 묶는다', () => {
+    const { container } = render(<Stage scene={before} {...p} />)
+    expect(container.querySelectorAll('.layer-things .entity-motion .is-tag')).toHaveLength(4)
+    expect(container.querySelector('.layer-things .entity-motion [data-segment="empty"] .strip-empty')).not.toBeNull()
+    expect(container.querySelector('[data-legend="window"]')?.textContent).toContain('이름표3×4')
+    expect(container.querySelectorAll('.swatch-tag')).toHaveLength(3)
+  })
+
+  it('규칙이 설정 칸 끝으로 옮겨 오면: 첫 규칙의 자리에서 들려 나오고, 두 번째 규칙 자리에서 사본이 함께 온다. 옛 꼴에는 두 규칙이 없다', () => {
+    const { container, rerender } = render(<Stage scene={before} {...p} />)
+    rerender(<Stage scene={after} {...p} />)
+    const rule = container.querySelector<SVGGElement>('.layer-things .entity-motion [data-segment="rule"]')!
+    expect(rule.getAttribute('class')).toContain('move-lift')
+    // 두 번째 규칙은 더 뒤 칸(고객 2)에 있었으니 사본이 더 멀리서 온다
+    const copy = container.querySelector<SVGGElement>('.layer-things .entity-motion .strip-move-copy')!
+    expect(copy.getAttribute('class')).toContain('move-lift')
+    expect(parseFloat(copy.style.getPropertyValue('--dx'))).toBeGreaterThan(parseFloat(rule.style.getPropertyValue('--dx')))
+    const old = container.querySelector('.thing-crossfade')!
+    expect(old.querySelector('[data-segment="rule"]')).toBeNull()
+    expect(old.querySelector('[data-segment="rule2"]')).toBeNull()
+  })
+
+  it('바로 들어온 단계(앞 꼴 없음)에서는 옮겨 온 구간이 제자리에 있고 사본도 없다', () => {
+    const { container } = render(<Stage scene={after} {...p} />)
+    expect(container.querySelector('[data-segment="rule"]')?.getAttribute('class')).not.toContain('move-')
+    expect(container.querySelector('.strip-move-copy')).toBeNull()
+  })
+
+  it('빈 칸은 흐름이 닿기 전 비어 있고, 동작 줄이기면 처음부터 꽉 찬다', () => {
+    const moving = render(<Stage scene={filling} {...p} />)
+    expect(moving.container.querySelector('[data-segment="empty"]')?.getAttribute('data-filled')).toBe('0')
+    const still = render(<Stage scene={filling} {...p} reducedMotion />)
+    expect(still.container.querySelector('[data-segment="empty"]')?.getAttribute('data-filled')).toBe('4')
+    // 다 차면 조각 넷이 아니라 칸 전체 길이의 상자 하나다(줄무늬 없이 챗봇 칸 하나로 읽힌다)
+    const pieces = still.container.querySelectorAll('[data-segment="empty"] .strip-fill-piece')
+    expect(pieces).toHaveLength(1)
+    expect(pieces[0].getAttribute('data-pieces')).toBe('4')
+    const sil = pieces[0].querySelector('.iso-sil')!.getAttribute('points')
+    expect(sil).toBe(still.container.querySelector('[data-segment="empty"] .strip-empty polygon')!.getAttribute('points'))
+  })
+
+  it('빈 칸에는 옅은 윗면·앞면이 깔린다(앞 이름표의 옆면을 덮어 마지막 이름표도 같은 크기로 읽힌다)', () => {
+    const { container } = render(<Stage scene={before} {...p} />)
+    const face = container.querySelector('.layer-things .entity-motion [data-segment="empty"] .strip-empty-face')!
+    expect(face.getAttribute('class')).toContain('ramp-model')
+    expect(face.querySelector('.strip-empty-top')).not.toBeNull()
+    expect(face.querySelector('.strip-empty-front')).not.toBeNull()
+  })
+})
+
 describe('Stage — 3강', () => {
   it('live의 시작 낱말 수는 언어마다 다를 수 있다(이미 쓴 앞부분)', () => {
     const scene: Scene = {

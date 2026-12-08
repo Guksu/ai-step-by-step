@@ -154,6 +154,7 @@ const ThingView = ({
   paused,
   reducedMotion,
   build,
+  fills,
 }: {
   t: ThingLayout
   fit: Fit
@@ -162,18 +163,20 @@ const ThingView = ({
   paused: boolean
   reducedMotion: boolean
   build?: BuildPart
+  /** 띠의 빈 칸마다 찬 조각 수(9강) */
+  fills?: Record<string, number>
 }) => {
   const key = shapeKey(t, fit)
   const last = useRef({ key, t, fit })
   const [old, setOld] = useState<{ key: string; t: ThingLayout; fit: Fit } | null>(null)
   // 밀려난 구간의 움직임은 꼴이 바뀌는 그 순간의 앞 꼴과 견주어 한 번만 정한다(같은 꼴로 다시 그려도 바뀌지 않게).
   // 크기·언어가 바뀐 순간이나 자리 표시 → 실제는 움직이지 않는다. 처음 그릴 때(다시 재생 포함)는 앞 꼴 없이 — 떠난 자리에서 들려 나온다
-  const motion = useRef<{ key: string; m: ReturnType<typeof chunkMotions> }>({ key: '', m: { dropped: {}, parts: {} } })
+  const motion = useRef<{ key: string; m: ReturnType<typeof chunkMotions> }>({ key: '', m: { dropped: {}, parts: {}, copies: {} } })
   if (motion.current.key !== key) {
     const prev = last.current
     const fresh = prev.key === key
     const still = snap || (!fresh && (prev.t.entity.ghost !== t.entity.ghost || prev.fit.k !== fit.k))
-    const m = still ? { dropped: {}, parts: {} } : chunkMotions({ t, prev: fresh ? null : prev.t, fit })
+    const m = still ? { dropped: {}, parts: {}, copies: {} } : chunkMotions({ t, prev: fresh ? null : prev.t, fit })
     motion.current = { key, m }
   }
   useEffect(
@@ -197,12 +200,12 @@ const ThingView = ({
   return (
     <g className={`thing kind-${t.entity.kind}${t.entity.ghost ? ' is-ghost' : ''}`} data-entity={exiting ? undefined : t.id} data-depth={t.depth}>
       <BuildG key={t.entity.ghost ? 'ghost' : 'real'} className={exiting ? 'entity-motion is-exiting' : 'entity-motion'} build={exiting ? undefined : build}>
-        <ThingShape t={t} fit={fit} motions={motion.current.m} paused={paused} reducedMotion={reducedMotion} />
+        <ThingShape t={t} fit={fit} motions={motion.current.m} paused={paused} reducedMotion={reducedMotion} fills={fills} />
       </BuildG>
       {old && !exiting && (
         // 옛 꼴에서는 밀려난 구간을 그리지 않는다(CSS) — 새 꼴의 구간이 움직이는 동안 같은 덩어리가 두 번 보이지 않게
         <g key={old.key} className="thing-crossfade" aria-hidden="true">
-          <ThingShape t={old.t} fit={old.fit} hide={(t.geom.strip?.dropped ?? []).map((p) => p.id ?? '')} />
+          <ThingShape t={old.t} fit={old.fit} hide={[...(t.geom.strip?.dropped ?? []).map((p) => p.id ?? ''), ...(t.geom.parts ?? []).flatMap((p) => p.movedFrom ?? [])]} />
         </g>
       )}
     </g>
@@ -607,11 +610,16 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   const arrivalToken = `${replayKey}|${sceneKey}`
   const [arrivals, setArrivals] = useState<{ token: string; counts: Record<string, number> }>({ token: arrivalToken, counts: {} })
   const counts = arrivals.token === arrivalToken ? arrivals.counts : {}
-  const liveFlows = new Set(
-    Object.values(scene.entities)
+  // 9강: 띠의 빈 칸도 흐름의 도착 수로 찬다
+  const fillSegs = Object.entries(scene.entities).flatMap(([id, e]) =>
+    e.kind === 'strip' ? e.segments.filter((s) => s.empty && s.fill).map((s) => ({ id, seg: s.id ?? '', fill: s.fill! })) : [],
+  )
+  const liveFlows = new Set([
+    ...Object.values(scene.entities)
       .filter((e): e is BubbleEntity => e.kind === 'bubble' && !!e.live)
       .map((e) => e.live!.flow),
-  )
+    ...fillSegs.map((f) => f.fill.flow),
+  ])
   const onArrive = (flow: string) => {
     if (!liveFlows.has(flow)) return
     setArrivals((prev) => {
@@ -623,6 +631,9 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   for (const [id, e] of Object.entries(scene.entities)) {
     if (e.kind === 'bubble' && e.live) shown[id] = reducedMotion ? undefined : (typeof e.live.from === 'number' ? e.live.from : e.live.from[lang]) + (counts[e.live.flow] ?? 0)
   }
+  // 동작 줄이기면 빈 칸은 처음부터 꽉 찬다(말풍선이 글 전부를 보이는 것과 같다)
+  const fills: Record<string, Record<string, number>> = {}
+  for (const f of fillSegs) fills[f.id] = { ...fills[f.id], [f.seg]: reducedMotion ? f.fill.pieces : (counts[f.fill.flow] ?? 0) }
 
   const fit = size ? lessonFit({ scenes: scenes.length ? scenes : [scene], width: size.w, height: size.h }) : null
   const layout: SceneLayout | null = size && fit ? layoutScene({ scene, lang, width: size.w, height: size.h, fit, shown }) : null
@@ -775,6 +786,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                   paused={paused}
                   reducedMotion={reducedMotion}
                   build={exiting ? undefined : plan?.parts[t.id]}
+                  fills={exiting ? undefined : fills[t.id]}
                 />
               ))}
             </g>
