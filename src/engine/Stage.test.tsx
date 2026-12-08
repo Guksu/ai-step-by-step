@@ -383,6 +383,53 @@ describe('Stage — 이름표가 붙은 띠(9강)', () => {
   })
 })
 
+describe('Stage — 부탁의 빈자리(10강)', () => {
+  const seg = (id: string, size: number, over: object = {}) => ({ id, label: T(id, id), size, role: 'user' as const, ...over })
+  const gap = (id: string) => seg(id, 0, { empty: true })
+  const win = (segments: ReturnType<typeof seg>[]): Scene['entities'][string] => ({
+    kind: 'strip',
+    tagged: true,
+    segments,
+    width: 300,
+    at: { wide: [10, -10], tall: [-110, -66] },
+    legendAt: { wide: [8, 4.3], tall: [0.1, 0.1] },
+  })
+  const open: Scene = { entities: { ...base, window: win([seg('ask', 9), gap('facts'), gap('goal')]) }, links: {}, flows: [] }
+  const filled: Scene = { entities: { ...base, window: win([seg('ask', 9), seg('facts', 24, { tone: 'light' }), gap('goal')]) }, links: {}, flows: [] }
+  const p = { ...props, fitScenes: [open, filled] }
+
+  it('범례 맨 끝에 빈자리 한 줄: 점선 조각 + "빈자리 받지 못함"(값은 고정폭이 아닌 본문 글꼴)', () => {
+    const { container } = render(<Stage scene={open} {...p} />)
+    const legend = container.querySelector('[data-legend="window"]')!
+    expect(legend.textContent).toContain('빈자리받지 못함')
+    expect(legend.querySelectorAll('.swatch-gap')).toHaveLength(1)
+    const values = [...legend.querySelectorAll('.legend-label tspan')]
+    expect(values.at(-1)!.getAttribute('class')).not.toContain('mono')
+    expect(values[0].getAttribute('class')).toContain('mono')
+  })
+
+  it('단계가 바뀌며 빈자리가 실제 구간이 되면 점선 윤곽 위에 그 구간이 불투명도로 나타나고, 옛 꼴에는 그 빈자리가 없다', () => {
+    const { container, rerender } = render(<Stage scene={open} {...p} />)
+    rerender(<Stage scene={filled} {...p} />)
+    const facts = container.querySelector('.layer-things .entity-motion [data-segment="facts"]')!
+    expect(facts.querySelector('.strip-empty')).not.toBeNull()
+    expect(facts.querySelector('.strip-fill-piece .is-light')).not.toBeNull()
+    // 아직 빈 다른 빈자리는 그대로 빈자리
+    expect(container.querySelector('.layer-things .entity-motion [data-segment="goal"] .strip-fill-piece')).toBeNull()
+    expect(container.querySelector('.thing-crossfade [data-segment="facts"]')).toBeNull()
+    expect(container.querySelector('.thing-crossfade [data-segment="goal"]')).not.toBeNull()
+  })
+
+  it('바로 들어온 단계(앞 꼴 없음)나 구간이 다시 빈자리가 될 때는 채움 움직임이 없다', () => {
+    const direct = render(<Stage scene={filled} {...p} />)
+    expect(direct.container.querySelector('[data-segment="facts"] .strip-fill-piece')).toBeNull()
+    expect(direct.container.querySelector('[data-segment="facts"] .strip-empty')).toBeNull()
+    const back = render(<Stage scene={filled} {...p} />)
+    back.rerender(<Stage scene={open} {...p} />)
+    expect(back.container.querySelector('.layer-things .entity-motion .strip-fill-piece')).toBeNull()
+  })
+})
+
 describe('Stage — 3강', () => {
   it('live의 시작 낱말 수는 언어마다 다를 수 있다(이미 쓴 앞부분)', () => {
     const scene: Scene = {

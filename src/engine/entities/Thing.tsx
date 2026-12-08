@@ -180,7 +180,13 @@ export const chunkMotions = ({ t, prev, fit }: { t: ThingLayout; prev: ThingLayo
       else copies[`${p.id}<${from}`] = m
     })
   }
-  return { dropped, parts, copies }
+  // 앞 꼴에서 빈 칸이던 구간이 실제 구간이 됐다(10강 부탁의 빈자리가 찬다) — 9강 채움 꼴로 나타난다. 앞 꼴이 없으면 그대로 둔다
+  const filled: Record<string, true> = {}
+  for (const p of t.geom.parts ?? []) {
+    if (p.empty || p.tag || !prev) continue
+    if (prev.geom.parts?.some((q) => q.id === p.id && q.empty)) filled[p.id ?? ''] = true
+  }
+  return { dropped, parts, copies, filled }
 }
 
 const motionStyle = (m: ChunkMotion) =>
@@ -268,6 +274,25 @@ const StripThing = ({
           if (p.empty) return <EmptyPart key={`empty:${p.id}`} p={p} t={t} fit={fit} filled={fills[p.id ?? ''] ?? 0} />
           const m = motions?.parts[p.id ?? ''] ?? null
           const cls = [p.reserved ? 'is-reserved' : '', p.tone === 'light' ? 'is-light' : '', p.tag ? 'is-tag' : ''].filter(Boolean).join(' ')
+          if (motions?.filled?.[p.id ?? '']) {
+            // 빈자리가 찼다(10강): 그 자리의 점선 윤곽 위에 구간 상자가 불투명도로만 나타난다(9강 빈 칸 채움과 같은 꼴)
+            const outline = bandPolygons({ x0: p.x0, x1: p.x1, t, fit })
+            return (
+              <g key={`filled:${p.id}:${Math.round(p.x0)}`} data-segment={p.id} className="strip-part strip-empty-part">
+                <g className={`strip-empty-face ramp-${p.role}`}>
+                  <polygon className="strip-empty-front" points={pts(outline.front)} />
+                  <polygon className="strip-empty-top" points={pts(outline.top)} />
+                </g>
+                <g className="strip-empty">
+                  <polygon points={pts(outline.silhouette)} />
+                  <path d={`M${pts([outline.edge[0]])}L${pts([outline.edge[1]])}L${pts([outline.edge[2]])}`} />
+                </g>
+                <g className="strip-fill-piece">
+                  <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className={cls || undefined} />
+                </g>
+              </g>
+            )
+          }
           const copies = (p.movedFrom ?? []).slice(1).map((from) => ({ from, m: motions?.copies?.[`${p.id}<${from}`] ?? null })).filter((c) => c.m)
           const key = chunkKey({ id: p.id ?? String(i), x0: p.x0 }, m)
           const one = (

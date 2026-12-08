@@ -496,6 +496,19 @@
 .stage-svg .card-bubble.is-bad .card-name {
   fill: var(--pk-bad);
 }
+/* 10강 말풍선 글 안의 표시: 색 + 밑줄(색만으로 말하지 않는다). 굵기는 그대로 — 굵게 하면 어림한 줄바꿈과 어긋난다.
+   틀린 값(빨강)은 흰 면(is-bad) 위에만 쓴다 — 보라 면 위에서는 4.5:1에 못 미친다 */
+.stage-svg .bubble-mark {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.stage-svg .bubble-mark.is-bad {
+  fill: var(--pk-bad);
+}
+.stage-svg .bubble-mark.is-extra {
+  fill: var(--iso-data-ink);
+}
 .stage-svg .card-name {
   fill: var(--ci);
   font-weight: 800;
@@ -1194,6 +1207,12 @@
 .legend-swatch.swatch-tag {
   fill: var(--c5);
   stroke: none;
+}
+/* 10강 빈자리: 띠의 빈자리와 같은 옅은 면 + 점선 윤곽 */
+.legend-swatch.swatch-gap {
+  fill: color-mix(in srgb, var(--c1) 55%, var(--color-stage));
+  stroke: var(--iso-line);
+  stroke-dasharray: 3 2.5;
 }
 .stage-svg .legend-label {
   font-weight: 700;

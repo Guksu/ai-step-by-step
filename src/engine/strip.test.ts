@@ -311,3 +311,43 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     expect(legendEntries({ entity: plain, lang: 'ko' })).toHaveLength(2)
   })
 })
+
+describe('가운데 빈자리(10강)', () => {
+  const part = (id: string, size: number, over: Partial<StripSegment> = {}) => seg(id, size, { role: 'user', label: T(id, id), ...over })
+  const gap = (id: string) => part(id, 0, { empty: true })
+  const tagged = (segments: StripSegment[]): StripEntity => strip(segments, { capacity: undefined, tagged: true })
+  // 부탁 뒤에 빈자리 넷, 그중 둘째·넷째만 찬 꼴
+  const mixed = tagged([part('ask', 9, { label: T('부탁', 'Request') }), part('facts', 24, { label: T('사실', 'Facts'), tone: 'light' }), gap('goal'), part('reader', 13, { label: T('읽는 사람', 'Reader'), tone: 'light' }), gap('format')])
+
+  it('빈자리는 띠 가운데에 있어도 고정 길이이고, 나머지가 남은 길이를 나눠 띠를 꼭 채운다', () => {
+    const parts = taggedLayout({ entity: mixed, lang: 'ko', length: 300 })
+    const len = (id: string) => {
+      const p = parts.find((x) => x.id === id)!
+      return p.x1 - p.x0
+    }
+    expect(len('goal')).toBeCloseTo(TAGGED.empty)
+    expect(len('format')).toBeCloseTo(TAGGED.empty)
+    expect(parts.find((x) => x.id === 'goal')!.empty).toBe(true)
+    expect(parts.at(-1)!.x1).toBeCloseTo(300)
+    for (let i = 1; i < parts.length; i += 1) expect(parts[i].x0).toBeCloseTo(parts[i - 1].x1)
+  })
+
+  it('빈자리는 띠의 합에 들지 않는다', () => {
+    expect(stripTotals({ entity: mixed, lang: 'ko' }).used).toBe(9 + 24 + 13)
+  })
+
+  it('범례: 구간 줄 뒤에 빈자리를 모두 묶은 한 줄 "빈자리 · 받지 못함"(낱말 값), 수의 합에는 들지 않는다', () => {
+    const ko = legendEntries({ entity: mixed, lang: 'ko' })
+    expect(ko.map((x) => `${x.label} ${x.value} ${x.swatch}`)).toEqual(['부탁 9 role', '사실 24 light', '읽는 사람 13 light', '빈자리 받지 못함 gap'])
+    expect(ko.at(-1)!.word).toBe(true)
+    expect(ko.slice(0, -1).every((x) => !x.word)).toBe(true)
+    expect(legendEntries({ entity: mixed, lang: 'en' }).at(-1)).toMatchObject({ label: 'Gaps', value: 'not received', swatch: 'gap' })
+  })
+
+  it('빈자리가 없으면 그 줄도 없고, legend: false인 빈 칸(9강 빈 챗봇 칸)은 세지 않는다', () => {
+    const full = tagged([part('ask', 9), part('facts', 24)])
+    expect(legendEntries({ entity: full, lang: 'ko' }).some((x) => x.swatch === 'gap')).toBe(false)
+    const ninth = tagged([part('ask', 9), { ...gap('next'), legend: false }])
+    expect(legendEntries({ entity: ninth, lang: 'ko' }).some((x) => x.swatch === 'gap')).toBe(false)
+  })
+})

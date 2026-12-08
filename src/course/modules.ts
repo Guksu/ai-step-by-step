@@ -54,7 +54,7 @@ export const MODULES: CourseModule[] = [
     },
     lessons: [
       L('what-the-model-receives', '모델이 받는 글의 구조', 'The shape of what the model receives', { ...everyone, ready: true, steps: 10 }),
-      L('being-specific', '구체적으로 말하기', 'Being specific', everyone),
+      L('being-specific', '구체적으로 말하기', 'Being specific', { ...everyone, ready: true, steps: 10 }),
       L('teaching-by-example', '예시로 가르치기', 'Teaching by example', everyone),
       L('room-to-think', '생각할 자리 주기', 'Giving it room to think', everyone),
       L('long-material', '긴 자료 다루기', 'Working with long material', everyone),

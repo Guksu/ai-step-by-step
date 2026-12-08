@@ -269,7 +269,7 @@ export type MarkLayout = {
 
 export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, bold: true }) + MARK.padX * 2
 
-/** lift: 한 줄 위에 띄운 알약(markRow 1)의 더 올라간 거리(px) — 세로 선이 그만큼 길다 */
+/** lift: 줄 위에 띄운 알약(markRow 1·2)의 더 올라간 거리(px, 줄마다 MARK.row) — 세로 선이 그만큼 길다 */
 type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true; lift?: number }
 
 const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
@@ -286,7 +286,7 @@ const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
       x0: p.x0,
       ...(p.markAccent ? { accent: true as const } : {}),
       ...(pickMode(p.markSide, mode) === 'left' ? { left: true as const } : {}),
-      ...(pickMode(p.markRow, mode) === 1 ? { lift: MARK.row } : {}),
+      ...((pickMode(p.markRow, mode) ?? 0) > 0 ? { lift: (pickMode(p.markRow, mode) ?? 0) * MARK.row } : {}),
     }))
   const gone = (g.strip?.dropped ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: true, home: p.home, x0: p.x0 }))
   return [...kept, ...gone]

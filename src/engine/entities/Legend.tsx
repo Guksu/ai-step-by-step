@@ -24,7 +24,8 @@ export const Legend = ({ body, ghost }: { body: LegendLayout; ghost: boolean }) 
         )}
         <text className="card-text legend-label" x={LEGEND.swatch + LEGEND.swatchGap} y={13} fontSize={FONT_SMALL}>
           {it.label}
-          <tspan className="card-sub mono" dx={LEGEND.valueGap}>
+          {/* 낱말 값(10강 "받지 못함")은 본문 글꼴 — 고정폭이면 띄어쓰기가 벌어진다 */}
+          <tspan className={it.word ? 'card-sub' : 'card-sub mono'} dx={LEGEND.valueGap}>
             {it.value}
           </tspan>
         </text>

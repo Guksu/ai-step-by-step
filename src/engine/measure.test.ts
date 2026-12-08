@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ANSWER_TEXT, BLANK, CURVE, FONT, FONT_SMALL, clampLines, measureBlank, measureCard, measureCurve, textWidth, FONT_BODY, wrapText, type BarsLayout } from './measure'
-import type { BarsEntity, BlankEntity, CurveEntity } from './types'
+import { ANSWER_TEXT, BLANK, CURVE, FONT, FONT_SMALL, clampLines, measureBlank, measureBubble, measureCard, measureCurve, textWidth, FONT_BODY, wrapText, type BarsLayout } from './measure'
+import type { BarsEntity, BlankEntity, BubbleEntity, CurveEntity } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
 const blank = (text: { ko: string; en: string }): BlankEntity => ({
@@ -157,5 +157,47 @@ describe('줄 수를 넘는 말풍선 글의 줄임표', () => {
   it('문장 중간에서 잘리면 지금처럼 그 자리에 줄임표를 붙인다', () => {
     const r = clampLines({ lines: ['하나', '환불은 30일까지', '셋'], maxLines: 2, size: 14, maxWidth: 1000 })
     expect(r.lines[1]).toBe('환불은 30일까지…')
+  })
+})
+
+describe('말풍선 글 안의 표시(10강)', () => {
+  const say = (text: string, marks: BubbleEntity['marks'], over: Partial<BubbleEntity> = {}): BubbleEntity => ({
+    kind: 'bubble',
+    from: 'ai',
+    text: T(text, text),
+    marks,
+    at: { wide: [0, 0], tall: [0, 0] },
+    ...over,
+  })
+  const joined = (spans: { text: string; mark?: string }[][]) => spans.map((line) => line.map((s) => (s.mark ? `[${s.text}]` : s.text)).join(''))
+
+  it('표시가 없으면 spans가 없다(1~9강과 같은 치수)', () => {
+    const l = measureBubble({ entity: say('고객님께 안내드립니다.', undefined), lang: 'ko', mode: 'wide', maxWidth: 400 })
+    expect(l.spans).toBeUndefined()
+  })
+
+  it('줄마다 표시한 낱말만 따로 떼고, 줄의 글은 그대로다(폭·줄바꿈이 바뀌지 않는다)', () => {
+    const text = '고객님께 안내드립니다. 12월 23일까지 주문하시면 연내에 받아 보실 수 있습니다.'
+    const plain = measureBubble({ entity: say(text, undefined), lang: 'ko', mode: 'wide', maxWidth: 400 })
+    const l = measureBubble({ entity: say(text, [{ text: T('12월 23일', '12월 23일'), tone: 'bad' }]), lang: 'ko', mode: 'wide', maxWidth: 400 })
+    expect(l.lines).toEqual(plain.lines)
+    expect(l.w).toBe(plain.w)
+    expect(l.spans!.map((line) => line.map((s) => s.text).join(''))).toEqual(l.lines)
+    expect(l.spans!.flat().filter((s) => s.mark === 'bad').map((s) => s.text).join(' ')).toBe('12월 23일')
+  })
+
+  it('표시가 줄을 넘어가면 두 줄에 나뉘어 표시된다', () => {
+    const l = measureBubble({ entity: say('가나다라 마바사아 자차카타', [{ text: T('마바사아 자차카타', ''), tone: 'extra' }], { maxWidth: { wide: 112, tall: 112 } }), lang: 'ko', mode: 'wide', maxWidth: 400 })
+    expect(l.lines.length).toBeGreaterThan(1)
+    expect(l.spans!.flat().filter((s) => s.mark === 'extra').map((s) => s.text)).toEqual(['마바사아', '자차카타'])
+  })
+
+  it('줄임표로 잘리면 보인 앞부분만 표시하고 줄임표는 표시하지 않는다. 쓰는 중이면 보인 낱말까지만', () => {
+    const text = '하나 둘 셋 넷 다섯 여섯 일곱 여덟 아홉 열 열하나 열둘 열셋 열넷 열다섯 열여섯'
+    const clipped = measureBubble({ entity: say(text, [{ text: T('열하나 열둘 열셋 열넷 열다섯 열여섯', ''), tone: 'bad' }], { maxLines: 1, maxWidth: { wide: 150, tall: 150 } }), lang: 'ko', mode: 'wide', maxWidth: 400 })
+    expect(clipped.lines).toHaveLength(1)
+    expect(clipped.spans![0].some((s) => s.mark)).toBe(false)
+    const live = measureBubble({ entity: say('12월 19일까지 주문하면 받아요.', [{ text: T('12월 19일', ''), tone: 'bad' }]), lang: 'ko', mode: 'wide', maxWidth: 400, shown: 1 })
+    expect(joined(live.spans!)).toEqual(['[12월] …'])
   })
 })
