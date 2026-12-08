@@ -89,6 +89,15 @@ const pairs = () => {
   // 6강: 낱말 줄의 강조 글자(보는 낱말 이름·가장 센 세기)는 바탕 위에, 가장 센 칸의 테두리는 바탕과 칸 면 위에
   for (const c of canvas) text.push(['iso-row-ink', c])
   graphic.push(['iso-user-5', 'iso-slab-1'], ['iso-user-5', 'iso-slab-2'])
+  // 8강: 글 더미·떨어진 낱장의 외곽선·글줄(종이 색)은 바탕과, 고침 세모·화살촉은 바탕과 모델 판 면 위에서.
+  // 정답(후보 막대·연습 문제·곡선의 값)은 흰 카드 위의 강조 글자·막대·테두리
+  for (const c of canvas) graphic.push(['iso-paper-5', c], ['pk-fix', c])
+  graphic.push(['iso-paper-5', 'iso-paper-1'], ['iso-paper-5', 'iso-paper-2'])
+  // 세모는 왼쪽 모서리(앞면 c2와 바탕 사이)를 지난다
+  for (const face of ['iso-model-1', 'iso-model-2']) graphic.push(['pk-fix', face])
+  for (const face of ['1', '2']) text.push(['iso-paper-ink', `iso-paper-${face}`])
+  text.push(['iso-row-ink', 'iso-card'], ['iso-ink-2', 'iso-card'])
+  graphic.push(['iso-user-5', 'iso-card'], ['iso-line', 'iso-card'], ['iso-user-5', 'iso-paper-2'])
   return { text, graphic }
 }
 

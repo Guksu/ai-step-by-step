@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { boxesOverlap, project, type Box, type Fit } from './iso'
-import { layoutStack, spreadLabels, STACK, stackFitShapes, stackFlats, stackSlabs, stackSolids, stackTop } from './stackLayout'
+import { layoutStack, PAPER, spreadLabels, STACK, stackDims, stackFitShapes, stackFlats, stackSlabs, stackSolids, stackTop } from './stackLayout'
 import type { Lang, StackEntity } from './types'
 
 const big = (over: Partial<StackEntity> = {}): StackEntity => ({
@@ -22,12 +22,12 @@ const groups = (e: StackEntity, ends: [number, number]) => [
 
 describe('층 더미의 몸', () => {
   it('높이는 층 수 × 판 사이 — 80층은 12층보다 화면에서 여섯 배 넘게 높다', () => {
-    expect(stackTop(80)).toBe(80 * STACK.pitch)
-    expect(stackTop(80) / stackTop(12)).toBeCloseTo(80 / 12, 6)
+    expect(stackTop({ layers: 80 })).toBe(80 * STACK.pitch)
+    expect(stackTop({ layers: 80 }) / stackTop({ layers: 12 })).toBeCloseTo(80 / 12, 6)
   })
 
   it('몸은 바닥 발자국 위의 상자 하나(맨 위 판까지), 꺼낸 판이 있으면 그 판의 상자를 더한다', () => {
-    expect(stackSolids({ entity: big(), foot })).toEqual([{ kind: 'box', ...foot, z0: 0, z1: stackTop(80) }])
+    expect(stackSolids({ entity: big(), foot })).toEqual([{ kind: 'box', ...foot, z0: 0, z1: stackTop({ layers: 80 }) }])
     const s = stackSolids({ entity: big({ pick: 40 }), foot })
     expect(s).toHaveLength(2)
     expect(s[1]).toMatchObject({ x0: STACK.pull, x1: STACK.w + STACK.pull, z0: 39 * STACK.pitch, z1: 40 * STACK.pitch })
@@ -123,7 +123,7 @@ describe('올라가기', () => {
     const l = layoutStack({ entity: e, foot, fit, lang: 'ko' })
     const at = (z: number) => project({ x: foot.x1, y: foot.y1, z }, fit)
     expect(l.climb!.from.y).toBeCloseTo(at(STACK.pitch / 2).y, 6)
-    expect(l.climb!.to.y).toBeCloseTo(at(stackTop(80) - STACK.pitch / 2).y, 6)
+    expect(l.climb!.to.y).toBeCloseTo(at(stackTop({ layers: 80 }) - STACK.pitch / 2).y, 6)
     expect(l.climb!.stops).toBe(80)
     expect(l.climb!.seconds).toBe(4.5)
   })
@@ -163,5 +163,49 @@ describe('맞춤 조각', () => {
   it('이름 칸(flats)은 괄호마다 하나', () => {
     const l = layoutStack({ entity: big({ groups: groups(big(), [20, 60]) }), foot, fit, lang: 'ko' })
     expect(stackFlats(l).map((f) => f.id)).toEqual(['stacklabel:0', 'stacklabel:1', 'stacklabel:2'])
+  })
+})
+
+// ── 8강: 글 더미(paper) · 읽은 부분(lit) · 고침(fix) ─────────
+
+describe('글 더미(8강)', () => {
+  const pile = (over: Partial<StackEntity> = {}): StackEntity =>
+    big({ label: { ko: '읽은 글 · 15조 토큰', en: 'Text read · 15T tokens' }, layers: 20, paper: true, ...over })
+  const pf = { x0: 0, y0: 0, x1: PAPER.w, y1: PAPER.d }
+
+  it('글 더미는 발자국이 넓고 낱장이 얇다. 7강의 층 더미 치수는 그대로다', () => {
+    expect(stackDims(pile())).toEqual(PAPER)
+    expect(stackDims(big())).toEqual({ w: STACK.w, d: STACK.d, pitch: STACK.pitch })
+    expect(PAPER.pitch).toBeLessThan(STACK.pitch)
+    expect(PAPER.w).toBeGreaterThan(STACK.w)
+    expect(stackSolids({ entity: pile(), foot: pf })).toEqual([{ kind: 'box', ...pf, z0: 0, z1: 20 * PAPER.pitch }])
+    // 80층 기둥 옆의 낮은 더미
+    expect(stackTop({ layers: 20, pitch: PAPER.pitch })).toBeLessThan(stackTop({ layers: 80 }) / 4)
+  })
+
+  it('읽은 부분은 아래부터 lit장: 0이면 없고, 20이면 모두', () => {
+    const litOf = (lit?: number) => stackSlabs({ entity: pile(lit === undefined ? {} : { lit }), foot: pf, fit }).map((s) => s.lit)
+    expect(litOf()).toEqual(Array(20).fill(false))
+    expect(litOf(0)).toEqual(Array(20).fill(false))
+    expect(litOf(2)).toEqual([true, true, ...Array(18).fill(false)])
+    expect(litOf(20)).toEqual(Array(20).fill(true))
+    // 낱장 사이는 PAPER.pitch
+    expect(stackSlabs({ entity: pile(), foot: pf, fit })[3].box).toMatchObject({ z0: 3 * PAPER.pitch, z1: 4 * PAPER.pitch })
+  })
+
+  it('고침: 왼쪽 모서리를 맨 위에서 맨 아래로 내려간다(판마다 멈춘다). 올라가기와 다른 모서리라 둘이 함께 보인다', () => {
+    const l = layoutStack({ entity: big({ fix: { seconds: 3 }, climb: { kind: 'prompt', seconds: 4 } }), foot, fit, lang: 'ko' })
+    const left = (z: number) => project({ x: foot.x0, y: foot.y1, z }, fit)
+    expect(l.fixGuide).toEqual({ a: left(stackTop({ layers: 80 })), b: left(0) })
+    expect(l.fall).toMatchObject({ stops: 80, seconds: 3, delay: 0 })
+    // 아래로: 끝의 화면 y가 더 크다
+    expect(l.fall!.to.y).toBeGreaterThan(l.fall!.from.y)
+    expect(l.fall!.from.x).toBeCloseTo(l.fall!.to.x, 6)
+    // 올라가기의 앞 모서리와 다른 x
+    expect(Math.abs(l.fall!.from.x - l.climb!.from.x)).toBeGreaterThan(40)
+    // 고침이 없으면 그리지 않는다(1~7강 그대로)
+    const plain = layoutStack({ entity: big(), foot, fit, lang: 'ko' })
+    expect(plain.fixGuide).toBeUndefined()
+    expect(plain.fall).toBeUndefined()
   })
 })

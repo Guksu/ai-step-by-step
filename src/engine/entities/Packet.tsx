@@ -16,5 +16,8 @@ export const PacketShape = ({ kind, small = false }: { kind: PacketKind; small?:
       return <rect className="pk pk-chunk" x={-3} y={-6.5} width={6} height={13} rx={2} />
     case 'bad':
       return <path className="pk pk-bad" d="M0 -6 L6 0 L0 6 L-6 0 Z" />
+    // 8강의 고침: 아래를 향한 세모(숫자를 위에서 아래로 고쳐 간다)
+    case 'fix':
+      return <path className="pk pk-fix" d="M-6 -4.5 L6 -4.5 L0 6 Z" />
   }
 }

@@ -15,9 +15,18 @@ export const Tokens = ({ entity, body }: { entity: TokensEntity; body: TokensLay
       {body.tiles.map((tile, i) => {
         const hidden = entity.shown !== undefined && i >= entity.shown
         const strong = entity.highlight === i
+        // 8강: 가린 자리(빈칸)와 드러난 정답. 쓰지 않는 레슨은 클래스가 붙지 않아 그대로다
+        const isLast = i === body.tiles.length - 1
+        const blank = isLast && entity.last === 'blank'
+        const answer = isLast && entity.last === 'answer'
         return (
           // 자리(transform 속성)와 들어오는 움직임(CSS transform)을 다른 g에 둔다 — 한 요소에 두면 CSS가 자리를 덮는다
-          <g key={i} className={`tile${hidden ? ' is-ghost' : ''}${strong ? ' is-strong' : ''}`} transform={`translate(${tile.x} ${tile.y})`}>
+          <g
+            key={i}
+            className={`tile${hidden ? ' is-ghost' : ''}${strong ? ' is-strong' : ''}${blank ? ' is-blank' : ''}${answer ? ' is-answer' : ''}`}
+            transform={`translate(${tile.x} ${tile.y})`}
+            data-tile={blank ? 'blank' : answer ? 'answer' : undefined}
+          >
             <g className="tile-motion" style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
               <rect className="tile-face" width={tile.w} height={TILE.h} rx={8} />
               <text className="card-text" x={tile.w / 2} y={19} fontSize={FONT} textAnchor="middle">

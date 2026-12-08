@@ -1,7 +1,7 @@
 // 부품의 크기를 글자 수로 어림한다. 그리기 전에 크기를 알아야 배치·선·라벨 자리를 정할 수 있고,
 // 같은 함수를 테스트에서도 돌려 겹침을 미리 잡을 수 있다. 어림은 실제보다 조금 넓게 잡는다(겹침보다 여백이 낫다).
 import { legendEntries, type LegendSwatch } from './strip'
-import type { BarsEntity, BlankEntity, BoardEntity, BoardResult, BubbleEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerLang, PerMode, StripEntity, Tag, TokensEntity } from './types'
+import type { BarsEntity, BlankEntity, BoardEntity, BoardResult, BubbleEntity, CurveEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerLang, PerMode, StripEntity, Tag, TokensEntity } from './types'
 
 export const FONT = 13
 export const FONT_SMALL = 12
@@ -235,7 +235,27 @@ export type BlankLayout = {
   options: { x: number; y: number; w: number; text: string }[]
 }
 
-export type CardBody = BubbleLayout | TokensLayout | LegendLayout | BarsLayout | PanelLayout | BoardLayout | BlankLayout
+/**
+ * 곡선 카드(8강). 카드 안 좌표: 제목, 세로축 이름(그림 왼쪽 위), 그림 칸(plot), 점들, 가로축 눈금 글자, 가로축 이름(오른쪽 아래),
+ * 지금 자리의 점과 값 글자(자리에 따라 오른쪽·오른쪽 위·왼쪽 위)
+ */
+export type CurveLayout = {
+  kind: 'curve'
+  w: number
+  h: number
+  pad: number
+  title: string
+  plot: { x: number; y: number; w: number; h: number }
+  pts: { x: number; y: number }[]
+  /** 좁은 배치(세로)에서는 없다 — 카드 제목("틀린 정도 곡선")이 세로 축의 이름을 겸한다 */
+  yName?: { x: number; y: number; text: string }
+  xName: { x: number; y: number; text: string }
+  ticks: { x: number; y: number; text: string }[]
+  now: { x: number; y: number }
+  value: { x: number; y: number; text: string; anchor: 'start' | 'end' }
+}
+
+export type CardBody = BubbleLayout | TokensLayout | LegendLayout | BarsLayout | PanelLayout | BoardLayout | BlankLayout | CurveLayout
 
 const MORE = { ko: (n: number) => `… +${n.toLocaleString('en-US')}조각`, en: (n: number) => `… +${n.toLocaleString('en-US')} more tokens` }
 
@@ -395,6 +415,8 @@ export const richBars = (entity: BarsEntity) =>
 
 /** 잘린 후보 옆의 글자 */
 export const CUT_TEXT = { ko: '빠짐', en: 'cut' }
+/** 정답 후보 옆의 글자(8강) — 색만으로 정답을 말하지 않는다 */
+export const ANSWER_TEXT = { ko: '정답', en: 'answer' }
 /** 뽑기 띠 끝의 동그라미(누구의 뽑기인지 — A·B) */
 export const PICK_BADGE = 20
 
@@ -417,7 +439,9 @@ const measureRichBars = ({ entity, lang, compact, tight, tall }: { entity: BarsE
   const pctW = Math.max(reserve, ...entity.items.map((it) => textWidth({ text: barValueText({ item: it, lang }), size: pctFont, mono: true, bold: true })))
   const cutText = textWidth({ text: CUT_TEXT[lang], size: FONT_SMALL, bold: true })
   const cutW = large || entity.items.some((it) => it.cut) ? cutText : 0
-  const noteW = Math.max(cutW, large || entity.picks?.some((p) => p.who) ? PICK_BADGE : 0)
+  // 정답 줄(8강)이 있는 막대만 "정답" 칸을 잰다 — 다른 레슨의 막대는 폭이 그대로다
+  const answerW = entity.items.some((it) => it.tone === 'answer') ? textWidth({ text: ANSWER_TEXT[lang], size: FONT_SMALL, bold: true }) : 0
+  const noteW = Math.max(cutW, answerW, large || entity.picks?.some((p) => p.who) ? PICK_BADGE : 0)
   const w = pad * 2 + labelW + colGap + barW + colGap + pctW + (noteW ? colGap + noteW : 0)
   const titleW = title ? textWidth({ text: title, size: titleFont, bold: true }) + pad * 2 : 0
   const titleH = large ? 18 : BARS.titleH
@@ -630,6 +654,65 @@ export const measureBlank = ({ entity, lang, compact, maxWidth }: { entity: Blan
   return { kind: 'blank', w: Math.min(maxWidth, widest + pad * 2), h, pad, title, titleY: pad, font, lineH, lines, options }
 }
 
+/** 곡선 카드의 치수: 여백, 제목, 축 이름 줄, 그림 칸의 높이·가장 넓은 폭, 눈금 글자 줄, 값 글자와 점 사이 */
+export const CURVE = { pad: 14, titleH: 18, titleGap: 8, nameH: 16, nameGap: 6, plotH: 86, plotTall: 48, plotMax: 220, tickGap: 6, tickH: 15, valueGap: 9, dot: 6 }
+
+/**
+ * 곡선 카드(8강 6·7단계). 점은 가로로 같은 간격(앞쪽이 넓은 눈금 — 0 · 1 · 2 · 5 · 10 · 20 · 50 · 100%), 세로는 0~max.
+ * 카드 폭은 그림 칸 + 마지막 눈금 글자의 반(그림 칸 오른쪽 끝에 가운데를 맞춘다) — 지금 자리가 바뀌어도 폭이 같다
+ */
+export const measureCurve = ({ entity, lang, maxWidth, compact, tall = false }: { entity: CurveEntity; lang: Lang; maxWidth: number; compact: boolean; tall?: boolean }): CurveLayout => {
+  const pad = compact ? 12 : CURVE.pad
+  const title = pick({ text: entity.title, lang })
+  const ticks = entity.ticks.map((t) => ({ ...t, w: textWidth({ text: t.text, size: FONT_SMALL, mono: true }) }))
+  const lastTick = ticks.find((t) => t.at === entity.points.length - 1)
+  const firstTick = ticks.find((t) => t.at === 0)
+  const left = firstTick ? Math.ceil(firstTick.w / 2) : 0
+  const right = lastTick ? Math.ceil(lastTick.w / 2) : 0
+  const titleW = textWidth({ text: title, size: FONT, bold: true })
+  const yNameText = pick({ text: entity.axes.y, lang })
+  const xNameText = pick({ text: entity.axes.x, lang })
+  const plotW = Math.max(120, Math.min(CURVE.plotMax, maxWidth - pad * 2 - left - right))
+  const xNameW = textWidth({ text: xNameText, size: FONT_SMALL, bold: true })
+  // 좁은 배치: 가로 축 이름은 제목 줄의 오른쪽 끝에 둔다(제목과 18px 띄운다)
+  const inner = Math.max(tall ? titleW + 18 + xNameW : titleW, left + plotW + right, tall ? 0 : textWidth({ text: yNameText, size: FONT_SMALL, bold: true }), xNameW)
+  const w = inner + pad * 2
+  const titleY = pad
+  const nameY = titleY + CURVE.titleH + CURVE.titleGap
+  // 좁은 배치: 두 축 이름 줄을 빼고 그림 칸을 낮춘다 — 기둥(80층) 아래에 곡선과 후보 막대(넷째 줄까지)가 함께 들어가야 한다.
+  // 세로 축은 카드 제목("틀린 정도 곡선")이 이름을 겸하고, 가로 축 이름은 제목 줄 오른쪽 끝으로 옮긴다
+  const plot = { x: pad + left, y: tall ? nameY : nameY + CURVE.nameH + CURVE.nameGap, w: plotW, h: tall ? CURVE.plotTall : CURVE.plotH }
+  const n = entity.points.length
+  const pts = entity.points.map((v, i) => ({ x: plot.x + (n > 1 ? (plot.w * i) / (n - 1) : 0), y: plot.y + plot.h * (1 - v / entity.max) }))
+  const tickY = plot.y + plot.h + CURVE.tickGap
+  const xNameY = tall ? titleY : tickY + CURVE.tickH
+  const h = (tall ? tickY + CURVE.tickH : xNameY + CURVE.nameH) + pad - 2
+  const now = pts[Math.max(0, Math.min(n - 1, entity.current))]
+  const valueText = pick({ text: entity.value, lang })
+  // 첫 점(맨 위)은 오른쪽 옆에, 마지막 점은 왼쪽 위에, 나머지는 오른쪽 위에 — 선이 오른쪽 아래로 내려가므로 그쪽 위가 비어 있다
+  const i = Math.max(0, Math.min(n - 1, entity.current))
+  const value =
+    i === 0
+      ? { x: now.x + CURVE.valueGap, y: now.y + 4, text: valueText, anchor: 'start' as const }
+      : i === n - 1
+        ? { x: now.x - CURVE.valueGap, y: now.y - CURVE.valueGap, text: valueText, anchor: 'end' as const }
+        : { x: now.x + CURVE.valueGap - 2, y: now.y - CURVE.valueGap, text: valueText, anchor: 'start' as const }
+  return {
+    kind: 'curve',
+    w,
+    h,
+    pad,
+    title,
+    plot,
+    pts,
+    ...(tall ? {} : { yName: { x: pad, y: nameY + 12, text: yNameText } }),
+    xName: { x: w - pad, y: tall ? titleY + 13 : xNameY + 12, text: xNameText },
+    ticks: ticks.map((t) => ({ x: pts[t.at].x, y: tickY + 11, text: t.text })),
+    now,
+    value,
+  }
+}
+
 /** 이보다 좁은 넓은 배치(1024·1280 화면의 무대)에서는 카드를 좁은 배치처럼 줄인다 */
 export const COMPACT_BELOW = 820
 
@@ -670,5 +753,7 @@ export const measureCard = ({
       return measureBoard({ entity, lang, compact, tight })
     case 'blank':
       return measureBlank({ entity, lang, compact, maxWidth: Math.min(maxWidth, limit) })
+    case 'curve':
+      return measureCurve({ entity, lang, compact, maxWidth: Math.min(maxWidth, limit), tall: mode === 'tall' })
   }
 }

@@ -24,7 +24,7 @@ import {
 } from './iso'
 import { layoutMap, MAP, mapFlats, mapSize, type MapLayout } from './mapLayout'
 import { layoutRow, ROW, rowFitShapes, rowFlats, rowSide, rowTiles, type RowLayout } from './rowLayout'
-import { layoutStack, STACK, stackFitShapes, stackFlats, stackSolids, stackTop, type StackLayout } from './stackLayout'
+import { layoutStack, STACK, stackDims, stackFitShapes, stackFlats, stackSolids, stackTop, type StackLayout } from './stackLayout'
 import { COMPACT_BELOW, FONT, FONT_SMALL, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
 import { capacityLayout, LEGEND_TEXT, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
 import {
@@ -80,6 +80,8 @@ export const THING = {
   row: { h: ROW.h },
   // 층 더미(7강): 판을 쌓은 기둥. 높이는 층 수에서 나온다
   stack: { w: STACK.w, d: STACK.d },
+  // 떨어진 낱장(8강 9단계): 얇고(x) 넓고(y) 높게 선 종이 한 장
+  sheet: { t: 8, w: 72, h: 92 },
 } as const
 
 export type Foot = { x0: number; y0: number; x1: number; y1: number }
@@ -188,9 +190,15 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       return { foot, solids: rowTiles({ entity, foot, mode }).map((t) => solid(t, 0, h)), h }
     }
     case 'stack': {
-      const { w, d } = THING.stack
+      // 글 더미(8강)는 발자국과 낱장 사이가 다르다(stackDims). 7강의 층 더미는 THING.stack 그대로
+      const { w, d, pitch } = stackDims(entity)
       const foot = { x0: x, y0: y, x1: x + w, y1: y + d }
-      return { foot, solids: ghost ? [] : stackSolids({ entity, foot }), h: stackTop(entity.layers) }
+      return { foot, solids: ghost ? [] : stackSolids({ entity, foot }), h: stackTop({ layers: entity.layers, pitch }) }
+    }
+    case 'sheet': {
+      const { t, w, h } = THING.sheet
+      const foot = { x0: x, y0: y, x1: x + t, y1: y + w }
+      return { foot, solids: ghost ? [] : [solid(foot, 0, h)], h }
     }
   }
 }
@@ -288,9 +296,16 @@ const dropTagSource = ({ g, lang }: { g: ThingGeom; lang: Lang }) => {
   return { text, at, dx, dy: -(MARK.rise + MARK.h), w: markWidth(text) }
 }
 
-/** 이름 알약의 글자. 좁은 배치에서는 짧은 이름이 있으면 그것(3강: 휴대폰 둘의 "A"·"B" — 긴 알약이 이웃 휴대폰을 덮지 않게) */
-const thingLabel = (e: ThingEntity, lang: Lang, mode: Mode): string | undefined =>
-  e.kind === 'strip' ? undefined : (mode === 'tall' && (e.kind === 'device' || e.kind === 'stack') && e.shortLabel ? e.shortLabel : e.label)[lang]
+/**
+ * 이름 알약의 글자. 좁은 배치에서는 짧은 이름이 있으면 그것(3강: 휴대폰 둘의 "A"·"B" — 긴 알약이 이웃 휴대폰을 덮지 않게).
+ * 층 더미가 shortBelow를 두면 그보다 좁은 넓은 무대에서도 짧은 이름(8강 글 더미)
+ */
+const thingLabel = ({ e, lang, mode, width }: { e: ThingEntity; lang: Lang; mode: Mode; width: number }): string | undefined => {
+  if (e.kind === 'strip') return undefined
+  const short = (e.kind === 'device' || e.kind === 'stack') && e.shortLabel
+  const narrow = mode === 'tall' || (e.kind === 'stack' && e.shortBelow !== undefined && width < e.shortBelow)
+  return (short && narrow ? short : e.label)[lang]
+}
 
 export const pillWidth = (text: string) => textWidth({ text, size: FONT, bold: true }) + PILL.padX * 2
 
@@ -642,7 +657,7 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       const g = thingGeom({ entity: e, mode, lang: 'ko' })
       geoms[id] = g
       for (const o of thingOutlines(g, unit)) mine.add(add(id, { kind: 'poly', pts: o }))
-      const widest = Math.max(...LANGS.map((l) => thingLabel(e, l, mode) ?? '').map((t) => (t ? pillWidth(t) : 0)))
+      const widest = Math.max(...LANGS.map((l) => thingLabel({ e, lang: l, mode, width }) ?? '').map((t) => (t ? pillWidth(t) : 0)))
       const place = pillPlace(e, g)
       if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(place.at), dx: -widest / 2, dy: place.dy, w: widest, h: PILL.h }))
       // 낱말 줄의 이름(px 크기)과 연결 곡선 — 판보다 밖으로 나가므로 맞춤에 넣는다
@@ -814,7 +829,7 @@ export const layoutScene = ({
   for (const [id, e] of Object.entries(scene.entities)) {
     if (!isThing(e)) continue
     const geom = thingGeom({ entity: e, mode, lang })
-    const text = thingLabel(e, lang, mode)
+    const text = thingLabel({ e, lang, mode, width })
     const place = pillPlace(e, geom)
     const anchor = project(place.at, fit)
     const pw = text ? pillWidth(text) : 0
@@ -910,12 +925,16 @@ export const layoutScene = ({
     if (!l || !link.label || (link.labelOnly && link.labelOnly !== mode)) continue
     const longest = Math.max(...l.pts.slice(1).map((p, i) => Math.hypot(p.x - l.pts[i].x, p.y - l.pts[i].y)))
     if (mode === 'tall' && longest < LABEL_MIN_TALL) continue
-    const text = link.label[lang]
     const others = [...Object.values(links).filter((o) => o.id !== l.id).map((o) => o.pts), ...rowLines]
-    const box = placeLabel({ link: l, text, polys, boxes, others, width, height })
-    if (!box) continue
-    boxes.push(box)
-    l.label = { box, text }
+    // 긴 이름이 들 자리가 없으면 짧은 이름으로 한 번 더 찾는다 — 짧은 이름이 없는 선은 예전처럼 이름 없이
+    const tries = [link.label[lang], ...(link.shortLabel ? [link.shortLabel[lang]] : [])]
+    for (const text of tries) {
+      const box = placeLabel({ link: l, text, polys, boxes, others, width, height })
+      if (!box) continue
+      boxes.push(box)
+      l.label = { box, text }
+      break
+    }
   }
   return { mode, width, height, fit, things, cards, links, order }
 }

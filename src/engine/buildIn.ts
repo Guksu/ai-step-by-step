@@ -21,7 +21,10 @@ export const BUILD = {
  * 넓고 납작한 바닥판(지도·낱말 줄)은 레퍼런스의 사람 무리 판처럼 낮게 — 큰 판이 높이서 떨어지면 무겁게 보인다.
  * 층 더미(7강)는 높은 기둥(80층이면 높이 320, 모델 상자 70의 네 배 반)이라 기기처럼 40. 120이면 390에서 기둥 꼭대기가 제 이름 알약에
  * 닿은 채 출발하고, 1440에서도 기둥이 제 그림자에서 약 100px 떠 있다가 내리꽂혀 무겁게 보였다(2026-12-08 두 값을 찍어 견줌).
- * 레퍼런스도 키가 큰 것(기기)은 낮게 내린다
+ * 레퍼런스도 키가 큰 것(기기)은 낮게 내린다.
+ * 8강의 글 더미(층 더미 + paper, 높이 60)와 종이 한 장(sheet, 세워 둔 얇은 판 높이 92)도 40. 120이면 더미가 제 그림자에서
+ * 1440 약 94px·390 약 65px 위에서 출발하고, 9단계에서 더미 앞에 놓인 종이가 내려오며 더미의 앞면을 뚫고 지나갔다(300~420ms, 두 폭 모두).
+ * 40이면 종이가 더미 아래에서 내려앉는다(2026-12-08 두 값을 멈춘 프레임으로 견줌)
  */
 export const liftOf = ({ kind, ghost }: { kind: ThingEntity['kind']; ghost: boolean }) => {
   if (ghost) return 0
@@ -29,6 +32,7 @@ export const liftOf = ({ kind, ghost }: { kind: ThingEntity['kind']; ghost: bool
   switch (kind) {
     case 'device':
     case 'stack':
+    case 'sheet':
       return 40
     case 'map':
     case 'row':

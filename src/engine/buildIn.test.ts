@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BUILD, buildPlan, liftOf } from './buildIn'
+import { THING_KINDS, type ThingEntity } from './types'
 
 describe('buildPlan — 레슨에 들어올 때 무대를 차례로 쌓는 시간표', () => {
   const things = [
@@ -25,6 +26,8 @@ describe('buildPlan — 레슨에 들어올 때 무대를 차례로 쌓는 시�
     expect(liftOf({ kind: 'row', ghost: false })).toBe(26)
     // 층 더미(7강)는 높은 기둥이라 기기처럼 낮게 — 높이 320짜리 기둥이 120 위에서 떨어지면 제 그림자에서 멀리 떠 있다가 내리꽂힌다
     expect(liftOf({ kind: 'stack', ghost: false })).toBe(40)
+    // 종이 한 장(8강)은 세워 둔 얇은 판이라 기기와 같은 40 — 120이면 가벼운 종이가 무대 위 멀리서 떨어진다
+    expect(liftOf({ kind: 'sheet', ghost: false })).toBe(40)
     expect(liftOf({ kind: 'card', ghost: true })).toBe(0)
     const p = buildPlan({ things, cards: [{ id: 'note' }], links: [], k: 0.8 })
     // 위에서 내려오므로 화면 y는 음수(위), 카드는 양수(아래)
@@ -32,6 +35,13 @@ describe('buildPlan — 레슨에 들어올 때 무대를 차례로 쌓는 시�
     expect(p.parts.phone.y).toBeCloseTo(-32)
     expect(p.parts.db.y).toBe(0)
     expect(p.parts.note.y).toBeCloseTo(11.2)
+  })
+
+  it('모든 물건 종류에 내려앉는 높이가 있다(새 종류를 더하면 여기서 높이를 정한다)', () => {
+    for (const kind of THING_KINDS) {
+      const lift = liftOf({ kind: kind as ThingEntity['kind'], ghost: false })
+      expect(lift, kind).toBeGreaterThan(0)
+    }
   })
 
   it('범례 카드(띠의 짝)는 제 띠와 함께 들어온다', () => {

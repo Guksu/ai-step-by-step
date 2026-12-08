@@ -9,6 +9,7 @@ import { buildPlan, type BuildPart, type BuildPlan } from './buildIn'
 import { Bars } from './entities/Bars'
 import { Blank } from './entities/Blank'
 import { Board } from './entities/Board'
+import { Curve } from './entities/Curve'
 import { Bubble } from './entities/Bubble'
 import { StageDefs } from './entities/Defs'
 import { Legend } from './entities/Legend'
@@ -220,6 +221,7 @@ const CardBodyView = ({ card, lang, reducedMotion, paused }: { card: CardLayout;
   if (e.kind === 'panel' && b.kind === 'panel') return <Panel entity={e} body={b} lang={lang} />
   if (e.kind === 'board' && b.kind === 'board') return <Board entity={e} body={b} lang={lang} />
   if (e.kind === 'blank' && b.kind === 'blank') return <Blank body={b} />
+  if (e.kind === 'curve' && b.kind === 'curve') return <Curve body={b} />
   return null
 }
 

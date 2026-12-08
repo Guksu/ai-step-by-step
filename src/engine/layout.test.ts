@@ -3,6 +3,7 @@ import {
   GRID,
   THING,
   cellCorner,
+  fitInputs,
   fitScenes,
   isHiddenAt,
   layoutCards,
@@ -450,6 +451,17 @@ describe('3강 — 창이 없는 띠의 표시, 휴대폰의 짧은 이름', () 
     // 짧은 이름이 없으면 좁은 배치에서도 원래 이름
     const plain: StackEntity = { ...s, shortLabel: undefined }
     expect(layoutScene({ scene: { entities: { s: plain }, links: {}, flows: [] }, lang: 'en', width: 356, height: 600, fit }).things.s.pill?.text).toBe('Big model · 80 layers')
+  })
+  it('층 더미가 shortBelow를 두면 그보다 좁은 넓은 무대에서도 짧은 이름을 쓴다(넓은 무대는 원래 이름)', () => {
+    const s: StackEntity = { kind: 'stack', label: T('모은 글 · 15조 토큰', 'Text collected · 15T tokens'), shortLabel: T('모은 글', 'Text collected'), shortBelow: 654, layers: 20, at: { wide: [0, 0], tall: [0, 0] } }
+    const scene = { entities: { s }, links: {}, flows: [] }
+    const text = (width: number, height: number) => layoutScene({ scene, lang: 'en', width, height, fit }).things.s.pill?.text
+    expect(text(654, 520)).toBe('Text collected · 15T tokens')
+    expect(text(600, 520)).toBe('Text collected')
+    expect(text(356, 600)).toBe('Text collected')
+    // 맞춤도 같은 글자로 잰다 — 600 무대의 알약 자리는 짧은 이름의 폭
+    const pill = (width: number) => fitInputs({ scenes: [scene], width, height: 520 }).shapes.find((x) => x.name === 'pill:s')!.shape
+    expect((pill(600) as { w: number }).w).toBeLessThan((pill(654) as { w: number }).w)
   })
   it('휴대폰의 짧은 이름은 좁은 배치의 이름 알약에만 쓴다', () => {
     const p: DeviceEntity = { ...phone, label: T('고객 A', 'Customer A'), shortLabel: T('A', 'A') }

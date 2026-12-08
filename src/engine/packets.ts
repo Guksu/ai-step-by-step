@@ -29,6 +29,7 @@ export const KIND_SPEED: Record<PacketKind, number> = {
   result: 1,
   chunk: 0.9,
   bad: 1,
+  fix: 1,
 }
 
 export const speedOf = (kind: PacketKind) => BASE_SPEED * KIND_SPEED[kind]
