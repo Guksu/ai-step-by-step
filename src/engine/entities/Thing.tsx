@@ -6,8 +6,8 @@ import { THING, type ThingLayout } from '../layout'
 import { labelTextAnchor, MAP, type MapDotLayout } from '../mapLayout'
 import { ROW } from '../rowLayout'
 import { FONT, FONT_SMALL } from '../measure'
-import { STACK } from '../stackLayout'
-import type { CardEntity, IconName, Role, StackEntity } from '../types'
+import { STACK, stackDims } from '../stackLayout'
+import type { CardEntity, IconName, Role, SheetEntity, StackEntity } from '../types'
 import type { Ramp } from './Defs'
 import { PacketShape } from './Packet'
 import { STAGE_ICON_PATHS } from './StageIcon'
@@ -386,12 +386,20 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
   const s = t.stack
   if (!s) return null
   const c = s.climb
-  const top = entity.layers * STACK.pitch * fit.k
+  const fall = s.fall
+  const paper = !!entity.paper
+  const top = entity.layers * stackDims(entity).pitch * fit.k
   const f = t.geom.foot
   const base = project({ x: (f.x0 + f.x1) / 2, y: (f.y0 + f.y1) / 2, z: 0 }, fit)
+  // 읽은 부분(8강 7단계)이 있는 더미만 낱장마다 강조 색 겹을 하나 더 그린다 — 조절 막대로 바뀌면 그 겹의 불투명도만 바뀐다
+  const litLayer = entity.lit !== undefined
   return (
-    <g className={`iso-stack${entity.build && !reducedMotion ? ' is-building' : ''}${paused ? ' is-paused' : ''}`} data-layers={entity.layers}>
-      <g className="stack-slabs ramp-model">
+    <g
+      className={`iso-stack${paper ? ' is-paper' : ''}${entity.build && !reducedMotion ? ' is-building' : ''}${paused ? ' is-paused' : ''}`}
+      data-layers={entity.layers}
+      data-lit={litLayer ? entity.lit : undefined}
+    >
+      <g className={`stack-slabs ${paper ? 'ramp-paper' : 'ramp-model'}`}>
         {s.slabs.map((sl, i) => {
           const p = boxPolygons(sl.box, fit)
           const style = {
@@ -410,14 +418,64 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
               <polygon className="stack-front" points={pts(p.front)} />
               <polygon className="stack-side" points={pts(p.side)} />
               <polygon className="stack-top" points={pts(p.top)} />
+              {litLayer && (
+                <g className={`stack-lit${sl.lit ? ' is-on' : ''}`} data-lit={sl.lit ? 'true' : undefined}>
+                  <polygon className="stack-lit-front" points={pts(p.front)} />
+                  <polygon className="stack-lit-side" points={pts(p.side)} />
+                  <polygon className="stack-lit-top" points={pts(p.top)} />
+                </g>
+              )}
             </g>
           )
         })}
       </g>
-      {/* 윗면의 모델 칩: 모델 상자(1~6강)와 같은 그림이라 이 기둥이 모델이라는 것이 보인다. 층 수가 바뀌면 맨 위를 따라 오르내린다 */}
-      <g className="stack-chip" style={{ transform: `translate(0px, ${(-top).toFixed(1)}px)` }}>
-        <Chip at={base} k={fit.k * 0.9} />
-      </g>
+      {paper ? (
+        // 글 더미의 맨 윗장: 글줄 넷(모델 칩 대신 — 이 더미가 글이라는 것이 보인다)
+        <PaperLines at={s.topCenter} k={fit.k} />
+      ) : (
+        // 윗면의 모델 칩: 모델 상자(1~6강)와 같은 그림이라 이 기둥이 모델이라는 것이 보인다. 층 수가 바뀌면 맨 위를 따라 오르내린다
+        <g className="stack-chip" style={{ transform: `translate(0px, ${(-top).toFixed(1)}px)` }}>
+          <Chip at={base} k={fit.k * 0.9} />
+        </g>
+      )}
+      {s.fixGuide && (
+        // 고침(8강): 왼쪽 모서리의 가는 안내 선 + 아래쪽 화살촉(늘 보인다, 동작 줄이기에서도)
+        <g className="stack-fix-guide" data-stack-fix-guide={t.id}>
+          <path className="stack-fix-line" d={`M${s.fixGuide.a.x.toFixed(1)} ${(s.fixGuide.a.y - 6).toFixed(1)}V${s.fixGuide.b.y.toFixed(1)}`} />
+          <path className="stack-fix-head" d="M0 0L-5 -8.5L5 -8.5Z" transform={`translate(${s.fixGuide.b.x.toFixed(1)} ${(s.fixGuide.b.y + 2).toFixed(1)})`} />
+        </g>
+      )}
+      {fall &&
+        !reducedMotion &&
+        // 점 셋이 한 바퀴의 1/3씩 늦게 출발한다 — 고침이 끊이지 않고 이어진다는 느낌(올라가기와 같은 꼴, 방향만 거꾸로)
+        [0, 1, 2].map((n) => {
+          const delay = fall.delay + (fall.seconds * n) / 3
+          return (
+            <g
+              key={n}
+              className="stack-climb stack-fall"
+              data-stack-fix={t.id}
+              data-seconds={fall.seconds}
+              style={{ animationDuration: `${fall.seconds}s`, animationDelay: `${delay}s` } as React.CSSProperties}
+            >
+              <g
+                className="stack-climb-move"
+                style={
+                  {
+                    '--climb-dy': `${(fall.to.y - fall.from.y).toFixed(1)}px`,
+                    animationDuration: `${fall.seconds}s`,
+                    animationDelay: `${delay}s`,
+                    animationTimingFunction: `steps(${Math.max(2, fall.stops)}, jump-none)`,
+                  } as React.CSSProperties
+                }
+              >
+                <g transform={`translate(${fall.from.x.toFixed(1)} ${fall.from.y.toFixed(1)})`}>
+                  <PacketShape kind="fix" />
+                </g>
+              </g>
+            </g>
+          )
+        })}
       {s.guide && (
         <g className="stack-guide" data-stack-guide={t.id}>
           <path className="stack-guide-line" d={`M${s.guide.a.x.toFixed(1)} ${s.guide.a.y.toFixed(1)}V${(s.guide.b.y + 6).toFixed(1)}`} />
@@ -425,7 +483,10 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
         </g>
       )}
       {c && !reducedMotion && (
+        // 열쇠: 이어진 두 단계가 서로 다른 올라가기를 가지면(8강 3·4단계) 점을 새로 그려 움직임을 처음부터 다시 한다.
+        // 같은 올라가기면 열쇠가 같아 이어 간다(7강은 올라가기가 이어진 단계가 없어 그대로다)
         <g
+          key={`${c.kind}-${c.seconds}-${c.delay}`}
           className="stack-climb"
           data-stack-climb={t.id}
           data-seconds={c.seconds}
@@ -473,6 +534,34 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
           </g>
         )
       })}
+    </g>
+  )
+}
+
+/** 글 더미의 맨 윗장에 눕힌 글줄 넷(바닥 단위 길이, 윗면 가운데 기준) */
+const PaperLines = ({ at, k }: { at: Point; k: number }) => (
+  <g transform={flatOnTop({ at, k, s: 1 })} className="stack-paper-lines">
+    <path d="M-48 -30h70M-48 -12h88M-48 6h80M-48 24h52" />
+  </g>
+)
+
+/**
+ * 떨어진 낱장(8강 9단계): 얇고 높게 선 종이 한 장. 면은 옅은 종이 색, 윤곽은 점선(더미에 들지 않은 글 — 모델이 읽지 못했다),
+ * 넓은 옆면(+x)에 글줄 셋
+ */
+const SheetThing = ({ t, fit }: { entity: SheetEntity; t: ThingLayout; fit: Fit }) => {
+  const f = t.geom.foot
+  const { h } = THING.sheet
+  const p = boxPolygons({ ...f, z0: 0, z1: h }, fit)
+  const P = (y: number, z: number) => project({ x: f.x1, y, z }, fit)
+  const line = (z: number, len: number) => `M${pts([P(f.y0 + 12, z)])}L${pts([P(f.y0 + 12 + len, z)])}`
+  return (
+    <g className="iso-sheet ramp-paper" data-sheet={t.id}>
+      <polygon className="sheet-front" points={pts(p.front)} />
+      <polygon className="sheet-side" points={pts(p.side)} />
+      <polygon className="sheet-top" points={pts(p.top)} />
+      <path className="sheet-lines" d={`${line(h - 22, 46)}${line(h - 38, 40)}${line(h - 54, 30)}`} />
+      <polygon className="sheet-outline" points={pts(p.silhouette)} />
     </g>
   )
 }
@@ -525,6 +614,8 @@ export const ThingShape = ({
       return <RowThing t={t} fit={fit} />
     case 'stack':
       return <StackThing entity={e} t={t} fit={fit} paused={paused} reducedMotion={reducedMotion} />
+    case 'sheet':
+      return <SheetThing entity={e} t={t} fit={fit} />
   }
 }
 

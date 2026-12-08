@@ -3,7 +3,7 @@
 // 1·2강의 카드는 rich가 아니므로 예전과 똑같은 요소를 같은 순서로 그린다.
 import type React from 'react'
 import { useLayoutEffect, useRef } from 'react'
-import { BARS, barValueText, CARD_R, CUT_TEXT, FONT_BODY, FONT_SMALL, PICK_BADGE, type BarsLayout } from '../measure'
+import { ANSWER_TEXT, BARS, barValueText, CARD_R, CUT_TEXT, FONT_BODY, FONT_SMALL, PICK_BADGE, type BarsLayout } from '../measure'
 import { PICK, pickFrames } from '../pick'
 import type { BarPick, BarsEntity, Lang } from '../types'
 
@@ -134,7 +134,9 @@ const RichBars = ({ entity, body, lang, reducedMotion, paused }: { entity: BarsE
   const barX = body.pad + body.labelW + body.colGap
   const pctX = barX + body.barW + body.colGap + r.pctW
   const noteX = pctX + body.colGap
-  const max = entity.scale === 'whole' ? 1 : Math.max(...entity.items.map((it) => it.p), 1e-9)
+  // 막대 길이의 값: 언어마다 다른 값(8강)이 있으면 그 언어의 값
+  const pOf = (it: BarsEntity['items'][number]) => it.pByLang?.[lang] ?? it.p
+  const max = entity.scale === 'whole' ? 1 : Math.max(...entity.items.map(pOf), 1e-9)
   const barH = BARS.barH
   const barY = r.mid - barH / 2
   const base = r.mid + 5
@@ -192,10 +194,10 @@ const RichBars = ({ entity, body, lang, reducedMotion, paused }: { entity: BarsE
         {entity.items.map((item, i) => {
           const strong = landing.has(i)
           const late = landing.get(i) === true
-          const cls = ['bar', strong ? 'is-picked' : '', late ? 'is-landing' : '', item.cut ? 'is-cut' : '', item.tone === 'bad' ? 'is-bad' : ''].filter(Boolean).join(' ')
+          const cls = ['bar', strong ? 'is-picked' : '', late ? 'is-landing' : '', item.cut ? 'is-cut' : '', item.tone === 'bad' ? 'is-bad' : '', item.tone === 'answer' ? 'is-answer' : ''].filter(Boolean).join(' ')
           const style = late ? ({ '--land': `${PICK.delay + PICK.ms}ms` } as React.CSSProperties) : undefined
           const value = barValueText({ item, lang })
-          const scale = scaleOf(item.p)
+          const scale = scaleOf(pOf(item))
           const fillEnd = scale * body.barW
           return (
             <g key={i} className={cls} transform={`translate(0 ${i * body.rowH})`} style={style} data-bar={i}>
@@ -250,6 +252,11 @@ const RichBars = ({ entity, body, lang, reducedMotion, paused }: { entity: BarsE
               {item.cut && (
                 <text className="bar-note" x={noteX} y={base} fontSize={FONT_SMALL}>
                   {CUT_TEXT[lang]}
+                </text>
+              )}
+              {item.tone === 'answer' && (
+                <text className="bar-note bar-note-answer" x={noteX} y={base} fontSize={FONT_SMALL} data-answer="true">
+                  {ANSWER_TEXT[lang]}
                 </text>
               )}
             </g>

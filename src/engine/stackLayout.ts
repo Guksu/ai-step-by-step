@@ -17,16 +17,27 @@ import type { Lang, StackEntity, Text } from './types'
  */
 export const STACK = { w: 96, d: 96, pitch: 4, pull: 44, gap: 9, tick: 5, nub: 5, lead: 9, labelH: 16, spread: 18 } as const
 
+/**
+ * 글 더미(8강)의 치수: 낮고 넓은 종이 더미. 낱장 사이(pitch)는 판(4)보다 얇게 — 좁은 무대(k 0.54)에서도 낱장의 금이 1.6px로 보인다.
+ * 발자국은 모델 기둥보다 넓고(150 × 116) 낱장 20장이라 높이는 60 — 80층 기둥(320) 옆에서 "낮고 넓은 더미"로 읽힌다
+ */
+export const PAPER = { w: 150, d: 116, pitch: 3 } as const
+
 type Foot = { x0: number; y0: number; x1: number; y1: number }
 
-export const stackTop = (layers: number) => layers * STACK.pitch
+/** 더미의 발자국과 판 사이. 글 더미(paper)만 다르고, 7강의 층 더미는 STACK 그대로다 */
+export const stackDims = (entity: Pick<StackEntity, 'paper'>): { w: number; d: number; pitch: number } =>
+  entity.paper ? PAPER : { w: STACK.w, d: STACK.d, pitch: STACK.pitch }
+
+export const stackTop = (layers: number, pitch: number = STACK.pitch) => layers * pitch
 
 /** 가림을 계산하는 몸: 기둥(맨 위 판까지) + 꺼낸 판 */
 export const stackSolids = ({ entity, foot }: { entity: StackEntity; foot: Foot }) => {
-  const column = { kind: 'box' as const, ...foot, z0: 0, z1: stackTop(entity.layers) }
+  const { pitch } = stackDims(entity)
+  const column = { kind: 'box' as const, ...foot, z0: 0, z1: stackTop(entity.layers, pitch) }
   if (!entity.pick) return [column]
-  const z0 = (entity.pick - 1) * STACK.pitch
-  return [column, { kind: 'box' as const, x0: foot.x0 + STACK.pull, y0: foot.y0, x1: foot.x1 + STACK.pull, y1: foot.y1, z0, z1: z0 + STACK.pitch }]
+  const z0 = (entity.pick - 1) * pitch
+  return [column, { kind: 'box' as const, x0: foot.x0 + STACK.pull, y0: foot.y0, x1: foot.x1 + STACK.pull, y1: foot.y1, z0, z1: z0 + pitch }]
 }
 
 export type StackSlab = {
@@ -37,6 +48,8 @@ export type StackSlab = {
   /** 층 수를 넘는 자리(투명, 위로 비켜 있다) */
   off: boolean
   picked: boolean
+  /** 강조 색으로 칠한 낱장(글 더미의 읽은 부분, 아래부터 lit장) */
+  lit: boolean
   /** 꺼낸 판: 제자리에서 꺼낸 자리까지의 화면 거리(움직임이 −shift에서 출발한다) */
   shift: { dx: number; dy: number }
 }
@@ -44,15 +57,17 @@ export type StackSlab = {
 /** 그릴 판(아래부터 — 이 순서로 그리면 위 판이 아래 판의 윗면을 덮는다) */
 export const stackSlabs = ({ entity, foot, fit }: { entity: StackEntity; foot: Foot; fit: Fit }): StackSlab[] => {
   const n = Math.max(entity.layers, entity.slots ?? 0)
+  const { pitch } = stackDims(entity)
   return Array.from({ length: n }, (_, i) => {
     const layer = i + 1
     const picked = entity.pick === layer
     const dx = picked ? STACK.pull : 0
     return {
       layer,
-      box: { x0: foot.x0 + dx, y0: foot.y0, x1: foot.x1 + dx, y1: foot.y1, z0: i * STACK.pitch, z1: layer * STACK.pitch },
+      box: { x0: foot.x0 + dx, y0: foot.y0, x1: foot.x1 + dx, y1: foot.y1, z0: i * pitch, z1: layer * pitch },
       off: layer > entity.layers,
       picked,
+      lit: layer <= (entity.lit ?? 0),
       shift: { dx: dx * 0.866 * fit.k, dy: dx * 0.5 * fit.k },
     }
   })
@@ -105,10 +120,11 @@ const bracketCorner = ({ entity, foot, from, to }: { entity: StackEntity; foot: 
 
 const bracketsOf = ({ entity, foot, fit, lang }: { entity: StackEntity; foot: Foot; fit: Fit; lang: Lang }): StackBracket[] => {
   const groups = entity.groups ?? []
+  const { pitch } = stackDims(entity)
   const raw = groups.map((g) => {
     const c = bracketCorner({ entity, foot, from: g.from, to: g.to })
-    const top = project({ ...c, z: g.to * STACK.pitch }, fit)
-    const bottom = project({ ...c, z: (g.from - 1) * STACK.pitch }, fit)
+    const top = project({ ...c, z: g.to * pitch }, fit)
+    const bottom = project({ ...c, z: (g.from - 1) * pitch }, fit)
     return { g, x: top.x + STACK.gap, y0: top.y, y1: bottom.y, text: pickLang(g.label as Text, lang)! }
   })
   const centers = spreadLabels({ want: raw.map((r) => (r.y0 + r.y1) / 2), gap: STACK.spread })
@@ -137,19 +153,28 @@ export type StackLayout = {
   guide?: { a: Point; b: Point }
   /** 올라가기: 맨 아래 판 가운데에서 맨 위 판 가운데까지, 판마다 멈춘다 */
   climb?: { from: Point; to: Point; stops: number; seconds: number; delay: number; kind: 'prompt' | 'token' }
+  /** 고침(8강)의 안내 선: 왼쪽 모서리(바닥 (x0, y1)의 세로 모서리)의 맨 위(a)에서 바닥(b)까지 — 올라가기와 다른 모서리라 둘이 함께 보인다 */
+  fixGuide?: { a: Point; b: Point }
+  /** 고침: 맨 위 판 가운데에서 맨 아래 판 가운데까지 내려간다(판마다 멈춘다) */
+  fall?: { from: Point; to: Point; stops: number; seconds: number; delay: number }
   /** 윗면 가운데(칩 그림이 놓인다) */
   topCenter: Point
 }
 
 export const layoutStack = ({ entity, foot, fit, lang }: { entity: StackEntity; foot: Foot; fit: Fit; lang: Lang }): StackLayout => {
-  const top = stackTop(entity.layers)
+  const { pitch } = stackDims(entity)
+  const top = stackTop(entity.layers, pitch)
   const edge = (z: number) => project({ x: foot.x1, y: foot.y1, z }, fit)
+  const leftEdge = (z: number) => project({ x: foot.x0, y: foot.y1, z }, fit)
   const c = entity.climb
+  const f = entity.fix
   return {
     slabs: stackSlabs({ entity, foot, fit }),
     brackets: bracketsOf({ entity, foot, fit, lang }),
     ...(c ? { guide: { a: edge(0), b: edge(top) } } : {}),
-    ...(c ? { climb: { from: edge(STACK.pitch / 2), to: edge(top - STACK.pitch / 2), stops: entity.layers, seconds: c.seconds, delay: c.delay ?? 0, kind: c.kind } } : {}),
+    ...(c ? { climb: { from: edge(pitch / 2), to: edge(top - pitch / 2), stops: entity.layers, seconds: c.seconds, delay: c.delay ?? 0, kind: c.kind } } : {}),
+    ...(f ? { fixGuide: { a: leftEdge(top), b: leftEdge(0) } } : {}),
+    ...(f ? { fall: { from: leftEdge(top - pitch / 2), to: leftEdge(pitch / 2), stops: entity.layers, seconds: f.seconds, delay: f.delay ?? 0 } } : {}),
     topCenter: project({ x: (foot.x0 + foot.x1) / 2, y: (foot.y0 + foot.y1) / 2, z: top }, fit),
   }
 }
@@ -181,7 +206,7 @@ export const stackFitShapes = ({ entity, foot }: { entity: StackEntity; foot: Fo
     }
     groups.forEach((g, i) => {
       const c = bracketCorner({ entity, foot, from: g.from, to: g.to })
-      const at = unitProject({ ...c, z: ((g.from - 1 + g.to) / 2) * STACK.pitch })
+      const at = unitProject({ ...c, z: ((g.from - 1 + g.to) / 2) * stackDims(entity).pitch })
       const w = labelWidth(pickLang(g.label as Text, lang)!)
       const m = moves[i]
       out.push({

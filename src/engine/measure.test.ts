@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { BLANK, measureBlank, textWidth, FONT_BODY, wrapText } from './measure'
-import type { BlankEntity } from './types'
+import { ANSWER_TEXT, BLANK, CURVE, FONT, FONT_SMALL, measureBlank, measureCard, measureCurve, textWidth, FONT_BODY, wrapText, type BarsLayout } from './measure'
+import type { BarsEntity, BlankEntity, CurveEntity } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
 const blank = (text: { ko: string; en: string }): BlankEntity => ({
@@ -47,5 +47,81 @@ describe('줄바꿈하지 않는 띄어쓰기(U+00A0)', () => {
   })
   it('U+00A0의 폭은 보통 띄어쓰기와 같다', () => {
     expect(textWidth({ text: '150 tokens/s', size: 12 })).toBe(textWidth({ text: '150 tokens/s', size: 12 }))
+  })
+})
+
+// ── 8강: 곡선 카드 · 후보 막대의 정답 칸 ──────────────────
+
+describe('곡선 카드(8강)', () => {
+  const curve = (current: number): CurveEntity => ({
+    kind: 'curve',
+    title: T('틀린 정도', 'Error'),
+    points: [100, 45, 38, 32, 27, 23, 20, 18],
+    max: 100,
+    current,
+    value: T('18', '18'),
+    axes: { x: T('읽은 글', 'Text read'), y: T('틀린 정도', 'Error') },
+    ticks: [
+      { at: 0, text: '0' },
+      { at: 1, text: '1%' },
+      { at: 4, text: '10%' },
+      { at: 7, text: '100%' },
+    ],
+    at: { wide: [0, 0], tall: [0, 0] },
+  })
+
+  it('점은 가로로 같은 간격, 세로는 값에 비례(위가 큰 값) — 처음에 빨리, 뒤로 갈수록 천천히 내려가는 모양', () => {
+    const l = measureCurve({ entity: curve(7), lang: 'ko', maxWidth: 300, compact: false })
+    const dx = l.pts.map((p, i) => (i ? p.x - l.pts[i - 1].x : 0)).slice(1)
+    for (const d of dx) expect(d).toBeCloseTo(dx[0], 6)
+    expect(l.pts[0].y).toBeCloseTo(l.plot.y, 6)
+    expect(l.pts[7].y).toBeCloseTo(l.plot.y + l.plot.h * 0.82, 6)
+    const drop = l.pts.map((p, i) => (i ? p.y - l.pts[i - 1].y : 0)).slice(1)
+    expect(drop[0]).toBeGreaterThan(drop[1] * 3)
+  })
+
+  it('지금 자리가 바뀌어도 카드 크기는 같고, 점과 값 글자는 그림 칸 안팎으로 카드 안에 든다', () => {
+    const sizes = new Set<string>()
+    for (const lang of ['ko', 'en'] as const)
+      for (const i of [0, 1, 4, 7]) {
+        const l = measureCurve({ entity: curve(i), lang, maxWidth: 260, compact: true })
+        sizes.add(`${lang}:${l.w}x${l.h}`)
+        expect(l.now).toEqual(l.pts[i])
+        const vw = textWidth({ text: l.value.text, size: FONT, mono: true, bold: true })
+        const x0 = l.value.anchor === 'start' ? l.value.x : l.value.x - vw
+        expect(x0).toBeGreaterThanOrEqual(0)
+        expect(x0 + vw).toBeLessThanOrEqual(l.w)
+        expect(l.value.y - 12).toBeGreaterThanOrEqual(l.plot.y - CURVE.nameGap - CURVE.nameH)
+      }
+    expect(sizes.size).toBe(2)
+  })
+
+  it('눈금 글자는 그 점 아래, 첫·마지막 눈금도 카드 안에 든다', () => {
+    const l = measureCurve({ entity: curve(7), lang: 'en', maxWidth: 260, compact: false })
+    expect(l.ticks.map((t) => t.x)).toEqual([0, 1, 4, 7].map((i) => l.pts[i].x))
+    const last = textWidth({ text: '100%', size: FONT_SMALL, mono: true })
+    expect(l.ticks[3].x + last / 2).toBeLessThanOrEqual(l.w - l.pad + 0.5)
+    expect(l.ticks[0].x - textWidth({ text: '0', size: FONT_SMALL, mono: true }) / 2).toBeGreaterThanOrEqual(l.pad - 0.5)
+  })
+})
+
+describe('후보 막대의 정답 칸(8강)', () => {
+  const bars = (tone?: 'answer'): BarsEntity => ({
+    kind: 'bars',
+    size: 'large',
+    scale: 'whole',
+    items: [
+      { label: T('하늘', 'banana'), p: 0.02, text: T('2%', '2%') },
+      { label: T('안에', 'days'), p: 0.01, text: T('1%', '1%'), ...(tone ? { tone } : {}) },
+    ],
+    at: { wide: [0, 0], tall: [0, 0] },
+  })
+  it('정답 줄이 있으면 맨 오른쪽 칸이 "정답" 글자만큼 넓고, 없으면 다른 레슨과 같다', () => {
+    for (const lang of ['ko', 'en'] as const) {
+      const without = measureCard({ entity: bars(), lang, mode: 'wide', maxWidth: 400 }) as BarsLayout
+      const withAnswer = measureCard({ entity: bars('answer'), lang, mode: 'wide', maxWidth: 400 }) as BarsLayout
+      const need = textWidth({ text: ANSWER_TEXT[lang], size: FONT_SMALL, bold: true })
+      expect(withAnswer.rich!.noteW).toBe(Math.max(without.rich!.noteW, need))
+    }
   })
 })

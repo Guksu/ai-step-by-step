@@ -69,6 +69,10 @@ export type IconName =
   | 'links'
   // 7강의 칩: 층 수(쌓인 판 셋)
   | 'layers'
+  // 8강의 칩: 읽은 글(겹친 낱장) · 틀린 정도(내려가는 곡선) · 배운 시점(달력)
+  | 'pile'
+  | 'curve'
+  | 'calendar'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 
@@ -247,6 +251,27 @@ export type StackEntity = EntityBase & {
   climb?: { kind: 'prompt' | 'token'; seconds: number; delay?: number }
   /** 판이 아래부터 차례로 나타난다(2단계). 동작 줄이기면 한꺼번에 */
   build?: true
+  /**
+   * 글 더미(8강): 모델이 읽은 글. 같은 꼴(얇은 판을 쌓은 더미)이되 종이 색에, 발자국이 넓고 낱장이 얇다(stackLayout의 PAPER).
+   * 모델 칩 그림을 그리지 않는다. 층 수(layers)는 낱장 수다
+   */
+  paper?: true
+  /** 아래부터 이만큼의 낱장을 강조 색으로(8강: 읽은 부분). 바뀌면 낱장의 색이 불투명도로 바뀐다 */
+  lit?: number
+  /**
+   * 고침(8강): 점 셋이 맨 위 판에서 맨 아래 판까지 판마다 멈추며 내려가고(seconds가 한 번), 맨 아래에서 사라진 뒤 되풀이한다.
+   * 왼쪽 모서리의 가는 안내 선과 아래쪽 화살촉은 늘 보인다(색은 고침 색). 동작 줄이기에서는 점을 그리지 않는다
+   */
+  fix?: { seconds: number; delay?: number }
+}
+
+/**
+ * 떨어진 낱장(8강 9단계): 글 더미 밖에 따로 선 종이 한 장 — 모델이 읽지 못한 글. 얇고 높은 판이 서 있고 윤곽은 점선이다.
+ * 면은 옅은 종이 색, 앞면에 글줄 셋. 이름 알약은 다른 물건처럼 발치에 단다
+ */
+export type SheetEntity = EntityBase & {
+  kind: 'sheet'
+  label: Text
 }
 
 // ── 떠 있는 카드(화면 격자 칸) ────────────────────────────
@@ -295,6 +320,11 @@ export type TokensEntity = EntityBase & {
   highlight?: number
   maxWidth?: PerMode<number>
   role?: Role
+  /**
+   * 마지막 조각의 꼴(8강 연습 문제): 'blank'는 가린 자리(점선 칸에 옅은 "?"), 'answer'는 드러난 정답(강조 색 테두리와 굵은 강조 글자).
+   * 마지막 조각으로 정한 까닭: 언어마다 조각 수가 달라(한국어 넷, 영어 여섯) 번호로는 두 언어를 함께 가리킬 수 없다
+   */
+  last?: 'blank' | 'answer'
 }
 
 /**
@@ -304,12 +334,17 @@ export type TokensEntity = EntityBase & {
 export type BarItem = {
   label: Text
   p: number
+  /** 언어마다 다른 가능성(8강: 같은 자리의 후보가 한국어 "안에" 62%, 영어 "days" 71%). 있으면 막대 길이는 이 값을 쓴다(p는 그 언어 밖의 기본값) */
+  pByLang?: Record<Lang, number>
   text?: Text
   cut?: true
   /** 기준 자리(0~1): 막대 위에 옅은 눈금을 긋는다 — 무작위 정도로 모양이 바뀐 막대를 모델이 매긴 원래 값과 견주게(3강 5·6단계) */
   ref?: number
-  /** 'bad': 틀린 후보(3강 7단계의 틀린 숫자) — 이름·값을 빨간 글자로, 막대도 빨강 */
-  tone?: 'bad'
+  /**
+   * 'bad': 틀린 후보(3강 7단계의 틀린 숫자) — 이름·값을 빨간 글자로, 막대도 빨강.
+   * 'answer': 정답(8강 연습 문제) — 이름·값·막대를 강조 색으로, 맨 오른쪽 칸에 "정답"(색만으로 말하지 않는다)
+   */
+  tone?: 'bad' | 'answer'
 }
 
 /**
@@ -386,6 +421,29 @@ export type BlankEntity = EntityBase & {
   maxWidth?: PerMode<number>
 }
 
+/**
+ * 곡선 카드(8강 6·7단계): 점 목록을 잇는 꺾은선 + 지금 자리의 점과 값. 가로축은 점을 같은 간격으로 놓는다(앞쪽이 넓다 —
+ * 읽은 비율 0 · 1 · 2 · 5 · 10 · 20 · 50 · 100%). 세로축은 0~max. 축 이름 둘과 가로축의 눈금 글자(ticks의 자리만).
+ * 선은 불투명도로만 나타나고(선 긋기 움직임 없음), 지금 자리의 점은 transform으로 옮겨 간다
+ */
+export type CurveEntity = EntityBase & {
+  kind: 'curve'
+  title: Text
+  /** y 값들(가로로 같은 간격) */
+  points: number[]
+  /** 세로축의 위 끝(아래 끝은 0) */
+  max: number
+  /** 지금 자리(points의 번호) */
+  current: number
+  /** 지금 자리 점 옆의 값 글자 */
+  value: Text
+  /** 축 이름: 가로(아래) · 세로(왼쪽 위) */
+  axes: { x: Text; y: Text }
+  /** 가로축 눈금 글자: 점 번호와 글자 */
+  ticks: { at: number; text: string }[]
+  maxWidth?: PerMode<number>
+}
+
 export type Entity =
   | CardEntity
   | DeviceEntity
@@ -400,13 +458,15 @@ export type Entity =
   | RowEntity
   | StackEntity
   | BlankEntity
+  | SheetEntity
+  | CurveEntity
 
 export type EntityKind = Entity['kind']
 
-export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity | MapEntity | RowEntity | StackEntity
-export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity | BlankEntity
+export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity | MapEntity | RowEntity | StackEntity | SheetEntity
+export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity | BlankEntity | CurveEntity
 
-export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip', 'map', 'row', 'stack'])
+export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip', 'map', 'row', 'stack', 'sheet'])
 export const isThing = (e: Entity): e is ThingEntity => THING_KINDS.has(e.kind)
 
 // ── 선 ────────────────────────────────────────────────────
@@ -454,7 +514,8 @@ export type Link = {
   heads?: 'end' | 'both' | 'none'
 }
 
-export type PacketKind = 'prompt' | 'token' | 'call' | 'result' | 'chunk' | 'bad'
+/** fix: 8강의 고침 — 모델의 숫자를 고치는 신호(아래를 향한 세모, 고침 색) */
+export type PacketKind = 'prompt' | 'token' | 'call' | 'result' | 'chunk' | 'bad' | 'fix'
 
 export type Flow = {
   /** 단계 사이에 같은 id·같은 내용이면 패킷을 지우지 않고 이어 간다 */
