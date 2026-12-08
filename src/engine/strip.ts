@@ -219,6 +219,30 @@ export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dr
 /** id: 띠 구간의 id(구간 칸만). 스타일이 한 구간의 색 조각만 고를 수 있게(4강 규칙) */
 export type LegendEntry = { label: string; value: string; role: string; swatch: LegendSwatch; id?: string }
 
+/**
+ * 9강: 구간 하나(anchor)가 바라는 바닥 길이가 되는 띠 길이. taggedLayout의 나눔을 그대로 거꾸로 찾는다.
+ * 레슨이 allocate의 셈을 베껴 거꾸로 풀면 엔진의 나눔이 바뀔 때 몰래 어긋난다 — 그래서 엔진이 taggedLayout을 직접 불러 찾는다.
+ * 그 구간의 길이는 띠 길이에 대해 끊김 없이 늘어나므로(작은 구간이 큰 구간이 되는 문턱에서도 min + 몫/3 = 몫) 이분 탐색으로 충분하다
+ */
+export const anchoredLength = ({ entity, lang, id, length }: { entity: StripEntity; lang: Lang; id: string; length: number }) => {
+  const seg = entity.segments.find((s) => s.id === id)
+  if (!seg || seg.tag || seg.empty) throw new Error(`anchoredLength: 길이를 나눠 받는 구간이 아니다 — ${id}`)
+  const lenAt = (total: number) => {
+    const p = taggedLayout({ entity, lang, length: total }).find((x) => x.id === id)!
+    return p.x1 - p.x0
+  }
+  let lo = 0
+  let hi = Math.max(1, length)
+  while (lenAt(hi) < length) hi *= 2
+  for (let i = 0; i < 60; i += 1) {
+    const mid = (lo + hi) / 2
+    if (lenAt(mid) < length) lo = mid
+    else hi = mid
+  }
+  // 띠 길이는 화면 좌표로 쓰인다 — 0.01 단위면 충분하고 배치마다 같은 값이 나온다
+  return Math.round(hi * 100) / 100
+}
+
 export const LEGEND_TEXT: Record<'room' | 'over' | 'dropped' | 'tag', Text> = {
   room: { ko: '남은 자리', en: 'Room left' },
   over: { ko: '넘침', en: 'Overflow' },

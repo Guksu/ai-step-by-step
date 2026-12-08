@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { diff } from '../engine/diff'
 import { boxesOverlap, polygonHitsBox, polygonsOverlap, segmentHitsBox, type Box, type Point } from '../engine/iso'
-import { fitScenes, isHiddenAt, layoutScene, modeFor, pointAlong, stripParts, thingGeom, type SceneLayout } from '../engine/layout'
+import { fitScenes, isHiddenAt, layoutScene, modeFor, pointAlong, thingGeom, type SceneLayout } from '../engine/layout'
 import { legendEntries, stripTotals } from '../engine/strip'
 import { FONT, measureBubble, panelDims, textWidth } from '../engine/measure'
 import { boxToPoint, labelInk, mapFlats } from '../engine/mapLayout'
@@ -2366,7 +2366,9 @@ describe('9강 — 단계별로 지킬 것', () => {
       for (const lang of LANGS)
         lesson().steps.forEach((_, i) => {
           const e = win(i + 1)
-          const notes = stripParts({ entity: e, lang, length: (e.width as Record<'wide' | 'tall', number>)[mode] }).find((p) => p.id === 'notes')!
+          // 띠 길이는 엔진이 anchor로 센다 — 레슨은 width를 주지 않는다
+          expect(e.width, `step ${i + 1}`).toBeUndefined()
+          const notes = thingGeom({ entity: e, mode, lang }).parts!.find((p) => p.id === 'notes')!
           expect(Math.abs(notes.x1 - notes.x0 - NOTES_LENGTH_9[mode]), `${mode} ${lang} step ${i + 1}`).toBeLessThan(0.05)
         })
   })
@@ -2381,7 +2383,13 @@ describe('9강 — 단계별로 지킬 것', () => {
     expect(MARK_9.fake.ko).toBe('[설정]은 글자')
     expect(MARK_9.secret).toEqual({ ko: '비밀은 넣지 않기', en: 'No secrets here' })
     // 영어는 이름표(tag)와 헷갈리지 않게 표시를 label이라고 부른다 — 본문의 낱말
-    expect(bodyOf(4, 'en')).toContain(`"${MARK_9.past.en}" label`)
+    // 본문이 따옴표로 인용한 표시 글자는 그 언어의 실제 표시 글자와 같다
+    expect(bodyOf(4, 'en')).toContain(`labeled "${MARK_9.past.en}."`)
+    expect(bodyOf(8, 'en')).toContain(`labeled "${MARK_9.fake.en}."`)
+    expect(bodyOf(9, 'en')).toContain(`label "${MARK_9.secret.en}."`)
+    expect(bodyOf(4, 'ko')).toContain(`"${MARK_9.past.ko}" 표시`)
+    expect(bodyOf(8, 'ko')).toContain(`"${MARK_9.fake.ko}" 표시`)
+    expect(bodyOf(9, 'ko')).toContain(`"${MARK_9.secret.ko}" 표시`)
   })
 
   it('4단계: 읽기 묶음이 다 닿은 뒤 모델이 빈 챗봇 칸을 이어 쓴다(조각 6개로 차고 멈춘다)', () => {

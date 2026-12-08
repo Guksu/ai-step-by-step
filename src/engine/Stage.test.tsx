@@ -333,7 +333,7 @@ describe('Stage — 이름표가 붙은 띠(9강)', () => {
   }
   const p = { ...props, fitScenes: [before, after, filling] }
 
-  it('이름표 구간은 짙은 면(is-tag), 빈 칸은 점선 윤곽이고 범례는 이름표를 한 줄로 묶는다', () => {
+  it('이름표 구간은 따로 칠한 면(is-tag), 빈 칸은 점선 윤곽이고 범례는 이름표를 한 줄로 묶는다', () => {
     const { container } = render(<Stage scene={before} {...p} />)
     expect(container.querySelectorAll('.layer-things .entity-motion .is-tag')).toHaveLength(4)
     expect(container.querySelector('.layer-things .entity-motion [data-segment="empty"] .strip-empty')).not.toBeNull()
@@ -366,7 +366,20 @@ describe('Stage — 이름표가 붙은 띠(9강)', () => {
     expect(moving.container.querySelector('[data-segment="empty"]')?.getAttribute('data-filled')).toBe('0')
     const still = render(<Stage scene={filling} {...p} reducedMotion />)
     expect(still.container.querySelector('[data-segment="empty"]')?.getAttribute('data-filled')).toBe('4')
-    expect(still.container.querySelectorAll('[data-segment="empty"] .strip-fill-piece')).toHaveLength(4)
+    // 다 차면 조각 넷이 아니라 칸 전체 길이의 상자 하나다(줄무늬 없이 챗봇 칸 하나로 읽힌다)
+    const pieces = still.container.querySelectorAll('[data-segment="empty"] .strip-fill-piece')
+    expect(pieces).toHaveLength(1)
+    expect(pieces[0].getAttribute('data-pieces')).toBe('4')
+    const sil = pieces[0].querySelector('.iso-sil')!.getAttribute('points')
+    expect(sil).toBe(still.container.querySelector('[data-segment="empty"] .strip-empty polygon')!.getAttribute('points'))
+  })
+
+  it('빈 칸에는 옅은 윗면·앞면이 깔린다(앞 이름표의 옆면을 덮어 마지막 이름표도 같은 크기로 읽힌다)', () => {
+    const { container } = render(<Stage scene={before} {...p} />)
+    const face = container.querySelector('.layer-things .entity-motion [data-segment="empty"] .strip-empty-face')!
+    expect(face.getAttribute('class')).toContain('ramp-model')
+    expect(face.querySelector('.strip-empty-top')).not.toBeNull()
+    expect(face.querySelector('.strip-empty-front')).not.toBeNull()
   })
 })
 

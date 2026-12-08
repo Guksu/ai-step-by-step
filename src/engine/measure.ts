@@ -70,13 +70,14 @@ export const wrapText = ({ text, size, maxWidth, bold = false }: { text: string;
   return lines
 }
 
-/** maxLines를 넘으면 마지막 줄을 줄임표로 끝낸다 */
+/** maxLines를 넘으면 마지막 줄을 줄임표로 끝낸다(문장 끝 부호 바로 뒤에는 붙이지 않는다) */
 export const clampLines = ({ lines, maxLines, size, maxWidth }: { lines: string[]; maxLines: number; size: number; maxWidth: number }) => {
   if (lines.length <= maxLines) return { lines, clipped: false }
   const kept = lines.slice(0, maxLines)
   let last = kept[maxLines - 1]
   while (last.length > 0 && textWidth({ text: `${last}…`, size }) > maxWidth) last = last.slice(0, -1)
-  kept[maxLines - 1] = `${last.trimEnd()}…`
+  // 문장이 끝난 자리에 줄임표를 바로 붙이면 "있어요.…"처럼 부호가 겹친다. 끝 부호를 떼고 줄임표가 대신 끝을 맡는다
+  kept[maxLines - 1] = `${last.trimEnd().replace(/[.!?。！？]+$/u, '')}…`
   return { lines: kept, clipped: true }
 }
 

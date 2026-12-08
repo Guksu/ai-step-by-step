@@ -263,6 +263,39 @@ describe('선 이름을 한 배치에서만(labelOnly)', () => {
   })
 })
 
+describe('선 이름을 선에 바짝(labelSnug)', () => {
+  const link = { from: 'window', to: 'model', fromAnchor: { roof: 0.9 }, toAnchor: { roof: 0.3 }, label: T('읽기', 'read') } as const
+  const lay = (snug: boolean) => {
+    const scene: Scene = { entities: { window: strip(), model }, links: { read: { ...link, ...(snug ? { labelSnug: true as const } : {}) } }, flows: [] }
+    return layoutScene({ scene, lang: 'ko', width: 390, height: 700, fit: fitScenes({ scenes: [scene], width: 390, height: 700 }) }).links.read
+  }
+  // 알약(양끝이 반원인 캡슐)과 선 사이의 보이는 틈
+  const gap = (l: ReturnType<typeof lay>) => {
+    const b = l.label!.box
+    const r = b.h / 2
+    let best = Infinity
+    for (let k = 0; k <= 40; k += 1) {
+      const c = { x: b.x + r + ((b.w - b.h) * k) / 40, y: b.y + r }
+      for (let i = 1; i < l.pts.length; i += 1) {
+        const [a, q] = [l.pts[i - 1], l.pts[i]]
+        const L = (q.x - a.x) ** 2 + (q.y - a.y) ** 2 || 1
+        const u = Math.max(0, Math.min(1, ((c.x - a.x) * (q.x - a.x) + (c.y - a.y) * (q.y - a.y)) / L))
+        best = Math.min(best, Math.hypot(c.x - a.x - u * (q.x - a.x), c.y - a.y - u * (q.y - a.y)))
+      }
+    }
+    return best - r
+  }
+
+  it('알약 꼴로 틈을 재서 선에서 6만큼 떨어진 자리에 둔다 — 상자 모서리로 재는 기본보다 가깝다', () => {
+    const plain = lay(false)
+    const snug = lay(true)
+    expect(snug.label).toBeDefined()
+    expect(gap(snug)).toBeGreaterThan(5)
+    expect(gap(snug)).toBeLessThan(7)
+    expect(gap(plain)).toBeGreaterThan(gap(snug) + 3)
+  })
+})
+
 describe('layoutCards — 카드끼리 겹치지 않게 쌓는다', () => {
   it('같은 세로 줄의 카드는 밀려 내려가고, 무대 아래로 넘치면 위로 당겨진다', () => {
     const tall: Scene = {
@@ -288,6 +321,18 @@ describe('글 너비 어림', () => {
     const lines = wrapText({ text: '받은 날부터 7일 안에 신청하면 돼요.', size: 13, maxWidth: 80 })
     expect(lines.length).toBeGreaterThan(1)
     for (const line of lines) expect(textWidth({ text: line, size: 13 })).toBeLessThanOrEqual(80)
+  })
+})
+
+describe('기준 구간으로 길이를 정한 띠(9강 anchor)', () => {
+  it('anchor가 있으면 띠 길이를 엔진이 센다 — 그 구간이 배치마다 정한 바닥 길이가 되고, width는 쓰지 않는다', () => {
+    const e = strip({ tagged: true, width: 999, anchor: { id: 'notes', length: { wide: 130, tall: 70 } } })
+    for (const [mode, want] of [['wide', 130], ['tall', 70]] as const) {
+      const g = thingGeom({ entity: e, mode, lang: 'ko' })
+      const notes = g.parts!.find((p) => p.id === 'notes')!
+      expect(notes.x1 - notes.x0).toBeCloseTo(want, 1)
+      expect(g.foot.x1 - g.foot.x0).toBeLessThan(999)
+    }
   })
 })
 

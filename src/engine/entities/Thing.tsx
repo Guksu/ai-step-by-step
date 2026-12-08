@@ -192,25 +192,40 @@ const motionClass = (m: ChunkMotion) => (m ? ` move-${m.kind}` : '')
  * 밀려난 구간은 띠 시작점 바깥 바닥에 놓인다(또렷한 외곽선 + 반투명 면). motions는 앞 꼴에서 이어지는 움직임(chunkMotions)
  */
 /**
- * 9강 빈 칸: 점선 윤곽(남은 자리와 같은 꼴) 위에 채움 조각을 왼쪽부터 쌓는다(filled개, 칸을 pieces로 나눈 한 조각씩).
- * 조각은 나타날 때 불투명도로만 들어온다
+ * 9강 빈 칸: 점선 윤곽(남은 자리와 같은 꼴)에 옅은 윗면·앞면을 깐다. 면이 없으면 바로 앞 이름표의 옆면이 다 보여
+ * 마지막 이름표만 다른 이름표보다 커 보인다 — 옅은 면이 그 옆면을 덮어 다섯 이름표가 같은 크기로 읽힌다.
+ * 채움은 조각마다 상자를 따로 그리지 않는다(조각마다 테두리·흰 모서리·그러데이션이 생겨 줄무늬가 된다).
+ * 늘 상자 하나(칸 시작 ~ 찬 조각 끝)로 그리고, 새 조각이 닿을 때마다 한 조각 더 긴 상자가 바로 앞 길이의 상자 위로
+ * 불투명도로만 나타난다. 다 차면 그 상자가 칸 전체 = 챗봇 칸 하나다
  */
 const EmptyPart = ({ p, t, fit, filled }: { p: StripPart; t: ThingLayout; fit: Fit; filled: number }) => {
   const outline = bandPolygons({ x0: p.x0, x1: p.x1, t, fit })
   const n = p.fill?.pieces ?? 1
+  const k = Math.min(n, filled)
   const step = (p.x1 - p.x0) / n
   const f = t.geom.foot
+  const box = (pieces: number) => ({ x0: p.x0, y0: f.y0, x1: p.x0 + pieces * step, y1: f.y1, z0: 0, z1: THING.strip.h })
   return (
-    <g data-segment={p.id} data-filled={Math.min(n, filled)} className="strip-part strip-empty-part">
+    <g data-segment={p.id} data-filled={k} className="strip-part strip-empty-part">
+      <g className={`strip-empty-face ramp-${p.role}`}>
+        <polygon className="strip-empty-front" points={pts(outline.front)} />
+        <polygon className="strip-empty-top" points={pts(outline.top)} />
+      </g>
       <g className="strip-empty">
         <polygon points={pts(outline.silhouette)} />
         <path d={`M${pts([outline.edge[0]])}L${pts([outline.edge[1]])}L${pts([outline.edge[2]])}`} />
       </g>
-      {Array.from({ length: Math.min(n, filled) }, (_, i) => (
-        <g key={i} className="strip-fill-piece">
-          <IsoBox box={{ x0: p.x0 + i * step, y0: f.y0, x1: p.x0 + (i + 1) * step, y1: f.y1, z0: 0, z1: THING.strip.h }} ramp={p.role} r={5} fit={fit} />
+      {k > 1 && (
+        <g className="strip-fill-base">
+          <IsoBox box={box(k - 1)} ramp={p.role} r={5} fit={fit} />
         </g>
-      ))}
+      )}
+      {k > 0 && (
+        // 열쇠에 찬 수를 넣어 조각이 닿을 때마다 새 상자가 다시 나타나게 한다
+        <g key={k} className="strip-fill-piece" data-pieces={k}>
+          <IsoBox box={box(k)} ramp={p.role} r={5} fit={fit} />
+        </g>
+      )}
     </g>
   )
 }

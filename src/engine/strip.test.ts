@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allocate, CAP, capacityLayout, legendEntries, minLength, stripTotals, TAGGED, taggedLayout } from './strip'
+import { allocate, anchoredLength, CAP, capacityLayout, legendEntries, minLength, stripTotals, TAGGED, taggedLayout } from './strip'
 import type { StripEntity, StripSegment } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -289,6 +289,21 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     expect(legendEntries({ entity: before, lang: 'en' }).at(-1)!.label).toBe('Tags')
     // 범례의 합 = 띠의 합(935)
     expect(stripTotals({ entity: before, lang: 'ko' }).used).toBe(935)
+  })
+
+  it('anchoredLength: 정한 구간이 바라는 바닥 길이가 되는 띠 길이를 찾는다(taggedLayout과 같은 나눔)', () => {
+    for (const want of [70, 130, 300]) {
+      const length = anchoredLength({ entity: before, lang: 'ko', id: 'notes', length: want })
+      const notes = taggedLayout({ entity: before, lang: 'ko', length }).find((p) => p.id === 'notes')!
+      expect(notes.x1 - notes.x0).toBeCloseTo(want, 1)
+    }
+    // 바라는 길이가 길수록 띠도 길다
+    expect(anchoredLength({ entity: before, lang: 'ko', id: 'notes', length: 130 })).toBeGreaterThan(anchoredLength({ entity: before, lang: 'ko', id: 'notes', length: 70 }))
+  })
+
+  it('anchoredLength: 없는 구간이나 이름표·빈 칸을 정하면 오류다(띠 길이를 거꾸로 셀 수 없다)', () => {
+    expect(() => anchoredLength({ entity: before, lang: 'ko', id: 'nope', length: 100 })).toThrow()
+    expect(() => anchoredLength({ entity: before, lang: 'ko', id: 'tag-setup', length: 100 })).toThrow()
   })
 
   it('tagged가 아니면 범례를 묶지 않는다(1~8강 그대로)', () => {

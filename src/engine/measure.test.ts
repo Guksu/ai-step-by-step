@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ANSWER_TEXT, BLANK, CURVE, FONT, FONT_SMALL, measureBlank, measureCard, measureCurve, textWidth, FONT_BODY, wrapText, type BarsLayout } from './measure'
+import { ANSWER_TEXT, BLANK, CURVE, FONT, FONT_SMALL, clampLines, measureBlank, measureCard, measureCurve, textWidth, FONT_BODY, wrapText, type BarsLayout } from './measure'
 import type { BarsEntity, BlankEntity, CurveEntity } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -142,5 +142,20 @@ describe('후보 막대의 정답 칸(8강)', () => {
       const need = textWidth({ text: ANSWER_TEXT[lang], size: FONT_SMALL, bold: true })
       expect(withAnswer.rich!.noteW).toBe(Math.max(without.rich!.noteW, need))
     }
+  })
+})
+
+describe('줄 수를 넘는 말풍선 글의 줄임표', () => {
+  it('마지막 줄이 문장 끝 문장부호로 끝나면 그 부호를 떼고 줄임표를 붙인다("있어요.…"가 아니라 "있어요…")', () => {
+    const r = clampLines({ lines: ['첫 줄이에요.', '환불은 30일까지 할 수 있어요.', '셋째 줄'], maxLines: 2, size: 14, maxWidth: 1000 })
+    expect(r.clipped).toBe(true)
+    expect(r.lines[1]).toBe('환불은 30일까지 할 수 있어요…')
+    const en = clampLines({ lines: ['First line.', 'You can get a refund!', 'third'], maxLines: 2, size: 14, maxWidth: 1000 })
+    expect(en.lines[1]).toBe('You can get a refund…')
+  })
+
+  it('문장 중간에서 잘리면 지금처럼 그 자리에 줄임표를 붙인다', () => {
+    const r = clampLines({ lines: ['하나', '환불은 30일까지', '셋'], maxLines: 2, size: 14, maxWidth: 1000 })
+    expect(r.lines[1]).toBe('환불은 30일까지…')
   })
 })
