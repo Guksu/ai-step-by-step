@@ -134,14 +134,13 @@ export const LessonPage = ({
     [goStepRef, replayRef],
   )
 
-  // 단계가 바뀌면(처음 열 때는 빼고) 좁은 화면에서 무대가 보이게 한다
-  const firstStep = useRef(true)
+  // 단계가 바뀌면(처음 열 때는 빼고) 좁은 화면에서 무대가 보이게 한다. 앞 단계를 견준다 — "처음인가" 표시를
+  // 뒤집으면 StrictMode(개발)가 효과를 두 번 돌릴 때 레슨을 열자마자 스크롤해 배포판과 달랐다
+  const prevStep = useRef(step)
   useEffect(
     function scrollToStage() {
-      if (firstStep.current) {
-        firstStep.current = false
-        return
-      }
+      if (prevStep.current === step) return
+      prevStep.current = step
       keepStageInView({ reducedMotion })
     },
     // 단계가 바뀔 때만

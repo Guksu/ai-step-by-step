@@ -133,6 +133,8 @@ export const StageFrame = ({
           paused={paused}
           replayKey={replayKey}
           reducedMotion={reducedMotion}
+          // 무대는 레슨 화면과 함께 레슨마다 새로 생긴다 — 생길 때가 곧 레슨에 들어온 때라 첫 장면을 차례로 쌓는다
+          buildIn
         />
       </div>
       {control && controlValue !== undefined && (

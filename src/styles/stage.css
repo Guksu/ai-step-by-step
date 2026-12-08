@@ -581,26 +581,28 @@
   font-weight: 700;
 }
 
-/* 6강: 옮겨 가는 점 — 원판만 처음 자리에서 섞은 자리로 미끄러지고(transform), 이름은 닿은 뒤에 나타난다 */
+/* 6강: 옮겨 가는 점 — 원판만 처음 자리에서 섞은 자리로 미끄러지고(transform), 이름은 닿은 뒤에 나타난다
+   기다림에는 --build-delay를 더한다: 레슨에 들어오며 쌓을 때 이 물건의 쌓기 차례(Stage의 BuildG, 그 밖에는 0) —
+   더하지 않으면 지도가 아직 보이지 않을 때 이름·선이 먼저 나타나 버린다. 7강의 판 쌓기·모델 칩·올라가는 패킷도 같다 */
 .map-dot.is-moving .map-dot-body {
-  animation: dot-move 1100ms var(--ease-out) 500ms both;
+  animation: dot-move 1100ms var(--ease-out) calc(var(--build-delay, 0ms) + 500ms) both;
 }
 .map-dot.is-moving .map-label {
-  animation: fade-in var(--motion-enter) var(--ease-out) 1400ms both;
+  animation: fade-in var(--motion-enter) var(--ease-out) calc(var(--build-delay, 0ms) + 1400ms) both;
 }
 /* 당기는 선: 옮겨 간 점에서 섞인 낱말마다 세기만큼 굵게, 가장 센 것은 강조 색. 거리 선·거리 글자와 함께 점이 닿은 뒤에 나타난다 */
 .map-pull {
   fill: none;
   stroke: var(--iso-line);
   stroke-linecap: round;
-  animation: fade-in var(--motion-enter) var(--ease-out) 1600ms both;
+  animation: fade-in var(--motion-enter) var(--ease-out) calc(var(--build-delay, 0ms) + 1600ms) both;
 }
 .map-pull.is-strong {
   stroke: var(--iso-user-5);
 }
 .map-top.is-after-move .map-line,
 .stage-svg .map-label-late {
-  animation: fade-in var(--motion-enter) var(--ease-out) 1600ms both;
+  animation: fade-in var(--motion-enter) var(--ease-out) calc(var(--build-delay, 0ms) + 1600ms) both;
 }
 .stage-svg .map-label .is-hidden {
   fill: transparent;
@@ -711,11 +713,11 @@
 /* 2단계: 판이 아래부터 차례로 나타난다 */
 .iso-stack.is-building .stack-slab {
   animation: stack-build 260ms var(--ease-out) both;
-  animation-delay: calc(var(--i) * 14ms);
+  animation-delay: calc(var(--build-delay, 0ms) + var(--i) * 14ms);
 }
 .iso-stack.is-building .stack-chip {
   animation: fade-in var(--motion-enter) var(--ease-out) both;
-  animation-delay: 1150ms;
+  animation-delay: calc(var(--build-delay, 0ms) + 1150ms);
 }
 .stack-chip {
   transition: transform var(--motion-base) var(--ease-out);
@@ -1224,6 +1226,43 @@
   fill: var(--pk-bad);
 }
 
+/* 레슨에 들어올 때 첫 장면 쌓기(engine/buildIn.ts). 레슨에 들어오며 생긴 요소에만 build-in이 붙고, 그 요소가 있는 동안 떼지 않는다
+   (다 끝난 움직임의 시간을 바꾸면 크로미움이 가장자리를 조금 다르게 칠한다 — Stage.tsx의 BuildG).
+   레퍼런스의 수: 물건마다 680ms, 불투명도는 3차 ease-out, 내려앉기는 살짝 넘쳤다 돌아오는 곡선(back, 넘침 약 6.6%).
+   기다림(animation-delay)과 출발 높이(--build-y)는 요소마다 인라인으로 온다. 떠오름(part-in의 8px)은 0 — 내려앉기가 맡는다.
+   내려앉기는 backwards로만 채운다 — 끝난 뒤 translate: 0 0이 남으면 그것만으로도 가장자리가 다르게 칠해진다 */
+.stage-svg .build-in:not(.is-exiting) {
+  --part-rise: 0px;
+  animation:
+    part-in 680ms cubic-bezier(0.33, 1, 0.68, 1) both,
+    build-drop 680ms cubic-bezier(0.34, 1.46, 0.66, 1) backwards;
+}
+/* 바닥 그림자를 감싼 <g>: 나타나기만, backwards로만 채운다 — 끝난 뒤 불투명도 1을 붙잡고 있으면 그 위의 물건 가장자리가
+   다르게 칠해진다 */
+.stage-svg .build-fade {
+  animation: fade-in 680ms cubic-bezier(0.33, 1, 0.68, 1) backwards;
+}
+/* 선: 레퍼런스는 560ms 동안 선을 그어 나간다. 우리 엔진은 선을 긋는 움직임이 없어 같은 시간 동안 나타나게만 한다 */
+.stage-svg .link.build-in:not(.is-exiting) {
+  animation: fade-in 560ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+/* 패킷: 다 쌓은 뒤 나타난다(그 사이에도 흐르고 있어 빈 선으로 시작하지 않는다) */
+.stage-packets[data-build] {
+  animation: fade-in var(--motion-enter) var(--ease-out) backwards;
+}
+
+/* 내려앉기는 따로 떨어진 translate 속성으로 움직인다. translate도 transform의 하나다(합성기에서 움직인다).
+   transform 속성은 part-in이 쓰고 있어서, 같은 속성에 두 애니메이션을 걸면 뒤의 것이 앞의 것을 덮는다 —
+   따로 두면 둘이 더해진다 */
+@keyframes build-drop {
+  from {
+    translate: 0 var(--build-y, 0px);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
 /* 크기·언어가 바뀐 그 순간에는 아무것도 미끄러지지 않는다 — 모두 함께 새 자리로 */
 .stage-svg.is-snapping .card,
 .stage-svg.is-snapping .bar-fill,
@@ -1234,7 +1273,8 @@
 @keyframes part-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    /* 레슨에 들어올 때 쌓기에서는 0(내려앉기는 build-drop이 맡는다) */
+    transform: translateY(var(--part-rise, 8px));
   }
   to {
     opacity: 1;
