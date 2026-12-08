@@ -103,6 +103,25 @@ describe('곡선 카드(8강)', () => {
     expect(l.ticks[3].x + last / 2).toBeLessThanOrEqual(l.w - l.pad + 0.5)
     expect(l.ticks[0].x - textWidth({ text: '0', size: FONT_SMALL, mono: true }) / 2).toBeGreaterThanOrEqual(l.pad - 0.5)
   })
+  it('좁은 배치: 축 이름 줄 둘을 빼고 가로 축 이름을 제목 줄 오른쪽 끝에 둔다(제목과 18px 이상), 카드가 낮아진다', () => {
+    for (const lang of ['ko', 'en'] as const) {
+      const wide = measureCurve({ entity: curve(7), lang, maxWidth: 260, compact: true })
+      const tall = measureCurve({ entity: curve(7), lang, maxWidth: 330, compact: true, tall: true })
+      expect(wide.yName).toBeDefined()
+      expect(tall.yName).toBeUndefined()
+      expect(tall.h).toBeLessThan(wide.h - 50)
+      const titleEnd = tall.pad + textWidth({ text: tall.title, size: FONT, bold: true })
+      const xNameStart = tall.xName.x - textWidth({ text: tall.xName.text, size: FONT_SMALL, bold: true })
+      expect(xNameStart - titleEnd, lang).toBeGreaterThanOrEqual(18 - 0.5)
+      expect(tall.xName.y).toBeLessThan(tall.plot.y)
+      // 값 글자(위로 12px)는 어느 자리에서도 제목 줄 아래에 있다
+      for (const i of [0, 1, 4, 7]) {
+        const l = measureCurve({ entity: curve(i), lang, maxWidth: 330, compact: true, tall: true })
+        expect(l.value.y - 12, `${lang} ${i}`).toBeGreaterThanOrEqual(l.pad + CURVE.titleH)
+        expect(l.ticks[3].y + 4).toBeLessThanOrEqual(l.h)
+      }
+    }
+  })
 })
 
 describe('후보 막대의 정답 칸(8강)', () => {

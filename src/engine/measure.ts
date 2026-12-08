@@ -655,7 +655,7 @@ export const measureBlank = ({ entity, lang, compact, maxWidth }: { entity: Blan
 }
 
 /** 곡선 카드의 치수: 여백, 제목, 축 이름 줄, 그림 칸의 높이·가장 넓은 폭, 눈금 글자 줄, 값 글자와 점 사이 */
-export const CURVE = { pad: 14, titleH: 18, titleGap: 8, nameH: 16, nameGap: 6, plotH: 86, plotTall: 56, plotMax: 220, tickGap: 6, tickH: 15, valueGap: 9, dot: 6 }
+export const CURVE = { pad: 14, titleH: 18, titleGap: 8, nameH: 16, nameGap: 6, plotH: 86, plotTall: 48, plotMax: 220, tickGap: 6, tickH: 15, valueGap: 9, dot: 6 }
 
 /**
  * 곡선 카드(8강 6·7단계). 점은 가로로 같은 간격(앞쪽이 넓은 눈금 — 0 · 1 · 2 · 5 · 10 · 20 · 50 · 100%), 세로는 0~max.
@@ -673,17 +673,20 @@ export const measureCurve = ({ entity, lang, maxWidth, compact, tall = false }: 
   const yNameText = pick({ text: entity.axes.y, lang })
   const xNameText = pick({ text: entity.axes.x, lang })
   const plotW = Math.max(120, Math.min(CURVE.plotMax, maxWidth - pad * 2 - left - right))
-  const inner = Math.max(titleW, left + plotW + right, tall ? 0 : textWidth({ text: yNameText, size: FONT_SMALL, bold: true }), textWidth({ text: xNameText, size: FONT_SMALL, bold: true }))
+  const xNameW = textWidth({ text: xNameText, size: FONT_SMALL, bold: true })
+  // 좁은 배치: 가로 축 이름은 제목 줄의 오른쪽 끝에 둔다(제목과 18px 띄운다)
+  const inner = Math.max(tall ? titleW + 18 + xNameW : titleW, left + plotW + right, tall ? 0 : textWidth({ text: yNameText, size: FONT_SMALL, bold: true }), xNameW)
   const w = inner + pad * 2
   const titleY = pad
   const nameY = titleY + CURVE.titleH + CURVE.titleGap
-  // 좁은 배치: 세로 축 이름 줄을 빼고 그림 칸을 낮춘다 — 기둥(80층) 아래에 곡선과 후보 막대가 함께 들어가야 한다
+  // 좁은 배치: 두 축 이름 줄을 빼고 그림 칸을 낮춘다 — 기둥(80층) 아래에 곡선과 후보 막대(넷째 줄까지)가 함께 들어가야 한다.
+  // 세로 축은 카드 제목("틀린 정도 곡선")이 이름을 겸하고, 가로 축 이름은 제목 줄 오른쪽 끝으로 옮긴다
   const plot = { x: pad + left, y: tall ? nameY : nameY + CURVE.nameH + CURVE.nameGap, w: plotW, h: tall ? CURVE.plotTall : CURVE.plotH }
   const n = entity.points.length
   const pts = entity.points.map((v, i) => ({ x: plot.x + (n > 1 ? (plot.w * i) / (n - 1) : 0), y: plot.y + plot.h * (1 - v / entity.max) }))
   const tickY = plot.y + plot.h + CURVE.tickGap
-  const xNameY = tickY + CURVE.tickH
-  const h = xNameY + CURVE.nameH + pad - 2
+  const xNameY = tall ? titleY : tickY + CURVE.tickH
+  const h = (tall ? tickY + CURVE.tickH : xNameY + CURVE.nameH) + pad - 2
   const now = pts[Math.max(0, Math.min(n - 1, entity.current))]
   const valueText = pick({ text: entity.value, lang })
   // 첫 점(맨 위)은 오른쪽 옆에, 마지막 점은 왼쪽 위에, 나머지는 오른쪽 위에 — 선이 오른쪽 아래로 내려가므로 그쪽 위가 비어 있다
@@ -703,7 +706,7 @@ export const measureCurve = ({ entity, lang, maxWidth, compact, tall = false }: 
     plot,
     pts,
     ...(tall ? {} : { yName: { x: pad, y: nameY + 12, text: yNameText } }),
-    xName: { x: w - pad, y: xNameY + 12, text: xNameText },
+    xName: { x: w - pad, y: tall ? titleY + 13 : xNameY + 12, text: xNameText },
     ticks: ticks.map((t) => ({ x: pts[t.at].x, y: tickY + 11, text: t.text })),
     now,
     value,

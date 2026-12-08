@@ -97,37 +97,42 @@ const learnedChips = (at: Learned): Metrics =>
 
 // ── 자리 ──────────────────────────────────────────────────
 // 물건은 바닥 좌표 [x, y](뒤 모서리), 카드는 격자 칸 [열, 행]. 큰 모델(80층 기둥)이 그림의 가장 큰 물건이다.
-// 넓은 배치: 기둥이 왼쪽, 글 더미는 기둥의 오른쪽(+x)에 서서 곧은 읽기 선이 기둥의 오른쪽 변으로 들어간다(7강의 띠 자리).
-// 말풍선·후보 막대·곡선·표는 오른쪽 열(8.2열)에 모은다.
-// 좁은 배치: 기둥과 글 더미가 위, 카드는 아래쪽 행에 둔다.
+// 넓은 배치: 글 더미는 기둥의 왼쪽 앞에 서고, 읽기 선이 더미의 오른쪽 변에서 나와 꺾여 기둥의 앞 변(보이는 변)으로 들어간다.
+// 오른쪽 열(8.2열)은 말풍선·후보 막대·곡선·표가 쓴다 — 더미가 오른쪽에 서면 좁은 넓은 배치(600~662)에서 카드와 부딪힌다.
+// 1단계의 띠도 더미 자리(왼쪽 앞)에, 10단계의 띠는 7강처럼 기둥의 오른쪽 뒤에 선다(한꺼번에 읽기 선이 기둥의 오른쪽 변으로).
+// 좁은 배치: 기둥이 왼쪽, 더미는 기둥의 오른쪽 위(뒤)에 붙어 선다. 카드는 기둥 아래 행에 모은다.
+// 떨어진 낱장(9단계)은 더미 앞에 — 넓은 배치는 왼쪽 앞, 좁은 배치는 오른쪽 앞. 어느 쪽이든 읽기 선을 가리지 않는다.
+// 좁은 배치의 낱장은 읽기 선의 꺾인 점보다 조금 앞(바닥 y −10)에 — 더 뒤에 서면 낱장의 이름 알약이 "읽기" 이름의 자리를 차지해 9단계에만 선 이름이 없었다
 
 export const AT: Record<string, Placement> = {
   model: { wide: [0, 0], tall: [0, 0] },
-  pile: { wide: [105, -179], tall: [10, -270] },
-  sheet: { wide: [270, -166], tall: [170, -30] },
-  window: { wide: [134, -101], tall: [250, 200] },
-  window10: { wide: [134, -101], tall: [270, 126] },
+  pile: { wide: [-235, 60], tall: [10, -270] },
+  sheet: { wide: [-30, 300], tall: [230, -10] },
+  window: { wide: [-250, 100], tall: [250, 200] },
+  window10: { wide: [150, -70], tall: [220, 120] },
   phone: { wide: [-161, 94], tall: [15, -215] },
   legend: { wide: [0.2, 0.15], tall: [0.12, 8.55] },
+  // 10단계(넓은 배치): 범례를 오른쪽 열의 답 아래에 — 왼쪽 위는 휴대폰으로 건너가는 답 선이 지난다
+  legend10: { wide: [8.2, 2.45], tall: [0.12, 8.55] },
   ask: { wide: [8.2, 0.15], tall: [0.12, 5.7] },
   answer: { wide: [8.2, 1.2], tall: [3.4, 0.2] },
   ask2: { wide: [8.2, 2.4], tall: [0.12, 6.6] },
   answer2: { wide: [8.2, 3.4], tall: [3.4, 2.5] },
   // 8·9단계: 질문 말풍선(넓은 배치에만)과 답, 표. 좁은 배치의 9단계는 떨어진 낱장의 이름 아래에서 시작한다
-  ask8: { wide: [8.2, 0.15], tall: [0.12, 4.9] },
-  answer8: { wide: [8.2, 1.2], tall: [0.12, 4.9] },
-  answer9: { wide: [8.2, 1.2], tall: [0.12, 5.8] },
-  panel9: { wide: [8.2, 2.6], tall: [0.12, 5.9] },
-  panel8: { wide: [8.2, 2.6], tall: [0.12, 5.0] },
+  ask8: { wide: [8.2, 0.15], tall: [0.12, 5.25] },
+  answer8: { wide: [8.2, 1.2], tall: [0.12, 5.25] },
+  answer9: { wide: [8.2, 1.2], tall: [0.12, 6.15] },
+  panel9: { wide: [8.2, 2.6], tall: [0.12, 6.25] },
+  panel8: { wide: [8.2, 2.6], tall: [0.12, 5.35] },
   answer10: { wide: [8.2, 1.45], tall: [0.12, 6.55] },
-  practice: { wide: [8.2, 0.6], tall: [0.12, 4.9] },
+  practice: { wide: [8.2, 0.6], tall: [0.12, 5.25] },
   bars: { wide: [8.2, 2.3], tall: [0.12, 6.6] },
-  curve: { wide: [8.2, 0.15], tall: [0.12, 4.9] },
+  curve: { wide: [8.2, 0.15], tall: [0.12, 5.25] },
   bars6: { wide: [8.2, 3.2], tall: [0.12, 7.4] },
-  recap: { wide: [8.2, 0.6], tall: [0.12, 4.9] },
+  recap: { wide: [8.2, 0.6], tall: [0.12, 5.25] },
 }
 /** 띠 길이(넓은 배치 · 좁은 배치) */
-const STRIP_WIDTH = { wide: 196, tall: 232 }
+const STRIP_WIDTH = { wide: 196, tall: 180 }
 
 // ── 부품(id는 단계 사이에 유지한다) ────────────────────────
 
@@ -171,7 +176,7 @@ const washAnswer = (at: Placement = AT.answer): BubbleEntity => bubble({ from: '
 const shipAsk = (at: Placement = AT.ask2): BubbleEntity => bubble({ from: 'user', name: CUSTOMER, text: SHIP_ASK, maxWidth: { wide: 240, tall: 170 }, at })
 /** 틀린 답(빨간 테두리) — 이름 줄이 글로도 틀렸다고 말한다 */
 const shipWrong = (at: Placement = AT.answer2): BubbleEntity =>
-  bubble({ from: 'ai', name: T('챗봇 · 틀림', 'Chatbot · wrong'), text: SHIP_WRONG, maxWidth: { wide: 230, tall: 170 }, at, tone: 'bad' })
+  bubble({ from: 'ai', name: T('챗봇 · 틀림', 'Chatbot · wrong'), text: SHIP_WRONG, maxWidth: { wide: 230, tall: 230 }, at, tone: 'bad' })
 const shipRight = (): BubbleEntity =>
   bubble({ from: 'ai', name: CHATBOT, text: SHIP_RIGHT, maxWidth: { wide: 230, tall: 200 }, at: AT.answer10, live: { flow: 'write', from: 0 } })
 
@@ -179,7 +184,7 @@ const shipRight = (): BubbleEntity =>
 
 const seg = {
   notes: () => segment({ id: 'notes', label: T('쇼핑몰 안내', 'Shop notes'), size: STRIP.notes, role: 'system' }),
-  notice: () => segment({ id: 'notice', label: T('새 공지', 'New notice'), size: STRIP.notice, role: 'data', mark: MARK_NOTICE, markSide: { wide: 'left', tall: 'left' } as const }),
+  notice: () => segment({ id: 'notice', label: T('새 공지', 'New notice'), size: STRIP.notice, role: 'data', mark: MARK_NOTICE, markSide: { wide: 'right', tall: 'right' } as const }),
   question: () => segment({ id: 'question', label: T('질문', 'Question'), size: STRIP.question, role: 'user' }),
 }
 
@@ -189,7 +194,7 @@ const windowStrip = ({ notice = false }: { notice?: boolean } = {}): StripEntity
     name: WINDOW_NAME,
     segments: notice ? [seg.notes(), seg.notice(), seg.question()] : [seg.notes(), seg.question()],
     at: notice ? AT.window10 : AT.window,
-    legendAt: AT.legend,
+    legendAt: notice ? AT.legend10 : AT.legend,
     width: STRIP_WIDTH,
     unit: T('토큰', ' tokens'),
   })
@@ -254,14 +259,17 @@ const curveCard = (at: Learned): CurveEntity => ({
 
 const PANEL_WIDTH = { wide: 240, tall: 332 }
 
-/** 8단계: 모델에 남은 것(견본 세 줄) */
+/**
+ * 8단계: 모델에 남은 것(견본 세 줄). 값은 낱말 하나 꼴의 경향이다 — 날짜도 한 번의 셈(11월 28일 + 5일)이 아니라 셈하는 꼴.
+ * 값은 이름 아래 한 줄이라 600 무대의 카드 안쪽(154px)에 들어야 한다(영어 "cold water"를 "cold"로)
+ */
 const keptCard: PanelEntity = {
   kind: 'panel',
   title: T('남은 것(견본)', 'What stayed (examples)'),
   lines: [
-    { label: T('세탁 이야기 뒤', 'After laundry talk'), value: T('세탁망 · 찬물 · 그늘', 'mesh bag · cold water · shade'), word: true },
+    { label: T('세탁 이야기 뒤', 'After laundry'), value: T('세탁망 · 찬물 · 그늘', 'mesh bag · cold · shade'), word: true },
     { label: T('비슷한 자리의 낱말', 'Words in similar spots'), value: T('환불 · 반품', 'refund · return'), word: true },
-    { label: T('날짜 세기', 'Counting dates'), value: T('11월 28일 + 5일 = 12월 3일', 'Nov 28 + 5 days = Dec 3'), word: true },
+    { label: T('날짜 세기', 'Counting dates'), value: T('날짜 + 며칠 = 새 날짜', 'date + days = new date'), word: true },
   ],
   width: PANEL_WIDTH,
   stackTight: true,
@@ -274,7 +282,7 @@ const untilCard: PanelEntity = {
   title: T('배운 시점', 'Learned until'),
   lines: [
     { label: T(DATES.cutoff.ko, DATES.cutoff.en), value: T('글을 다 모음', 'Text collected'), word: true },
-    { label: T(DATES.notice.ko, DATES.notice.short), value: T('배송 공지 · 읽지 못함', 'Shipping notice, never read'), word: true, strong: true },
+    { label: T(DATES.notice.ko, DATES.notice.short), value: T('배송 공지 · 읽지 못함', 'Shipping notice · unread'), word: true, strong: true },
     { label: T(DATES.today.ko, DATES.today.short), value: T('오늘', 'Today'), word: true },
   ],
   width: PANEL_WIDTH,
@@ -300,15 +308,15 @@ const recap: PanelEntity = {
 // ── 선과 흐름 ─────────────────────────────────────────────
 
 /**
- * 글 더미에서 큰 모델의 맨 아래로. 더미가 기둥의 오른쪽(+x)에 서므로 더미의 왼쪽 변에서 기둥의 오른쪽 변(보이는 변)으로 곧게 —
- * 7강의 띠에서 기둥으로 가는 선과 같은 꼴이다
+ * 글 더미에서 큰 모델의 맨 아래로. 보이는 변(앞·오른쪽)으로만 들어간다.
+ * 넓은 배치: 더미(기둥의 왼쪽 앞)의 오른쪽 변 → 꺾여 기둥의 앞 변. 좁은 배치: 더미(기둥의 오른쪽 뒤)의 앞 변 → 꺾여 기둥의 오른쪽 변
  */
 const readLink: Link = {
   from: 'pile',
   to: 'model',
-  fromAnchor: { wide: { side: 'bottom', at: 0.27 }, tall: { side: 'bottom', at: 0.73 } },
-  toAnchor: { side: 'right', at: 0.52 },
-  via: { wide: [[146, 50]], tall: [[120, 50]] },
+  fromAnchor: { wide: { side: 'right', at: 0.6 }, tall: { side: 'bottom', at: 0.73 } },
+  toAnchor: { wide: { side: 'bottom', at: 0.4 }, tall: { side: 'right', at: 0.52 } },
+  via: { wide: [[40, 130]], tall: [[120, 50]] },
   label: T('읽기', 'reading'),
 }
 
@@ -661,7 +669,7 @@ const steps: Step[] = [
       ),
       T(
         '읽은 글에서 세탁 이야기 뒤에는 "세탁망", "찬물", "그늘" 같은 말이 흔히 왔어요. 모델은 처음 보는 질문에도 이 경향을 따라 그럴듯하게 이어 썼고, 이번에는 맞았어요. 이 경향이 세탁법을 맞힌 까닭 가운데 하나예요. 네 번째 레슨에서 챗봇이 없는 첫 구매 쿠폰을 있다고 답한 것도 같은 경향에서 나왔어요. 많은 쇼핑몰이 첫 구매 쿠폰을 주니 "네" 쪽이 흔했거든요.',
-        'In the text read, words like "mesh bag," "cold water" and "shade" often came after laundry talk. Following that pattern, the model wrote a likely continuation for a question it had never seen, and this time it was right. That pattern is one of the reasons it got the washing question right. The same kind of pattern led the chatbot in the fourth lesson to say a first-order coupon existed when there wasn\'t one: many shops offer one, so "Yes" was the common answer.',
+        'In the text read, words like "mesh bag," "cold" and "shade" often came after laundry talk. Following that pattern, the model wrote a likely continuation for a question it had never seen, and this time it was right. That pattern is one of the reasons it got the washing question right. The same kind of pattern led the chatbot in the fourth lesson to say a first-order coupon existed when there wasn\'t one: many shops offer one, so "Yes" was the common answer.',
       ),
       T(
         '모델은 글을 다 읽은 뒤에 질문과 좋은 답을 짝지은 대화 예시로 한 번 더 배워요. 그래서 고객의 질문을 받으면 그 뒤에 이어질 글 대신 답을 써요.',
@@ -676,7 +684,7 @@ const steps: Step[] = [
       T('- 만져 보기, 곡선 카드, 후보 막대', '- Try it, the curve card and the options'),
       T(`+ 질문 말풍선(넓은 화면에만): "${WASH_ASK.ko}"`, `+ The question bubble (wide screens only): "${WASH_ASK.en}"`),
       T('+ 답 말풍선: 세탁법(맞는 답)', '+ The answer bubble: the washing tip (right)'),
-      T('+ 표 "남은 것(견본)": 세탁 이야기 뒤 · 비슷한 자리의 낱말 · 날짜 세기', "+ Panel 'What stayed (examples)': after laundry talk · words in similar spots · counting dates"),
+      T('+ 표 "남은 것(견본)": 세탁 이야기 뒤 · 비슷한 자리의 낱말 · 날짜 세기', "+ Panel 'What stayed (examples)': after laundry · words in similar spots · counting dates"),
       T('~ 글 더미: 강조 색 없이', '~ Text pile: no highlight'),
     ],
     metrics: learnedChips(100),
