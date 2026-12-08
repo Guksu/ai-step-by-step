@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BLANK, measureBlank, textWidth, FONT_BODY } from './measure'
+import { BLANK, measureBlank, textWidth, FONT_BODY, wrapText } from './measure'
 import type { BlankEntity } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -36,5 +36,16 @@ describe('빈칸 문장 카드의 글', () => {
     expect(l.lines.length).toBeGreaterThan(1)
     for (const line of l.lines) expect(line.runs.filter((r) => !('slot' in r)).length).toBeLessThanOrEqual(1)
     expect(l.lines.flatMap((line) => line.runs.map((r) => ('slot' in r ? '___' : r.text))).join(' ')).toBe('___ requests: within 7 days of delivery')
+  })
+})
+
+describe('줄바꿈하지 않는 띄어쓰기(U+00A0)', () => {
+  it('wrapText는 U+00A0에서 줄을 바꾸지 않는다 — 수와 단위("초당 150토큰")가 한 줄에 남는다', () => {
+    const text = '작은 모델 · 초당 150토큰'
+    const lines = wrapText({ text, size: 12, maxWidth: textWidth({ text: '작은 모델 · 초당', size: 12 }) + 2 })
+    expect(lines).toEqual(['작은 모델 ·', '초당 150토큰'])
+  })
+  it('U+00A0의 폭은 보통 띄어쓰기와 같다', () => {
+    expect(textWidth({ text: '150 tokens/s', size: 12 })).toBe(textWidth({ text: '150 tokens/s', size: 12 }))
   })
 })

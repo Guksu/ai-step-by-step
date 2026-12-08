@@ -67,6 +67,8 @@ export type IconName =
   // 6강의 칩: 가장 센 연결 · 연결 수
   | 'link'
   | 'links'
+  // 7강의 칩: 층 수(쌓인 판 셋)
+  | 'layers'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 
@@ -110,6 +112,8 @@ export type StripSegment = {
   mark?: Text
   /** 알약을 강조 색 테두리로(6강 8단계: 낱말 줄의 가장 센 칸과 같은 색 — 둘이 이어진다는 표시) */
   markAccent?: true
+  /** 'left'면 알약이 가리키는 점에서 왼쪽으로 뻗는다(7강 넓은 배치: 이웃한 두 구간의 표시가 서로 반대쪽으로 비켜 겹치지 않게). 배치마다 다를 수 있다 */
+  markSide?: PerMode<'left' | 'right'>
   /** 같은 역할의 이웃 구간과 갈리게 한 단계 옅은 면으로 그린다(범례 칸도 옅다). 2강의 "처음 주고받기" */
   tone?: 'light'
   /** false면 범례 칸을 두지 않는다(띠 제목이 그 수를 말할 때 — 3강 4단계의 "+ 답 1") */
@@ -210,6 +214,39 @@ export type RowEntity = EntityBase & {
   all?: true
   /** false면 세기 글자를 그리지 않는다(굵기만) */
   numbers?: false
+}
+
+/** 층 묶음 표시(7강): 판 옆의 괄호와 이름. from·to는 층 번호(1부터, 끝 포함). active면 강조 색 굵은 이름 */
+export type StackGroup = { from: number; to: number; label: Text; active?: true }
+
+/**
+ * 층 더미(7강): 모델을 층으로 연 그림. 모델 색의 얇은 판을 층 수만큼 위로 쌓은 기둥이라 높이가 층 수를 말한다(판 하나 = 층 하나).
+ * 이름 알약("큰 모델 · 80층")은 다른 물건과 달리 지붕의 뒤 꼭짓점 위에 단다 — 기둥이 높아 바닥 아래에 달면 앞의 띠·카드와 부딪힌다(layout.ts pillPlace).
+ * 괄호(groups)는 기둥 오른쪽 모서리 옆에 서고 이름은 그 오른쪽에 적는다. 이름끼리 겹칠 만큼 묶음이 낮으면 이름만 위아래로 벌리고 짧은 선으로 잇는다
+ */
+export type StackEntity = EntityBase & {
+  kind: 'stack'
+  /** 이름 알약 */
+  label: Text
+  /** 좁은 배치의 이름 알약(긴 영어 이름을 줄인다 — 7강 "Big · 80 layers") */
+  shortLabel?: Text
+  /** 층 수(그리는 판 수) */
+  layers: number
+  /**
+   * 판 자리를 이만큼 둔다(층 수보다 큰 수). 층 수를 넘는 판은 투명하게 위로 비켜 있다 —
+   * 조절 막대로 층 수가 바뀌면 판이 위에 쌓이거나 빠진다(transform·opacity만). 레슨 안에서 같은 더미면 같은 수를 쓴다
+   */
+  slots?: number
+  /** 이 층(1부터)의 판을 오른쪽 앞(바닥 +x)으로 꺼내 강조한다(3단계 "한 층") */
+  pick?: number
+  groups?: StackGroup[]
+  /**
+   * 올라가기: 패킷 하나가 맨 아래 판에서 맨 위 판까지 판마다 멈추며 올라가고, 맨 위에서 사라진 뒤 되풀이한다(seconds가 한 번).
+   * 앞 모서리에 가는 안내 선과 위쪽 화살촉은 늘 보인다. 동작 줄이기에서는 패킷을 그리지 않는다
+   */
+  climb?: { kind: 'prompt' | 'token'; seconds: number; delay?: number }
+  /** 판이 아래부터 차례로 나타난다(2단계). 동작 줄이기면 한꺼번에 */
+  build?: true
 }
 
 // ── 떠 있는 카드(화면 격자 칸) ────────────────────────────
@@ -361,14 +398,15 @@ export type Entity =
   | BoardEntity
   | MapEntity
   | RowEntity
+  | StackEntity
   | BlankEntity
 
 export type EntityKind = Entity['kind']
 
-export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity | MapEntity | RowEntity
+export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity | MapEntity | RowEntity | StackEntity
 export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity | BlankEntity
 
-export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip', 'map', 'row'])
+export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip', 'map', 'row', 'stack'])
 export const isThing = (e: Entity): e is ThingEntity => THING_KINDS.has(e.kind)
 
 // ── 선 ────────────────────────────────────────────────────

@@ -164,13 +164,21 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('다음: 앞뒤를 보는 법').length).toBeGreaterThan(0)
   })
 
-  it('6강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "첫 화면"', async () => {
+  it('6강의 마지막 단계: 완료로 적고, 마지막 버튼은 다음 레슨(7강) 제목이다', async () => {
     await open('#/looking-around/11')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['looking-around'])
     expect(saved.last).toEqual({ id: 'looking-around', step: 11 })
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
+    expect(screen.getAllByText('다음: 층을 쌓으면').length).toBeGreaterThan(0)
+  })
+
+  it('7강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "첫 화면"', async () => {
+    await open('#/stacking-layers/11')
+    const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+    expect(saved.completed).toEqual(['stacking-layers'])
+    expect(saved.last).toEqual({ id: 'stacking-layers', step: 11 })
     expect(screen.getAllByText('첫 화면').length).toBeGreaterThan(0)
   })
 
@@ -280,6 +288,29 @@ describe('레슨 화면', () => {
     expect(metric('가장 센 연결')).toBe('"운동화만" 52%')
     fireEvent.click(screen.getByRole('radio', { name: '언제 와요' }))
     expect(metric('가장 센 연결')).toBe('"그건" 38%')
+  })
+
+  it('7강 9단계: 층 수 막대가 칩·모델 카드·후보 막대를 함께 바꾸고, 바꾼 값을 조용히(polite) 알린다', async () => {
+    await open('#/stacking-layers/9')
+    const live = () => document.querySelector('[data-live="control"]')
+    expect(live()).toHaveAttribute('aria-live', 'polite')
+    expect(live()!.textContent).toBe('')
+    expect(metric('층 수')).toBe('80')
+    expect(metric('맞힌 비율')).toBe('93%')
+    expect(metric('쓰는 속도')).toBe('초당 50토큰')
+    const slider = screen.getByRole('slider', { name: /층 수/ })
+    fireEvent.change(slider, { target: { value: '1' } })
+    expect(metric('층 수')).toBe('12')
+    expect(metric('맞힌 비율')).toBe('24%')
+    expect(metric('쓰는 속도')).toBe('초당 150토큰')
+    expect(live()!.textContent).toContain('작은 모델: 층 수 12 · 맞힌 비율 24% · 쓰는 속도 초당 150토큰')
+    expect(live()!.textContent).toContain('첫 후보 "아니요" 52%(틀린 답)')
+    expect(document.querySelector('[data-entity="card"]')?.textContent).toContain('작은 모델목록 길이768')
+    expect(document.querySelector('[data-entity="bars"]')?.textContent).toContain('아니요')
+    fireEvent.change(slider, { target: { value: '2' } })
+    expect(metric('층 수')).toBe('32')
+    expect(metric('맞힌 비율')).toBe('71%')
+    expect(live()!.textContent).toContain('중간 모델: 층 수 32')
   })
 
   it('6강 9단계: 고르기 위의 화살표는 다음 낱말을 고르고, 단계를 넘기지 않는다', async () => {
@@ -403,13 +434,14 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(34)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(33)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
     expect(within(map).getByRole('link', { name: '왜 지어내는가' })).toHaveAttribute('href', '#/why-it-makes-things-up/1')
     expect(within(map).getByRole('link', { name: '낱말이 숫자가 되는 법' })).toHaveAttribute('href', '#/words-as-numbers/1')
     expect(within(map).getByRole('link', { name: '앞뒤를 보는 법' })).toHaveAttribute('href', '#/looking-around/1')
+    expect(within(map).getByRole('link', { name: '층을 쌓으면' })).toHaveAttribute('href', '#/stacking-layers/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {
