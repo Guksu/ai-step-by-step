@@ -57,7 +57,7 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
       })}
       {body.slim &&
         results.map((r, i) => {
-          // 이름 없이 아이콘 + 수. 이름은 화면 읽기용 title(넓은 꼴과 바뀐 것 목록이 이름을 말한다)
+          // 이름 없이 아이콘 + 수. 이름은 마우스를 올렸을 때 보이는 title(넓은 꼴과 바뀐 것 목록이 이름을 말한다)
           const x = body.slim!.countsX + i * (body.slim!.countW + SLIM_BOARD.countGap)
           return (
             <g key={r} className={`board-count${r === 'made-up' && (counts[r] ?? 0) > 0 ? ' is-bad' : ''}`} data-count={r} transform={`translate(${x} ${body.countsY})`}>

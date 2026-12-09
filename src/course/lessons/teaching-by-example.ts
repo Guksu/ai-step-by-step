@@ -150,7 +150,9 @@ const card = ({ id, result, flow }: { id: CardId; result: CardResult; flow?: str
 /** 새 상품 열 개의 판(4강 시험 질문 판의 꼴) */
 // 제목은 모든 단계에서 같다. 9단계의 "두 줄 형식"을 제목에 붙이면 좁은 배치에서 세 수가 제목 줄에 들지 않아 판이 한 줄 높아지고,
 // 그림이 무대에 맞지 않는다 — 무엇을 맞음으로 셌는지는 본문과 범례의 "두 줄로 고친 형식"이 말한다
-export const BOARD_TITLE = T(`새 상품 ${N}개`, `${N} new products`)
+// 영어 제목은 "new" 없이 짧게 — 294 무대에서 "10 new products"는 세 수와 한 줄에 들지 않아 판이 말풍선보다 높아지고,
+// 높은 카드가 위로 가는 쌓기 규칙 때문에 판이 말풍선 위로 올라갔다(설계는 말풍선 위 · 판 아래). "새"는 본문이 말한다
+export const BOARD_TITLE = T(`새 상품 ${N}개`, `${N} products`)
 const board = (state: CardState): BoardEntity => ({
   kind: 'board',
   title: BOARD_TITLE,
@@ -320,11 +322,11 @@ const steps: Step[] = [
   {
     short: T('열 개가 다 달라요', 'Ten different shapes'),
     chapter: 'problem',
-    title: T('형식을 적어도 카드 모양이 제각각이에요', 'The format was spelled out, and the cards still vary'),
+    title: T('형식을 적어도 카드 모양이 제각각이에요', 'Even with the format spelled out, the cards come back in different shapes'),
     body: [
       T(
-        `지난 레슨의 그 쇼핑몰이에요. 겨울을 앞두고 운영자는 새 상품 열 개를 올리면서, 상품마다 소개 카드를 모델에게 쓰게 했어요. 이 레슨은 이 상품 소개 카드를 <span class="term">카드</span>라고 불러요. 가게의 카드는 늘 세 줄이에요. 첫 줄이 이름, 둘째 줄이 특징 한 줄, 셋째 줄이 발볼과 사이즈예요.`,
-        `Back to the same online shop. With winter coming, the shop owner was listing ten new products and had the model write an intro card for each one. This lesson calls these product intros <span class="term">cards</span>. The shop's cards always have three lines: the name, one line on what stands out, then fit and sizing.`,
+        `지난 레슨의 그 쇼핑몰이에요. 겨울을 앞두고 운영자는 새 상품 열 개를 올리면서, 상품마다 소개 글을 모델에게 쓰게 했어요. 이 레슨은 이런 상품 소개를 <span class="term">카드</span>라고 불러요. 가게의 카드는 늘 세 줄이에요. 첫 줄이 이름, 둘째 줄이 특징 한 줄, 셋째 줄이 발볼과 사이즈예요.`,
+        `Back to the same online shop. With winter coming, the shop owner was listing ten new products and had the model write a short intro for each one. This lesson calls these intros <span class="term">cards</span>. The shop's cards always have three lines: the name, one line on what stands out, then fit and sizing.`,
       ),
       T(
         `운영자는 지난 레슨에서 배운 대로 형식을 말로 적어, 상품 정보와 함께 상품마다 보냈어요. <b>"${FORMAT_IN_WORDS.ko}"</b> 형식이 ${EXAMPLE_TOKENS.format}토큰, 상품 정보가 ${EXAMPLE_TOKENS.info}토큰이라 상품 하나에 ${LENGTH.none}토큰짜리 부탁이에요. 그림의 띠는 지난 레슨처럼 모델이 받는 글 가운데 운영자 칸만 크게 그렸어요.`,
@@ -344,7 +346,7 @@ const steps: Step[] = [
       T(`+ 말풍선: 1번 ${name(0).ko}의 카드(빨간 테두리, 형식이 다름)`, `+ Bubble: card 1, ${name(0).en} (red outline, wrong format)`),
       T(
         `+ 판: 새 상품 ${N}개(맞음 ${C.none.right} · 형식이 다름 ${C.none.format} · 내용이 틀림 ${C.none.content})`,
-        `+ Board: ${N} new products (right ${C.none.right} · wrong format ${C.none.format} · wrong content ${C.none.content})`,
+        `+ Board: ${N} products (right ${C.none.right} · wrong format ${C.none.format} · wrong content ${C.none.content})`,
       ),
       T('+ 휴대폰 → 띠: 부탁, 띠 → 모델: 읽기, 모델 → 휴대폰: 답 토큰', '+ Phone → strip: request, strip → model: read, model → phone: answer tokens'),
     ],
@@ -361,7 +363,7 @@ const steps: Step[] = [
     title: T('말로 쓴 형식은 여러 가지로 읽혀요', 'A format in words can be read many ways'),
     body: [
       T(
-        '운영자가 적은 "특징 한 줄" 부분은 운영자에게는 분명한 말이었어요. 하지만 이 말에는 정하지 않은 자리가 남아 있어요. 머리말을 붙이는지, 문장으로 쓰는지, 명사로 끝내는지 말하지 않았고, 발볼과 사이즈를 어떤 순서로 어떤 말로 쓸지도 말하지 않았어요.',
+        '"특징 한 줄" 부분은 운영자에게는 분명한 말이었어요. 하지만 이 말에는 정하지 않은 자리가 남아 있어요. 머리말을 붙이는지, 문장으로 쓰는지, 명사로 끝내는지 말하지 않았고, 발볼과 사이즈를 어떤 순서로 어떤 말로 쓸지도 말하지 않았어요.',
         'To the owner, "one line on what stands out" was perfectly clear. But the words leave a lot undecided: whether to add a heading, whether to write a full sentence or a short phrase, and what order and wording to use for fit and sizing.',
       ),
       T(
@@ -451,21 +453,20 @@ const steps: Step[] = [
         'The example works because of how the model writes. As the first and ninth lessons showed, the model continues the text it receives. Now the model input shows product info followed by a three-line card once, and then new product info comes after it. The most likely continuation after that is a card in the same shape.',
       ),
       T(
-        `그림의 후보 막대는 1번 상품 정보 뒤에 올 답의 첫 낱말 후보예요. 예시를 붙이니 상품 이름의 첫 낱말인 "${W_ONE[0].label.ko}" 낱말이 ${W_ONE[0].pct.ko}%예요. 예시가 없을 때는 "${W_NONE[0].label.ko}" 낱말이 ${W_NONE[0].pct.ko}%로 가장 높았고 "${W_NONE[1].label.ko}" 낱말은 ${W_NONE[1].pct.ko}%였어요. 세 번째 레슨에서 본 대로 모델은 후보마다 가능성을 매기고, 예시가 그 가능성을 카드의 꼴 쪽으로 몰아줬어요.`,
+        `그림의 후보 막대는 1번 상품 정보 뒤에 올 답의 첫 낱말 후보예요. 예시를 붙이니 "${W_ONE[0].label.ko}" 낱말이 ${W_ONE[0].pct.ko}%예요. 상품 이름의 첫 낱말이에요. 예시가 없을 때는 "${W_NONE[0].label.ko}" 낱말이 ${W_NONE[0].pct.ko}%로 가장 높았고 "${W_NONE[1].label.ko}" 낱말은 ${W_NONE[1].pct.ko}%였어요. 세 번째 레슨에서 본 대로 모델은 후보마다 가능성을 매기고, 예시가 그 가능성을 카드의 꼴 쪽으로 몰아줬어요.`,
         `The bars in the picture are the candidates for the first word of the answer after product 1's info. With the example attached, "${W_ONE[0].label.en}," the first word of the product name, is at ${W_ONE[0].pct.en}%. Without an example, "${W_NONE[0].label.en}" led at ${W_NONE[0].pct.en}% and "${W_NONE[1].label.en}" had ${W_NONE[1].pct.en}%. As the third lesson showed, the model gives each candidate a likelihood, and the example pushed those likelihoods toward the card's shape.`,
       ),
       T(
         '예시는 모델 안의 숫자를 바꾸지 않아요. 여덟 번째 레슨의 배우기는 틀린 정도를 줄이며 모델 안의 숫자를 고쳤지만, 예시는 이번 부탁 안에서만 통해요. 그래서 운영자는 다음 상품의 부탁에도 예시를 다시 넣어야 해요. 이 레슨 제목에 있는 "가르치기" 낱말도 이 뜻이에요. 모델을 다시 가르치지 않고, 부탁 안에서 보여 줘요.',
-        "The example doesn't change the numbers inside the model. Training in the eighth lesson adjusted those numbers to bring the error down, while an example only works inside the request it's in. So the owner has to include it again in the request for the next product. That's what \"teaching\" means in this lesson's title: you show the model within the request, and nothing inside the model gets retrained.",
+        "The example doesn't change the numbers inside the model. In the eighth lesson, learning adjusted those numbers to bring the error down, but an example only works inside the request it's in. So the owner has to include it again in the request for the next product. That's what \"teaching\" means in this lesson's title: you show the model within the request, and nothing inside the model changes.",
       ),
     ],
     forBuilders: T(
-      '인컨텍스트 학습은 가중치를 바꾸지 않아요(파인튜닝과 달라요). 고정된 예시는 프롬프트 앞쪽에 두면 프롬프트 캐싱으로 반복 비용을 줄일 수 있어요.',
-      'In-context learning leaves the weights unchanged, unlike fine-tuning. Keep fixed examples near the start of the prompt, and prompt caching can cut the cost of sending them every time.',
+      '인컨텍스트 학습은 가중치를 바꾸지 않아요(파인튜닝과 달라요). 고정된 예시는 상품마다 바뀌는 글보다 앞에 두면 프롬프트 캐싱으로 반복 비용을 줄일 수 있어요.',
+      'In-context learning leaves the weights unchanged, unlike fine-tuning. Keep fixed examples ahead of anything that changes per request, and prompt caching can cut the cost of sending them every time.',
     ),
     changes: [
       T('- 휴대폰, 말풍선, 판, 휴대폰 → 띠 선, 모델 → 휴대폰 선', '- The phone, the bubble, the board, and the phone → strip and model → phone lines'),
-      T('- 띠의 표시', '- The label on the strip'),
       T(
         `+ 후보 막대: 1번 상품 정보 뒤 답의 첫 낱말(${W_ONE.map((w) => `${w.label.ko} ${w.pct.ko}%`).join(' · ')})`,
         `+ Bars: the first word of the answer after product 1's info (${W_ONE.map((w) => `${w.label.en} ${w.pct.en}%`).join(' · ')})`,
@@ -519,7 +520,7 @@ const steps: Step[] = [
     body: [
       T(
         `운영자는 첼시 부츠에 방수 운동화와 실내 슬리퍼를 더해 예시를 셋으로 늘리면서, 세 예시를 일부러 서로 다르게 골랐어요. 발볼은 좁음 · 넓음 · 보통이고, 사이즈는 반 치수 크게 · 정사이즈 · 한 치수 작게예요. 띠에는 민트색 예시 구간이 셋이고, 부탁은 ${LENGTH.three}토큰이 됐어요.`,
-        `The owner went up to three examples, adding waterproof sneakers and house slippers to the Chelsea boots, and picked the three to differ on purpose. Their widths are narrow, wide and regular, and their sizing is size up half, true to size and size down one. The strip now has three mint example sections, and the request is ${LENGTH.three} tokens.`,
+        `The owner went up to three examples, adding waterproof sneakers and house slippers to the Chelsea boots, and picked the three to differ on purpose. Their widths are narrow, wide and regular, and their sizing is half size up, true to size and one size down. The strip now has three mint example sections, and the request is ${LENGTH.three} tokens.`,
       ),
       T(
         `예시가 여럿이면 예시마다 바뀌는 자리와 늘 같은 자리가 드러나요. 셋째 줄의 사이즈 조언은 예시마다 달라서 그 상품의 내용으로, 세 줄이라는 꼴은 늘 같아서 따라 쓸 꼴로 읽히기 쉬워요. 옮겨 쓴 "${CARD_BUBBLES.copied.mark!.ko}" 말이 사라졌고, 말풍선의 1번 카드도 셋째 줄이 맞았어요.`,
@@ -571,8 +572,8 @@ const steps: Step[] = [
         `With no examples, ${C.none.right} cards are right. One example brings that to ${C.one.right}, two to ${C.two.right} and three to ${C.three.right}, and five examples still stop at ${C.five.right}. Meanwhile the request keeps growing by ${EXAMPLE_TOKENS.example} tokens per example, from ${LENGTH.none} tokens up to ${LENGTH.five}.`,
       ),
       T(
-        `예시 3개와 5개의 판이 같은 까닭은 더한 두 예시도 신발이기 때문이에요. 다섯 예시가 모두 발볼이 있는 신발이라 10번 ${name(9).ko}은 여전히 틀려요. 여기에 필요한 것은 다른 종류의 예시예요(8단계). 게다가 상품마다 부탁이 길어지면, 두 번째 레슨에서 본 대로 모델이 받는 글이 길어져 읽는 데 시간이 더 들어요.`,
-        `Three and five examples give the same board because the two added examples are shoes too. With all five being shoes with a width, card 10, the ${name(9).en.toLowerCase()}, still comes out wrong. What would help here is a different kind of example (step 8). And a longer request for every product means a longer model input, which, as the second lesson showed, takes longer to read.`,
+        `예시 3개와 5개의 판이 같은 까닭은 더한 두 예시도 신발이기 때문이에요. 다섯 예시가 모두 발볼이 있는 신발이라 10번 ${name(9).ko}은 여전히 틀려요. 여기에 필요한 것은 다른 종류의 예시예요(8단계). 게다가 부탁이 길어진 만큼 모델이 상품마다 읽을 글도 늘어요. 첫 레슨에서 본 대로 모델이 받는 글이 길면 답의 첫 글자가 늦게 떠요.`,
+        `Three and five examples give the same board because the two added examples are shoes too. With all five being shoes with a width, card 10, the ${name(9).en.toLowerCase()}, still comes out wrong. What would help here is a different kind of example (step 8). And a longer request for every product means more for the model to read each time. As the first lesson showed, a longer model input delays the first word of the answer.`,
       ),
     ],
     forBuilders: T(
@@ -600,7 +601,7 @@ const steps: Step[] = [
     title: T('까다로운 경우는 예시로 보여 줘요', 'Show the tricky case in an example'),
     body: [
       T(
-        `털 양말을 맞히려고 운영자는 예시 수는 그대로 두고, 셋째 예시인 실내 슬리퍼를 덧신으로 바꿨어요. 덧신은 상품 정보에 발볼이 없어서, 덧신 카드의 셋째 줄은 "${NEW_PRODUCTS[9].fit.ko}" 꼴이에요. 정보에 없는 칸을 어떻게 쓰는지 이 예시가 보여 줘요. 띠에서 "${MARK.tricky.ko}" 표시가 붙은 구간이에요.`,
+        `털 양말 카드까지 맞게 받으려고 운영자는 예시 수는 그대로 두고, 셋째 예시인 실내 슬리퍼를 덧신으로 바꿨어요. 덧신은 상품 정보에 발볼이 없어서, 덧신 카드의 셋째 줄은 "${NEW_PRODUCTS[9].fit.ko}" 꼴이에요. 정보에 없는 칸을 어떻게 쓰는지 이 예시가 보여 줘요. 띠에서 "${MARK.tricky.ko}" 표시가 붙은 구간이에요.`,
         `To get the wool socks right, the owner kept three examples and swapped the third one, the house slippers, for liner socks. Liner socks have no width in their info, so their card's third line reads "${NEW_PRODUCTS[9].fit.en}." This example shows what to write when the info has nothing for a slot. It's the section in the strip with the label "${MARK.tricky.en}."`,
       ),
       T(

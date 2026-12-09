@@ -40,21 +40,25 @@ describe('11강의 수 — 설계 3절의 표', () => {
     expect(TRICKY_SET).toEqual(['chelsea', 'rain', 'liner'])
   })
 
-  it('예시의 카드는 세 줄이고 셋째 줄은 "발볼 … · …" / "… fit · …" 꼴(두 언어)', () => {
+  it('예시의 카드는 세 줄이고 셋째 줄은 "발볼 … · …" / "Fit: … · …" 꼴(두 언어)', () => {
     for (const [id, e] of Object.entries(EXAMPLES)) {
       expect(e.card.ko.split('\n'), id).toHaveLength(3)
       expect(e.card.en.split('\n'), id).toHaveLength(3)
       expect(e.card.ko.split('\n')[2], id).toMatch(/^발볼 \S+ · /)
-      expect(e.card.en.split('\n')[2], id).toMatch(/^\S+ fit · /)
+      expect(e.card.en.split('\n')[2], id).toMatch(/^Fit: \S+ · /)
       // 카드의 첫 줄은 상품 정보의 첫 낱말(상품 이름)이다
       expect(e.info.ko.startsWith(e.card.ko.split('\n')[0]), id).toBe(true)
       expect(e.info.en.startsWith(e.card.en.split('\n')[0]), id).toBe(true)
     }
     // 설계 표의 세 예시와 덧신
     expect(EXAMPLES.chelsea.card.ko).toBe('첼시 부츠\n끈 없이 신고 벗는 소가죽\n발볼 좁음 · 반 치수 크게')
-    expect(EXAMPLES.rain.card.en).toBe('Waterproof sneakers\nAn upper that stays dry in the rain\nWide fit · True to size')
+    expect(EXAMPLES.chelsea.card.en).toBe('Chelsea boots\nLeather that slips on with no laces\nFit: narrow · Half size up')
+    expect(EXAMPLES.rain.card.en).toBe('Waterproof sneakers\nAn upper that stays dry in the rain\nFit: wide · True to size')
+    expect(EXAMPLES.slipper.card.en).toBe('House slippers\nWool lining and a non-slip sole\nFit: regular · One size down')
     expect(EXAMPLES.slipper.card.ko).toBe('실내 슬리퍼\n미끄러지지 않는 바닥과 양털 안감\n발볼 보통 · 한 치수 작게')
-    expect(EXAMPLES.liner.card.ko).toBe('덧신\n신발 안에 숨는 얇은 면\n발볼 — · S · M · L 중 고르기')
+    expect(EXAMPLES.liner.card.ko).toBe('덧신\n신발 안에 숨는 얇은 면\n발볼 — · S, M, L 중 고르기')
+    expect(EXAMPLES.liner.card.en).toBe('Liner socks\nThin cotton that hides inside your shoes\nFit: — · Pick S, M, or L')
+    expect(EXAMPLES.liner.info.ko).toBe('덧신 · 면 · 발볼 정보 없음 · 사이즈 S, M, L')
     // 다섯 예시 묶음도 모두 신발이다(발볼이 있다) — 덧신만 발볼이 없다
     for (const id of EXAMPLE_SETS[5]) expect(EXAMPLES[id].card.ko, id).not.toContain('발볼 —')
   })
@@ -75,7 +79,26 @@ describe('11강의 수 — 설계 3절의 표', () => {
     ])
     expect(NEW_PRODUCTS[0].fit.ko).toBe('발볼 보통 · 정사이즈')
     expect(NEW_PRODUCTS[5].fit.ko).toBe('발볼 좁음 · 정사이즈')
-    expect(NEW_PRODUCTS[9].fit.ko).toBe('발볼 — · S · M · L 중 고르기')
+    expect(NEW_PRODUCTS[9].fit.ko).toBe('발볼 — · S, M, L 중 고르기')
+    expect(NEW_PRODUCTS[9].fit.en).toBe('Fit: — · Pick S, M, or L')
+    expect(NEW_PRODUCTS[0].fit.en).toBe('Fit: regular · True to size')
+  })
+
+  it('영어 카드의 셋째 줄은 모두 한 꼴 "Fit: {narrow · wide · regular · —} · {사이즈}", 사이즈 말은 다섯 가지뿐', () => {
+    const SIZING = ['Half size up', 'One size up', 'One size down', 'True to size', 'Pick S, M, or L']
+    const third = [
+      ...Object.values(EXAMPLES).map((e) => e.card.en.split('\n')[2]),
+      ...NEW_PRODUCTS.map((p) => p.fit.en),
+      ...Object.values(CARD_BUBBLES).filter((b) => b.text.en.split('\n').length === 3 && !b.text.en.startsWith('•') && !b.text.en.includes('Features:')).map((b) => b.text.en.split('\n')[2]),
+    ]
+    for (const t of third) {
+      const m = /^Fit: (narrow|wide|regular|—) · (.+)$/.exec(t)
+      expect(m, t).not.toBeNull()
+      expect(SIZING, t).toContain(m![2])
+    }
+    // 한국어 덧신 · 털 양말은 "S, M, L"
+    expect(Object.values(EXAMPLES).map((e) => e.card.ko).join(' ')).not.toContain('S · M · L')
+    expect(NEW_PRODUCTS.map((p) => p.fit.ko).join(' ')).not.toContain('S · M · L')
   })
 
   it('판의 결과: 칸에서 센다. 0 → 4 · 6 · 0, 1 → 6 · 1 · 3, 2 → 8 · 0 · 2, 3 → 9 · 0 · 1, 5 → 9 · 0 · 1, 덧신 → 10 · 0 · 0, 두 줄 → 2 · 8 · 0', () => {
@@ -117,7 +140,8 @@ describe('11강의 수 — 설계 3절의 표', () => {
     expect(bullets.text.ko.split('\n').every((l) => l.startsWith('• '))).toBe(true)
     expect(copied.product).toBe(0)
     expect(copied.text.ko.split('\n')[2]).toBe(`발볼 보통 · ${copied.mark!.ko}`)
-    expect(copied.text.en.split('\n')[2]).toBe(`Regular fit · ${copied.mark!.en}`)
+    expect(copied.text.en.split('\n')[2]).toBe(`Fit: regular · ${copied.mark!.en}`)
+    expect(copied.mark).toEqual({ ko: '반 치수 크게', en: 'Half size up' })
     // 옮긴 말은 첼시 부츠 예시에 있던 말이다
     expect(EXAMPLES.chelsea.card.ko).toContain(copied.mark!.ko)
     expect(EXAMPLES.chelsea.card.en).toContain(copied.mark!.en)

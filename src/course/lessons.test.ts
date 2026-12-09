@@ -3049,7 +3049,7 @@ describe('11강 — 단계별로 지킬 것', () => {
       expect(b.names).toEqual({ grounded: RESULT_NAME_11.right, off: RESULT_NAME_11.format, 'made-up': RESULT_NAME_11.content })
     }
     for (const n of [4, 10]) expect(boardOf(step(n).scene), `step ${n}`).toBeUndefined()
-    expect(BOARD_TITLE_11).toEqual({ ko: '새 상품 10개', en: '10 new products' })
+    expect(BOARD_TITLE_11).toEqual({ ko: '새 상품 10개', en: '10 products' })
   })
 
   it('말풍선: 카드 번호와 결과가 이름 줄에, 틀린 카드는 빨간 테두리, 3~5단계의 옮겨 쓴 말에 빨간 밑줄', () => {
@@ -3086,22 +3086,24 @@ describe('11강 — 단계별로 지킬 것', () => {
     for (const n of [4, 10]) expect(bubbleOf(step(n).scene), `step ${n}`).toBeUndefined()
   })
 
-  it('카드 세 줄은 말풍선에 모두 보이고, 3~5단계의 밑줄 친 말도 보이는 줄 안에 든다(두 언어 · 두 배치 · 좁은 카드와 넓은 무대)', () => {
-    for (const n of [1, 3, 6, 8, 9]) {
-      const b = bubbleOf(step(n).scene)!
-      for (const lang of LANGS)
-        for (const mode of ['wide', 'tall'] as const)
-          for (const maxWidth of [270, 1000]) {
-            const m = measureBubble({ entity: { ...b, live: undefined }, lang, mode, maxWidth })
-            const where = `step ${n} ${lang} ${mode} ${maxWidth}`
-            // 1단계의 문장으로 풀어 쓴 카드는 좁은 배치에서 셋째 줄이 잘린다(줄 수 한도 3) — 앞 두 줄은 보인다
-            const lines = b.text[lang].split('\n')
-            const shown = m.lines.join(' ').replace(/\s*…$/, '')
-            const must = n === 1 && mode === 'tall' ? lines.slice(0, 1) : lines
-            for (const line of must) expect(shown, where).toContain(line.split(' ').slice(0, 3).join(' '))
-            if (n === 3) expect((m.spans ?? []).flat().filter((x) => x.mark === 'bad').map((x) => x.text).join(' '), where).toBe(CARD_BUBBLES_11.copied.mark![lang])
-          }
+  it('카드 세 줄은 말풍선에 줄임 없이 모두 보이고, 3~5단계의 밑줄 친 말도 보이는 줄 안에 든다(모든 무대 크기 · 두 언어, 7단계 다섯 값)', () => {
+    const scenes = [...[1, 2, 3, 6, 8, 9].map((n) => ({ n: String(n), scene: step(n).scene })), ...['0', '1', '2', '3', '5'].map((v) => ({ n: `7:${v}`, scene: step(7).view!(v).scene }))]
+    const bad: string[] = []
+    for (const [width, height] of SIZES) {
+      const fit = fitAt(width, height)
+      for (const { n, scene } of scenes)
+        for (const lang of LANGS) {
+          // 무대 크기마다 카드 폭이 다르다(넓은 배치 270, 좁은 넓은 배치 85%, 좁은 배치는 무대 폭에 비례) — 배치를 거친 치수로 본다
+          const card = layoutScene({ scene, lang, width, height, fit }).cards.answer
+          const m = card.body as ReturnType<typeof measureBubble>
+          const where = `${width} ${lang} step ${n}`
+          // 1단계 카드도 셋째 줄(문장)까지 보여야 본문의 "둘째 줄과 셋째 줄을 문장으로"가 그림과 맞는다
+          const words = bubbleOf(scene)!.text[lang].split(/\s+/).join(' ')
+          if (m.lines.join(' ').split(/\s+/).join(' ') !== words) bad.push(`${where}: ${m.lines.join(' / ')}`)
+          if (n === '3' && (m.spans ?? []).flat().filter((x) => x.mark === 'bad').map((x) => x.text).join(' ') !== CARD_BUBBLES_11.copied.mark![lang]) bad.push(`${where}: mark`)
+        }
     }
+    expect(bad).toEqual([])
   })
 
   it('7단계 고르기 "예시 수": 값마다 띠 · 판 · 말풍선 · 칩 · 읽어 줄 글이 따라 바뀐다. 흐름 id는 값마다 다르다', () => {
@@ -3197,8 +3199,8 @@ describe('11강 — 단계별로 지킬 것', () => {
   it('"누구나" 본문에 개발자 낱말 · 돈 이야기가 없고, 한국어 본문에 로마자가 없다', () => {
     for (const t of prose('ko')) {
       expect(t, t).not.toMatch(/시스템 프롬프트|프롬프트|퓨샷|제로샷|파인튜닝|인컨텍스트|스키마|템플릿|캐싱|API|비용|요금|가격|원\b/)
-      // 덧신 · 털 양말 카드의 사이즈 이름(S · M · L)은 카드에 적힌 글 그대로라 뺀다
-      expect(t.replace(/S · M · L/g, ''), t).not.toMatch(/[A-Za-z]/)
+      // 덧신 · 털 양말 카드의 사이즈 이름(S, M, L)은 카드에 적힌 글 그대로라 뺀다
+      expect(t.replace(/S, M, L/g, ''), t).not.toMatch(/[A-Za-z]/)
     }
     for (const t of prose('en')) expect(t, t).not.toMatch(/\bsystem\b|\bprompt|few-shot|zero-shot|fine-tun|in-context|schema|JSON|\bAPI\b|caching|\bcost|\bprice|\$/i)
     for (const s of lesson().steps)
@@ -3277,6 +3279,26 @@ describe('11강 — 단계별로 지킬 것', () => {
     }
     expect(bad).toEqual([])
   }, SLOW)
+
+  it('좁은 배치에서는 말풍선이 위, 판 · 막대 · 정리표가 아래다(모든 폭 · 언어 · 7단계 다섯 값)', () => {
+    const scenes = [...lesson().steps.map((s, i) => ({ n: String(i + 1), scene: s.scene })), ...['0', '1', '2', '3', '5'].map((v) => ({ n: `7:${v}`, scene: step(7).view!(v).scene }))]
+    const bad: string[] = []
+    for (const [width, height] of SIZES) {
+      if (modeFor(width) !== 'tall') continue
+      const fit = fitAt(width, height)
+      for (const { n, scene } of scenes)
+        for (const lang of LANGS) {
+          const l = layoutScene({ scene, lang, width, height, fit })
+          const a = l.cards.answer?.box
+          if (!a) continue
+          for (const id of ['board', 'bars', 'panel']) {
+            const b = l.cards[id]?.box
+            if (b && a.y + a.h > b.y) bad.push(`${width} ${lang} step ${n} ${id}`)
+          }
+        }
+    }
+    expect(bad).toEqual([])
+  })
 
   it('읽기 선의 이름은 모든 배치·언어에서 그려지고, 보내기 선의 이름은 넓은 배치에만 있다', () => {
     const missing: string[] = []

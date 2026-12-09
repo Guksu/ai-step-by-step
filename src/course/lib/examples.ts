@@ -30,6 +30,7 @@ export const cardRequest = (examples: number) => EXAMPLE_TOKENS.format + EXAMPLE
 
 // ── 예시(가게가 이미 올린 카드) ───────────────────────────
 // 상품 정보 → 카드 한 쌍이 예시 하나. 카드는 세 줄(줄바꿈 \n): 이름 / 특징 한 줄(명사로 끝남) / 발볼 · 사이즈.
+// 영어 셋째 줄은 모든 카드가 한 꼴 "Fit: {narrow · wide · regular · —} · {Half size up · One size up · One size down · True to size · Pick S, M, or L}".
 // 사이즈 조언은 정보의 거꾸로다 — 작게 나오면 "크게", 크게 나오면 "작게"
 
 export type ExampleId = 'chelsea' | 'rain' | 'slipper' | 'liner' | 'platform' | 'rainboot'
@@ -37,29 +38,29 @@ export type ExampleId = 'chelsea' | 'rain' | 'slipper' | 'liner' | 'platform' | 
 export const EXAMPLES: Record<ExampleId, { info: Text; card: Text }> = {
   chelsea: {
     info: { ko: '첼시 부츠 · 소가죽 · 옆 고무 밴드 · 발볼 좁게 나옴 · 반 치수 작게 나옴', en: 'Chelsea boots · leather · elastic side panels · runs narrow · runs half a size small' },
-    card: { ko: '첼시 부츠\n끈 없이 신고 벗는 소가죽\n발볼 좁음 · 반 치수 크게', en: 'Chelsea boots\nLeather that slips on with no laces\nNarrow fit · Size up half' },
+    card: { ko: '첼시 부츠\n끈 없이 신고 벗는 소가죽\n발볼 좁음 · 반 치수 크게', en: 'Chelsea boots\nLeather that slips on with no laces\nFit: narrow · Half size up' },
   },
   rain: {
     info: { ko: '방수 운동화 · 방수 겉감 · 280그램 · 발볼 넓게 나옴 · 정사이즈', en: 'Waterproof sneakers · waterproof upper · 280 grams · runs wide · true to size' },
-    card: { ko: '방수 운동화\n비 오는 날에도 젖지 않는 겉감\n발볼 넓음 · 정사이즈', en: 'Waterproof sneakers\nAn upper that stays dry in the rain\nWide fit · True to size' },
+    card: { ko: '방수 운동화\n비 오는 날에도 젖지 않는 겉감\n발볼 넓음 · 정사이즈', en: 'Waterproof sneakers\nAn upper that stays dry in the rain\nFit: wide · True to size' },
   },
   slipper: {
     info: { ko: '실내 슬리퍼 · 양털 안감 · 미끄럼 방지 바닥 · 발볼 보통 · 한 치수 크게 나옴', en: 'House slippers · wool lining · non-slip sole · regular width · runs a size large' },
-    card: { ko: '실내 슬리퍼\n미끄러지지 않는 바닥과 양털 안감\n발볼 보통 · 한 치수 작게', en: 'House slippers\nWool lining and a non-slip sole\nRegular fit · Size down one' },
+    card: { ko: '실내 슬리퍼\n미끄러지지 않는 바닥과 양털 안감\n발볼 보통 · 한 치수 작게', en: 'House slippers\nWool lining and a non-slip sole\nFit: regular · One size down' },
   },
   // 8단계: 발볼 정보가 없는 상품 — 정보에 없는 칸은 "—"로 쓰는 경우를 보여 준다
   liner: {
-    info: { ko: '덧신 · 면 · 발볼 정보 없음 · S · M · L', en: 'Liner socks · cotton · no width info · S · M · L' },
-    card: { ko: '덧신\n신발 안에 숨는 얇은 면\n발볼 — · S · M · L 중 고르기', en: 'Liner socks\nThin cotton that hides inside your shoes\n— fit · Pick S, M, or L' },
+    info: { ko: '덧신 · 면 · 발볼 정보 없음 · 사이즈 S, M, L', en: 'Liner socks · cotton · no width info · sizes S, M, L' },
+    card: { ko: '덧신\n신발 안에 숨는 얇은 면\n발볼 — · S, M, L 중 고르기', en: 'Liner socks\nThin cotton that hides inside your shoes\nFit: — · Pick S, M, or L' },
   },
   // 7단계 "5개"에만 쓰는 두 예시 — 둘 다 발볼이 있는 신발이다(그래서 털 양말은 여전히 틀린다)
   platform: {
     info: { ko: '키높이 운동화 · 도톰한 쿠션 밑창 · 발볼 보통 · 정사이즈', en: 'Platform sneakers · thick cushioned sole · regular width · true to size' },
-    card: { ko: '키높이 운동화\n키를 높여 주는 도톰한 쿠션 밑창\n발볼 보통 · 정사이즈', en: 'Platform sneakers\nA thick cushioned sole that adds height\nRegular fit · True to size' },
+    card: { ko: '키높이 운동화\n키를 높여 주는 도톰한 쿠션 밑창\n발볼 보통 · 정사이즈', en: 'Platform sneakers\nA thick cushioned sole that adds height\nFit: regular · True to size' },
   },
   rainboot: {
     info: { ko: '레인 부츠 · 통고무 · 무릎 아래 높이 · 발볼 넓게 나옴 · 반 치수 작게 나옴', en: 'Rain boots · solid rubber · just below the knee · runs wide · runs half a size small' },
-    card: { ko: '레인 부츠\n무릎 아래까지 오는 통고무\n발볼 넓음 · 반 치수 크게', en: 'Rain boots\nSolid rubber up to just below the knee\nWide fit · Size up half' },
+    card: { ko: '레인 부츠\n무릎 아래까지 오는 통고무\n발볼 넓음 · 반 치수 크게', en: 'Rain boots\nSolid rubber up to just below the knee\nFit: wide · Half size up' },
   },
 }
 
@@ -83,16 +84,16 @@ export const TRICKY_SET: ExampleId[] = ['chelsea', 'rain', 'liner']
 
 /** fit: 맞은 카드의 셋째 줄(발볼 · 사이즈) */
 export const NEW_PRODUCTS: { name: Text; fit: Text }[] = [
-  { name: { ko: '털 안감 부츠', en: 'Fleece-lined boots' }, fit: { ko: '발볼 보통 · 정사이즈', en: 'Regular fit · True to size' } },
-  { name: { ko: '패딩 슬립온', en: 'Padded slip-ons' }, fit: { ko: '발볼 넓음 · 정사이즈', en: 'Wide fit · True to size' } },
-  { name: { ko: '등산화', en: 'Hiking boots' }, fit: { ko: '발볼 보통 · 반 치수 크게', en: 'Regular fit · Size up half' } },
-  { name: { ko: '어린이 장화', en: "Kids' rain boots" }, fit: { ko: '발볼 넓음 · 한 치수 크게', en: 'Wide fit · Size up one' } },
-  { name: { ko: '러닝화', en: 'Running shoes' }, fit: { ko: '발볼 보통 · 정사이즈', en: 'Regular fit · True to size' } },
-  { name: { ko: '로퍼', en: 'Loafers' }, fit: { ko: '발볼 좁음 · 정사이즈', en: 'Narrow fit · True to size' } },
-  { name: { ko: '스노 부츠', en: 'Snow boots' }, fit: { ko: '발볼 넓음 · 반 치수 크게', en: 'Wide fit · Size up half' } },
-  { name: { ko: '방한 운동화', en: 'Insulated sneakers' }, fit: { ko: '발볼 보통 · 정사이즈', en: 'Regular fit · True to size' } },
-  { name: { ko: '털 슬리퍼', en: 'Fuzzy slippers' }, fit: { ko: '발볼 보통 · 한 치수 작게', en: 'Regular fit · Size down one' } },
-  { name: { ko: '털 양말', en: 'Wool socks' }, fit: { ko: '발볼 — · S · M · L 중 고르기', en: '— fit · Pick S, M, or L' } },
+  { name: { ko: '털 안감 부츠', en: 'Fleece-lined boots' }, fit: { ko: '발볼 보통 · 정사이즈', en: 'Fit: regular · True to size' } },
+  { name: { ko: '패딩 슬립온', en: 'Padded slip-ons' }, fit: { ko: '발볼 넓음 · 정사이즈', en: 'Fit: wide · True to size' } },
+  { name: { ko: '등산화', en: 'Hiking boots' }, fit: { ko: '발볼 보통 · 반 치수 크게', en: 'Fit: regular · Half size up' } },
+  { name: { ko: '어린이 장화', en: "Kids' rain boots" }, fit: { ko: '발볼 넓음 · 한 치수 크게', en: 'Fit: wide · One size up' } },
+  { name: { ko: '러닝화', en: 'Running shoes' }, fit: { ko: '발볼 보통 · 정사이즈', en: 'Fit: regular · True to size' } },
+  { name: { ko: '로퍼', en: 'Loafers' }, fit: { ko: '발볼 좁음 · 정사이즈', en: 'Fit: narrow · True to size' } },
+  { name: { ko: '스노 부츠', en: 'Snow boots' }, fit: { ko: '발볼 넓음 · 반 치수 크게', en: 'Fit: wide · Half size up' } },
+  { name: { ko: '방한 운동화', en: 'Insulated sneakers' }, fit: { ko: '발볼 보통 · 정사이즈', en: 'Fit: regular · True to size' } },
+  { name: { ko: '털 슬리퍼', en: 'Fuzzy slippers' }, fit: { ko: '발볼 보통 · 한 치수 작게', en: 'Fit: regular · One size down' } },
+  { name: { ko: '털 양말', en: 'Wool socks' }, fit: { ko: '발볼 — · S, M, L 중 고르기', en: 'Fit: — · Pick S, M, or L' } },
 ]
 
 // ── 판의 결과 ─────────────────────────────────────────────
@@ -136,8 +137,8 @@ export const CARD_BUBBLES: Record<'formatOff' | 'bullets' | 'copied' | 'right' |
   formatOff: {
     product: 0,
     text: {
-      ko: '털 안감 부츠\n특징: 발목까지 따뜻한 털 안감이 들어 있어요!\n발볼은 보통이고, 사이즈는 평소대로 고르시면 돼요.',
-      en: 'Fleece-lined boots\nFeatures: a cozy fleece lining that keeps your ankles warm!\nThe width is regular, so just pick your usual size.',
+      ko: '털 안감 부츠\n특징: 털 안감이 발목을 감싸요!\n발볼 보통이라 평소 사이즈면 돼요.',
+      en: 'Fleece-lined boots\nFeatures: fleece keeps you warm!\nRegular width, so pick your usual size.',
     },
   },
   // 2단계: 5번 러닝화 — 점 목록
@@ -148,18 +149,18 @@ export const CARD_BUBBLES: Record<'formatOff' | 'bullets' | 'copied' | 'right' |
   // 3~5단계: 예시 하나 — 꼴은 맞지만 첼시 부츠의 "반 치수 크게"를 옮겼다
   copied: {
     product: 0,
-    text: { ko: '털 안감 부츠\n발목까지 따뜻한 털 안감\n발볼 보통 · 반 치수 크게', en: 'Fleece-lined boots\nWarm fleece lining up to the ankle\nRegular fit · Size up half' },
-    mark: { ko: '반 치수 크게', en: 'Size up half' },
+    text: { ko: '털 안감 부츠\n발목까지 따뜻한 털 안감\n발볼 보통 · 반 치수 크게', en: 'Fleece-lined boots\nWarm fleece up to the ankle\nFit: regular · Half size up' },
+    mark: { ko: '반 치수 크게', en: 'Half size up' },
   },
   // 6 · 7단계(맞음), 9단계(두 줄 형식에는 맞지 않는 세 줄)
   right: {
     product: 0,
-    text: { ko: '털 안감 부츠\n발목까지 따뜻한 털 안감\n발볼 보통 · 정사이즈', en: 'Fleece-lined boots\nWarm fleece lining up to the ankle\nRegular fit · True to size' },
+    text: { ko: '털 안감 부츠\n발목까지 따뜻한 털 안감\n발볼 보통 · 정사이즈', en: 'Fleece-lined boots\nWarm fleece up to the ankle\nFit: regular · True to size' },
   },
   // 8단계: 10번 털 양말 — 덧신 예시처럼 발볼을 "—"로
   socks: {
     product: 9,
-    text: { ko: '털 양말\n두 겹으로 짠 도톰한 양털\n발볼 — · S · M · L 중 고르기', en: 'Wool socks\nThick wool knit in two layers\n— fit · Pick S, M, or L' },
+    text: { ko: '털 양말\n두 겹으로 짠 도톰한 양털\n발볼 — · S, M, L 중 고르기', en: 'Wool socks\nThick wool knit in two layers\nFit: — · Pick S, M, or L' },
   },
 }
 
