@@ -13,6 +13,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'where-it-learned': () => import('./where-it-learned').then((m) => m.whereItLearned),
   'what-the-model-receives': () => import('./what-the-model-receives').then((m) => m.whatTheModelReceives),
   'being-specific': () => import('./being-specific').then((m) => m.beingSpecific),
+  'teaching-by-example': () => import('./teaching-by-example').then((m) => m.teachingByExample),
 }
 
 export const READY_LESSON_IDS = Object.keys(LOADERS)

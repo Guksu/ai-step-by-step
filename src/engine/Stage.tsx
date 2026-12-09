@@ -171,12 +171,12 @@ const ThingView = ({
   const [old, setOld] = useState<{ key: string; t: ThingLayout; fit: Fit } | null>(null)
   // 밀려난 구간의 움직임은 꼴이 바뀌는 그 순간의 앞 꼴과 견주어 한 번만 정한다(같은 꼴로 다시 그려도 바뀌지 않게).
   // 크기·언어가 바뀐 순간이나 자리 표시 → 실제는 움직이지 않는다. 처음 그릴 때(다시 재생 포함)는 앞 꼴 없이 — 떠난 자리에서 들려 나온다
-  const motion = useRef<{ key: string; m: ReturnType<typeof chunkMotions> }>({ key: '', m: { dropped: {}, parts: {}, copies: {}, filled: {} } })
+  const motion = useRef<{ key: string; m: ReturnType<typeof chunkMotions> }>({ key: '', m: { dropped: {}, parts: {}, copies: {}, filled: {}, entered: {} } })
   if (motion.current.key !== key) {
     const prev = last.current
     const fresh = prev.key === key
     const still = snap || (!fresh && (prev.t.entity.ghost !== t.entity.ghost || prev.fit.k !== fit.k))
-    const m = still ? { dropped: {}, parts: {}, copies: {}, filled: {} } : chunkMotions({ t, prev: fresh ? null : prev.t, fit })
+    const m = still ? { dropped: {}, parts: {}, copies: {}, filled: {}, entered: {} } : chunkMotions({ t, prev: fresh ? null : prev.t, fit })
     motion.current = { key, m }
   }
   useEffect(
@@ -205,12 +205,15 @@ const ThingView = ({
       {old && !exiting && (
         // 옛 꼴에서는 밀려난 구간·옮겨 온 구간·찬 빈자리를 그리지 않는다 — 새 꼴의 구간이 움직이거나 나타나는 동안 같은 덩어리가 두 번 보이지 않게
         <g key={old.key} className="thing-crossfade" aria-hidden="true">
-          <ThingShape t={old.t} fit={old.fit} hide={[...(t.geom.strip?.dropped ?? []).map((p) => p.id ?? ''), ...(t.geom.parts ?? []).flatMap((p) => p.movedFrom ?? []), ...Object.keys(motion.current.m.filled)]} />
+          <ThingShape t={old.t} fit={old.fit} hide={[...(t.geom.strip?.dropped ?? []).map((p) => p.id ?? ''), ...(t.geom.parts ?? []).flatMap((p) => p.movedFrom ?? []), ...Object.keys(motion.current.m.filled), ...slid(motion.current.m)]} />
         </g>
       )}
     </g>
   )
 }
+
+/** 미끄러져 오는 띠 안 구간(11강) — 옛 꼴에서는 그리지 않는다 */
+const slid = (m: ReturnType<typeof chunkMotions>) => Object.keys(m.parts).filter((id) => m.parts[id]?.kind === 'slide')
 
 // ── 카드 ──────────────────────────────────────────────────
 

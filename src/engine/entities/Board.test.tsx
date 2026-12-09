@@ -89,6 +89,82 @@ describe('시험 질문 판', () => {
     expect(container.querySelector('[data-count="made-up"]')?.textContent).toContain('지어냄')
   })
 
+  it('결과 종류를 판마다 고른다(11강: 맞음 · 형식이 다름 · 내용이 틀림). "형식이 다름"은 4강의 세 모양과 다른 모양(테두리 네모 + 물결)이고, 4강 판은 그대로다', () => {
+    const OFF: BoardResult[] = ['off', 'grounded', 'off', 'grounded', 'off', 'off', 'grounded', 'off', 'grounded', 'made-up']
+    const cards: BoardEntity = {
+      kind: 'board',
+      title: T('새 상품 10개', '10 new products'),
+      cells: OFF.map((result, i) => ({ label: T(NAMES[i], `Product ${i + 1}`), result })),
+      results: ['grounded', 'off', 'made-up'],
+      names: { grounded: T('맞음', 'Right'), off: T('형식이 다름', 'Wrong format'), 'made-up': T('내용이 틀림', 'Wrong content') },
+      at,
+    }
+    expect(boardCounts(cards)).toEqual({ grounded: 4, off: 5, 'made-up': 1 })
+    // 고르지 않은 4강 판의 수는 그대로 세 가지(형식이 다름 없음)
+    expect(Object.keys(boardCounts(board(EVENTS)))).toEqual(['grounded', 'unknown', 'made-up'])
+    for (const mode of ['wide', 'tall'] as const) {
+      const b = layoutOf({ e: cards, mode, stageWidth: mode === 'wide' ? 950 : 294 })
+      // 세 수 줄 셋 — 4강 판과 같은 높이
+      expect(b.h, mode).toBe(layoutOf({ e: board(EVENTS), mode, stageWidth: mode === 'wide' ? 950 : 294 }).h)
+      const { container } = render(
+        <svg>
+          <Board entity={cards} body={b} lang="en" />
+        </svg>,
+      )
+      expect([...container.querySelectorAll('[data-count]')].map((c) => c.getAttribute('data-count'))).toEqual(['grounded', 'off', 'made-up'])
+      expect(container.querySelector('[data-count="off"]')?.textContent).toContain('Wrong format')
+      expect(container.querySelector('[data-count="off"]')?.textContent).toContain('5')
+      // 칸마다 고른 세 아이콘만 겹친다
+      expect(container.querySelectorAll('[data-cell="1"] .board-icon')).toHaveLength(3)
+      expect(container.querySelector('[data-cell="1"] .board-icon.is-on')?.getAttribute('data-icon')).toBe('off')
+      expect(container.querySelector('[data-cell="1"] [data-icon="unknown"]')).toBeNull()
+      const shapes = ['grounded', 'off', 'made-up'].map((k) => container.querySelector(`[data-count="${k}"] .board-icon`)?.getAttribute('data-shape'))
+      expect(shapes).toEqual(['circle-check', 'square-wave', 'triangle-alert'])
+      // 빨간 테두리는 내용이 틀린 칸에만
+      expect(container.querySelectorAll('.board-cell-alert.is-on')).toHaveLength(1)
+    }
+  })
+
+  it('slim(11강): 좁은 꼴을 번호 위 · 아이콘 아래의 한 줄 열 칸으로 줄이고, 세 수는 이름 없이 아이콘 + 수(이름은 화면 읽기용 title). 넓은 꼴과 slim이 없는 판은 그대로', () => {
+    const RES: BoardResult[] = ['off', 'grounded', 'off', 'grounded', 'off', 'off', 'grounded', 'off', 'grounded', 'made-up']
+    const slim: BoardEntity = {
+      kind: 'board',
+      title: T('새 상품 10개', '10 new products'),
+      cells: RES.map((result, i) => ({ label: T(NAMES[i], `Product ${i + 1}`), result })),
+      results: ['grounded', 'off', 'made-up'],
+      names: { grounded: T('맞음', 'Right'), off: T('형식이 다름', 'Wrong format'), 'made-up': T('내용이 틀림', 'Wrong content') },
+      slim: true,
+      at,
+    }
+    const plain = { ...slim, slim: undefined }
+    // 넓은 꼴은 slim과 상관없다
+    expect(layoutOf({ e: slim, mode: 'wide', stageWidth: 950 })).toEqual(layoutOf({ e: plain, mode: 'wide', stageWidth: 950 }))
+    for (const stageWidth of [294, 326, 356, 398, 584]) {
+      const b = layoutOf({ e: slim, mode: 'tall', stageWidth })
+      const old = layoutOf({ e: plain, mode: 'tall', stageWidth })
+      expect(b.cols, `${stageWidth}`).toBe(10)
+      expect(new Set(b.cells.map((c) => c.y)).size).toBe(1)
+      expect(b.w).toBeLessThanOrEqual(stageWidth - 24)
+      // 5×2 꼴보다 80 넘게 낮다(말풍선과 함께 아래 줄에 쌓여도 그림이 줄지 않게)
+      expect(old.h - b.h, `${stageWidth}`).toBeGreaterThan(80)
+      for (const lang of ['ko', 'en'] as const) {
+        const { container } = render(
+          <svg>
+            <Board entity={slim} body={layoutOf({ e: slim, mode: 'tall', stageWidth })} lang={lang} />
+          </svg>,
+        )
+        const counts = [...container.querySelectorAll('[data-count]')]
+        expect(counts.map((c) => c.getAttribute('data-count'))).toEqual(['grounded', 'off', 'made-up'])
+        expect(counts.map((c) => c.querySelector('.board-count-value')?.textContent)).toEqual(['4', '5', '1'])
+        expect(counts.map((c) => c.querySelector('title')?.textContent)).toEqual(lang === 'ko' ? ['맞음 4', '형식이 다름 5', '내용이 틀림 1'] : ['Right 4', 'Wrong format 5', 'Wrong content 1'])
+        expect(container.querySelector('.board-count-name')).toBeNull()
+        for (const t of container.querySelectorAll('text')) expect(Number(t.getAttribute('font-size'))).toBeGreaterThanOrEqual(12)
+        // 칸 번호는 1~10 그대로
+        expect([...container.querySelectorAll('.board-num')].map((t) => t.textContent)).toEqual(RES.map((_, i) => String(i + 1)))
+      }
+    }
+  })
+
   it('그림 안 글자는 12px 이상', () => {
     for (const mode of ['wide', 'tall'] as const) {
       const b = layoutOf({ e: board(RULE), mode, stageWidth: mode === 'wide' ? 950 : 294 })

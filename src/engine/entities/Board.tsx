@@ -1,12 +1,14 @@
 // 시험 질문 판(4강 9단계): 운영자가 정해 둔 질문 10개를 그 설정으로 물은 결과.
-// 칸마다 세 아이콘을 겹쳐 두고 지금 결과만 보인다(is-on) — 고르기를 바꾸면 같은 요소의 불투명도가 바뀐다(CSS 전이).
+// 칸마다 결과 아이콘(판이 쓰는 셋)을 겹쳐 두고 지금 결과만 보인다(is-on) — 고르기를 바꾸면 같은 요소의 불투명도가 바뀐다(CSS 전이).
 // 지어낸 칸은 빨간 테두리도 불투명도로 켠다. 아래 세 수는 칸에서 센다(measure.ts의 boardCounts)
-import { BOARD, BOARD_RESULTS, boardCounts, CARD_R, FONT, FONT_SMALL, type BoardLayout } from '../measure'
+import { BOARD, boardCounts, boardResults, CARD_R, FONT, FONT_SMALL, SLIM_BOARD, type BoardLayout } from '../measure'
 import type { BoardEntity, Lang } from '../types'
 import { ResultIcon } from './ResultIcon'
 
 export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: BoardLayout; lang: Lang }) => {
   const counts = boardCounts(entity)
+  // 판이 쓰는 결과(4강: 근거 · 모름 · 지어냄, 11강: 맞음 · 형식이 다름 · 내용이 틀림)
+  const results = boardResults(entity)
   const padX = body.compact ? 5 : BOARD.cellPadX
   const iconCx = body.cellW - padX - BOARD.icon / 2
   return (
@@ -17,6 +19,22 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
       </text>
       {entity.cells.map((cell, i) => {
         const at = body.cells[i]
+        if (body.slim)
+          // slim(11강): 번호 위, 아이콘 아래
+          return (
+            <g key={i} className="board-cell" data-cell={i + 1} data-result={cell.result} transform={`translate(${at.x} ${at.y})`}>
+              <rect className="board-cell-face" width={body.cellW} height={body.cellH} rx={7} />
+              <rect className={`board-cell-alert${cell.result === 'made-up' ? ' is-on' : ''}`} x={0.75} y={0.75} width={body.cellW - 1.5} height={body.cellH - 1.5} rx={6.5} />
+              <text className="board-num mono" x={body.cellW / 2} y={SLIM_BOARD.numY} fontSize={FONT_SMALL} textAnchor="middle">
+                {i + 1}
+              </text>
+              <g transform={`translate(${body.cellW / 2} ${SLIM_BOARD.iconY})`}>
+                {results.map((r) => (
+                  <ResultIcon key={r} kind={r} on={r === cell.result} className="board-icon" />
+                ))}
+              </g>
+            </g>
+          )
         return (
           <g key={i} className="board-cell" data-cell={i + 1} data-result={cell.result} transform={`translate(${at.x} ${at.y})`}>
             <rect className="board-cell-face" width={body.cellW} height={body.cellH} rx={8} />
@@ -30,25 +48,41 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
               </text>
             )}
             <g transform={`translate(${iconCx} ${body.cellH / 2})`}>
-              {BOARD_RESULTS.map((r) => (
+              {results.map((r) => (
                 <ResultIcon key={r} kind={r} on={r === cell.result} className="board-icon" />
               ))}
             </g>
           </g>
         )
       })}
-      {BOARD_RESULTS.map((r, i) => {
+      {body.slim &&
+        results.map((r, i) => {
+          // 이름 없이 아이콘 + 수. 이름은 화면 읽기용 title(넓은 꼴과 바뀐 것 목록이 이름을 말한다)
+          const x = body.slim!.countsX + i * (body.slim!.countW + SLIM_BOARD.countGap)
+          return (
+            <g key={r} className={`board-count${r === 'made-up' && (counts[r] ?? 0) > 0 ? ' is-bad' : ''}`} data-count={r} transform={`translate(${x} ${body.countsY})`}>
+              <title>{`${entity.names[r]?.[lang] ?? ''} ${counts[r] ?? 0}`}</title>
+              <g transform={`translate(${BOARD.icon / 2} ${BOARD.countH / 2 - 2})`}>
+                <ResultIcon kind={r} className="board-icon board-count-icon" />
+              </g>
+              <text className="board-count-value mono" x={BOARD.icon + SLIM_BOARD.countIconGap} y={BOARD.countH / 2 + 2.5} fontSize={FONT}>
+                {counts[r] ?? 0}
+              </text>
+            </g>
+          )
+        })}
+      {!body.slim && results.map((r, i) => {
         const y = body.countsY + i * BOARD.countH
         return (
-          <g key={r} className={`board-count${r === 'made-up' && counts[r] > 0 ? ' is-bad' : ''}`} data-count={r} transform={`translate(${body.pad} ${y})`}>
+          <g key={r} className={`board-count${r === 'made-up' && (counts[r] ?? 0) > 0 ? ' is-bad' : ''}`} data-count={r} transform={`translate(${body.pad} ${y})`}>
             <g transform={`translate(${BOARD.icon / 2} ${BOARD.countH / 2 - 2})`}>
               <ResultIcon kind={r} className="board-icon board-count-icon" />
             </g>
             <text className="board-count-name" x={BOARD.icon + 6} y={BOARD.countH / 2 + 2} fontSize={FONT_SMALL}>
-              {entity.names[r][lang]}
+              {entity.names[r]?.[lang]}
             </text>
             <text className="board-count-value mono" x={body.w - body.pad * 2} y={BOARD.countH / 2 + 2.5} fontSize={FONT} textAnchor="end">
-              {counts[r]}
+              {counts[r] ?? 0}
             </text>
           </g>
         )
