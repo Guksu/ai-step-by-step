@@ -219,19 +219,77 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('Next: Being specific').length).toBeGreaterThan(0)
   })
 
-  it('10강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "첫 화면"', async () => {
+  it('10강의 마지막 단계: 완료로 적고, 마지막 버튼은 다음 레슨(11강) 제목이다', async () => {
     await open('#/being-specific/10')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['being-specific'])
     expect(saved.last).toEqual({ id: 'being-specific', step: 10 })
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
+    expect(screen.getAllByText('다음: 예시로 가르치기').length).toBeGreaterThan(0)
+  })
+
+  it('10강의 마지막 버튼은 영어에서 "Next: Teaching by example"', async () => {
+    await open('#/being-specific/10', 'en')
+    expect(screen.getAllByText('Next: Teaching by example').length).toBeGreaterThan(0)
+  })
+
+  it('11강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "첫 화면"', async () => {
+    await open('#/teaching-by-example/10')
+    const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+    expect(saved.completed).toEqual(['teaching-by-example'])
+    expect(saved.last).toEqual({ id: 'teaching-by-example', step: 10 })
+    const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
+    expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
     expect(screen.getAllByText('첫 화면').length).toBeGreaterThan(0)
   })
 
-  it('10강의 마지막 버튼은 영어에서 "Home"', async () => {
-    await open('#/being-specific/10', 'en')
+  it('11강의 마지막 버튼은 영어에서 "Home"', async () => {
+    await open('#/teaching-by-example/10', 'en')
     expect(screen.getAllByText('Home').length).toBeGreaterThan(0)
+  })
+
+  it('11강 주소로 바로 열면 그 단계가 나오고, 진도에 마지막 자리로 적힌다', async () => {
+    await open('#/teaching-by-example/8')
+    expect(screen.getByText(/10단계 중 8단계/)).toBeInTheDocument()
+    expect(JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!).last).toEqual({ id: 'teaching-by-example', step: 8 })
+    expect(document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')).toHaveLength(5)
+  })
+
+  it('11강 7단계: 예시 수를 고르면 띠·판·칩이 함께 바뀌고, 세 수와 부탁 길이를 조용히(polite) 알린다', async () => {
+    await open('#/teaching-by-example/7')
+    const live = () => document.querySelector('[data-live="control"]')
+    const segments = () => [...document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')].map((g) => g.getAttribute('data-segment'))
+    const results = () => [...document.querySelectorAll('[data-entity="board"] [data-cell]')].map((c) => c.getAttribute('data-result'))
+    expect(live()).toHaveAttribute('aria-live', 'polite')
+    expect(live()).toHaveClass('sr-only')
+    expect(live()!.textContent).toBe('')
+    expect(screen.getByRole('radio', { name: '3개' })).toBeChecked()
+    expect(metric('맞은 카드')).toBe('9 / 10')
+    expect(metric('부탁')).toBe('210토큰')
+    const cases: [string, string, string, string, number][] = [
+      ['0개', '4 / 10', '60토큰', '예시 0개. 맞은 카드 4 / 10, 형식이 다른 카드 6, 내용이 틀린 카드 0. 부탁 60토큰.', 0],
+      ['1개', '6 / 10', '110토큰', '예시 1개. 맞은 카드 6 / 10, 형식이 다른 카드 1, 내용이 틀린 카드 3. 부탁 110토큰.', 1],
+      ['2개', '8 / 10', '160토큰', '예시 2개. 맞은 카드 8 / 10, 형식이 다른 카드 0, 내용이 틀린 카드 2. 부탁 160토큰.', 2],
+      ['5개', '9 / 10', '310토큰', '예시 5개. 맞은 카드 9 / 10, 형식이 다른 카드 0, 내용이 틀린 카드 1. 부탁 310토큰.', 5],
+      ['3개', '9 / 10', '210토큰', '예시 3개. 맞은 카드 9 / 10, 형식이 다른 카드 0, 내용이 틀린 카드 1. 부탁 210토큰.', 3],
+    ]
+    for (const [label, right, request, said, n] of cases) {
+      fireEvent.click(screen.getByRole('radio', { name: label }))
+      expect(metric('예시')).toBe(label)
+      expect(metric('맞은 카드')).toBe(right)
+      expect(metric('부탁')).toBe(request)
+      expect(live()!.textContent).toBe(said)
+      expect(segments().filter((s) => s?.startsWith('ex-'))).toHaveLength(n)
+      expect(results()).toHaveLength(10)
+      expect(results().filter((r) => r === 'grounded')).toHaveLength(Number(right.split(' / ')[0]))
+    }
+  })
+
+  it('11강 7단계의 알림은 영어로도 나온다', async () => {
+    await open('#/teaching-by-example/7', 'en')
+    fireEvent.click(screen.getByRole('radio', { name: '1' }))
+    expect(document.querySelector('[data-live="control"]')!.textContent).toBe('1 example. Cards right 6 / 10, wrong format 1, wrong content 3. Request 110 tokens.')
   })
 
   it('4강 9단계의 고르기가 띠·시험 질문 판·칩을 함께 바꾼다', async () => {
@@ -488,7 +546,7 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(30)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(29)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
@@ -499,6 +557,7 @@ describe('첫 화면', () => {
     expect(within(map).getByRole('link', { name: '어디서 배웠나' })).toHaveAttribute('href', '#/where-it-learned/1')
     expect(within(map).getByRole('link', { name: '모델이 받는 글의 구조' })).toHaveAttribute('href', '#/what-the-model-receives/1')
     expect(within(map).getByRole('link', { name: '구체적으로 말하기' })).toHaveAttribute('href', '#/being-specific/1')
+    expect(within(map).getByRole('link', { name: '예시로 가르치기' })).toHaveAttribute('href', '#/teaching-by-example/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {

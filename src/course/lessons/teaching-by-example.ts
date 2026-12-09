@@ -61,15 +61,15 @@ const MODEL = T('모델', 'Model')
 /** 띠 구간의 이름(범례가 같은 이름을 쓴다). 예시는 몇 개든 "예시" — 범례가 "예시 50×3"으로 묶는다 */
 export const SEG_LABEL = {
   format: T('말로 쓴 형식', 'Format in words'),
+  // 9단계: 말로 쓴 형식만 두 줄로 고쳤다 — 범례 이름이 바뀐 것을 말한다(띠 앞머리의 표시는 좁은 배치에서 그림을 무대 밖으로 밀어낸다)
+  formatTwoLines: T('두 줄로 고친 형식', 'Two-line format'),
   example: T('예시', 'Example'),
   info: T('상품 정보', 'Product info'),
 }
 
-/** 띠 구간 위의 표시 */
+/** 띠 구간 위의 표시(덧신 예시 하나에만 — 8단계와 9단계가 같은 자리의 알약 글만 바꾼다) */
 export const MARK = {
-  follow: T('따라 쓸 꼴', 'Pattern to follow'),
   tricky: T('까다로운 경우', 'Tricky case'),
-  twoLines: T('두 줄로 고침', 'Changed to two lines'),
   threeLines: T('세 줄 그대로', 'Still three lines'),
 }
 
@@ -104,7 +104,7 @@ const chips = (o?: { examples: number; state: CardState; tone?: Tone }): Metrics
 const AT: Record<string, Placement> = {
   window: { wide: [-150, 50], tall: [-240, -40] },
   legend: { wide: [8.4, 0.15], tall: [0.12, 0.12] },
-  model: { wide: [275, 225], tall: [196, 94] },
+  model: { wide: [275, 225], tall: [196, 114] },
   phone: { wide: [-190, 240], tall: [10, 190] },
   answer: { wide: [0.2, 4.2], tall: [0.12, 9.9] },
   board: { wide: [7.6, 1.6], tall: [0.12, 9.9] },
@@ -117,22 +117,28 @@ const AT: Record<string, Placement> = {
 const phone: DeviceEntity = { kind: 'device', label: OWNER, at: AT.phone }
 const model = { ...shopModel, at: AT.model }
 
-/** 모델이 쓴 카드. 이름 줄은 "모델 · 상품 이름", 틀린 카드는 뒤에 결과 이름을 붙이고 빨간 테두리(흰 면) */
+/** 판의 칸 번호로 부르는 카드 이름 */
+export const cardNo = (i: number) => T(`${i + 1}번 카드`, `Card ${i + 1}`)
+
+/**
+ * 모델이 쓴 카드. 이름 줄은 "모델 · {n}번 카드"(판의 칸 번호와 같은 말 — 상품 이름은 카드 첫 줄에 이미 있다), 틀린 카드는 뒤에
+ * 결과 이름을 붙이고 빨간 테두리(흰 면). 상품 이름까지 넣으면 영어 이름 줄이 좁은 배치에서 두 줄이 되어 그림이 맞지 않는다
+ */
 type CardId = keyof typeof CARD_BUBBLES
 const card = ({ id, result, flow }: { id: CardId; result: CardResult; flow?: string }): BubbleEntity => {
   const c = CARD_BUBBLES[id]
-  const product = name(c.product)
+  const no = cardNo(c.product)
   const bad = result !== 'right'
   return {
     ...bubble({
       from: 'ai',
       name: bad
-        ? T(`${MODEL.ko} · ${product.ko} · ${RESULT_NAME[result].ko}`, `${MODEL.en} · ${product.en} · ${RESULT_NAME[result].en}`)
-        : T(`${MODEL.ko} · ${product.ko}`, `${MODEL.en} · ${product.en}`),
+        ? T(`${MODEL.ko} · ${no.ko} · ${RESULT_NAME[result].ko}`, `${MODEL.en} · ${no.en} · ${RESULT_NAME[result].en}`)
+        : T(`${MODEL.ko} · ${no.ko}`, `${MODEL.en} · ${no.en}`),
       text: c.text,
       // 카드 세 줄이 다 보이게. 1단계의 문장으로 풀어 쓴 카드는 줄이 길어 넓은 배치에서 다섯 줄까지(좁은 배치는 아래 줄에 판과 함께 쌓여 세 줄)
       maxLines: id === 'formatOff' ? { wide: 5, tall: 3 } : 3,
-      maxWidth: { wide: 250, tall: 330 },
+      maxWidth: { wide: 270, tall: 330 },
       at: AT.answer,
       ...(flow ? { live: { flow, from: 0 } } : {}),
     }),
@@ -142,10 +148,12 @@ const card = ({ id, result, flow }: { id: CardId; result: CardResult; flow?: str
 }
 
 /** 새 상품 열 개의 판(4강 시험 질문 판의 꼴) */
-export const BOARD_TITLE = { plain: T(`새 상품 ${N}개`, `${N} new products`), twoLine: T(`새 상품 ${N}개 · 두 줄 형식`, `${N} new products · two-line format`) }
+// 제목은 모든 단계에서 같다. 9단계의 "두 줄 형식"을 제목에 붙이면 좁은 배치에서 세 수가 제목 줄에 들지 않아 판이 한 줄 높아지고,
+// 그림이 무대에 맞지 않는다 — 무엇을 맞음으로 셌는지는 본문과 범례의 "두 줄로 고친 형식"이 말한다
+export const BOARD_TITLE = T(`새 상품 ${N}개`, `${N} new products`)
 const board = (state: CardState): BoardEntity => ({
   kind: 'board',
-  title: state === 'twoLine' ? BOARD_TITLE.twoLine : BOARD_TITLE.plain,
+  title: BOARD_TITLE,
   cells: NEW_PRODUCTS.map((p, i) => ({ label: p.name, result: BOARD_RESULT[CARD_RESULTS[state][i]] })),
   results: ['grounded', 'off', 'made-up'],
   names: { grounded: RESULT_NAME.right, off: RESULT_NAME.format, 'made-up': RESULT_NAME.content },
@@ -163,27 +171,30 @@ const board = (state: CardState): BoardEntity => ({
 export const PER_TOKEN = 1.2
 export const FORMAT_LENGTH = { wide: EXAMPLE_TOKENS.format * PER_TOKEN, tall: EXAMPLE_TOKENS.format * PER_TOKEN }
 
-type SegOpts = { mark?: Text; markSide?: StripSegment['markSide']; markRow?: StripSegment['markRow'] }
-const withMark = (s: StripSegment, o: SegOpts = {}): StripSegment => ({
-  ...s,
-  ...(o.mark ? { mark: o.mark } : {}),
-  ...(o.mark && o.markSide ? { markSide: o.markSide } : {}),
-  ...(o.mark && o.markRow ? { markRow: o.markRow } : {}),
-})
+/**
+ * 덧신 예시의 표시. 넓은 배치는 두 줄 위로 띄워 왼쪽으로 뻗는다 — 오른쪽으로 뻗으면 오른쪽 열의 판에 닿고, 한 줄 위면 앞 예시들의
+ * 지붕과 읽기 선에 걸린다. 좁은 배치는 제자리에서 오른쪽(왼쪽 위에 범례 카드가 있다)
+ */
+const MARK_AT: Pick<StripSegment, 'markSide' | 'markRow'> = { markSide: { wide: 'left', tall: 'right' }, markRow: { wide: 2, tall: 0 } }
 
-const formatSeg = (o: SegOpts = {}): StripSegment => withMark({ id: 'format', label: SEG_LABEL.format, size: EXAMPLE_TOKENS.format, role: 'user' }, o)
-const exampleSeg = ({ id, i, o = {} }: { id: ExampleId; i: number; o?: SegOpts }): StripSegment => ({
-  ...withMark({ id: `ex-${id}`, label: SEG_LABEL.example, size: EXAMPLE_TOKENS.example, role: 'data', ...(i % 2 ? { tone: 'light' as const } : {}) }, o),
+const formatSeg = (twoLines: boolean): StripSegment => ({ id: 'format', label: twoLines ? SEG_LABEL.formatTwoLines : SEG_LABEL.format, size: EXAMPLE_TOKENS.format, role: 'user' })
+const exampleSeg = ({ id, i, mark }: { id: ExampleId; i: number; mark?: Text }): StripSegment => ({
+  id: `ex-${id}`,
+  label: SEG_LABEL.example,
+  size: EXAMPLE_TOKENS.example,
+  role: 'data',
+  ...(i % 2 ? { tone: 'light' as const } : {}),
+  ...(mark ? { mark, ...MARK_AT } : {}),
   alternate: true,
   fadeIn: true,
 })
 const infoSeg = (): StripSegment => ({ id: 'info', label: SEG_LABEL.info, size: EXAMPLE_TOKENS.info, role: 'user', tone: 'light' })
 
-/** 부탁: 형식 + 예시들 + 상품 정보. marks는 구간 id(format · ex-…)마다의 표시 */
-const requestStrip = ({ examples, marks = {} }: { examples: readonly ExampleId[]; marks?: Record<string, SegOpts> }): StripEntity => ({
+/** 부탁: 형식 + 예시들 + 상품 정보. linerMark는 덧신 예시의 표시, twoLines는 9단계의 두 줄로 고친 형식 */
+const requestStrip = ({ examples, linerMark, twoLines = false }: { examples: readonly ExampleId[]; linerMark?: Text; twoLines?: boolean }): StripEntity => ({
   ...strip({
     name: T('운영자 칸', "The owner's part"),
-    segments: [formatSeg(marks.format), ...examples.map((id, i) => exampleSeg({ id, i, o: marks[`ex-${id}`] })), infoSeg()],
+    segments: [formatSeg(twoLines), ...examples.map((id, i) => exampleSeg({ id, i, mark: id === 'liner' ? linerMark : undefined })), infoSeg()],
     at: AT.window,
     legendAt: AT.legend,
     unit: T('토큰', ' tokens'),
@@ -241,6 +252,8 @@ const sendLink: Link = {
 
 /** 받는 글 전체를 읽는다(10강의 선) */
 const readLink: Link = { ...shopReadLink(), shortLabel: T('읽기', 'read'), labelSnug: true, fromAnchor: { wide: { roof: 0.5 }, tall: { roof: 0.5 } }, toAnchor: { wide: { roof: 0.4 }, tall: { roof: 0.5 } }, over: { wide: 28, tall: 0 } }
+/** 예시가 없는 짧은 띠(1 · 2단계, 7단계 "0개"): 좁은 배치에서 가운데서 나가면 형식 구간으로 오는 부탁 선과 엇갈린다 — 상품 정보 쪽에서 나간다 */
+const readLinkShort: Link = { ...readLink, fromAnchor: { wide: { roof: 0.5 }, tall: { roof: 0.75 } } }
 
 /** 모델에서 운영자의 휴대폰으로(10강과 같다) */
 const writeLink: Link = {
@@ -258,6 +271,7 @@ const sendFlows = ({ send, read }: { send: number; read: number }): Flow[] => [
 ]
 
 const allLinks = { send: sendLink, read: readLink, write: writeLink }
+const shortLinks = { ...allLinks, read: readLinkShort }
 
 // ── 7단계: 예시 수 ─────────────────────────────────────────
 
@@ -279,7 +293,7 @@ export const countView = (value: ControlValue) => {
   const write = `write-${n}`
   const scene: Scene = {
     entities: { phone, window: requestStrip({ examples: EXAMPLE_SETS[n] }), model, answer: firstCard(n, write), board: board(state) },
-    links: { read: readLink, write: writeLink },
+    links: { read: n === 0 ? readLinkShort : readLink, write: writeLink },
     flows: [
       { ...readBurst(8 + n), id: read },
       { id: write, route: ['write'], kind: 'token', mode: 'stream', rate: 2, after: read },
@@ -337,7 +351,7 @@ const steps: Step[] = [
     metrics: chips({ examples: 0, state: 'none' }),
     scene: {
       entities: { phone, window: requestStrip({ examples: [] }), model, answer: card({ id: 'formatOff', result: 'format', flow: 'write' }), board: board('none') },
-      links: allLinks,
+      links: shortLinks,
       flows: sendFlows({ send: 4, read: 6 }),
     },
   },
@@ -371,7 +385,7 @@ const steps: Step[] = [
     metrics: chips({ examples: 0, state: 'none' }),
     scene: {
       entities: { window: requestStrip({ examples: [] }), model, answer: card({ id: 'bullets', result: 'format' }), board: board('none') },
-      links: { read: readLink },
+      links: { read: readLinkShort },
       flows: [readBurst(6)],
     },
   },
@@ -385,8 +399,8 @@ const steps: Step[] = [
         "When a shape is hard to pin down in words, you can show it. The owner attached a card the shop had already posted: the info for a pair of Chelsea boots, together with the card written from it. This lesson calls a pair like that an <span class=\"term\">example</span>.",
       ),
       T(
-        `예시는 ${EXAMPLE_TOKENS.example}토큰이고, 형식과 상품 정보 사이에 들어가 부탁이 ${LENGTH.one}토큰이 됐어요. 그림의 띠에서 민트색 구간이 예시예요. 가게가 이미 쓴 글이라 운영자가 지금 쓴 칸의 파랑과 색을 갈랐고, "${MARK.follow.ko}" 표시가 붙어 있어요.`,
-        `The example is ${EXAMPLE_TOKENS.example} tokens. It goes between the format and the product info, bringing the request to ${LENGTH.one} tokens. In the strip, the example is the mint section. Since it's text the shop already wrote, it gets a different color from the blue of the owner's own writing, and it carries the label "${MARK.follow.en}."`,
+        `예시는 ${EXAMPLE_TOKENS.example}토큰이고, 형식과 상품 정보 사이에 들어가 부탁이 ${LENGTH.one}토큰이 됐어요. 그림의 띠에서 민트색 구간이 예시예요. 가게가 이미 쓴 글이라 운영자가 지금 쓴 칸의 파랑과 색을 갈랐어요.`,
+        `The example is ${EXAMPLE_TOKENS.example} tokens. It goes between the format and the product info, bringing the request to ${LENGTH.one} tokens. In the strip, the example is the mint section. Since it's text the shop already wrote, it gets a different color from the blue of the owner's own writing.`,
       ),
       T(
         `이번에는 형식이 맞는 카드가 열 개 가운데 ${shapeRight('one')}개예요. 하지만 그 가운데 ${C.one.content}개는 내용이 틀렸어요. 판에서 빨간 세모가 붙은 칸이에요. 말풍선의 1번 카드도 꼴은 맞지만 셋째 줄의 사이즈가 틀렸어요. 빨간 밑줄을 그은 "${CARD_BUBBLES.copied.mark!.ko}" 부분이에요. 그래서 맞은 카드는 ${C.none.right}개에서 ${C.one.right}개로 늘었어요. 내용이 왜 틀렸는지는 5단계에서 봐요.`,
@@ -400,8 +414,8 @@ const steps: Step[] = [
     changes: [
       T('+ 휴대폰, 휴대폰 → 띠 선, 모델 → 휴대폰 선', '+ The phone, and the phone → strip and model → phone lines'),
       T(
-        `+ 띠: 형식과 상품 정보 사이에 예시 하나(첼시 부츠, ${EXAMPLE_TOKENS.example}토큰, 민트), 표시 "${MARK.follow.ko}"(모두 ${LENGTH.one}토큰)`,
-        `+ The strip: one example between the format and the product info (Chelsea boots, ${EXAMPLE_TOKENS.example} tokens, mint), labeled "${MARK.follow.en}" (${LENGTH.one} in all)`,
+        `+ 띠: 형식과 상품 정보 사이에 예시 하나(첼시 부츠, ${EXAMPLE_TOKENS.example}토큰, 민트, 모두 ${LENGTH.one}토큰)`,
+        `+ The strip: one example between the format and the product info (Chelsea boots, ${EXAMPLE_TOKENS.example} tokens, mint; ${LENGTH.one} in all)`,
       ),
       T(`+ 범례: 예시 ${EXAMPLE_TOKENS.example}`, `+ Legend: Example ${EXAMPLE_TOKENS.example}`),
       T('~ 말풍선: 1번 카드, 꼴은 맞고 사이즈에 빨간 밑줄(내용이 틀림)', '~ Bubble: card 1, right shape, with the sizing underlined in red (wrong content)'),
@@ -418,7 +432,7 @@ const steps: Step[] = [
     scene: {
       entities: {
         phone,
-        window: requestStrip({ examples: ONE, marks: { 'ex-chelsea': { mark: MARK.follow } } }),
+        window: requestStrip({ examples: ONE }),
         model,
         answer: card({ id: 'copied', result: 'content', flow: 'write' }),
         board: board('one'),
@@ -623,7 +637,7 @@ const steps: Step[] = [
     scene: {
       entities: {
         phone,
-        window: requestStrip({ examples: TRICKY_SET, marks: { 'ex-liner': { mark: MARK.tricky } } }),
+        window: requestStrip({ examples: TRICKY_SET, linerMark: MARK.tricky }),
         model,
         answer: card({ id: 'socks', result: 'right', flow: 'write' }),
         board: board('tricky'),
@@ -638,12 +652,12 @@ const steps: Step[] = [
     title: T('말과 예시가 다르면 예시를 따르기 쉬워요', 'When words and examples disagree, examples tend to win'),
     body: [
       T(
-        `운영자는 가게 카드를 두 줄로 바꾸기로 하고, 말로 쓴 형식만 고쳐 보냈어요. <b>"${TWO_LINE_FORMAT.ko}"</b> 예시 셋은 세 줄 그대로 두었어요. 띠에서 "${MARK.twoLines.ko}" 표시와 "${MARK.threeLines.ko}" 표시가 붙은 두 곳이에요.`,
-        `The owner decided to switch the shop's cards to two lines, and changed only the format in words: <b>"${TWO_LINE_FORMAT.en}"</b> The three examples stayed at three lines. Those are the two spots in the strip with the labels "${MARK.twoLines.en}" and "${MARK.threeLines.en}."`,
+        `운영자는 가게 카드를 두 줄로 바꾸기로 하고, 말로 쓴 형식만 고쳐 보냈어요. <b>"${TWO_LINE_FORMAT.ko}"</b> 예시 셋은 세 줄 그대로 두었어요. 그림의 범례는 이제 형식을 "${SEG_LABEL.formatTwoLines.ko}" 이름으로 적고, 띠의 덧신 예시에는 "${MARK.threeLines.ko}" 표시가 붙어 있어요.`,
+        `The owner decided to switch the shop's cards to two lines, and changed only the format in words: <b>"${TWO_LINE_FORMAT.en}"</b> The three examples stayed at three lines. In the picture, the legend now calls the format "${SEG_LABEL.formatTwoLines.en}," and the liner socks example in the strip carries the label "${MARK.threeLines.en}."`,
       ),
       T(
-        `카드 열 개 가운데 두 줄로 온 것은 ${C.twoLine.right}개뿐이었어요. 나머지 ${C.twoLine.format}개는 예시처럼 세 줄로 왔고, 말풍선의 1번 카드도 그중 하나예요. 말과 예시가 어긋나면 모델은 예시 쪽을 따르기 쉬워요. 4단계에서 본 대로, 모델이 받는 글 안에 되풀이된 꼴이 가장 그럴듯한 이어짐이 되기 때문이에요.`,
-        `Only ${C.twoLine.right} of the 10 cards came back in two lines. The other ${C.twoLine.format} followed the examples and came back in three, card 1 in the bubble among them. When the words and the examples disagree, the model tends to go with the examples. As step 4 showed, a shape repeated in the model input makes the most likely continuation.`,
+        `카드 열 개 가운데 두 줄로 온 것은 ${C.twoLine.right}개뿐이었어요. 판도 이제 두 줄로 온 카드만 맞음으로 세요. 나머지 ${C.twoLine.format}개는 예시처럼 세 줄로 왔고, 말풍선의 1번 카드도 그중 하나예요. 말과 예시가 어긋나면 모델은 예시 쪽을 따르기 쉬워요. 4단계에서 본 대로, 모델이 받는 글 안에 되풀이된 꼴이 가장 그럴듯한 이어짐이 되기 때문이에요.`,
+        `Only ${C.twoLine.right} of the 10 cards came back in two lines, and the board now counts only those as right. The other ${C.twoLine.format} followed the examples and came back in three, card 1 in the bubble among them. When the words and the examples disagree, the model tends to go with the examples. As step 4 showed, a shape repeated in the model input makes the most likely continuation.`,
       ),
       T(
         '그래서 형식을 바꿀 때는 예시도 함께 고쳐요. 예시는 말보다 꼴을 잘 전하는 만큼, 꼴을 바꿀 때 손볼 곳도 늘어나요.',
@@ -656,14 +670,13 @@ const steps: Step[] = [
     ),
     changes: [
       T(
-        `~ 띠: 말로 쓴 형식을 두 줄로 고쳐 표시 "${MARK.twoLines.ko}", 첫 예시에 표시 "${MARK.threeLines.ko}"(모두 ${LENGTH.three}토큰)`,
-        `~ The strip: the format in words now asks for two lines, labeled "${MARK.twoLines.en}," and the first example is labeled "${MARK.threeLines.en}" (${LENGTH.three} in all)`,
+        `~ 띠: 말로 쓴 형식을 두 줄로 고침(범례 이름 "${SEG_LABEL.formatTwoLines.ko}"), 덧신 예시의 표시는 "${MARK.threeLines.ko}"(모두 ${LENGTH.three}토큰)`,
+        `~ The strip: the format in words now asks for two lines (legend name "${SEG_LABEL.formatTwoLines.en}"), and the liner socks example's label now reads "${MARK.threeLines.en}" (${LENGTH.three} in all)`,
       ),
-      T('- 덧신 예시의 표시', '- The label on the liner socks example'),
       T('~ 말풍선: 1번 카드, 세 줄(빨간 테두리, 형식이 다름)', '~ Bubble: card 1, in three lines (red outline, wrong format)'),
       T(
-        `~ 판: 새 상품 ${N}개 · 두 줄 형식, 맞음 ${C.twoLine.right} · 형식이 다름 ${C.twoLine.format} · 내용이 틀림 ${C.twoLine.content}`,
-        `~ Board: ${N} new products · two-line format, right ${C.twoLine.right} · wrong format ${C.twoLine.format} · wrong content ${C.twoLine.content}`,
+        `~ 판: 두 줄 형식으로 셈, 맞음 ${C.twoLine.right} · 형식이 다름 ${C.twoLine.format} · 내용이 틀림 ${C.twoLine.content}`,
+        `~ Board: counted against the two-line format, right ${C.twoLine.right} · wrong format ${C.twoLine.format} · wrong content ${C.twoLine.content}`,
       ),
       T(
         `~ 지표 칩: 예시 3개 · 맞은 카드 ${C.twoLine.right} / ${N}(나빠짐) · 부탁 ${LENGTH.three}토큰`,
@@ -674,7 +687,7 @@ const steps: Step[] = [
     scene: {
       entities: {
         phone,
-        window: requestStrip({ examples: TRICKY_SET, marks: { format: { mark: MARK.twoLines, markRow: 1 }, 'ex-chelsea': { mark: MARK.threeLines } } }),
+        window: requestStrip({ examples: TRICKY_SET, linerMark: MARK.threeLines, twoLines: true }),
         model,
         answer: card({ id: 'right', result: 'format', flow: 'write' }),
         board: board('twoLine'),
@@ -714,8 +727,8 @@ const steps: Step[] = [
     ),
     changes: [
       T('- 휴대폰 · 말풍선 · 판, 휴대폰 → 띠 선, 모델 → 휴대폰 선', '- The phone, bubble and board, and the phone → strip and model → phone lines'),
-      T('~ 띠: 8단계의 예시 셋(표시 없이)', '~ The strip: the three examples from step 8 (no labels)'),
-      T('+ 정산표: 예시 · 왜 통하나 · 몇 개 · 조심할 것 · 부탁', '+ Panel: examples · why it works · how many · watch for · request'),
+      T(`~ 띠: 8단계의 예시 셋(표시 없이, 범례 이름은 다시 "${SEG_LABEL.format.ko}")`, `~ The strip: the three examples from step 8 (no labels; the legend says "${SEG_LABEL.format.en}" again)`),
+      T('+ 정산표: 예시 · 왜 통하나 · 고를 때 · 조심할 것 · 부탁', '+ Panel: examples · why it works · choosing · watch for · request'),
       T('~ 지표 칩: 모두 —', '~ Metric chips: all —'),
     ],
     metrics: chips(),
