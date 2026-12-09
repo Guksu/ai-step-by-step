@@ -201,3 +201,51 @@ describe('말풍선 글 안의 표시(10강)', () => {
     expect(joined(live.spans!)).toEqual(['[12월] …'])
   })
 })
+
+describe('말풍선 글 안의 줄바꿈(11강 — 세 줄 카드)', () => {
+  const say = (text: string, over: Partial<BubbleEntity> = {}): BubbleEntity => ({ kind: 'bubble', from: 'ai', text: T(text, text), at: { wide: [0, 0], tall: [0, 0] }, ...over })
+  const CARD = '털 안감 부츠\n발목까지 따뜻한 털 안감\n발볼 보통 · 반 치수 크게'
+
+  it('글 안의 줄바꿈은 줄로 그린다(넓은 말풍선에서도 세 줄)', () => {
+    const l = measureBubble({ entity: say(CARD), lang: 'ko', mode: 'wide', maxWidth: 600 })
+    expect(l.lines).toEqual(['털 안감 부츠', '발목까지 따뜻한 털 안감', '발볼 보통 · 반 치수 크게'])
+  })
+
+  it('줄바꿈이 없는 글은 전과 같다(1~10강의 그림은 그대로)', () => {
+    const text = '고객님께 안내드립니다. 12월 23일까지 주문하시면 연내에 받아 보실 수 있습니다.'
+    const l = measureBubble({ entity: say(text), lang: 'ko', mode: 'wide', maxWidth: 200 })
+    expect(l.lines).toEqual(wrapText({ text, size: FONT_BODY, maxWidth: 200 - 32 }))
+  })
+
+  it('줄마다 폭을 넘으면 그 줄 안에서 다시 바꾸고, 줄임은 모든 줄을 합쳐 센다', () => {
+    const narrow = measureBubble({ entity: say(CARD, { maxWidth: { wide: 150, tall: 150 } }), lang: 'ko', mode: 'wide', maxWidth: 600 })
+    expect(narrow.lines.length).toBeGreaterThan(3)
+    expect(narrow.lines[0]).toBe('털 안감 부츠')
+    const clipped = measureBubble({ entity: say(CARD, { maxLines: 2 }), lang: 'ko', mode: 'wide', maxWidth: 600 })
+    expect(clipped.lines).toEqual(['털 안감 부츠', '발목까지 따뜻한 털 안감…'])
+  })
+
+  it('표시는 줄이 바뀐 뒤에도 그 낱말에만 붙는다(셋째 줄의 "반 치수 크게")', () => {
+    const l = measureBubble({ entity: say(CARD, { marks: [{ text: T('반 치수 크게', ''), tone: 'bad' }] }), lang: 'ko', mode: 'wide', maxWidth: 600 })
+    expect(l.spans!.map((line) => line.map((s) => (s.mark ? `[${s.text}]` : s.text)).join(''))).toEqual(['털 안감 부츠', '발목까지 따뜻한 털 안감', '발볼 보통 · [반 치수 크게]'])
+  })
+
+  it('쓰는 중이면 보인 낱말까지 줄을 나눠 그리고 끝에 "…"', () => {
+    const l = measureBubble({ entity: say(CARD), lang: 'ko', mode: 'wide', maxWidth: 600, shown: 4 })
+    expect(l.lines).toEqual(['털 안감 부츠', '발목까지 …'])
+    expect(l.pending).toBe(true)
+    const none = measureBubble({ entity: say(CARD), lang: 'ko', mode: 'wide', maxWidth: 600, shown: 0 })
+    expect(none.lines).toEqual(['…'])
+  })
+})
+
+describe('말풍선의 줄 수 한도는 배치마다 다를 수 있다(11강)', () => {
+  const b = { kind: 'bubble' as const, from: 'ai' as const, text: T('하나 둘 셋 넷 다섯 여섯 일곱 여덟 아홉 열 열하나 열둘 열셋 열넷 열다섯 열여섯', 'one two three'), at: { wide: [0, 0] as [number, number], tall: [0, 0] as [number, number] } }
+  it('maxLines { wide, tall }: 그 배치의 값으로 줄인다. 수 하나면 두 배치가 같다', () => {
+    const wide = measureBubble({ entity: { ...b, maxLines: { wide: 4, tall: 2 } }, lang: 'ko', mode: 'wide', maxWidth: 90 })
+    const tall = measureBubble({ entity: { ...b, maxLines: { wide: 4, tall: 2 } }, lang: 'ko', mode: 'tall', maxWidth: 90 })
+    expect(wide.lines).toHaveLength(4)
+    expect(tall.lines).toHaveLength(2)
+    expect(measureBubble({ entity: { ...b, maxLines: 2 }, lang: 'ko', mode: 'wide', maxWidth: 90 }).lines).toHaveLength(2)
+  })
+})

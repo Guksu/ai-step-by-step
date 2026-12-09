@@ -142,6 +142,13 @@ export type StripSegment = {
   movedFrom?: string[]
   /** 표시 알약을 한 줄(1) 또는 두 줄(2) 위에 띄운다(9강 6단계·10강 9단계: 이웃한 구간 셋에 표시가 붙어 같은 높이면 겹친다). 배치마다 다를 수 있다 */
   markRow?: PerMode<0 | 1 | 2>
+  /**
+   * 이웃한 같은 이름의 구간과 갈리게 면을 번갈아 옅게 그렸다(11강의 예시 구간들). 범례에서는 면과 상관없이 이름 · 역할이 같은
+   * 구간과 한 줄로 묶는다("예시 50×3" — 범례 칸 면은 첫 구간을 따른다). tagged인 띠만
+   */
+  alternate?: true
+  /** 앞 단계의 띠에 없던 이 구간은 불투명도로 나타난다(11강 7단계: 예시 수를 바꾸면 예시 구간이 들어온다). 처음 그린 띠에서는 그대로 */
+  fadeIn?: true
 }
 
 export type StripEntity = EntityBase & {
@@ -327,8 +334,8 @@ export type BubbleEntity = EntityBase & {
    * from은 언어마다 다를 수 있다(3강 7단계: 이미 쓴 "받은 날부터"는 2낱말, "You can return them within"은 5낱말)
    */
   live?: { flow: string; from: PerLang<number> }
-  /** 이보다 길면 줄임표로 자른다. pieces가 있으면 "… +N조각"으로 줄인다 */
-  maxLines?: number
+  /** 이보다 길면 줄임표로 자른다. pieces가 있으면 "… +N조각"으로 줄인다. 배치마다 다를 수 있다(11강: 문장으로 풀어 쓴 카드는 넓은 배치에서 다섯 줄, 좁은 배치에서 세 줄) */
+  maxLines?: PerMode<number>
   maxWidth?: PerMode<number>
   /** 말풍선 안의 조각 수 막대: 길이는 total ÷ max. partial이면 글은 앞부분뿐이라 남은 조각을 "… +N조각"으로 보인다 */
   pieces?: { total: number; max: number; partial?: boolean }
@@ -436,8 +443,11 @@ export type PanelEntity = EntityBase & {
   stackTight?: true
 }
 
-/** 시험 질문 판(4강)의 칸 하나의 결과: 근거 있는 답 · 모른다고 한 답 · 지어낸 답 */
-export type BoardResult = 'grounded' | 'unknown' | 'made-up'
+/**
+ * 시험 질문 판(4강)의 칸 하나의 결과: 근거 있는 답 · 모른다고 한 답 · 지어낸 답.
+ * 'off'(11강): 형식이 다른 답 — 4강의 세 모양과 다른 모양(테두리 네모 + 물결, 잉크 색)
+ */
+export type BoardResult = 'grounded' | 'unknown' | 'made-up' | 'off'
 
 /**
  * 시험 질문 판(4강 9단계): 제목 + 칸(짧은 이름과 결과 아이콘) + 아래 세 수. 세 수는 칸에서 센다(따로 적지 않는다).
@@ -447,8 +457,15 @@ export type BoardEntity = EntityBase & {
   kind: 'board'
   title: Text
   cells: { label: Text; result: BoardResult }[]
-  /** 세 결과의 이름(아래 세 수의 이름표) */
-  names: Record<BoardResult, Text>
+  /** 이 판이 쓰는 결과와 아래 수 줄의 차례. 없으면 4강의 셋(근거 · 모름 · 지어냄) */
+  results?: BoardResult[]
+  /** 결과의 이름(아래 수 줄의 이름표) — results의 결과마다 */
+  names: Partial<Record<BoardResult, Text>>
+  /**
+   * 좁은 꼴(compact)을 더 낮게(11강): 칸을 번호 위 · 아이콘 아래의 한 줄 열 칸으로, 세 수를 이름 없이 아이콘 + 수로 제목 줄 끝에 둔다
+   * (자리가 모자라면 칸 아래 한 줄). 이름은 마우스를 올렸을 때 보이는 title에 남는다(그림 전체가 role="img"라 화면 읽기 프로그램은 읽지 않는다). 말풍선과 판이 함께 아래 줄에 쌓이는 레슨에서 그림이 줄지 않게. 넓은 꼴은 그대로
+   */
+  slim?: true
 }
 
 /**

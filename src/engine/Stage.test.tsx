@@ -430,6 +430,55 @@ describe('Stage — 부탁의 빈자리(10강)', () => {
   })
 })
 
+describe('Stage — 들고 나는 예시 구간(11강)', () => {
+  const seg = (id: string, size: number, over: object = {}) => ({ id, label: T(id, id), size, role: 'user' as const, ...over })
+  const ex = (id: string) => seg(id, 50, { role: 'data' as const, fadeIn: true })
+  const win = (segments: ReturnType<typeof seg>[]): Scene['entities'][string] => ({
+    kind: 'strip',
+    tagged: true,
+    segments,
+    width: 300,
+    at: { wide: [10, -10], tall: [-110, -66] },
+    legendAt: { wide: [8, 4.3], tall: [0.1, 0.1] },
+  })
+  const none: Scene = { entities: { ...base, window: win([seg('format', 30), seg('info', 30, { tone: 'light' })]) }, links: {}, flows: [] }
+  const one: Scene = { entities: { ...base, window: win([seg('format', 30), ex('ex-1'), seg('info', 30, { tone: 'light' })]) }, links: {}, flows: [] }
+  const two: Scene = { entities: { ...base, window: win([seg('format', 30), ex('ex-1'), ex('ex-2'), seg('info', 30, { tone: 'light' })]) }, links: {}, flows: [] }
+  const p = { ...props, fitScenes: [none, one, two] }
+  const inMotion = (c: HTMLElement, id: string) => c.querySelector(`.layer-things .entity-motion [data-segment="${id}"]`)
+
+  it('앞 꼴에 없던 fadeIn 구간은 불투명도로 나타나고(빈자리 윤곽 없이), 이미 있던 구간은 그대로 옮겨 간다', () => {
+    const { container, rerender } = render(<Stage scene={none} {...p} />)
+    rerender(<Stage scene={two} {...p} />)
+    for (const id of ['ex-1', 'ex-2']) {
+      const g = inMotion(container, id)!
+      expect(g.closest('.strip-fill-piece') ?? g.querySelector('.strip-fill-piece')).not.toBeNull()
+      expect(g.querySelector('.strip-empty')).toBeNull()
+    }
+    expect(inMotion(container, 'info')!.closest('.strip-fill-piece')).toBeNull()
+    expect(inMotion(container, 'info')!.getAttribute('class')).toContain('move-slide')
+    // 미끄러지는 구간은 옛 꼴에 두 번 보이지 않는다
+    expect(container.querySelector('.thing-crossfade [data-segment="info"]')).toBeNull()
+    // 자리가 같은 구간(형식)은 움직이지 않는다
+    expect(inMotion(container, 'format')!.getAttribute('class')).toBe('strip-part')
+  })
+
+  it('이미 있던 fadeIn 구간은 다시 나타나지 않고, 처음 그린 띠(앞 꼴 없음)도 그대로다', () => {
+    const { container, rerender } = render(<Stage scene={one} {...p} />)
+    expect(container.querySelector('.layer-things .entity-motion .strip-fill-piece')).toBeNull()
+    rerender(<Stage scene={two} {...p} />)
+    expect(inMotion(container, 'ex-1')!.closest('.strip-fill-piece')).toBeNull()
+    expect(inMotion(container, 'ex-2')!.closest('.strip-fill-piece')).not.toBeNull()
+  })
+
+  it('빠지는 구간은 옛 꼴(겹쳐 사라짐)에만 있다', () => {
+    const { container, rerender } = render(<Stage scene={two} {...p} />)
+    rerender(<Stage scene={none} {...p} />)
+    expect(inMotion(container, 'ex-1')).toBeNull()
+    expect(container.querySelector('.thing-crossfade [data-segment="ex-1"]')).not.toBeNull()
+  })
+})
+
 describe('Stage — 3강', () => {
   it('live의 시작 낱말 수는 언어마다 다를 수 있다(이미 쓴 앞부분)', () => {
     const scene: Scene = {

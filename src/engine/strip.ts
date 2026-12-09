@@ -37,6 +37,8 @@ export type StripPart = {
   fill?: { flow: string; pieces: number }
   movedFrom?: string[]
   markRow?: PerMode<0 | 1 | 2>
+  /** 11강: 앞 꼴에 없던 구간이면 불투명도로 나타난다(StripSegment와 같은 뜻) */
+  fadeIn?: true
 }
 
 export type DroppedPart = StripPart & {
@@ -207,6 +209,7 @@ export const taggedLayout = ({ entity, lang, length }: { entity: StripEntity; la
       ...(s.empty ? { empty: true as const } : {}),
       ...(s.empty && s.fill ? { fill: s.fill } : {}),
       ...(s.movedFrom ? { movedFrom: s.movedFrom } : {}),
+      ...(s.fadeIn ? { fadeIn: true as const } : {}),
     }
     x += len
     return part
@@ -267,7 +270,8 @@ const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Le
   const groups: { key: string; seg: StripSegment; sizes: number[] }[] = []
   for (const s of kept(entity)) {
     if (s.tag || s.empty || s.legend === false) continue
-    const key = `${s.label[lang]}|${s.role}|${s.tone ?? ''}`
+    // 번갈아 옅은 구간(11강)은 면이 갈려도 같은 줄 — 면은 띠에서 이웃을 가르려는 것일 뿐 다른 것이 아니다
+    const key = `${s.label[lang]}|${s.role}|${s.alternate ? 'alternate' : (s.tone ?? '')}`
     const g = groups.find((x) => x.key === key)
     if (g) g.sizes.push(sizeOf(s.size, lang))
     else groups.push({ key, seg: s, sizes: [sizeOf(s.size, lang)] })

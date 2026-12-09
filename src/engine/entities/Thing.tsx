@@ -167,9 +167,13 @@ export const chunkMotions = ({ t, prev, fit }: { t: ThingLayout; prev: ThingLayo
   const parts: Record<string, ChunkMotion> = {}
   // 옮겨 온 구간(9강 7단계)의 사본: 두 번째 출발 id부터 — 열쇠는 "구간 id<출발 id"
   const copies: Record<string, ChunkMotion> = {}
+  // 들고 나는 구간이 있는 띠(11강)에서는 앞 꼴의 띠 안에도 있던 구간이 그 자리에서 미끄러져 온다(1~10강의 띠는 그대로 — 겹쳐 바뀐다)
+  const shifting = !!prev && [...(t.geom.parts ?? []), ...(prev.geom.parts ?? [])].some((p) => p.fadeIn)
   for (const p of t.geom.parts ?? []) {
     const was = before.find((q) => q.id === p.id)
     if (was) parts[p.id ?? ''] = { kind: 'lift', ...floorShift(was.x0 - p.x0, fit.k) }
+    const inside = shifting && !was ? prev!.geom.parts?.find((q) => q.id === p.id && !q.empty) : undefined
+    if (inside && Math.abs(inside.x0 - p.x0) >= 0.5) parts[p.id ?? ''] = { kind: 'slide', ...floorShift(inside.x0 - p.x0, fit.k) }
     // 옮겨 온 구간은 앞 단계의 띠 안 자리에서 들려 나온다. 앞 꼴이 없으면(처음 그림·다시 재생) 제자리에 그대로 둔다
     if (!p.movedFrom || !prev) continue
     p.movedFrom.forEach((from, i) => {
@@ -186,7 +190,13 @@ export const chunkMotions = ({ t, prev, fit }: { t: ThingLayout; prev: ThingLayo
     if (p.empty || p.tag || !prev) continue
     if (prev.geom.parts?.some((q) => q.id === p.id && q.empty)) filled[p.id ?? ''] = true
   }
-  return { dropped, parts, copies, filled }
+  // 앞 꼴에 없던 구간이 들어왔다(11강 예시 구간) — 불투명도로 나타난다. fadeIn을 단 구간만(1~10강의 띠는 그대로)
+  const entered: Record<string, true> = {}
+  for (const p of t.geom.parts ?? []) {
+    if (!p.fadeIn || !prev) continue
+    if (!prev.geom.parts?.some((q) => q.id === p.id)) entered[p.id ?? ''] = true
+  }
+  return { dropped, parts, copies, filled, entered }
 }
 
 const motionStyle = (m: ChunkMotion) =>
@@ -289,6 +299,16 @@ const StripThing = ({
               <g key={`filled:${p.id}:${Math.round(p.x0)}`} data-segment={p.id} className="strip-part strip-empty-part">
                 <EmptyOutline p={p} t={t} fit={fit} />
                 <g className="strip-fill-piece">
+                  <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className={cls || undefined} />
+                </g>
+              </g>
+            )
+          }
+          if (motions?.entered?.[p.id ?? '']) {
+            // 들어온 구간(11강): 그 자리에서 불투명도로만 나타난다(빈자리 윤곽 없이 — 앞에 빈자리가 있던 것이 아니다)
+            return (
+              <g key={`entered:${p.id}:${Math.round(p.x0)}`} className="strip-fill-piece">
+                <g data-segment={p.id} className="strip-part">
                   <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className={cls || undefined} />
                 </g>
               </g>

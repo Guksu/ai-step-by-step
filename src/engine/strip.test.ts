@@ -306,6 +306,16 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     expect(() => anchoredLength({ entity: before, lang: 'ko', id: 'tag-setup', length: 100 })).toThrow()
   })
 
+  it('번갈아 옅은 구간(alternate)은 면이 달라도 이름 · 역할이 같으면 한 줄로 묶고, 범례 칸 면은 첫 구간을 따른다(11강 "예시 50×3")', () => {
+    const ex = (id: string, tone?: 'light') => part(id, 50, 'data', '예시', { alternate: true, ...(tone ? { tone } : {}) })
+    const s = tagged([part('format', 30, 'user', '말로 쓴 형식'), ex('e1'), ex('e2', 'light'), ex('e3'), part('info', 30, 'user', '상품 정보', { tone: 'light' })])
+    const rows = legendEntries({ entity: s, lang: 'ko' }).map((x) => `${x.label} ${x.value} ${x.swatch}`)
+    expect(rows).toEqual(['말로 쓴 형식 30 role', '예시 50×3 role', '상품 정보 30 light'])
+    // alternate가 없으면 9강 그대로 면이 다르면 따로
+    const plain = tagged([ex('e1'), { ...ex('e2', 'light'), alternate: undefined }])
+    expect(legendEntries({ entity: plain, lang: 'ko' })).toHaveLength(2)
+  })
+
   it('tagged가 아니면 범례를 묶지 않는다(1~8강 그대로)', () => {
     const plain = strip([part('a', 30, 'system', '규칙'), part('b', 30, 'system', '규칙')], { capacity: undefined })
     expect(legendEntries({ entity: plain, lang: 'ko' })).toHaveLength(2)
