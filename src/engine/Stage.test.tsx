@@ -552,6 +552,24 @@ describe('Stage — 3강', () => {
   })
 })
 
+describe('Stage — 12강', () => {
+  it('live는 여러 흐름을 셀 수 있다 — 닿기 전에는 쓰는 중("…"), 동작 줄이기면 글 전부', () => {
+    const scene: Scene = {
+      entities: {
+        ...base,
+        say: { kind: 'bubble', from: 'ai', text: T('풀이 한 줄\n답 한 줄', 'One line of steps\nOne line of answer'), live: { flow: ['think', 'say'], from: 0, over: 20 }, at: { wide: [0.2, 4], tall: [0.1, 7] } },
+      },
+      links: A.links,
+      flows: A.flows,
+    }
+    const moving = render(<Stage scene={scene} {...props} fitScenes={[scene]} />)
+    expect(moving.container.querySelector('[data-entity="say"]')?.textContent).not.toContain('답 한 줄')
+    expect(moving.container.querySelector('[data-entity="say"]')?.textContent).toContain('…')
+    const still = render(<Stage scene={scene} {...props} fitScenes={[scene]} reducedMotion lang="en" />)
+    expect(still.container.querySelector('[data-entity="say"]')?.textContent).toContain('One line of answer')
+  })
+})
+
 describe('Stage — 늦게 들어오는 카드와 멈춤', () => {
   const late: Scene = {
     entities: { ...base, note: { kind: 'bubble', from: 'ai', text: T('네', 'Yes'), at: { wide: [0.2, 4], tall: [0.1, 7] }, enterDelay: 3000 } },

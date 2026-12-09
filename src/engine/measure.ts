@@ -303,6 +303,22 @@ const MORE = { ko: (n: number) => `… +${n.toLocaleString('en-US')}조각`, en:
 const nonSpace = (s: string) => s.replace(/\s+/g, '').length
 
 /** 말풍선. 꼬리는 없다 — 이름 줄이 누구의 말인지 알린다 */
+/** 말풍선 글의 줄(글 안의 줄바꿈)과 낱말. U+00A0으로 이은 말("2 p.m.")은 낱말 하나 — wrapText와 같이 그 자리에서 줄을 바꾸지 않는다 */
+const bubbleParas = (full: string) => full.split('\n').map((p) => p.split(/[^\S\u00a0]+/).filter(Boolean))
+/** 말풍선 글의 낱말 수(쓰는 중의 한 걸음이 낱말 하나다) */
+export const bubbleWords = ({ text, lang }: { text: { ko: string; en: string }; lang: Lang }) => bubbleParas(pick({ text, lang })).flat().length
+/**
+ * live 말풍선에 보일 낱말 수. over가 없으면 도착 하나에 낱말 하나(1 ~ 11강).
+ * over가 있으면 남은 낱말을 도착 수에 비례해 보이고 over번째 도착에서 글 전부다 — 12강은 띠의 챗봇 칸을 채우는 흐름이
+ * 말풍선도 써서, 언어마다 낱말 수가 달라도 말풍선과 띠가 함께 끝난다
+ */
+export const liveShown = ({ from, arrived, words, over }: { from: number; arrived: number; words: number; over?: number }) => {
+  if (over === undefined) return from + arrived
+  if (arrived >= over) return words
+  // 마지막 도착 전에는 한 낱말 이상 남긴다 — 글이 띠의 마지막 조각과 같은 때에 끝난다
+  return Math.max(0, Math.min(words - 1, from + Math.round(((words - from) * arrived) / over)))
+}
+
 export const measureBubble = ({
   entity,
   lang,
@@ -324,7 +340,7 @@ export const measureBubble = ({
   const full = pick({ text: entity.text, lang })
   // 글 안의 줄바꿈(11강의 세 줄 카드)은 줄로 그린다 — 줄마다 따로 감싸고, 보일 낱말 수는 모든 줄을 이어 센다.
   // 줄바꿈이 없으면 줄 하나라 1~10강과 같다
-  const paras = full.split('\n').map((p) => p.split(/\s+/).filter(Boolean))
+  const paras = bubbleParas(full)
   const words = paras.flat()
   const want = shown ?? entity.typing
   const count = want === undefined ? words.length : Math.max(0, Math.min(words.length, want))

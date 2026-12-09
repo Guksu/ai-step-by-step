@@ -331,9 +331,11 @@ export type BubbleEntity = EntityBase & {
   /**
    * 보일 조각 수를 흐름의 도착 수로 정한다: from + (그 흐름의 패킷이 경로 끝에 닿은 수).
    * 도착하기 전에는 "…"(쓰는 중)이다. 동작 줄이기에서는 글 전부를 보인다.
-   * from은 언어마다 다를 수 있다(3강 7단계: 이미 쓴 "받은 날부터"는 2낱말, "You can return them within"은 5낱말)
+   * from은 언어마다 다를 수 있다(3강 7단계: 이미 쓴 "받은 날부터"는 2낱말, "You can return them within"은 5낱말).
+   * flow가 여럿이면 도착 수를 더한다. over: 흐름들의 도착이 over에 닿으면 글 전부 — 남은 낱말을 도착 수에 비례해 보인다
+   * (12강: 띠의 챗봇 칸을 채우는 풀이 · 답 흐름이 말풍선도 써서, 언어마다 낱말 수가 달라도 띠와 함께 끝난다)
    */
-  live?: { flow: string; from: PerLang<number> }
+  live?: { flow: string | readonly string[]; from: PerLang<number>; over?: number }
   /** 이보다 길면 줄임표로 자른다. pieces가 있으면 "… +N조각"으로 줄인다. 배치마다 다를 수 있다(11강: 문장으로 풀어 쓴 카드는 넓은 배치에서 다섯 줄, 좁은 배치에서 세 줄) */
   maxLines?: PerMode<number>
   maxWidth?: PerMode<number>

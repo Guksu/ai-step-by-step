@@ -8,6 +8,10 @@ import { FIRST_WAIT, WRITE_SPEED } from './shop'
 
 // ── 토큰 수 ───────────────────────────────────────────────
 
+/** 영어 시각("2 p.m.")의 띄어쓰기 — 줄 끝에서 수와 p.m.이 갈리지 않게 줄바꿈하지 않는 띄어쓰기로 잇는다 */
+export const PM = (h: number) => `${h}\u00a0p.m.`
+export const AM = (h: number) => `${h}\u00a0a.m.`
+
 /** 띠의 구간(두 언어 같은 수). 6단계는 단계가 하나인 질문이라 풀이 30 · 답 15 */
 export const REASONING_TOKENS = { rules: 60, question: 20, reasoning: 80, answer: 20, shortReasoning: 30, shortAnswer: 15 } as const
 
@@ -24,7 +28,7 @@ export const CUES: Record<CueId, { text: Text; tokens: number }> = {
 export const SHIPPING_RULES: readonly Text[] = [
   {
     ko: '오후 2시까지 주문하면 그날 보내고, 그 뒤 주문은 다음 영업일에 보내요. 토요일 · 일요일에는 보내지 않아요.',
-    en: 'Orders placed by 2 p.m. ship the same day; later orders ship the next business day. Nothing ships on Saturday or Sunday.',
+    en: `Orders placed by ${PM(2)} ship the same day; later orders ship the next business day. Nothing ships on Saturday or Sunday.`,
   },
   { ko: '보낸 다음 날 도착해요. 일요일에는 배달하지 않아요.', en: "Orders arrive the day after they ship. There's no delivery on Sunday." },
   { ko: '제주는 하루 더 걸려요.', en: 'Jeju takes one extra day.' },
@@ -45,12 +49,10 @@ export const WAITS = {
 
 // ── 흐름 ──────────────────────────────────────────────────
 
-/** 쓰기 패킷 하나가 나르는 토큰 수 — 챗봇 칸의 풀이 80이 16조각, 답 20이 4조각으로 찬다(그림의 길이 4 : 1과 같은 비) */
+/** 쓰기 패킷 하나가 나르는 토큰 수 — 챗봇 칸의 풀이 80이 16조각, 답 20이 4조각으로 찬다(토큰 수의 비 4 : 1. 그림의 길이는 띠의 나눔을 따라 넓은 배치 3.2 : 1, 390 화면 1.7 : 1쯤) */
 export const PACKET_TOKENS = 5
 export const packetsOf = (tokens: number) => Math.round(tokens / PACKET_TOKENS)
 
-/** 말풍선이 쓰는 낱말 수: 두 언어 가운데 많은 쪽. 휴대폰으로 가는 쓰기 묶음의 패킷 수가 되어, 어느 언어든 끝까지 보이고 멈춘다 */
-export const answerWords = (t: Text) => Math.max(...(['ko', 'en'] as const).map((l) => t[l].split(/\s+/).filter(Boolean).length))
 
 // ── 달력(2026년 12월) ──────────────────────────────────────
 
@@ -122,20 +124,21 @@ export type DateQuestion = {
 /** 이야기의 질문과 답(7번 질문) */
 export const STORY = {
   ask: { ko: '제주에 사는데, 지금 주문하면 언제 받아요?', en: 'I live in Jeju. If I order now, when will it arrive?' },
-  wrong: { ko: '12월 14일 월요일에 받아요.', en: "It'll arrive Monday, December 14." },
+  // 영어도 날짜를 요일 앞에 — "December" 다음의 날짜 토큰이 답을 정한다(3단계 본문)
+  wrong: { ko: '12월 14일 월요일에 받아요.', en: "It'll arrive December 14, a Monday." },
   // 설계 3절의 풀이를 말풍선에 들게 줄였다(좁은 배치에서 답까지 네 줄) — 셈의 세 걸음(2시 지남 → 월 14일 보냄 → 화 15일 도착, 제주 하루 더)은 그대로
   reasoning: {
     ko: '금요일 오후 3시라 2시가 지났어요. 월요일 14일에 보내고 화요일 15일에 도착해요. 제주는 하루 더 걸려요.',
-    en: "It's 3 p.m. Friday, past the 2 p.m. cutoff, so it ships Monday the 14th and arrives Tuesday the 15th. Jeju takes one extra day.",
+    en: `It's ${PM(3)} Friday, past the ${PM(2)} cutoff, so it ships Monday the 14th and arrives Tuesday the 15th. Jeju takes one extra day.`,
   },
-  right: { ko: '12월 16일 수요일에 받아요.', en: "It'll arrive Wednesday, December 16." },
+  right: { ko: '12월 16일 수요일에 받아요.', en: "It'll arrive December 16, a Wednesday." },
   // 8단계: 답을 먼저 쓰고 풀이를 뒤에 — 답은 바로 쓴 답과 같고, 뒤의 풀이는 월요일에 보낸다고 해 답과 어긋난다
   answerFirst: {
     ko: '12월 14일 월요일에 받아요.\n금요일 오후 3시라 2시가 지났어요. 그래서 월요일 14일에 보내요.',
-    en: "It'll arrive Monday, December 14.\nIt's 3 p.m. Friday, past the 2 p.m. cutoff, so it ships Monday the 14th.",
+    en: `It'll arrive December 14, a Monday.\nIt's ${PM(3)} Friday, past the ${PM(2)} cutoff, so it ships Monday the 14th.`,
   },
   answerFirstMarks: [
-    { ko: '14일 월요일에 받아요', en: 'arrive Monday, December 14' },
+    { ko: '14일 월요일에 받아요', en: 'arrive December 14, a Monday' },
     { ko: '월요일 14일에 보내요', en: 'ships Monday the 14th' },
   ],
 } as const satisfies Record<string, Text | readonly Text[]>
@@ -143,8 +146,12 @@ export const STORY = {
 /** 6단계: 단계가 하나인 질문(1번)의 풀이와 답 */
 export const SHORT = {
   ask: { ko: '교환은 어디서 신청해요?', en: 'Where do I request an exchange?' },
-  reasoning: { ko: '교환 신청 자리를 물었어요. 안내에는 주문 내역에서 신청한다고 적혀 있어요.', en: 'This asks where to request an exchange. The shop notes say the order history.' },
-  answer: { ko: '주문 내역에서 교환을 신청할 수 있어요.', en: 'You can request an exchange from your order history.' },
+  reasoning: {
+    ko: '교환을 어디서 신청하는지 묻는 질문이에요. 안내에는 주문 내역에서 신청한다고 적혀 있어요.',
+    en: 'This asks where to request an exchange. The shop notes say to request it from the order history.',
+  },
+  // 영어 답은 "one"으로 받는다 — 풀이 줄이 길어져 326 무대에서 줄이 늘지 않게
+  answer: { ko: '주문 내역에서 교환을 신청할 수 있어요.', en: 'You can request one from your order history.' },
 } as const satisfies Record<string, Text>
 
 const q = (o: DateQuestion): DateQuestion => o
@@ -152,14 +159,14 @@ export const TEST_SET: readonly DateQuestion[] = [
   q({ label: { ko: '교환 신청', en: 'Exchanges' }, steps: 'one', ask: SHORT.ask, answer: { ko: '주문 내역에서', en: 'Order history' }, direct: 'right', reasoned: 'right' }),
   q({ label: { ko: '반품 기간', en: 'Return window' }, steps: 'one', answer: { ko: '받은 날부터 7일', en: '7 days from delivery' }, direct: 'right', reasoned: 'right' }),
   q({ label: { ko: '배송 조회', en: 'Tracking' }, steps: 'one', answer: { ko: '주문 내역에서', en: 'Order history' }, direct: 'right', reasoned: 'right' }),
-  q({ label: { ko: '수 10시', en: 'Wed 10 a.m.' }, steps: 'two', answer: { ko: '목요일', en: 'Thursday' }, order: { day: 9, hour: 10, jeju: false }, right: 10, direct: 'right', reasoned: 'right' }),
+  q({ label: { ko: '수 10시', en: `Wed ${AM(10)}` }, steps: 'two', answer: { ko: '목요일', en: 'Thursday' }, order: { day: 9, hour: 10, jeju: false }, right: 10, direct: 'right', reasoned: 'right' }),
   q({ label: { ko: '토요일', en: 'Saturday' }, steps: 'two', answer: { ko: '화요일', en: 'Tuesday' }, order: { day: 12, hour: 11, jeju: false }, right: 15, direct: 'right', reasoned: 'right' }),
-  q({ label: { ko: '목 16시', en: 'Thu 4 p.m.' }, steps: 'two', answer: { ko: '토요일', en: 'Saturday' }, order: { day: 10, hour: 16, jeju: false }, right: 12, direct: 11, reasoned: 'right' }),
-  q({ label: { ko: '금 15시 · 제주', en: 'Fri 3 p.m. · Jeju' }, steps: 'many', ask: STORY.ask, answer: { ko: '수요일 16일', en: 'Wednesday the 16th' }, order: { day: 11, hour: 15, jeju: true }, right: 16, direct: 14, reasoned: 'right' }),
-  q({ label: { ko: '금 15시', en: 'Fri 3 p.m.' }, steps: 'many', answer: { ko: '화요일', en: 'Tuesday' }, order: { day: 11, hour: 15, jeju: false }, right: 15, direct: 14, reasoned: 'right' }),
+  q({ label: { ko: '목 16시', en: `Thu ${PM(4)}` }, steps: 'two', answer: { ko: '토요일', en: 'Saturday' }, order: { day: 10, hour: 16, jeju: false }, right: 12, direct: 11, reasoned: 'right' }),
+  q({ label: { ko: '금 15시 · 제주', en: `Fri ${PM(3)} · Jeju` }, steps: 'many', ask: STORY.ask, answer: { ko: '수요일 16일', en: 'Wednesday the 16th' }, order: { day: 11, hour: 15, jeju: true }, right: 16, direct: 14, reasoned: 'right' }),
+  q({ label: { ko: '금 15시', en: `Fri ${PM(3)}` }, steps: 'many', answer: { ko: '화요일', en: 'Tuesday' }, order: { day: 11, hour: 15, jeju: false }, right: 15, direct: 14, reasoned: 'right' }),
   q({ label: { ko: '토 · 제주', en: 'Sat · Jeju' }, steps: 'many', answer: { ko: '수요일', en: 'Wednesday' }, order: { day: 12, hour: 11, jeju: true }, right: 16, direct: 15, reasoned: 'right' }),
   // 풀이를 써도 틀린다: 제주 하루 더를 더한 날이 일요일인데 일요일 규칙을 빠뜨렸다
-  q({ label: { ko: '목 16시 · 제주', en: 'Thu 4 p.m. · Jeju' }, steps: 'many', answer: { ko: '월요일', en: 'Monday' }, order: { day: 10, hour: 16, jeju: true }, right: 14, direct: 12, reasoned: 13 }),
+  q({ label: { ko: '목 16시 · 제주', en: `Thu ${PM(4)} · Jeju` }, steps: 'many', answer: { ko: '월요일', en: 'Monday' }, order: { day: 10, hour: 16, jeju: true }, right: 14, direct: 12, reasoned: 13 }),
 ]
 
 /** 방식마다 열 칸의 결과. 답 먼저는 답이 바로 쓴 답과 같으므로 바로 답함과 같은 칸이 맞는다 */

@@ -5,13 +5,13 @@
 // 숫자는 견본이다. 토큰 수 · 시험 질문의 결과 · 말풍선의 글 · 후보 막대는 lib/reasoning.ts에서 나온다. 맞힌 질문 칩은 판의 칸에서 센다.
 import type { BarsEntity, BoardEntity, BubbleEntity, DeviceEntity, Flow, Link, PanelEntity, Placement, Scene, StripEntity, StripSegment, Text } from '../../engine/types'
 import {
-  answerWords,
   askBurst,
   bubble,
   CUES,
   DATE_CANDIDATES,
   model as shopModel,
   packetsOf,
+  PM,
   readBurst,
   readLink as shopReadLink,
   REASONING_TOKENS,
@@ -78,7 +78,7 @@ export const BOARD_TITLE = T(`시험 질문 ${N}개`, `${N} test questions`)
 export const TOGGLE_LABEL = T('풀이 쓰기', 'Write the steps')
 
 /** 바로 쓴 답의 틀린 날짜(말풍선의 빨간 밑줄) */
-export const WRONG_DATE = T('14일 월요일', 'Monday, December 14')
+export const WRONG_DATE = T('14일 월요일', 'December 14, a Monday')
 
 const tokensOf = (n: number) => T(`${n}토큰`, `${n} tokens`)
 /** 칩 · 읽어 줄 글의 "9 / 10"(11강과 같은 꼴) */
@@ -122,7 +122,8 @@ export const rightOn = (mode: AnswerMode) => board(mode).cells.filter((c) => c.r
 const RIGHT = { direct: rightOn('direct'), reasoned: rightOn('reasoned'), answerFirst: rightOn('answerFirst') }
 
 // ── 지표 ──────────────────────────────────────────────────
-// 풀이 · 맞힌 질문 · 기다림(설계 4절). 좋아짐/나빠짐은 맞힌 질문(4 · 8 · 9단계)과 기다림(4 · 6단계)에만, 풀이 토큰에는 붙이지 않는다
+// 풀이 · 맞힌 질문 · 기다림(설계 4절). 좋아짐/나빠짐은 맞힌 질문(4 · 8 · 9단계)과 4단계의 기다림에만, 풀이 토큰에는 붙이지 않는다.
+// 6단계의 기다림(1.3초)은 바로 답할 때(0.7초)보다 길다 — 4단계(2.4초)보다 짧아도 좋아짐 색을 달면 "기다림만 늘어요"와 거꾸로 읽힌다
 
 type Tone = 'good' | 'bad'
 const chips = (o?: { reasoning: number; right: number; wait: number; rightTone?: Tone; waitTone?: Tone }): Metrics => ({
@@ -143,16 +144,16 @@ const ask = (text: Text): BubbleEntity => ({ ...bubble({ from: 'user', name: CUS
 
 /**
  * 챗봇의 답. 풀이를 함께 보여 주는 단계(4 · 6 · 8 · 7단계 켬)는 풀이와 답을 줄을 바꿔 한 말풍선에 쓴다.
- * flow: 휴대폰으로 가는 쓰기 묶음 — 패킷 하나에 낱말 하나씩 보인다. bad면 빨간 테두리와 이름 줄의 "틀림"
+ * live: 챗봇 칸을 채우는 흐름의 도착으로 글이 늘어난다(chatbot()이 정한다). bad면 빨간 테두리와 이름 줄의 "틀림"
  */
-const reply = ({ text, flow, bad = false, marks }: { text: Text; flow?: string; bad?: boolean; marks?: Text[] }): BubbleEntity => ({
+const reply = ({ text, live, bad = false, marks }: { text: Text; live?: BubbleEntity['live']; bad?: boolean; marks?: Text[] }): BubbleEntity => ({
   ...bubble({
     from: 'ai',
     name: bad ? T(`${CHATBOT.ko} · ${RESULT_NAME.wrong.ko}`, `${CHATBOT.en} · ${RESULT_NAME.wrong.en}`) : CHATBOT,
     text,
     maxWidth: { wide: 270, tall: 400 },
     at: AT.answer,
-    ...(flow ? { live: { flow, from: 0 } } : {}),
+    ...(live ? { live } : {}),
   }),
   ...(bad ? { tone: 'bad' as const } : {}),
   ...(marks ? { marks: marks.map((m) => ({ text: m, tone: 'bad' as const })) } : {}),
@@ -184,7 +185,7 @@ const tag = (id: string, role: StripSegment['role']): StripSegment => ({ id: `ta
 
 type Fill = StripSegment['fill']
 type SegMark = { mark?: Text }
-const withMark = (s: StripSegment, mark?: Text): StripSegment => (mark ? { ...s, mark } : s)
+const withMark = ({ seg: s, mark }: { seg: StripSegment; mark?: Text }): StripSegment => (mark ? { ...s, mark } : s)
 /**
  * 챗봇 칸의 표시는 넓은 배치에서 왼쪽으로, 한두 줄 위로 뻗는다 — 띠 끝 오른쪽 위는 범례 · 판이 놓인 오른쪽 열이고,
  * 바로 위는 띠 앞쪽에서 나와 모델로 건너가는 읽기 선이 지난다. 띠 끝 구간의 표시는 두 줄 위(왼쪽으로 뻗으면 앞 구간 위를 지난다)
@@ -193,14 +194,14 @@ const leftMark = ({ seg: s, last }: { seg: StripSegment; last: boolean }): Strip
   s.mark ? { ...s, markSide: { wide: 'left', tall: 'right' }, markRow: { wide: last ? 2 : 1, tall: 0 } } : s
 
 const seg = {
-  rules: (mark?: Text) => withMark({ id: 'rules', label: SEG_LABEL.rules, size: R.rules, role: 'system' }, mark),
+  rules: (mark?: Text) => withMark({ seg: { id: 'rules', label: SEG_LABEL.rules, size: R.rules, role: 'system' }, mark }),
   // 지시는 단계마다 다른 글이라 id를 나눈다 — 바뀌면 옛 지시가 사라지고 새 지시가 불투명도로 들어온다(11강의 예시 구간)
   cue: (id: CueId): StripSegment => ({ id: `cue-${id}`, label: CUE_LABEL[id], size: CUES[id].tokens, role: 'system', tone: 'light', fadeIn: true }),
   question: (): StripSegment => ({ id: 'question', label: SEG_LABEL.question, size: R.question, role: 'user' }),
   reasoning: ({ size = R.reasoning, fill, mark }: { size?: number; fill?: Fill } & SegMark = {}): StripSegment =>
-    withMark({ id: 'reasoning', label: SEG_LABEL.reasoning, size, role: 'model', tone: 'light', fadeIn: true, ...(fill ? { fill } : {}) }, mark),
+    withMark({ seg: { id: 'reasoning', label: SEG_LABEL.reasoning, size, role: 'model', tone: 'light', fadeIn: true, ...(fill ? { fill } : {}) }, mark }),
   answer: ({ size = R.answer, fill, mark }: { size?: number; fill?: Fill } & SegMark = {}): StripSegment =>
-    withMark({ id: 'answer', label: SEG_LABEL.answer, size, role: 'model', ...(fill ? { fill } : {}) }, mark),
+    withMark({ seg: { id: 'answer', label: SEG_LABEL.answer, size, role: 'model', ...(fill ? { fill } : {}) }, mark }),
 }
 
 /** 쓰기 흐름 두 가지의 이름: 풀이(think) · 답(say). 7단계는 고른 값을 붙여 값을 바꾸면 처음부터 다시 쓴다 */
@@ -260,7 +261,7 @@ const rulesPanel: PanelEntity = {
   kind: 'panel',
   title: SEG_LABEL.rules,
   lines: [
-    { label: T('보내는 날', 'Ships'), value: T('2시 지나면 다음 영업일', 'After 2 p.m., next business day'), word: true },
+    { label: T('보내는 날', 'Ships'), value: T('2시 지나면 다음 영업일', `After ${PM(2)}, next business day`), word: true },
     { label: T('도착', 'Arrives'), value: T('다음 날, 일요일 빼고', 'Next day, not on Sunday'), word: true },
     { label: T('제주', 'Jeju'), value: T('하루 더', 'One extra day'), word: true },
   ],
@@ -274,10 +275,10 @@ const recap: PanelEntity = {
   kind: 'panel',
   title: T('생각할 자리 주기', 'Giving it room to think'),
   lines: [
-    { label: T('바로 답하면', 'Right away'), value: T('날짜 하나에 규칙 셋', 'Three rules in one date'), word: true },
-    { label: T('풀이', 'Reasoning'), value: T('쓴 단계가 다음 토큰의 재료', 'Steps feed the next token'), word: true },
+    { label: T('바로 답하면', 'Right away'), value: T('날짜 하나에 규칙 셋', 'All three rules, one token'), word: true },
+    { label: T('풀이', 'Reasoning'), value: T('쓴 풀이가 다음 토큰의 재료', 'Steps feed the next token'), word: true },
     { label: T('순서', 'Order'), value: T('풀이 먼저, 답은 나중', 'Steps first, answer last'), word: true },
-    { label: T('쓸 때', 'Use it for'), value: T('단계가 많은 질문', 'Questions with many steps'), word: true },
+    { label: T('쓸 때', 'Use it for'), value: T('거칠 단계가 많은 질문', 'Questions with many steps'), word: true },
     { label: T('대가', 'Trade-off'), value: T(`기다림 ${s1(WAITS.direct)}초 → ${s1(WAITS.reasoned)}초`, `Wait ${s1(WAITS.direct)} s → ${s1(WAITS.reasoned)} s`), strong: true },
   ],
   width: { wide: 300, tall: 330 },
@@ -307,17 +308,20 @@ const readLink: Link = { ...shopReadLink(), shortLabel: T('읽기', 'read'), lab
 const readLinkLow: Link = { ...readLink, over: { wide: 28, tall: 0 } }
 
 /**
- * 모델이 챗봇 칸을 이어 쓴다(9강 4단계의 선 — 지붕 위로 건너간다). 늘 답 구간에 내려앉는다: 표시("숨김")는
- * 풀이 위에만 서서, 선과 표시의 세로 선이 겹치지 않는다
+ * 모델이 챗봇 칸을 이어 쓴다(9강 4단계의 선 — 지붕 위로 건너간다). 챗봇 칸의 마지막 구간, 새 토큰이 붙는 끝에 내려앉는다 —
+ * 대개 답이고, 답을 먼저 쓰는 8단계는 뒤에 붙는 풀이다. 9단계의 표시("숨김")는 풀이 위에 서서 선(답에 내려앉는다)과 겹치지 않는다.
+ * 짧은 이름 "쓰기"는 넓은 배치의 작은 무대(1024 · 1280 화면)에서 긴 이름이 들 자리가 없을 때 쓴다
  */
-const fillLink: Link = {
+const fillLinkTo = (segment: 'answer' | 'reasoning'): Link => ({
   from: 'model',
   to: 'window',
   fromAnchor: { roof: 0.72 },
-  toAnchor: { segment: 'answer' },
+  toAnchor: { segment },
   over: { wide: 40, tall: 8 },
   label: T('이어 쓰기', 'continues'),
-}
+  shortLabel: T('쓰기', 'writes'),
+})
+const fillLink = fillLinkTo('answer')
 
 /** 5단계: 쓴 풀이를 다음 토큰을 쓸 때 다시 읽는다 */
 const rereadLink: Link = {
@@ -341,21 +345,16 @@ const writeLink: Link = {
 const FILL_GAP = 34
 const fillBurst = ({ id, tokens, after }: { id: string; tokens: number; after: string }): Flow => ({ id, route: ['fill'], kind: 'token', mode: 'burst', count: packetsOf(tokens), gap: FILL_GAP, after })
 
-/**
- * 휴대폰으로 가는 쓰기 묶음: 패킷 하나에 말풍선의 낱말 하나. 묶음의 길이를 챗봇 칸이 다 차는 길이에 맞춰(간격을 줄여) 띠와 말풍선이 함께 끝난다.
- * 낱말 수는 두 언어 가운데 많은 쪽이라 어느 언어든 끝까지 보인다
- */
-const writeBurst = ({ id, text, tokens, after }: { id: string; text: Text; tokens: number; after: string }): Flow => {
-  const count = answerWords(text)
-  return { id, route: ['write'], kind: 'token', mode: 'burst', count, gap: Math.max(12, Math.round((FILL_GAP * packetsOf(tokens)) / count)), after }
-}
+type Chatbot = { flows: Flow[]; live: NonNullable<BubbleEntity['live']> }
 
 /**
- * 질문 → 읽기 → 쓰기. order에 따라 챗봇 칸을 채우는 차례가 바뀐다. hidden이면(9단계) 고객 화면에는 답만 — 풀이를 다 쓴 뒤에 답이 간다
+ * 질문 → 읽기 → 챗봇 칸 채우기(order의 차례) → 고객 화면. hidden이면(9단계) 고객 화면에는 답만 — 풀이를 다 쓴 뒤에 답이 간다.
+ * 말풍선은 챗봇 칸을 채우는 흐름 가운데 고객에게 보이는 구간의 도착으로 글을 늘린다(live.over = 그 조각 수, 낱말은 비례로) —
+ * 띠와 말풍선이 어느 언어 · 배치에서든 함께 끝난다(한국어는 낱말이 영어의 절반쯤이라 낱말 하나에 패킷 하나면 먼저 끝났다).
+ * 휴대폰으로 가는 쓰기 묶음은 보이는 구간을 채우는 묶음과 같은 수 · 간격으로 같은 때에 떠난다
  */
-const answerFlows = ({
+const chatbot = ({
   order,
-  text,
   reasoning = R.reasoning,
   answer = R.answer,
   hidden = false,
@@ -363,27 +362,32 @@ const answerFlows = ({
   asked = true,
 }: {
   order: AnswerMode
-  text: Text
   reasoning?: number
   answer?: number
   hidden?: boolean
   ids?: FlowIds
   asked?: boolean
-}): Flow[] => {
+}): Chatbot => {
   const read: Flow = { ...readBurst(10), id: ids.read, ...(asked ? { after: 'ask' } : {}) }
-  const first = order === 'answerFirst' ? fillBurst({ id: ids.say, tokens: answer, after: ids.read }) : null
-  const fills: Flow[] =
-    order === 'direct'
-      ? [fillBurst({ id: ids.say, tokens: answer, after: ids.read })]
-      : order === 'reasoned'
-        ? [fillBurst({ id: ids.think, tokens: reasoning, after: ids.read }), fillBurst({ id: ids.say, tokens: answer, after: ids.think })]
-        : [first!, fillBurst({ id: ids.think, tokens: reasoning, after: ids.say })]
-  const shown = order === 'direct' ? answer : hidden ? answer : reasoning + answer
-  const write = writeBurst({ id: ids.write, text, tokens: shown, after: hidden ? ids.think : ids.read })
-  return [...(asked ? [askBurst(4)] : []), read, ...fills, write]
+  const think = fillBurst({ id: ids.think, tokens: reasoning, after: order === 'answerFirst' ? ids.say : ids.read })
+  const say = fillBurst({ id: ids.say, tokens: answer, after: order === 'reasoned' ? ids.think : ids.read })
+  const fills = order === 'direct' ? [say] : order === 'reasoned' ? [think, say] : [say, think]
+  const shown = order === 'direct' || hidden ? [say] : fills
+  const pieces = shown.reduce((n, f) => n + (f.count ?? 0), 0)
+  const write: Flow = { id: ids.write, route: ['write'], kind: 'token', mode: 'burst', count: pieces, gap: FILL_GAP, ...(shown[0].after ? { after: shown[0].after } : {}) }
+  return { flows: [...(asked ? [askBurst(4)] : []), read, ...fills, write], live: { flow: shown.map((f) => f.id), from: 0, over: pieces } }
 }
 
 const askLinks = { ask: askLink, read: readLink, fill: fillLink, write: writeLink }
+
+/** 단계마다 챗봇 칸 · 말풍선의 흐름 */
+const BOT = {
+  direct: chatbot({ order: 'direct' }),
+  reasoned: chatbot({ order: 'reasoned' }),
+  short: chatbot({ order: 'reasoned', reasoning: R.shortReasoning, answer: R.shortAnswer }),
+  answerFirst: chatbot({ order: 'answerFirst' }),
+  hidden: chatbot({ order: 'reasoned', hidden: true }),
+}
 
 // ── 7단계: 풀이 쓰기 ──────────────────────────────────────
 
@@ -394,17 +398,18 @@ export const reasoningView = (value: ControlValue) => {
   const ids: FlowIds = { think: `think-${v}`, say: `say-${v}`, write: `write-${v}`, read: `read-${v}` }
   const order: AnswerMode = on ? 'reasoned' : 'direct'
   const text = on ? BUBBLE.reasoned : BUBBLE.wrong
+  const bot = chatbot({ order, ids, asked: false })
   const scene: Scene = {
     entities: {
       phone,
       ask: ask(STORY.ask),
       window: windowStrip({ cue: on ? 'steps' : undefined, order, filling: true, ids }),
       model,
-      answer: reply({ text, flow: ids.write, bad: !on, marks: on ? undefined : [WRONG_DATE] }),
+      answer: reply({ text, live: bot.live, bad: !on, marks: on ? undefined : [WRONG_DATE] }),
       board: board(order),
     },
     links: { read: readLink, fill: fillLink, write: writeLink },
-    flows: answerFlows({ order, text, ids, asked: false }),
+    flows: bot.flows,
   }
   const c = on ? REASONED : DIRECT
   const announce = T(
@@ -438,14 +443,14 @@ const steps: Step[] = [
     body: [
       T(
         `지난 레슨들의 그 쇼핑몰이에요. 12월 11일 금요일 오후 3시, 제주에 사는 고객이 챗봇에게 물었어요. <b>${q(STORY.ask).ko}</b> 챗봇은 곧바로 <b>${q(STORY.wrong).ko}</b>라고 답했어요. 맞는 답은 12월 16일 수요일이에요.`,
-        `Back to the same online shop. At 3 p.m. on Friday, December 11, a customer who lives in Jeju asked the chatbot, <b>${q(STORY.ask).en}</b> The chatbot answered right away: <b>${q(STORY.wrong).en}</b> The right answer is Wednesday, December 16.`,
+        `Back to the same online shop. At ${PM(3)} on Friday, December 11, a customer who lives in Jeju asked the chatbot, <b>${q(STORY.ask).en}</b> The chatbot answered right away: <b>${q(STORY.wrong).en}</b> The right answer is December 16, a Wednesday.`,
       ),
       T(
         `그림의 띠는 모델이 받는 글이에요. 설정 칸에는 쇼핑몰 안내 가운데 배송 규칙 ${R.rules}토큰만, 고객 칸에는 질문 ${R.question}토큰을 그렸어요. 모델은 쓴 토큰을 모델이 받는 글 끝에 붙여 가며 쓰기 때문에, 챗봇 칸에는 모델이 쓴 답 ${R.answer}토큰이 차올라요. 말풍선의 빨간 밑줄은 틀린 날짜예요.`,
         `The strip in the picture is the model input. The setup part shows only the ${R.rules} tokens of shipping rules from the shop notes, and the customer part shows the ${R.question}-token question. The model adds each token it writes to the end of the model input as it goes, so the chatbot part fills up with the ${R.answer} tokens of the answer. The red underline in the bubble marks the wrong date.`,
       ),
       T(
-        `운영자는 네 번째 레슨에서처럼 시험 질문 ${N}개를 정해 두고 챗봇을 고칠 때마다 다시 물어요. 이번에는 ${N}개 가운데 ${RIGHT.direct}개만 맞았어요. 그림의 판에서 체크 표시가 맞힌 질문, 빨간 세모가 틀린 질문이에요. 틀린 질문은 모두 배송 날짜를 셈해야 하는 것이었어요. 숫자는 모두 설명을 위한 견본이에요.`,
+        `운영자는 네 번째 레슨에서처럼 시험 질문 ${N}개를 정해 두고 챗봇을 고칠 때마다 다시 물어요. 이번에는 ${N}개 가운데 ${RIGHT.direct}개만 맞았어요. 그림의 판에서 체크 표시가 맞힌 질문, 빨간 세모가 틀린 질문이에요. 틀린 다섯은 모두 배송 날짜를 셈해야 하는 질문이었어요. 숫자는 모두 설명을 위한 견본이에요.`,
         `As in the fourth lesson, the shop owner keeps a set of ${N} test questions and asks them again after every change to the chatbot. This time only ${RIGHT.direct} of the ${N} came back right. On the board, a check mark is a question answered right and a red triangle is one answered wrong. Every wrong one asked for a delivery date that had to be worked out. All the numbers are examples.`,
       ),
     ],
@@ -466,11 +471,11 @@ const steps: Step[] = [
         ask: ask(STORY.ask),
         window: windowStrip({ order: 'direct', filling: true }),
         model,
-        answer: reply({ text: BUBBLE.wrong, flow: 'write', bad: true, marks: [WRONG_DATE] }),
+        answer: reply({ text: BUBBLE.wrong, live: BOT.direct.live, bad: true, marks: [WRONG_DATE] }),
         board: board('direct'),
       },
       links: askLinks,
-      flows: answerFlows({ order: 'direct', text: BUBBLE.wrong }),
+      flows: BOT.direct.flows,
     },
   },
   {
@@ -484,16 +489,16 @@ const steps: Step[] = [
       ),
       T(
         '맞는 날짜에 이르려면 이 규칙을 차례로 거쳐야 해요. 금요일 오후 3시는 2시가 지났으니 다음 영업일인 월요일 14일에 보내요. 보낸 다음 날인 화요일 15일에 도착하고, 제주라 하루를 더하면 수요일 16일이에요. 이 레슨은 답에 이르기까지 이렇게 하나씩 거치는 셈을 거칠 단계라고 불러요. 이 질문은 거칠 단계가 셋이에요.',
-        "Getting to the right date means going through these rules in order. Friday at 3 p.m. is past the 2 p.m. cutoff, so it ships the next business day, Monday the 14th. It arrives the day after, Tuesday the 15th, and Jeju adds one more day, which makes Wednesday the 16th. This lesson calls each piece of working like this a step. This question takes three steps.",
+        `Getting to the right date means going through these rules in order. Friday at ${PM(3)} is past the ${PM(2)} cutoff, so it ships the next business day, Monday the 14th. It arrives the day after, Tuesday the 15th, and Jeju adds one more day, which makes Wednesday the 16th. This lesson calls each of these moves a step. This question takes three steps.`,
       ),
       T(
-        '규칙은 설정 칸에 다 있었어요. 네 번째 레슨처럼 안내에 없는 것을 물은 질문도, 지난 레슨처럼 부탁에 빠진 정보가 있던 질문도 아니에요. 챗봇이 틀린 곳은 규칙 셋을 이어서 셈하는 자리예요.',
-        "The rules were all in the setup part. This isn't like the fourth lesson, where the question asked about something missing from the notes, or the last lesson, where the request left information out. Where the chatbot went wrong was in chaining the three rules together.",
+        '규칙은 설정 칸에 다 있었어요. 네 번째 레슨처럼 안내에 없는 것을 물은 질문도, 열 번째 레슨처럼 부탁에 빠진 정보가 있던 질문도 아니에요. 챗봇이 틀린 곳은 규칙 셋을 이어서 셈하는 자리예요.',
+        "The rules were all in the setup part. This isn't like the fourth lesson, where the question asked about something missing from the notes, or the tenth lesson, where the request left information out. Where the chatbot went wrong was in chaining the three rules together.",
       ),
     ],
     forBuilders: T(
-      '모르는 사실은 검색 · 도구로 채우고, 셈이 필요한 질문은 처방이 달라요. 날짜 계산처럼 정해진 셈은 코드(도구)로 하는 편이 가장 확실해요(05 모듈).',
-      'Missing facts call for search or tools, and questions that need working out call for something else. A fixed calculation like a date is most reliable done in code, as a tool (module 05).',
+      '모르는 사실은 검색으로 채우고, 셈이 필요한 질문은 풀이를 쓰게 하거나 코드로 셈해요. 날짜 계산처럼 정해진 셈은 코드(도구)가 가장 확실해요(05 모듈).',
+      'Missing facts call for search; questions that need working out call for reasoning or code. A fixed calculation like a date is most reliable done in code, as a tool (module 05).',
     ),
     changes: [
       T('- 휴대폰 · 말풍선 · 판, 휴대폰 → 띠 선, 이어 쓰기 선, 모델 → 휴대폰 선', '- The phone, bubbles and board, and the phone → strip, continues and model → phone lines'),
@@ -509,7 +514,7 @@ const steps: Step[] = [
   {
     short: T('한 토큰에', 'In one token'),
     chapter: 'insight',
-    title: T('바로 답하면 날짜 토큰 하나에 셈을 다 담아야 해요', 'Answering right away packs all the working into one date token'),
+    title: T('바로 답하면 날짜 토큰 하나에 셈을 다 담아야 해요', 'Answering right away packs all the work into one date token'),
     body: [
       T(
         `일곱 번째 레슨에서 본 대로, 모델은 토큰 하나를 쓸 때마다 정해진 양의 계산을 해요. 어려운 토큰이라고 계산을 더 하지는 않아요. 바로 답하면 "12월" 다음의 날짜 토큰 하나에 규칙 셋을 거친 결과가 담겨야 해요. 띠에서 답 위의 "${MARK.oneGo.ko}" 표시가 그 뜻이에요.`,
@@ -520,8 +525,8 @@ const steps: Step[] = [
         `The bars are the likelihoods the model gave each candidate for that spot. "${DATE_CANDIDATES.direct[0].label.en}" is at ${DATE_CANDIDATES.direct[0].pct}%, "${DATE_CANDIDATES.direct[1].label.en}" at ${DATE_CANDIDATES.direct[1].pct}% and "${DATE_CANDIDATES.direct[2].label.en}" at ${DATE_CANDIDATES.direct[2].pct}%, while the right one, "${DATE_CANDIDATES.direct[3].label.en}," comes fourth at ${DATE_CANDIDATES.direct[3].pct}%. The chatbot picked the top one, "${DATE_CANDIDATES.direct[0].label.en}."`,
       ),
       T(
-        '14일은 규칙 하나만 거친 날짜예요. 금요일 오후의 다음 영업일이 월요일 14일이니까요. 셈을 한 토큰에 다 하기 어려우면, 지난 레슨의 빈자리처럼 많은 글에서 흔히 본 쪽이나 셈을 덜 한 쪽으로 기울기 쉬워요.',
-        'The 14th is the date you get after only one rule, since the next business day after Friday afternoon is Monday the 14th. When one token has to do too much working, the model tends to lean toward the usual choice it saw in a lot of text, or toward a half-finished answer, much like the gaps in the last lesson.',
+        '14일은 규칙 하나만 거친 날짜예요. 금요일 오후의 다음 영업일이 월요일 14일이니까요. 셈을 한 토큰에 다 하기 어려우면, 모델은 열 번째 레슨의 빈자리처럼 많은 글에서 흔히 본 쪽이나 셈을 덜 한 쪽으로 기울기 쉬워요.',
+        'The 14th is the date you get after only one rule, since the next business day after Friday afternoon is Monday the 14th. When one token has to carry too much of the work, the model tends to fall back on what it has seen most often, or on a half-finished answer, as with the gaps in the tenth lesson.',
       ),
     ],
     forBuilders: T(
@@ -558,12 +563,12 @@ const steps: Step[] = [
         `This time the chatbot part fills with ${R.reasoning} tokens of reasoning first, and the ${R.answer}-token answer follows. The bubble shows the reasoning first too, with the answer on the last line, and the date is right: <b>${q(STORY.right).en}</b>`,
       ),
       T(
-        `시험 질문도 다시 물어보니 ${N}개 가운데 ${RIGHT.reasoned}개를 맞혔어요. 바로 답할 때 틀린 ${N - RIGHT.direct}개 가운데 ${FIXED}개를 고쳤어요.`,
-        `Asked the test questions again, the chatbot got ${RIGHT.reasoned} of the ${N} right. That fixes ${FIXED} of the ${N - RIGHT.direct} it missed when answering right away.`,
+        `운영자가 시험 질문을 다시 물어보니 챗봇은 ${N}개 가운데 ${RIGHT.reasoned}개를 맞혔어요. 바로 답할 때 틀린 ${N - RIGHT.direct}개 가운데 ${FIXED}개가 이번에는 맞았어요.`,
+        `The owner asked the test questions again, and the chatbot got ${RIGHT.reasoned} of the ${N} right. ${FIXED} of the ${N - RIGHT.direct} it missed when answering right away are right this time.`,
       ),
     ],
     forBuilders: T(
-      '"단계별로 생각해 봐" 같은 지시로 사고 사슬을 끌어낼 수 있어요(제로샷 CoT). 예시 풀이를 보여 주는 퓨샷 CoT도 있어요(지난 레슨).',
+      '"단계별로 생각해 봐" 같은 지시로 생각의 사슬을 끌어낼 수 있어요(제로샷 CoT). 예시 풀이를 보여 주는 퓨샷 CoT도 있어요(지난 레슨).',
       'An instruction like "think step by step" can draw out a chain of thought (zero-shot CoT). You can also show worked examples with the reasoning written out (few-shot CoT, from the last lesson).',
     ),
     changes: [
@@ -587,11 +592,11 @@ const steps: Step[] = [
         ask: ask(STORY.ask),
         window: windowStrip({ cue: 'steps', order: 'reasoned', filling: true }),
         model,
-        answer: reply({ text: BUBBLE.reasoned, flow: 'write' }),
+        answer: reply({ text: BUBBLE.reasoned, live: BOT.reasoned.live }),
         board: board('reasoned'),
       },
       links: askLinks,
-      flows: answerFlows({ order: 'reasoned', text: BUBBLE.reasoned }),
+      flows: BOT.reasoned.flows,
     },
   },
   {
@@ -609,7 +614,7 @@ const steps: Step[] = [
       ),
       T(
         '바로 답할 때 한 토큰에 몰아서 하던 셈을, 풀이를 쓰면 여러 토큰에 나눠 해요. 토큰마다 하는 계산의 양은 그대로이고, 셈을 나눠 맡을 토큰이 늘었어요.',
-        'The working that was crammed into one token when answering right away is now spread across many tokens. Each token still gets the same amount of calculation. There are more tokens to share the work.',
+        'The work that was crammed into one token when answering right away is now spread across many tokens. Each token still gets the same amount of calculation. There are more tokens to share it.',
       ),
     ],
     forBuilders: T(
@@ -617,7 +622,10 @@ const steps: Step[] = [
       "Reasoning tokens become context for the tokens after them. There's no guarantee, though, that the written reasoning faithfully shows the computation that actually happened inside the model (the faithfulness problem).",
     ),
     changes: [
-      T('- 휴대폰 · 말풍선 · 판, 휴대폰 → 띠 선, 이어 쓰기 선, 모델 → 휴대폰 선', '- The phone, bubbles and board, and the phone → strip, continues and model → phone lines'),
+      T(
+        '- 휴대폰 · 말풍선 · 판, 휴대폰 → 띠 선, 한꺼번에 읽기 선, 이어 쓰기 선, 모델 → 휴대폰 선',
+        '- The phone, bubbles and board, and the phone → strip, read all at once, continues and model → phone lines',
+      ),
       T('+ 띠의 풀이 → 모델: 다시 읽기(다리 선)', '+ Reasoning in the strip → model: read again (a line over the top)'),
       T(
         `+ 후보 막대: 풀이를 쓴 뒤의 날짜 토큰 후보(${DATE_CANDIDATES.reasoned.map((c) => `${c.label.ko} ${c.pct}%`).join(' · ')}, 뽑힌 것 ${DATE_CANDIDATES.reasoned[0].label.ko})`,
@@ -634,7 +642,7 @@ const steps: Step[] = [
   {
     short: T('짧은 질문', 'Short question'),
     chapter: 'tradeoff',
-    title: T('거칠 단계가 하나면 기다림만 늘어요', 'With only one step, it just adds to the wait'),
+    title: T('거칠 단계가 하나면 기다림만 늘어요', 'For a one-step question, reasoning only adds to the wait'),
     body: [
       T(
         `풀이에는 시간이 들어요. 첫 레슨에서 본 대로 모델은 1초에 ${WRITE_SPEED}토큰쯤 쓰니, 풀이 ${R.reasoning}토큰을 쓰는 동안 고객은 기다려요. 이야기의 질문은 답이 다 나오기까지 ${s1(W.direct)}초이던 기다림이 ${s1(W.reasoned)}초가 됐어요.`,
@@ -642,7 +650,7 @@ const steps: Step[] = [
       ),
       T(
         `거칠 단계가 하나인 질문도 있어요. 1번 시험 질문은 교환을 어디서 신청하는지 물어요. <b>${q(SHORT.ask).ko}</b> 쇼핑몰 안내에서 한 줄만 찾으면 되는 질문이라 바로 답해도 맞았어요.`,
-        `Some questions take only one step. Test question 1 asks where to request an exchange: <b>${q(SHORT.ask).en}</b> Answering it means finding one line in the shop notes, so it was right even when the chatbot answered right away.`,
+        `Some questions take only one step. Test question 1 asks where to request an exchange: <b>${q(SHORT.ask).en}</b> Answering it means finding one line in the shop notes, so the chatbot got it right even without reasoning.`,
       ),
       T(
         `풀이 지시가 있으면 챗봇은 이 질문에도 풀이 ${R.shortReasoning}토큰을 먼저 써요. 그림의 말풍선과 챗봇 칸이 그 모습이에요. 답은 그대로 맞고, 기다림만 ${s1(W.shortDirect)}초에서 ${s1(W.shortReasoned)}초로 늘었어요.`,
@@ -655,47 +663,50 @@ const steps: Step[] = [
     ),
     changes: [
       T('- 후보 막대, 다시 읽기 선', '- The bars, and the read-again line'),
-      T('+ 휴대폰 · 말풍선 · 판, 휴대폰 → 띠 선, 이어 쓰기 선, 모델 → 휴대폰 선', '+ The phone, bubbles and board, and the phone → strip, continues and model → phone lines'),
+      T(
+        '+ 휴대폰 · 말풍선 · 판, 휴대폰 → 띠 선, 한꺼번에 읽기 선, 이어 쓰기 선, 모델 → 휴대폰 선',
+        '+ The phone, bubbles and board, and the phone → strip, read all at once, continues and model → phone lines',
+      ),
       T(`~ 말풍선: 1번 시험 질문(${q(SHORT.ask).ko})과 그 풀이 · 답`, `~ Bubbles: test question 1, ${q(SHORT.ask).en}, with its reasoning and answer`),
       T(
         `~ 띠: 챗봇 칸이 풀이 ${R.shortReasoning} → 답 ${R.shortAnswer}, 모두 ${TOTAL.short}토큰`,
         `~ The strip: the chatbot part is reasoning ${R.shortReasoning} → answer ${R.shortAnswer}, ${TOTAL.short} tokens in all`,
       ),
       T(
-        `~ 지표 칩: 풀이 ${R.shortReasoning}토큰 · 기다림 ${s1(W.shortReasoned)}초(좋아짐)`,
-        `~ Metric chips: reasoning ${R.shortReasoning} tokens · wait ${s1(W.shortReasoned)} s (better)`,
+        `~ 지표 칩: 풀이 ${R.shortReasoning}토큰 · 기다림 ${s1(W.shortReasoned)}초`,
+        `~ Metric chips: reasoning ${R.shortReasoning} tokens · wait ${s1(W.shortReasoned)} s`,
       ),
     ],
-    metrics: chips({ reasoning: R.shortReasoning, right: RIGHT.reasoned, wait: W.shortReasoned, waitTone: 'good' }),
+    metrics: chips({ reasoning: R.shortReasoning, right: RIGHT.reasoned, wait: W.shortReasoned }),
     scene: {
       entities: {
         phone,
         ask: ask(SHORT.ask),
         window: windowStrip({ cue: 'steps', order: 'reasoned', reasoning: R.shortReasoning, answer: R.shortAnswer, filling: true }),
         model,
-        answer: reply({ text: BUBBLE.short, flow: 'write' }),
+        answer: reply({ text: BUBBLE.short, live: BOT.short.live }),
         board: board('reasoned'),
       },
       links: askLinks,
-      flows: answerFlows({ order: 'reasoned', text: BUBBLE.short, reasoning: R.shortReasoning, answer: R.shortAnswer }),
+      flows: BOT.short.flows,
     },
   },
   {
     short: T('풀이 켜고 끄기', 'Steps on and off'),
     chapter: 'insight',
-    title: T('풀이는 거칠 단계가 많은 질문을 도와요', 'Reasoning helps the questions with many steps'),
+    title: T('풀이가 돕는 건 거칠 단계가 많은 질문이에요', 'Reasoning helps with questions that take many steps'),
     body: [
       T(
         `그림 아래 만져 보기에서 "${TOGGLE_LABEL.ko}" 칸을 끄고 켤 수 있어요. 끄면 설정 칸의 풀이 지시와 챗봇 칸의 풀이가 빠지고, 말풍선은 14일로 돌아가요. 판과 칩도 함께 바뀌어요.`,
         `In Try it, under the picture, you can switch "${TOGGLE_LABEL.en}" off and on. Off, the steps-first instruction leaves the setup part, the reasoning leaves the chatbot part, and the bubble goes back to the 14th. The board and chips change along with it.`,
       ),
       T(
-        `맞힌 질문은 ${RIGHT.direct}개와 ${RIGHT.reasoned}개를 오가요. 바뀌는 칸은 6 ~ 9번, 날짜를 셈해야 하는 질문뿐이에요. 1 ~ 3번처럼 거칠 단계가 하나인 질문은 어느 쪽이든 맞아요.`,
-        `Questions right switch between ${RIGHT.direct} and ${RIGHT.reasoned}. The only cells that change are 6 to 9, the questions where a date has to be worked out. Questions 1 to 3, which take one step, are right either way.`,
+        `맞힌 질문은 ${RIGHT.direct}개와 ${RIGHT.reasoned}개를 오가요. 바뀌는 칸은 6 ~ 9번이고, 모두 날짜를 셈해야 하는 질문이에요. 1 ~ 3번처럼 거칠 단계가 하나인 질문은 어느 쪽이든 맞아요.`,
+        `Questions right switch between ${RIGHT.direct} and ${RIGHT.reasoned}. The cells that change are 6 to 9, all questions where a date has to be worked out. Questions 1 to 3, which take one step, are right either way.`,
       ),
       T(
         '10번은 풀이를 써도 틀려요. 목요일 오후 4시 주문이라 금요일에 보내 토요일에 도착하고, 제주라 하루를 더하면 일요일이에요. 일요일에는 배달하지 않으니 맞는 답은 월요일이지만, 챗봇은 풀이에서 이 규칙을 빠뜨리고 일요일이라고 답했어요. 풀이를 썼다고 늘 맞지는 않아요. 그래도 풀이가 남아 있어서, 운영자는 어디서 틀렸는지 찾을 수 있었어요.',
-        "Question 10 is wrong even with reasoning. An order at 4 p.m. on Thursday ships Friday and arrives Saturday, and one more day for Jeju lands on Sunday. There's no delivery on Sunday, so the right answer is Monday, but the chatbot's reasoning skipped that rule and it answered Sunday. Writing out the steps doesn't always get it right. With the reasoning there to read, though, the owner could find where it went wrong.",
+        `Question 10 is wrong even with reasoning. An order at ${PM(4)} on Thursday ships Friday and arrives Saturday, and one more day for Jeju lands on Sunday. There's no delivery on Sunday, so the right answer is Monday, but the chatbot's reasoning skipped that rule and it answered Sunday. Writing out the steps doesn't always get it right. With the reasoning there to read, though, the owner could find where it went wrong.`,
       ),
     ],
     forBuilders: T(
@@ -718,16 +729,16 @@ const steps: Step[] = [
     title: T('답을 먼저 쓰면 풀이가 답을 못 고쳐요', "Write the answer first, and the steps can't fix it"),
     body: [
       T(
-        `운영자는 지시의 순서를 바꿔 보았어요. <b>${q(CUES.answerFirst.text).ko}</b> 띠의 챗봇 칸은 이제 답 ${R.answer}토큰이 먼저 차고 풀이 ${R.reasoning}토큰이 뒤에 와요.`,
-        `The owner tried switching the order: <b>${q(CUES.answerFirst.text).en}</b> Now the chatbot part of the strip fills with the ${R.answer}-token answer first, and the ${R.reasoning} tokens of reasoning come after it.`,
+        `운영자는 지시를 바꿔 답과 풀이의 순서를 뒤집어 봤어요. <b>${q(CUES.answerFirst.text).ko}</b> 띠의 챗봇 칸은 이제 답 ${R.answer}토큰이 먼저 차고 풀이 ${R.reasoning}토큰이 뒤에 와요.`,
+        `The owner changed the instruction to flip the order of the answer and the reasoning: <b>${q(CUES.answerFirst.text).en}</b> Now the chatbot part of the strip fills with the ${R.answer}-token answer first, and the ${R.reasoning} tokens of reasoning come after it.`,
       ),
       T(
         '답을 먼저 쓰면 날짜 토큰을 쓰는 순간 모델이 받는 글에 아직 풀이가 없어요. 그래서 답은 바로 답할 때와 같은 14일이 됐어요. 그 뒤에 쓴 풀이는 월요일에 보낸다고 해서, 월요일에 받는다는 답과 맞지 않아요. 말풍선에서 빨간 밑줄을 그은 두 곳이에요.',
         "With the answer first, there's no reasoning in the model input yet when the date token gets written. So the answer is the 14th, the same as answering right away. The reasoning written after it says the order ships Monday, which doesn't fit an answer that says it arrives Monday. Those are the two spots underlined in red in the bubble.",
       ),
       T(
-        `첫 레슨에서 본 대로 모델은 쓴 토큰을 되돌려 고치지 않아요. 뒤에 쓴 풀이는 앞의 답에 맞춰 이어지기 쉽고, 이번처럼 답과 어긋나기도 해요. 풀이는 답보다 먼저 써야 쓸모가 있어요. 시험 질문도 바로 답할 때처럼 ${N}개 가운데 ${RIGHT.answerFirst}개만 맞았어요.`,
-        `As the first lesson showed, the model doesn't go back and change tokens it has written. Reasoning written afterward tends to go along with the answer before it, and sometimes, like here, it contradicts it. Reasoning only helps if it comes before the answer. On the test questions, the chatbot got only ${RIGHT.answerFirst} of the ${N} right, the same as answering right away.`,
+        `첫 레슨에서 본 대로 모델은 쓴 토큰을 끝에 붙여 가며 앞으로만 써요. 이미 쓴 답을 되돌려 고치지 않아요. 뒤에 쓴 풀이는 앞의 답에 맞춰 이어지기 쉽고, 이번처럼 답과 어긋나기도 해요. 풀이는 답보다 먼저 써야 쓸모가 있어요. 시험 질문도 바로 답할 때처럼 ${N}개 가운데 ${RIGHT.answerFirst}개만 맞았어요.`,
+        `As the first lesson showed, the model only adds tokens to the end; it doesn't go back and change the answer it already wrote. Reasoning written afterward tends to go along with the answer before it, and sometimes, like here, it contradicts it. Reasoning only helps if it comes before the answer. On the test questions, the chatbot got only ${RIGHT.answerFirst} of the ${N} right, the same as answering right away.`,
       ),
     ],
     forBuilders: T(
@@ -755,11 +766,11 @@ const steps: Step[] = [
         ask: ask(STORY.ask),
         window: windowStrip({ cue: 'answerFirst', order: 'answerFirst', filling: true }),
         model,
-        answer: reply({ text: BUBBLE.answerFirst, flow: 'write', bad: true, marks: [...STORY.answerFirstMarks] }),
+        answer: reply({ text: BUBBLE.answerFirst, live: BOT.answerFirst.live, bad: true, marks: [...STORY.answerFirstMarks] }),
         board: board('answerFirst'),
       },
-      links: askLinks,
-      flows: answerFlows({ order: 'answerFirst', text: BUBBLE.answerFirst }),
+      links: { ...askLinks, fill: fillLinkTo('reasoning') },
+      flows: BOT.answerFirst.flows,
     },
   },
   {
@@ -772,12 +783,12 @@ const steps: Step[] = [
         `The customer has no need to read the reasoning. The owner changed the instruction again: <b>${q(CUES.split.text).en}</b> The model writes the reasoning first, and the chatbot shows only the answer after it on the customer's screen. That's what the label "${MARK.hidden.en}" on the reasoning in the strip means.`,
       ),
       T(
-        `풀이가 써지는 동안 고객의 말풍선에는 말줄임표("…")만 보여요. 기다림은 그대로 ${s1(W.reasoned)}초예요. 답하기 전에 한참 기다리게 하는 챗봇이 있다면, 이렇게 보이지 않는 풀이를 쓰고 있을 수 있어요.`,
-        `While the reasoning is being written, the customer's bubble shows only "…". The wait is still ${s1(W.reasoned)} seconds. If a chatbot makes you wait a while before it answers, it may be writing reasoning like this that you never see.`,
+        `모델이 풀이를 쓰는 동안 고객의 말풍선에는 말줄임표("…")만 보여요. 기다림은 그대로 ${s1(W.reasoned)}초예요. 답하기 전에 한참 기다리게 하는 챗봇이 있다면, 이렇게 보이지 않는 풀이를 쓰고 있을 수 있어요.`,
+        `While the model writes the reasoning, the customer's bubble shows only "…". The wait is still ${s1(W.reasoned)} seconds. If a chatbot makes you wait a while before it answers, it may be writing reasoning like this that you never see.`,
       ),
       T(
-        `숨긴 풀이는 운영자가 읽을 수 있어요. 10번처럼 틀린 답이 나오면, 풀이에서 어느 규칙을 빠뜨렸는지 찾아 고칠 수 있어요. 시험 질문은 다시 ${N}개 가운데 ${RIGHT.reasoned}개를 맞혔어요.`,
-        `The owner can still read the hidden reasoning. When a wrong answer like question 10's turns up, the reasoning shows which rule got skipped, so it can be fixed. On the test questions, the chatbot is back to ${RIGHT.reasoned} of the ${N} right.`,
+        `숨긴 풀이는 운영자가 읽을 수 있어요. 10번처럼 틀린 답이 나오면, 풀이에서 어느 규칙을 빠뜨렸는지 찾을 수 있어요. 시험 질문은 다시 ${N}개 가운데 ${RIGHT.reasoned}개를 맞혔어요.`,
+        `The owner can still read the hidden reasoning. When a wrong answer like question 10's turns up, the reasoning shows which rule got skipped. On the test questions, the chatbot is back to ${RIGHT.reasoned} of the ${N} right.`,
       ),
     ],
     forBuilders: T(
@@ -789,7 +800,7 @@ const steps: Step[] = [
         `~ 띠: 설정 칸의 지시가 나눠 쓰기 지시(${CUES.split.tokens})로, 챗봇 칸이 풀이 ${R.reasoning}(표시 "${MARK.hidden.ko}") → 답 ${R.answer}, 모두 ${TOTAL.split}토큰`,
         `~ The strip: the setup part's instruction becomes the hide-steps instruction (${CUES.split.tokens}), and the chatbot part becomes reasoning ${R.reasoning} (label "${MARK.hidden.en}") → answer ${R.answer}, ${TOTAL.split} tokens in all`,
       ),
-      T('~ 말풍선: 답 16일만(풀이가 써지는 동안 "…")', '~ Bubble: only the answer, the 16th ("…" while the reasoning is written)'),
+      T('~ 말풍선: 답 16일만(모델이 풀이를 쓰는 동안 "…")', '~ Bubble: only the answer, the 16th ("…" while the model writes the reasoning)'),
       T(`~ 판: 맞음 ${RIGHT.reasoned} · 틀림 ${N - RIGHT.reasoned}`, `~ Board: right ${RIGHT.reasoned} · wrong ${N - RIGHT.reasoned}`),
       T(
         `~ 지표 칩: 풀이 ${R.reasoning}토큰 · 맞힌 질문 ${RIGHT.reasoned} / ${N}(좋아짐) · 기다림 ${s1(W.reasoned)}초`,
@@ -803,11 +814,11 @@ const steps: Step[] = [
         ask: ask(STORY.ask),
         window: windowStrip({ cue: 'split', order: 'reasoned', filling: true, marks: { reasoning: MARK.hidden } }),
         model,
-        answer: reply({ text: BUBBLE.right, flow: 'write' }),
+        answer: reply({ text: BUBBLE.right, live: BOT.hidden.live }),
         board: board('reasoned'),
       },
       links: askLinks,
-      flows: answerFlows({ order: 'reasoned', text: BUBBLE.right, hidden: true }),
+      flows: BOT.hidden.flows,
     },
   },
   {
@@ -817,15 +828,15 @@ const steps: Step[] = [
     body: [
       T(
         '정리해 볼게요. 모델은 토큰 하나를 쓸 때마다 정해진 양의 계산을 해요. 그래서 바로 답하면 날짜 토큰 하나가 규칙 셋을 거친 셈을 다 맡아야 했고, 챗봇은 14일이라고 틀렸어요.',
-        'To sum up, the model does a fixed amount of calculation for each token. Answering right away left one date token to carry the working for all three rules, and the chatbot got it wrong with the 14th.',
+        'To sum up, the model does a fixed amount of calculation for each token. Answering right away left one date token to carry the work for all three rules, and the chatbot got it wrong with the 14th.',
       ),
       T(
         `답 앞에 풀이를 쓰게 하면, 쓴 풀이가 모델이 받는 글 끝에 붙어 다음 토큰의 재료가 돼요. 셈을 여러 토큰에 나눠 하니 맞힌 질문이 ${RIGHT.direct}개에서 ${RIGHT.reasoned}개로 늘었어요. 풀이는 답보다 먼저 써야 하고, 고객에게는 답만 보여 줄 수 있어요.`,
-        `Have it write reasoning before the answer, and that reasoning lands at the end of the model input, ready for the next token to use. With the working spread across many tokens, questions right went from ${RIGHT.direct} to ${RIGHT.reasoned}. The reasoning has to come before the answer, and the customer can be shown the answer alone.`,
+        `Have it write reasoning before the answer, and that reasoning lands at the end of the model input, ready for the next token to use. With the work spread across many tokens, questions right went from ${RIGHT.direct} to ${RIGHT.reasoned}. The reasoning has to come before the answer, and the customer can be shown the answer alone.`,
       ),
       T(
         `대가는 기다림이에요. 이 질문은 ${s1(W.direct)}초에서 ${s1(W.reasoned)}초가 됐어요. 그래서 풀이는 거칠 단계가 많은 질문에 쓰고, 한 줄로 답할 질문은 바로 답하게 해요. 이제 제주 고객의 물음에도 챗봇은 12월 16일 수요일이라고 맞게 답해요.`,
-        `The trade-off is the wait. For this question it went from ${s1(W.direct)} seconds to ${s1(W.reasoned)}. So use reasoning for questions with many steps, and let one-line questions get answered right away. And the customer in Jeju now gets the right answer: Wednesday, December 16.`,
+        `The trade-off is the wait. For this question it went from ${s1(W.direct)} seconds to ${s1(W.reasoned)}. So use reasoning for questions with many steps, and let one-line questions get answered right away. And the customer in Jeju now gets the right answer: December 16, a Wednesday.`,
       ),
     ],
     callout: {
@@ -859,7 +870,7 @@ export const roomToThink: Lesson = {
   title: T('생각할 자리 주기', 'Giving it room to think'),
   summary: T(
     '배송 날짜를 바로 답했다가 틀린 챗봇과 함께, 답 앞에 풀이를 쓰게 하면 왜 더 맞는지, 그 대가는 무엇이고 언제 쓰면 좋은지 봐요.',
-    'Follow a chatbot that gave a delivery date right away and got it wrong. See why having it write out the steps before answering gets more right, what that costs in waiting, and when it is worth it.',
+    'Follow a chatbot that gave a delivery date right away and got it wrong. See why having it write out the steps before answering gets more answers right, what that costs in waiting, and when it is worth it.',
   ),
   minutes: 10,
   level: 'beginner',
@@ -875,8 +886,8 @@ export const roomToThink: Lesson = {
   goals: [
     {
       text: T(
-        '모델이 토큰 하나를 쓸 때 하는 계산은 정해져 있어서, 여러 단계를 거쳐야 하는 답을 바로 쓰면 틀리기 쉽다는 것을 알아요',
-        'Know that the model does a fixed amount of calculation per token, so an answer that takes several steps is easy to get wrong when written right away',
+        '모델이 토큰 하나를 쓸 때 하는 계산은 정해져 있어서, 거칠 단계가 많은 질문에 바로 답하면 틀리기 쉽다는 것을 알아요',
+        'Know that the model does a fixed amount of calculation per token, so a question that takes many steps is easy to get wrong when answered right away',
       ),
       step: 3,
     },

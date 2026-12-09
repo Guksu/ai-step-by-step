@@ -3438,7 +3438,7 @@ describe('12강 — 단계별로 지킬 것', () => {
     expect(bodyOf(1)).toContain(`12월 ${STORY_DATE_12.day}일 ${d(11)} 오후 3시`)
     expect(bodyOf(1)).toContain(`맞는 답은 12월 16일 ${d(16)}이에요`)
     expect(bodyOf(1, 'en')).toContain(`${dayLong_12(11).en}, December 11`)
-    expect(bodyOf(1, 'en')).toContain(`${dayLong_12(16).en}, December 16`)
+    expect(bodyOf(1, 'en')).toContain(`December 16, a ${dayLong_12(16).en}`)
     expect(bodyOf(2)).toContain(`${d(11)} 오후 3시는 2시가 지났으니 다음 영업일인 ${d(14)} 14일에 보내요`)
     expect(bodyOf(2)).toContain(`${d(15)} 15일에 도착하고, 제주라 하루를 더하면 ${d(16)} 16일`)
     expect(bodyOf(2, 'en')).toContain(`next business day, ${dayLong_12(14).en} the 14th`)
@@ -3452,11 +3452,11 @@ describe('12강 — 단계별로 지킬 것', () => {
     expect(arrivalDay_12({ ...o, skipSunday: true })).toBe(q10.reasoned)
     expect(bodyOf(7)).toContain(`${d(10)} 오후 4시 주문이라 ${d(11)}에 보내 ${d(12)}에 도착하고, 제주라 하루를 더하면 ${d(13)}이에요`)
     expect(bodyOf(7)).toContain(`맞는 답은 ${d(q10.right!)}`)
-    expect(bodyOf(7, 'en')).toContain(`4 p.m. on ${dayLong_12(10).en} ships ${dayLong_12(11).en} and arrives ${dayLong_12(12).en}`)
+    expect(bodyOf(7, 'en')).toContain(`4\u00a0p.m. on ${dayLong_12(10).en} ships ${dayLong_12(11).en} and arrives ${dayLong_12(12).en}`)
     expect(bodyOf(7, 'en')).toContain(`lands on ${dayLong_12(13).en}`)
     expect(bodyOf(7, 'en')).toContain(`the right answer is ${dayLong_12(q10.right!).en}`)
     expect(bodyOf(10)).toContain(`12월 16일 ${d(16)}`)
-    expect(bodyOf(10, 'en')).toContain(`${dayLong_12(16).en}, December 16`)
+    expect(bodyOf(10, 'en')).toContain(`December 16, a ${dayLong_12(16).en}`)
   })
 
   it('띠 제목의 합: 1~3단계 109 · 4 · 5 · 7 · 8 · 10단계 204 · 6단계 149 · 9단계 209(두 언어 같다). 칸 순서는 설정 → 고객 → 챗봇', () => {
@@ -3540,8 +3540,10 @@ describe('12강 — 단계별로 지킬 것', () => {
     }
   })
 
-  it('좋아짐 · 나빠짐: 맞힌 질문은 4 · 9단계 좋아짐, 8단계 나빠짐, 기다림은 4단계 나빠짐, 6단계 좋아짐. 풀이 칩과 7단계의 값에는 없다', () => {
-    expect(lesson().steps.map((s) => tonesOf(s.metrics))).toEqual([',,', ',,', ',,', ',good,bad', ',,', ',,good', ',,', ',bad,', ',good,', ',,'])
+  it('좋아짐 · 나빠짐: 맞힌 질문은 4 · 9단계 좋아짐, 8단계 나빠짐, 기다림은 4단계 나빠짐. 6단계의 기다림 · 풀이 칩 · 7단계의 값에는 없다', () => {
+    // 6단계의 기다림(1.3초)은 바로 답할 때(0.7초)보다 길다 — 좋아짐 색을 달면 "기다림만 늘어요"와 거꾸로 읽힌다
+    expect(lesson().steps.map((s) => tonesOf(s.metrics))).toEqual([',,', ',,', ',,', ',good,bad', ',,', ',,', ',,', ',bad,', ',good,', ',,'])
+    for (const lang of LANGS) expect(step(6).changes!.map((c) => c[lang]).join(' '), lang).not.toMatch(/좋아짐|나빠짐|better|worse/)
     for (const v of [true, false]) expect(tonesOf(view(v).metrics), `${v}`).toBe(',,')
   })
 
@@ -3653,10 +3655,11 @@ describe('12강 — 단계별로 지킬 것', () => {
     expect(flowIds.size).toBe(7)
     expect(step(7).scene).toEqual(view(true).scene)
     expect(step(7).metrics).toEqual(view(true).metrics)
-    // 켜고 끄면 바뀌는 칸은 날짜를 셈해야 하는 6 ~ 9번뿐이다
+    // 켜고 끄면 바뀌는 칸은 6 ~ 9번이고 모두 날짜를 셈해야 하는 질문이다. 날짜 질문이 그뿐은 아니다(4 · 5 · 10번도 날짜)
     const changed = resultsOf_12('direct').flatMap((r, i) => (r !== resultsOf_12('reasoned')[i] ? [i + 1] : []))
     expect(changed).toEqual([6, 7, 8, 9])
     for (const i of changed) expect(TEST_SET_12[i - 1].order, `${i}`).toBeDefined()
+    expect(TEST_SET_12.flatMap((t, i) => (t.order ? [i + 1] : []))).toEqual([4, 5, 6, 7, 8, 9, 10])
   })
 
   it('본문의 수는 계산과 같다', () => {
@@ -3675,7 +3678,7 @@ describe('12강 — 단계별로 지킬 것', () => {
     expect(bodyOf(4)).toContain(`이 지시 ${CUES_12.steps.tokens}토큰`)
     expect(bodyOf(4)).toContain(`풀이 ${R.reasoning}토큰으로 먼저 차고, 답 ${R.answer}토큰이`)
     expect(bodyOf(4)).toContain(`${N}개 가운데 ${RIGHT.reasoned}개를 맞혔어요`)
-    expect(bodyOf(4)).toContain(`틀린 ${N - RIGHT.direct}개 가운데 ${RIGHT.reasoned - RIGHT.direct}개를 고쳤어요`)
+    expect(bodyOf(4)).toContain(`틀린 ${N - RIGHT.direct}개 가운데 ${RIGHT.reasoned - RIGHT.direct}개가 이번에는 맞았어요`)
     expect(bodyOf(5)).toContain(`"${c.reasoned[0].label.ko}" 토큰이 ${c.reasoned[0].pct}%`)
     expect(bodyOf(6)).toContain(`1초에 ${WRITE_SPEED_12}토큰쯤`)
     expect(bodyOf(6)).toContain(`${s1(W.direct)}초이던 기다림이 ${s1(W.reasoned)}초가`)
@@ -3685,7 +3688,9 @@ describe('12강 — 단계별로 지킬 것', () => {
     // 6단계의 짧은 질문은 시험 질문 1번이고, 거칠 단계가 하나다
     expect(TEST_SET_12[0]).toMatchObject({ ask: SHORT_12.ask, steps: 'one' })
     expect(bodyOf(7)).toContain(`${RIGHT.direct}개와 ${RIGHT.reasoned}개를 오가요`)
-    expect(bodyOf(7)).toContain('바뀌는 칸은 6 ~ 9번')
+    expect(bodyOf(7)).toContain('바뀌는 칸은 6 ~ 9번이고, 모두 날짜를 셈해야 하는 질문이에요')
+    expect(bodyOf(7)).not.toContain('질문뿐')
+    expect(bodyOf(7, 'en')).toContain('The cells that change are 6 to 9, all questions where a date has to be worked out')
     expect(bodyOf(7)).toContain('1 ~ 3번처럼 거칠 단계가 하나인 질문')
     expect(TEST_SET_12.slice(0, 3).every((t) => t.steps === 'one')).toBe(true)
     expect(bodyOf(8)).toContain(CUES_12.answerFirst.text.ko)
@@ -3743,7 +3748,7 @@ describe('12강 — 단계별로 지킬 것', () => {
     expect(step(4).body.map((b) => b.ko).join(' ')).toContain('<span class="term">풀이</span>')
     expect(step(4).body.map((b) => b.en).join(' ')).toContain('<span class="term">reasoning</span>')
     expect(bodyOf(2)).toContain('거칠 단계라고 불러요')
-    expect(bodyOf(2, 'en')).toContain('calls each piece of working like this a step')
+    expect(bodyOf(2, 'en')).toContain('calls each of these moves a step')
     // 4단계에서 처음 정하기 전에는 "풀이"를 쓰지 않는다
     for (const n of [1, 2, 3]) expect(bodyOf(n), `step ${n}`).not.toMatch(/풀이/)
     expect(SEG_LABEL_12.reasoning).toEqual({ ko: '풀이', en: 'Reasoning' })

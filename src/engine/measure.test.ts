@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ANSWER_TEXT, BLANK, CURVE, FONT, FONT_SMALL, clampLines, measureBlank, measureBubble, measureCard, measureCurve, textWidth, FONT_BODY, wrapText, type BarsLayout } from './measure'
+import { ANSWER_TEXT, BLANK, CURVE, FONT, FONT_SMALL, bubbleWords, clampLines, liveShown, measureBlank, measureBubble, measureCard, measureCurve, textWidth, FONT_BODY, wrapText, type BarsLayout } from './measure'
 import type { BarsEntity, BlankEntity, BubbleEntity, CurveEntity } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -47,6 +47,45 @@ describe('줄바꿈하지 않는 띄어쓰기(U+00A0)', () => {
   })
   it('U+00A0의 폭은 보통 띄어쓰기와 같다', () => {
     expect(textWidth({ text: '150 tokens/s', size: 12 })).toBe(textWidth({ text: '150 tokens/s', size: 12 }))
+  })
+})
+
+describe('말풍선 글의 U+00A0(12강 — "2 p.m."이 줄 끝에서 갈리지 않게)', () => {
+  const say = (text: string): BubbleEntity => ({ kind: 'bubble', from: 'ai', text: T(text, text), at: { wide: [0, 0], tall: [0, 0] } })
+  it('U+00A0으로 이은 말은 낱말 하나다 — 쓰는 중에도 함께 나타나고, 줄을 바꿔도 한 줄에 남는다', () => {
+    const text = 'past the 2\u00a0p.m. cutoff'
+    expect(bubbleWords({ text: T(text, text), lang: 'en' })).toBe(4)
+    const typing = measureBubble({ entity: say(text), lang: 'en', mode: 'wide', maxWidth: 400, shown: 3 })
+    expect(typing.lines).toEqual(['past the 2\u00a0p.m. …'])
+    const narrow = measureBubble({ entity: { ...say(text), maxWidth: { wide: textWidth({ text: 'past the 2', size: FONT_BODY }) + 30, tall: 100 } }, lang: 'en', mode: 'wide', maxWidth: 400 })
+    // "past the 2"까지 드는 폭 — 낱말이 갈리면 "2"가 윗줄 끝에 남는다
+    expect(narrow.lines[0]).toBe('past the')
+    expect(narrow.lines.some((l) => l.startsWith('2\u00a0p.m.'))).toBe(true)
+  })
+  it('글 안의 줄바꿈은 낱말을 가른다', () => {
+    expect(bubbleWords({ text: T('하나 둘\n셋', 'one\ntwo'), lang: 'ko' })).toBe(3)
+    expect(bubbleWords({ text: T('하나 둘\n셋', 'one\ntwo'), lang: 'en' })).toBe(2)
+  })
+})
+
+describe('live의 비례 쓰기(12강 — 띠를 채우는 흐름이 말풍선도 쓴다)', () => {
+  it('over가 없으면 도착 하나에 낱말 하나(1 ~ 11강)', () => {
+    expect(liveShown({ from: 0, arrived: 3, words: 10 })).toBe(3)
+    expect(liveShown({ from: 2, arrived: 3, words: 10 })).toBe(5)
+  })
+  it('over가 있으면 남은 낱말을 도착 수에 비례해 보이고, over번째 도착에서 글 전부 — 언어마다 낱말 수가 달라도 함께 끝난다', () => {
+    expect(liveShown({ from: 0, arrived: 0, words: 17, over: 20 })).toBe(0)
+    expect(liveShown({ from: 0, arrived: 1, words: 17, over: 20 })).toBe(1)
+    expect(liveShown({ from: 0, arrived: 10, words: 17, over: 20 })).toBe(9)
+    expect(liveShown({ from: 0, arrived: 10, words: 32, over: 20 })).toBe(16)
+    // 마지막 도착 전에는 글 전부가 아니다 — 띠의 마지막 조각과 같은 때에 끝난다
+    expect(liveShown({ from: 0, arrived: 19, words: 17, over: 20 })).toBe(16)
+    expect(liveShown({ from: 0, arrived: 19, words: 32, over: 20 })).toBe(30)
+    expect(liveShown({ from: 0, arrived: 20, words: 17, over: 20 })).toBe(17)
+    expect(liveShown({ from: 0, arrived: 20, words: 32, over: 20 })).toBe(32)
+    // 넘쳐 도착해도 글보다 많이 보이지 않는다
+    expect(liveShown({ from: 0, arrived: 25, words: 17, over: 20 })).toBe(17)
+    expect(liveShown({ from: 2, arrived: 5, words: 12, over: 10 })).toBe(7)
   })
 })
 

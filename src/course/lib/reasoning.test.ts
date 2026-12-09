@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  answerWords,
   arrivalDay,
   CUES,
   DATE_CANDIDATES,
@@ -129,11 +128,13 @@ describe('12강의 시험 질문 열 개', () => {
 describe('12강의 이야기와 후보', () => {
   it('질문 · 틀린 답 · 풀이 · 맞는 답은 설계 표 그대로', () => {
     expect(STORY.ask).toEqual({ ko: '제주에 사는데, 지금 주문하면 언제 받아요?', en: 'I live in Jeju. If I order now, when will it arrive?' })
-    expect(STORY.wrong).toEqual({ ko: '12월 14일 월요일에 받아요.', en: "It'll arrive Monday, December 14." })
-    expect(STORY.right).toEqual({ ko: '12월 16일 수요일에 받아요.', en: "It'll arrive Wednesday, December 16." })
+    expect(STORY.wrong).toEqual({ ko: '12월 14일 월요일에 받아요.', en: "It'll arrive December 14, a Monday." })
+    expect(STORY.right).toEqual({ ko: '12월 16일 수요일에 받아요.', en: "It'll arrive December 16, a Wednesday." })
+    // 영어도 날짜가 요일 앞 — "December" 바로 다음 토큰이 날짜다(3단계 본문의 "the single date token after 'December'")
+    for (const t of [STORY.wrong, STORY.right]) expect(t.en).toMatch(/December \d+,/)
     // 설계 3절의 풀이를 말풍선에 들게 줄였다 — 셈의 세 걸음은 그대로(설계 8절)
     for (const w of ['금요일 오후 3시', '2시가 지났어요', '월요일 14일에 보내고', '화요일 15일에 도착', '제주는 하루 더']) expect(STORY.reasoning.ko).toContain(w)
-    for (const w of ['3 p.m. Friday', 'past the 2 p.m. cutoff', 'ships Monday the 14th', 'arrives Tuesday the 15th', 'Jeju takes one extra day']) expect(STORY.reasoning.en).toContain(w)
+    for (const w of ['3\u00a0p.m. Friday', 'past the 2\u00a0p.m. cutoff', 'ships Monday the 14th', 'arrives Tuesday the 15th', 'Jeju takes one extra day']) expect(STORY.reasoning.en).toContain(w)
   })
 
   it('답 먼저(8단계): 14일 월요일에 받는다면서 월요일에 보낸다 — 어긋난 두 곳이 글에 그대로 있다', () => {
@@ -162,8 +163,8 @@ describe('12강의 이야기와 후보', () => {
     expect(DATE_CANDIDATES.reasoned.reduce((a, c) => a + c.pct, 0)).toBeLessThanOrEqual(100)
   })
 
-  it('말풍선이 쓰는 낱말 수(두 언어 가운데 많은 쪽 — 쓰기 묶음의 패킷 수)', () => {
-    expect(answerWords(STORY.wrong)).toBe(5)
-    expect(answerWords({ ko: 'a b', en: 'a b c' })).toBe(3)
+  it('영어 시각은 줄바꿈하지 않는 띄어쓰기로 잇는다("2 p.m."이 줄 끝에서 갈리지 않게)', () => {
+    for (const t of [STORY.reasoning, STORY.answerFirst, SHIPPING_RULES[0], ...TEST_SET.map((q) => q.label)]) expect(t.en).not.toMatch(/\d [ap]\.m\./)
+    expect(STORY.reasoning.en).toContain('2\u00a0p.m.')
   })
 })

@@ -21,7 +21,7 @@ import { chunkMotions, FloorShadow, ThingShape, type ChunkMotion } from './entit
 import { Tokens } from './entities/Tokens'
 import type { Fit } from './iso'
 import { fitScenes, isHiddenAt, layoutScene, pointAlong, type CardLayout, type LinkLayout, type SceneLayout, type ThingLayout } from './layout'
-import { FONT } from './measure'
+import { bubbleWords, FONT, liveShown } from './measure'
 import { emptyPacketState, prefillFlows, stepPackets, syncFlows } from './packets'
 import type { BubbleEntity, Flow, Lang, Link, Packet, PacketKind, Scene } from './types'
 
@@ -34,6 +34,8 @@ const FADE_MS = 150
 const FRESH_MS = 450
 /** jsdom처럼 크기를 잴 수 없는 곳에서 쓰는 크기 */
 const FALLBACK = { w: 800, h: 468 }
+/** 말풍선이 도착 수를 세는 흐름들(하나 또는 여럿 — 12강은 풀이 · 답을 채우는 두 흐름) */
+const liveFlowsOf = (live: NonNullable<BubbleEntity['live']>): readonly string[] => (typeof live.flow === 'string' ? [live.flow] : live.flow)
 
 type Size = { w: number; h: number }
 
@@ -620,7 +622,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   const liveFlows = new Set([
     ...Object.values(scene.entities)
       .filter((e): e is BubbleEntity => e.kind === 'bubble' && !!e.live)
-      .map((e) => e.live!.flow),
+      .flatMap((e) => liveFlowsOf(e.live!)),
     ...fillSegs.map((f) => f.fill.flow),
   ])
   const onArrive = (flow: string) => {
@@ -632,7 +634,10 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   }
   const shown: Record<string, number | undefined> = {}
   for (const [id, e] of Object.entries(scene.entities)) {
-    if (e.kind === 'bubble' && e.live) shown[id] = reducedMotion ? undefined : (typeof e.live.from === 'number' ? e.live.from : e.live.from[lang]) + (counts[e.live.flow] ?? 0)
+    if (e.kind !== 'bubble' || !e.live) continue
+    const from = typeof e.live.from === 'number' ? e.live.from : e.live.from[lang]
+    const arrived = liveFlowsOf(e.live).reduce((n, f) => n + (counts[f] ?? 0), 0)
+    shown[id] = reducedMotion ? undefined : liveShown({ from, arrived, words: bubbleWords({ text: e.text, lang }), over: e.live.over })
   }
   // 동작 줄이기면 빈 칸은 처음부터 꽉 찬다(말풍선이 글 전부를 보이는 것과 같다)
   const fills: Record<string, Record<string, number>> = {}
