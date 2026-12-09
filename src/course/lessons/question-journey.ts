@@ -10,6 +10,7 @@ import {
   askLink as shopAskLink,
   bars,
   bubble,
+  FIRST_WAIT,
   fmt,
   metricsOf,
   model,
@@ -31,6 +32,7 @@ import {
   strip,
   T,
   WINDOW_NAME,
+  WRITE_SPEED,
   writeLink as shopWriteLink,
 } from '../lib'
 import type { Lesson, Step } from '../types'
@@ -40,9 +42,10 @@ import type { Lesson, Step } from '../types'
 
 const LONG_PAST_CHAT = 8171
 const LONG_READ = 9000
-const FIRST = 0.4
+// 첫 글자까지 · 쓰는 속도는 lib/shop.ts에 있다 — 12강이 같은 값으로 기다림을 센다
+const FIRST = FIRST_WAIT
 const LONG_FIRST = 1.1
-const SPEED = 50
+const SPEED = WRITE_SPEED
 const ANSWER = 40
 const LONGEST = 430
 

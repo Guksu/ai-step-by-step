@@ -165,6 +165,22 @@ describe('시험 질문 판', () => {
     }
   })
 
+  it("slim 'always'(12강): 넓은 배치의 큰 무대(820 이상)에서도 한 줄 열 칸. 좁은 무대 · 좁은 배치는 slim과 같다", () => {
+    const base: BoardEntity = { ...board(RULE), slim: true }
+    const always: BoardEntity = { ...base, slim: 'always' }
+    for (const stageWidth of [822, 950]) {
+      const b = layoutOf({ e: always, mode: 'wide', stageWidth })
+      expect(b.slim, `${stageWidth}`).toBeDefined()
+      expect(b.cols).toBe(10)
+      expect(new Set(b.cells.map((c) => c.y)).size).toBe(1)
+      // 넓은 꼴(한 열 열 줄)보다 훨씬 낮다 — 오른쪽 열에 범례 · 판 · 말풍선을 함께 쌓는다
+      expect(layoutOf({ e: base, mode: 'wide', stageWidth }).h - b.h).toBeGreaterThan(200)
+    }
+    for (const [mode, stageWidth] of [['wide', 662], ['tall', 398], ['tall', 294]] as const) {
+      expect(layoutOf({ e: always, mode, stageWidth }), `${mode} ${stageWidth}`).toEqual(layoutOf({ e: base, mode, stageWidth }))
+    }
+  })
+
   it('그림 안 글자는 12px 이상', () => {
     for (const mode of ['wide', 'tall'] as const) {
       const b = layoutOf({ e: board(RULE), mode, stageWidth: mode === 'wide' ? 950 : 294 })

@@ -237,18 +237,20 @@ const EmptyPart = ({ p, t, fit, filled }: { p: StripPart; t: ThingLayout; fit: F
   const step = (p.x1 - p.x0) / n
   const f = t.geom.foot
   const box = (pieces: number) => ({ x0: p.x0, y0: f.y0, x1: p.x0 + pieces * step, y1: f.y1, z0: 0, z1: THING.strip.h })
+  // 옅은 구간(12강 풀이)은 찬 상자도 옅은 면 — 다 찼을 때 범례의 옅은 칸과 같은 색이어야 한다. 9강 빈 칸은 톤이 없어 그대로다
+  const cls = p.tone === 'light' ? 'is-light' : undefined
   return (
     <g data-segment={p.id} data-filled={k} className="strip-part strip-empty-part">
       <EmptyOutline p={p} t={t} fit={fit} />
       {k > 1 && (
         <g className="strip-fill-base">
-          <IsoBox box={box(k - 1)} ramp={p.role} r={5} fit={fit} />
+          <IsoBox box={box(k - 1)} ramp={p.role} r={5} fit={fit} className={cls} />
         </g>
       )}
       {k > 0 && (
         // 열쇠에 찬 수를 넣어 조각이 닿을 때마다 새 상자가 다시 나타나게 한다
         <g key={k} className="strip-fill-piece" data-pieces={k}>
-          <IsoBox box={box(k)} ramp={p.role} r={5} fit={fit} />
+          <IsoBox box={box(k)} ramp={p.role} r={5} fit={fit} className={cls} />
         </g>
       )}
     </g>
@@ -290,7 +292,8 @@ const StripThing = ({
       {[...(t.geom.parts ?? []).filter((p) => !isMoving(p)), ...(t.geom.parts ?? []).filter(isMoving)]
         .filter((p) => !hide.includes(p.id ?? ''))
         .map((p, i) => {
-          if (p.empty) return <EmptyPart key={`empty:${p.id}`} p={p} t={t} fit={fit} filled={fills[p.id ?? ''] ?? 0} />
+          // 채움이 달린 구간(9강 빈 칸, 12강 풀이 · 답)은 점선 윤곽 위로 흐름이 닿는 만큼 차오른다
+          if (p.empty || p.fill) return <EmptyPart key={`empty:${p.id}`} p={p} t={t} fit={fit} filled={fills[p.id ?? ''] ?? 0} />
           const m = motions?.parts[p.id ?? ''] ?? null
           const cls = [p.reserved ? 'is-reserved' : '', p.tone === 'light' ? 'is-light' : '', p.tag ? 'is-tag' : ''].filter(Boolean).join(' ')
           if (motions?.filled?.[p.id ?? '']) {
