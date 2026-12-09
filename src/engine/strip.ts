@@ -207,7 +207,8 @@ export const taggedLayout = ({ entity, lang, length }: { entity: StripEntity; la
       ...(s.tone ? { tone: s.tone } : {}),
       ...(s.tag ? { tag: true as const } : {}),
       ...(s.empty ? { empty: true as const } : {}),
-      ...(s.empty && s.fill ? { fill: s.fill } : {}),
+      // 채움: 9강은 빈 칸에, 12강은 크기가 있는 구간(풀이 · 답)에 단다 — 길이는 수에 비례하고 그리기만 차오르는 꼴이다
+      ...(s.fill ? { fill: s.fill } : {}),
       ...(s.movedFrom ? { movedFrom: s.movedFrom } : {}),
       ...(s.fadeIn ? { fadeIn: true as const } : {}),
     }

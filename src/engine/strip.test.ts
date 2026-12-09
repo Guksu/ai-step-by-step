@@ -283,6 +283,26 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     expect(parts[3].size).toBe(0)
   })
 
+  it('12강: 크기가 있는 구간도 채움을 실을 수 있다 — 길이는 수에 비례하고, 범례 · 합에 그대로 든다', () => {
+    const writing = tagged([
+      tag('tag-setup', 'system'),
+      part('rules', 60, 'system', '배송 규칙'),
+      tag('tag-bot', 'model'),
+      part('reasoning', 80, 'model', '풀이', { tone: 'light', fill: { flow: 'think', pieces: 16 } }),
+      part('answer', 20, 'model', '답', { fill: { flow: 'say', pieces: 4 } }),
+    ])
+    const parts = taggedLayout({ entity: writing, lang: 'ko', length: W })
+    const r = parts.find((x) => x.id === 'reasoning')!
+    const a = parts.find((x) => x.id === 'answer')!
+    expect(r.fill).toEqual({ flow: 'think', pieces: 16 })
+    expect(a.fill).toEqual({ flow: 'say', pieces: 4 })
+    expect(r.empty).toBeUndefined()
+    expect(r.tone).toBe('light')
+    expect(r.x1 - r.x0).toBeGreaterThan(a.x1 - a.x0)
+    expect(legendEntries({ entity: writing, lang: 'ko' }).map((x) => `${x.label} ${x.value}`)).toEqual(['배송 규칙 60', '풀이 80', '답 20', '이름표 3×2'])
+    expect(stripTotals({ entity: writing, lang: 'ko' }).used).toBe(166)
+  })
+
   it('범례: 이름·역할·면이 같은 구간을 한 줄로 묶고(같은 수면 "30×2", 다르면 합), 이름표는 맨 뒤 한 줄 "3×5", 빈 칸은 없다', () => {
     const rows = legendEntries({ entity: before, lang: 'ko' }).map((x) => `${x.label} ${x.value} ${x.swatch}`)
     expect(rows).toEqual(['설정 800 role', '규칙 30×2 light', '고객 36 role', '챗봇 24 role', '이름표 3×5 tag'])

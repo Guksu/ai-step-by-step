@@ -634,7 +634,7 @@ const measureSlimBoard = ({ entity, lang, tight, maxWidth }: { entity: BoardEnti
 }
 
 export const measureBoard = ({ entity, lang, compact, tight, maxWidth = Infinity }: { entity: BoardEntity; lang: Lang; compact: boolean; tight: boolean; maxWidth?: number }): BoardLayout => {
-  if (compact && entity.slim) return measureSlimBoard({ entity, lang, tight, maxWidth })
+  if (entity.slim && (compact || entity.slim === 'always')) return measureSlimBoard({ entity, lang, tight, maxWidth })
   const pad = tight ? 10 : compact ? 12 : 16
   const n = entity.cells.length
   const numW = textWidth({ text: String(n), size: FONT_SMALL, mono: true, bold: true })

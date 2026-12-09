@@ -613,9 +613,9 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   const arrivalToken = `${replayKey}|${sceneKey}`
   const [arrivals, setArrivals] = useState<{ token: string; counts: Record<string, number> }>({ token: arrivalToken, counts: {} })
   const counts = arrivals.token === arrivalToken ? arrivals.counts : {}
-  // 9강: 띠의 빈 칸도 흐름의 도착 수로 찬다
+  // 9강: 띠의 빈 칸도 흐름의 도착 수로 찬다(12강: 크기가 있는 구간도 — 쓴 풀이 · 답이 챗봇 칸에 차오른다)
   const fillSegs = Object.entries(scene.entities).flatMap(([id, e]) =>
-    e.kind === 'strip' ? e.segments.filter((s) => s.empty && s.fill).map((s) => ({ id, seg: s.id ?? '', fill: s.fill! })) : [],
+    e.kind === 'strip' ? e.segments.filter((s) => s.fill).map((s) => ({ id, seg: s.id ?? '', fill: s.fill! })) : [],
   )
   const liveFlows = new Set([
     ...Object.values(scene.entities)

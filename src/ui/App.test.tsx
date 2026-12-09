@@ -234,19 +234,90 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('Next: Teaching by example').length).toBeGreaterThan(0)
   })
 
-  it('11강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "첫 화면"', async () => {
+  it('11강의 마지막 단계: 완료로 적고, 마지막 버튼은 다음 레슨(12강) 제목이다', async () => {
     await open('#/teaching-by-example/10')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['teaching-by-example'])
     expect(saved.last).toEqual({ id: 'teaching-by-example', step: 10 })
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
+    expect(screen.getAllByText('다음: 생각할 자리 주기').length).toBeGreaterThan(0)
+  })
+
+  it('11강의 마지막 버튼은 영어에서 "Next: Giving it room to think"', async () => {
+    await open('#/teaching-by-example/10', 'en')
+    expect(screen.getAllByText('Next: Giving it room to think').length).toBeGreaterThan(0)
+  })
+
+  it('11강의 마지막 버튼은 12강 1단계로, 12강의 마지막 버튼은 첫 화면으로 가는 링크다', async () => {
+    const r = await open('#/teaching-by-example/10')
+    for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/room-to-think/1')
+    r.unmount()
+    window.localStorage.clear()
+    await open('#/room-to-think/10')
+    for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/')
+  })
+
+  it('12강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 "첫 화면"', async () => {
+    await open('#/room-to-think/10')
+    const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+    expect(saved.completed).toEqual(['room-to-think'])
+    expect(saved.last).toEqual({ id: 'room-to-think', step: 10 })
+    const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
+    expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
     expect(screen.getAllByText('첫 화면').length).toBeGreaterThan(0)
   })
 
-  it('11강의 마지막 버튼은 영어에서 "Home"', async () => {
-    await open('#/teaching-by-example/10', 'en')
+  it('12강의 마지막 버튼은 영어에서 "Home"', async () => {
+    await open('#/room-to-think/10', 'en')
     expect(screen.getAllByText('Home').length).toBeGreaterThan(0)
+  })
+
+  it('12강 주소로 바로 열면 그 단계가 나오고, 진도에 마지막 자리로 적힌다', async () => {
+    await open('#/room-to-think/8')
+    expect(screen.getByText(/10단계 중 8단계/)).toBeInTheDocument()
+    expect(JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!).last).toEqual({ id: 'room-to-think', step: 8 })
+    // 이름표 셋 · 배송 규칙 · 답 먼저 지시 · 질문 · 답 · 풀이
+    const segments = [...document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')].map((g) => g.getAttribute('data-segment'))
+    expect(segments.filter((s) => !s?.startsWith('tag-'))).toEqual(['rules', 'cue-answerFirst', 'question', 'answer', 'reasoning'])
+  })
+
+  it('12강 7단계: "풀이 쓰기"를 끄고 켜면 띠·판·칩이 함께 바뀌고, 세 수를 조용히(polite) 알린다', async () => {
+    await open('#/room-to-think/7')
+    const live = () => document.querySelector('[data-live="control"]')
+    const segments = () => [...document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')].map((g) => g.getAttribute('data-segment'))
+    const results = () => [...document.querySelectorAll('[data-entity="board"] [data-cell]')].map((c) => c.getAttribute('data-result'))
+    const box = screen.getByRole('checkbox', { name: '풀이 쓰기' }) as HTMLInputElement
+    expect(live()).toHaveAttribute('aria-live', 'polite')
+    expect(live()).toHaveClass('sr-only')
+    expect(live()!.textContent).toBe('')
+    expect(box).toBeChecked()
+    expect(metric('맞힌 질문')).toBe('9 / 10')
+    expect(metric('풀이')).toBe('80토큰')
+    expect(metric('기다림')).toBe('2.4초')
+    expect(segments()).toContain('reasoning')
+    const cases: [boolean, string, string, string, string][] = [
+      [false, '5 / 10', '0토큰', '0.8초', '풀이 쓰기 끔. 맞힌 질문 5 / 10, 풀이 0토큰, 기다림 0.8초.'],
+      [true, '9 / 10', '80토큰', '2.4초', '풀이 쓰기 켬. 맞힌 질문 9 / 10, 풀이 80토큰, 기다림 2.4초.'],
+    ]
+    for (const [on, right, reasoning, wait, said] of cases) {
+      fireEvent.click(box)
+      expect(box.checked).toBe(on)
+      expect(metric('맞힌 질문')).toBe(right)
+      expect(metric('풀이')).toBe(reasoning)
+      expect(metric('기다림')).toBe(wait)
+      expect(live()!.textContent).toBe(said)
+      expect(segments().includes('reasoning')).toBe(on)
+      expect(segments().includes('cue-steps')).toBe(on)
+      expect(results()).toHaveLength(10)
+      expect(results().filter((r) => r === 'grounded')).toHaveLength(Number(right.split(' / ')[0]))
+    }
+  })
+
+  it('12강 7단계의 알림은 영어로도 나온다', async () => {
+    await open('#/room-to-think/7', 'en')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Write the steps' }))
+    expect(document.querySelector('[data-live="control"]')!.textContent).toBe('Write the steps off. Questions right 5 / 10, reasoning 0 tokens, wait 0.8 s.')
   })
 
   it('11강 주소로 바로 열면 그 단계가 나오고, 진도에 마지막 자리로 적힌다', async () => {
@@ -546,7 +617,7 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(29)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(28)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
@@ -558,6 +629,7 @@ describe('첫 화면', () => {
     expect(within(map).getByRole('link', { name: '모델이 받는 글의 구조' })).toHaveAttribute('href', '#/what-the-model-receives/1')
     expect(within(map).getByRole('link', { name: '구체적으로 말하기' })).toHaveAttribute('href', '#/being-specific/1')
     expect(within(map).getByRole('link', { name: '예시로 가르치기' })).toHaveAttribute('href', '#/teaching-by-example/1')
+    expect(within(map).getByRole('link', { name: '생각할 자리 주기' })).toHaveAttribute('href', '#/room-to-think/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {

@@ -374,6 +374,37 @@ describe('Stage — 이름표가 붙은 띠(9강)', () => {
     expect(sil).toBe(still.container.querySelector('[data-segment="empty"] .strip-empty polygon')!.getAttribute('points'))
   })
 
+  it('12강: 크기가 있는 구간의 채움 — 흐름이 닿기 전에는 윤곽만, 옅은 구간은 찬 상자도 옅은 면, 동작 줄이기면 꽉 찬다', () => {
+    const writing: Scene = {
+      entities: {
+        ...base,
+        window: win([
+          ...beforeSegs,
+          seg('reasoning', 80, { role: 'model', tone: 'light', fill: { flow: 'think', pieces: 16 } }),
+          seg('answer', 20, { role: 'model', fill: { flow: 'say', pieces: 4 } }),
+        ]),
+      },
+      links: { write: { from: 'model', to: 'window', toAnchor: { segment: 'reasoning' }, over: 40 } },
+      flows: [
+        { id: 'think', route: ['write'], kind: 'token', mode: 'burst', count: 16, gap: 30 },
+        { id: 'say', route: ['write'], kind: 'token', mode: 'burst', count: 4, gap: 30, after: 'think' },
+      ],
+    }
+    const q = { ...props, fitScenes: [before, writing] }
+    const moving = render(<Stage scene={writing} {...q} />)
+    const part = (c: HTMLElement, id: string) => c.querySelector(`.layer-things .entity-motion [data-segment="${id}"]`)!
+    expect(part(moving.container, 'reasoning').getAttribute('data-filled')).toBe('0')
+    expect(part(moving.container, 'answer').getAttribute('data-filled')).toBe('0')
+    expect(part(moving.container, 'reasoning').querySelector('.strip-empty')).not.toBeNull()
+    // 범례에는 그대로 든다(빈 칸과 다르다)
+    expect(moving.container.querySelector('[data-legend="window"]')?.textContent).toContain('reasoning80')
+    const still = render(<Stage scene={writing} {...q} reducedMotion />)
+    expect(part(still.container, 'reasoning').getAttribute('data-filled')).toBe('16')
+    expect(part(still.container, 'answer').getAttribute('data-filled')).toBe('4')
+    expect(part(still.container, 'reasoning').querySelector('.strip-fill-piece .is-light')).not.toBeNull()
+    expect(part(still.container, 'answer').querySelector('.strip-fill-piece .is-light')).toBeNull()
+  })
+
   it('빈 칸에는 옅은 윗면·앞면이 깔린다(앞 이름표의 옆면을 덮어 마지막 이름표도 같은 크기로 읽힌다)', () => {
     const { container } = render(<Stage scene={before} {...p} />)
     const face = container.querySelector('.layer-things .entity-motion [data-segment="empty"] .strip-empty-face')!
