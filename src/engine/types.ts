@@ -140,8 +140,8 @@ export type StripSegment = {
    * 첫 id의 자리에서 들려 나와 내려앉고, 나머지 id마다 같은 꼴의 사본이 그 자리에서 함께 날아와 겹친다
    */
   movedFrom?: string[]
-  /** 표시 알약을 한 줄 위에 띄운다(9강 6단계: 이웃한 구간 셋에 표시가 붙어 같은 높이면 겹친다). 배치마다 다를 수 있다 */
-  markRow?: PerMode<0 | 1>
+  /** 표시 알약을 한 줄(1) 또는 두 줄(2) 위에 띄운다(9강 6단계·10강 9단계: 이웃한 구간 셋에 표시가 붙어 같은 높이면 겹친다). 배치마다 다를 수 있다 */
+  markRow?: PerMode<0 | 1 | 2>
 }
 
 export type StripEntity = EntityBase & {
@@ -340,6 +340,11 @@ export type BubbleEntity = EntityBase & {
    */
   /** 4강의 근거 줄. tone: 'bad'는 근거 없음(빨간 세모), 'unknown'은 모른다고 한 답(물음표 원 — 시험 질문 판의 "모름"과 같은 모양) */
   source?: { text: Text; tone?: 'bad' | 'unknown' }
+  /**
+   * 글 안의 표시(10강): 같은 글이 글 안에 있으면 그 부분만 다른 색 + 밑줄로 그린다(굵기는 같아 줄바꿈이 바뀌지 않는다).
+   * 'bad'는 틀린 값(빨강 — 보라 면 위에서는 4.5:1에 못 미쳐 tone 'bad'의 흰 면과 함께 쓴다), 'extra'는 부탁과 상관없이 끼어든 문장(데이터 색)
+   */
+  marks?: { text: Text; tone: 'bad' | 'extra' }[]
 }
 
 export type TokensEntity = EntityBase & {

@@ -42,7 +42,17 @@ export const Bubble = ({ entity, body }: { entity: BubbleEntity; body: BubbleLay
       )}
       {body.lines.map((line, i) => (
         <text key={i} className="card-text" x={BUBBLE.padX} y={y + i * body.lineH + body.font + 1} fontSize={body.font}>
-          {line}
+          {body.spans
+            ? body.spans[i].map((s, j) =>
+                s.mark ? (
+                  <tspan key={j} className={`bubble-mark is-${s.mark}`}>
+                    {s.text}
+                  </tspan>
+                ) : (
+                  s.text
+                ),
+              )
+            : line}
         </text>
       ))}
       {body.more && (

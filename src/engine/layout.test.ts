@@ -487,6 +487,17 @@ describe('3강 — 창이 없는 띠의 표시, 휴대폰의 짧은 이름', () 
     const tall = at(356, 600)
     expect(tall.notes.box.x).toBeCloseTo(tall.notes.tip.x - 10, 4)
   })
+  it('표시의 줄(markRow): 1이면 한 줄(30), 2면 두 줄(60) 위로 띄운다. 맞춤도 그만큼 높게 잰다(이름표 띠 — 9강 6단계·10강 9단계)', () => {
+    const seg = (row?: 0 | 1 | 2) => ({ id: 'q', label: T('질문', 'Question'), size: 9, role: 'user' as const, mark: T('질문', 'Q'), ...(row === undefined ? {} : { markRow: row }) })
+    const box = (row?: 0 | 1 | 2) => layoutScene({ scene: { entities: { window: { ...strip({ segments: [seg(row)] }), tagged: true } }, links: {}, flows: [] }, lang: 'ko', width: 822, height: 522, fit: { ox: 411, oy: 200, k: 0.6 } }).things.window.marks![0]
+    const base = box()
+    expect(box(0).box.y).toBeCloseTo(base.box.y, 4)
+    expect(box(1).box.y).toBeCloseTo(base.box.y - 30, 4)
+    expect(box(2).box.y).toBeCloseTo(base.box.y - 60, 4)
+    expect(box(2).tip).toEqual(base.tip)
+    const fitH = (row: 0 | 1 | 2) => (fitInputs({ scenes: [{ entities: { window: { ...strip({ segments: [seg(row)] }), tagged: true } }, links: {}, flows: [] }], width: 822, height: 522 }).shapes.find((x) => x.name === 'mark:window:q')!.shape as { h: number }).h
+    expect(fitH(2) - fitH(0)).toBe(60)
+  })
   it('층 더미의 짧은 이름도 좁은 배치의 이름 알약에만 쓴다', () => {
     const s: StackEntity = { kind: 'stack', label: T('큰 모델 · 80층', 'Big model · 80 layers'), shortLabel: T('큰 모델 · 80층', 'Big · 80 layers'), layers: 80, at: { wide: [0, 0], tall: [0, 0] } }
     const scene = { entities: { s }, links: {}, flows: [] }

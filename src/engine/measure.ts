@@ -142,6 +142,42 @@ export type BubbleLayout = {
   lineH: number
   /** 근거 줄(4강). 없으면 1~3강과 같은 치수다 */
   source?: { text: string; lines: string[]; bad: boolean; unknown: boolean }
+  /** 글 안의 표시가 있으면(10강) 줄마다 표시로 나눈 조각. 조각을 이으면 그 줄의 글과 같다 */
+  spans?: BubbleSpan[][]
+}
+export type BubbleSpan = { text: string; mark?: 'bad' | 'extra' }
+
+/**
+ * 줄마다 표시 조각으로 나눈다. 표시는 글 전체에서 찾고(쓰는 중이면 앞부분만 보여도 그만큼 표시한다), 줄의 글자를 앞에서부터
+ * 글 전체의 글자와 맞춰 간다 — 줄 사이의 띄어쓰기는 건너뛰고, 맞지 않는 글자(줄임표 · 쓰는 중의 "…")는 표시하지 않는다
+ */
+export const markSpans = ({ full, lines, marks }: { full: string; lines: string[]; marks: { text: string; mark: 'bad' | 'extra' }[] }): BubbleSpan[][] => {
+  const mask: ('bad' | 'extra' | undefined)[] = Array.from({ length: full.length }, () => undefined)
+  for (const m of marks) {
+    if (!m.text) continue
+    for (let at = full.indexOf(m.text); at >= 0; at = full.indexOf(m.text, at + m.text.length)) {
+      for (let i = at; i < at + m.text.length; i += 1) mask[i] = m.mark
+    }
+  }
+  let offset = 0
+  return lines.map((line) => {
+    const spans: BubbleSpan[] = []
+    let matching = true
+    for (let j = 0; j < line.length; j += 1) {
+      matching = matching && full[offset + j] === line[j]
+      const mark = matching ? mask[offset + j] : undefined
+      const last = spans.at(-1)
+      if (last && last.mark === mark) last.text += line[j]
+      else spans.push(mark ? { text: line[j], mark } : { text: line[j] })
+    }
+    offset += line.length
+    if (full[offset] === ' ') offset += 1
+    // 표시 끝의 띄어쓰기는 표시 밖으로 — 쓰는 중에 "12월 …"처럼 낱말 뒤에서 끊기면 밑줄이 빈칸까지 늘어난다
+    return spans.flatMap((sp) => {
+      const body = sp.text.trimEnd()
+      return sp.mark && body.length < sp.text.length && body ? [{ text: body, mark: sp.mark }, { text: sp.text.slice(body.length) }] : [sp]
+    })
+  })
 }
 export type TokensLayout = {
   kind: 'tokens'
@@ -157,7 +193,7 @@ export type LegendLayout = {
   w: number
   h: number
   title?: string
-  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch; id?: string }[]
+  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch; id?: string; word?: true }[]
 }
 export type BarsLayout = {
   kind: 'bars'
@@ -333,7 +369,10 @@ export const measureBubble = ({
     lines.length * lineH +
     (more ? BUBBLE.moreH : 0) +
     (source ? SOURCE.gap + sourceHeight(source.lines.length) : 0)
-  return { kind: 'bubble', w, h, name, nameLines, lines, pending, more, bar, font, lineH, ...(source ? { source } : {}) }
+  const spans = entity.marks?.length
+    ? markSpans({ full: words.join(' '), lines, marks: entity.marks.map((m) => ({ text: pick({ text: m.text, lang }), mark: m.tone })) })
+    : undefined
+  return { kind: 'bubble', w, h, name, nameLines, lines, pending, more, bar, font, lineH, ...(source ? { source } : {}), ...(spans ? { spans } : {}) }
 }
 
 const measureTokens = ({ entity, lang, mode, maxWidth }: { entity: TokensEntity; lang: Lang; mode: Mode; maxWidth: number }): TokensLayout => {
@@ -387,7 +426,7 @@ export const measureLegend = ({
   const top = LEGEND.pad + (title ? LEGEND.titleH + LEGEND.titleGap : 0)
   // 칸: 띠 안 구간, 창이 있으면 남은 자리(또는 넘침)와 밀려남(strip.ts)
   const cells = (ghost ? [] : legendEntries({ entity, lang })).map((c) => {
-    const w = LEGEND.swatch + LEGEND.swatchGap + textWidth({ text: c.label, size: FONT_SMALL, bold: true }) + LEGEND.valueGap + textWidth({ text: c.value, size: FONT_SMALL, mono: true })
+    const w = LEGEND.swatch + LEGEND.swatchGap + textWidth({ text: c.label, size: FONT_SMALL, bold: true }) + LEGEND.valueGap + textWidth({ text: c.value, size: FONT_SMALL, mono: !c.word })
     return { ...c, w }
   })
   // 네 칸까지 두 열(가게 안내·지난 대화 / 질문·답), 넓이가 모자라면 한 열
@@ -403,7 +442,7 @@ export const measureLegend = ({
     const col = i % cols
     const row = Math.floor(i / cols)
     const x = LEGEND.pad + widths.slice(0, col).reduce((a, b) => a + b + LEGEND.itemGap, 0)
-    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost, swatch: c.swatch, ...(c.id ? { id: c.id } : {}) }
+    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost, swatch: c.swatch, ...(c.id ? { id: c.id } : {}), ...(c.word ? { word: true as const } : {}) }
   })
   const rows = Math.ceil(cells.length / cols)
   const gridW = widths.reduce((a, b) => a + b, 0) + LEGEND.itemGap * (cols - 1)

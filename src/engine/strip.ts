@@ -36,7 +36,7 @@ export type StripPart = {
   empty?: true
   fill?: { flow: string; pieces: number }
   movedFrom?: string[]
-  markRow?: PerMode<0 | 1>
+  markRow?: PerMode<0 | 1 | 2>
 }
 
 export type DroppedPart = StripPart & {
@@ -215,9 +215,12 @@ export const taggedLayout = ({ entity, lang, length }: { entity: StripEntity; la
 
 // ── 범례 ──────────────────────────────────────────────────
 
-export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dropped' | 'tag'
-/** id: 띠 구간의 id(구간 칸만). 스타일이 한 구간의 색 조각만 고를 수 있게(4강 규칙) */
-export type LegendEntry = { label: string; value: string; role: string; swatch: LegendSwatch; id?: string }
+export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dropped' | 'tag' | 'gap'
+/**
+ * id: 띠 구간의 id(구간 칸만). 스타일이 한 구간의 색 조각만 고를 수 있게(4강 규칙).
+ * word: 값이 수가 아니라 낱말이다(10강 "빈자리 · 받지 못함") — 고정폭이면 띄어쓰기가 벌어지니 본문 글꼴로 재고 그린다
+ */
+export type LegendEntry = { label: string; value: string; role: string; swatch: LegendSwatch; id?: string; word?: true }
 
 /**
  * 9강: 구간 하나(anchor)가 바라는 바닥 길이가 되는 띠 길이. taggedLayout의 나눔을 그대로 거꾸로 찾는다.
@@ -243,18 +246,22 @@ export const anchoredLength = ({ entity, lang, id, length }: { entity: StripEnti
   return Math.round(hi * 100) / 100
 }
 
-export const LEGEND_TEXT: Record<'room' | 'over' | 'dropped' | 'tag', Text> = {
+export const LEGEND_TEXT: Record<'room' | 'over' | 'dropped' | 'tag' | 'gap' | 'notReceived', Text> = {
   room: { ko: '남은 자리', en: 'Room left' },
   over: { ko: '넘침', en: 'Overflow' },
   dropped: { ko: '밀려남', en: 'Dropped' },
   tag: { ko: '이름표', en: 'Tags' },
+  gap: { ko: '빈자리', en: 'Gaps' },
+  notReceived: { ko: '받지 못함', en: 'not received' },
 }
 
 const num = (n: number) => n.toLocaleString('en-US')
 
 /**
  * 9강의 범례: 이름·역할·면이 같은 구간을 처음 나온 자리에 한 줄로 묶는다. 수가 모두 같으면 "30×2"(같은 글이 두 번 붙었다),
- * 다르면 합(고객 10 + 26 = 36). 이름표는 모두 맨 뒤 한 줄("3×5"), 빈 칸은 범례에 두지 않는다
+ * 다르면 합(고객 10 + 26 = 36). 이름표는 모두 맨 뒤 한 줄("3×5").
+ * 빈 칸: legend: false(9강 빈 챗봇 칸)는 두지 않는다. 그 밖의 빈 칸(10강 부탁의 빈자리)은 토큰이 아니라 받지 못한 자리라
+ * 수 대신 낱말 한 줄 "빈자리 · 받지 못함"으로 맨 뒤에 묶는다 — 범례의 수를 더하면 띠의 합과 같다
  */
 const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): LegendEntry[] => {
   const groups: { key: string; seg: StripSegment; sizes: number[] }[] = []
@@ -275,6 +282,8 @@ const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Le
   }))
   const tags = kept(entity).filter((s) => s.tag)
   if (tags.length) out.push({ label: LEGEND_TEXT.tag[lang], value: value(tags.map((s) => sizeOf(s.size, lang))), role: tags[0].role, swatch: 'tag' })
+  const gaps = kept(entity).filter((s) => s.empty && s.legend !== false)
+  if (gaps.length) out.push({ label: LEGEND_TEXT.gap[lang], value: LEGEND_TEXT.notReceived[lang], role: gaps[0].role, swatch: 'gap', word: true })
   return out
 }
 
