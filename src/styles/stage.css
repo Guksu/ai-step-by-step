@@ -1223,10 +1223,10 @@
   stroke-width: 2.6;
 }
 /* 13강 머리글: 흰 면의 납작한 판(Legend.tsx — 칸 높이의 절반). 네모 칸인 지시 · 자료와 꼴로 갈린다.
-   외곽선은 --c4 — 띠의 --c3은 어두운 테마의 작은 칸에서 바탕에 묻혔다 */
+   외곽선은 --c5(가는 선) — 띠의 --c3 · --c4는 어두운 테마의 작은 칸에서 바탕에 묻혔다. 꼴이 납작해 지시의 네모 칸과는 짙은 선이어도 갈린다 */
 .legend-swatch.swatch-header {
   fill: var(--iso-pill);
-  stroke: var(--c4);
+  stroke: var(--c5);
   stroke-width: 1.5;
 }
 .legend-swatch.swatch-tag {

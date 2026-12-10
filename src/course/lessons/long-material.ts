@@ -152,7 +152,7 @@ const reply = ({ text, live, bad = false }: { text: Text; live: BubbleEntity['li
 
 // ── 띠 ────────────────────────────────────────────────────
 // 창이 있는 이름표 띠(엔진의 tagged + capacity): 설정 칸(이름표 · 자료 · 지시) · 고객 칸(이름표 · 질문) · 챗봇 칸(이름표 · 옮겨 쓴 문장 · 답) · 남은 자리.
-// 자료마다 구간 하나 — 5단계의 고른 상품 넷도 한 구간(800). 머리글(8 · 9단계)은 자료 앞의 흰 마디, 지시는 설정과 같은 역할이라 옅게
+// 자료마다 구간 하나 — 5단계의 고른 상품 넷도 한 구간(800). 머리글(8 · 9단계)은 자료 앞의 짧은 마디(띠 위로 솟은 흰 판 — Thing.tsx), 지시는 설정과 같은 역할이라 옅게
 
 /** 이름표: 그 칸의 역할 색(9강과 같다) */
 const tag = (id: string, role: StripSegment['role']): StripSegment => ({ id: `tag-${id}`, label: T('이름표', 'Tag'), size: TAG, role, tag: true })
@@ -253,9 +253,9 @@ const recap: PanelEntity = {
   title: T('긴 자료 다루기', 'Working with long material'),
   lines: [
     { label: T('다 넣으면', 'All in'), value: T('지난 자료 섞임, 가운데 묻힘', 'Old info mixes in; middle lost'), word: true },
-    { label: T('골라 넣기', 'Hand-picking'), value: T('질문마다 필요한 자료만', 'What each question needs'), word: true },
+    { label: T('골라 넣기', 'Hand-picking'), value: T('질문마다 필요한 자료만', "Just what's needed"), word: true },
     { label: T('너무 빼면', 'Too little'), value: T('다시 지어냄', 'It makes things up again'), word: true },
-    { label: T('다 넣어야 하면', 'Need it all'), value: T('머리글과 따를 쪽', 'Headers, which one to follow'), word: true },
+    { label: T('다 넣어야 하면', 'Need it all'), value: T('머리글과 따를 쪽', 'Headers, which to follow'), word: true },
     { label: T('옮겨 쓰기', 'Quoting'), value: T('쓸 문장을 먼저', 'Quote the sentences first'), word: true },
   ],
   width: { wide: 300, tall: 330 },
@@ -281,7 +281,7 @@ const readLink: Link = { ...shopReadLink(), shortLabel: T('읽기', 'read'), lab
 /** 이어 쓰기 선이 없는 단계(2 · 3 · 4 · 10)의 읽기 선 — 좁은 배치에서 지붕에 바짝 붙여 건너간다(12강과 같다) */
 const readLinkLow: Link = { ...readLink, over: { wide: 28, tall: 0 } }
 /** 2단계의 읽기 선: 표시 둘(안내 "7일" · 공지 "14일")보다 뒤에서 나간다 — 0.25 · 0.3에서 나가면 선이 공지 표시의 세로 선과 점을 건너갔다 */
-const readLinkMarks: Link = { ...readLinkLow, fromAnchor: { wide: { roof: 0.8 }, tall: { roof: 0.8 } } }
+const readLinkMarks: Link = { ...readLinkLow, fromAnchor: { wide: { roof: 0.8 }, tall: { roof: 0.8 } }, over: { wide: 0, tall: 0 } }
 
 /** 모델이 챗봇 칸을 이어 쓴다 — 새 토큰이 붙는 끝(답)에 내려앉는다(12강과 같다) */
 const fillLink: Link = {

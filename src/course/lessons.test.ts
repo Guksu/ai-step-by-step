@@ -4068,7 +4068,7 @@ describe('13강 — 단계별로 지킬 것', () => {
   it('본문의 수는 표와 같다', () => {
     expect(bodyOf(1)).toContain(`모두 ${fmt(60000)}토큰이에요`)
     expect(bodyOf(1)).toContain(`${N}개 가운데 ${R.all}개만 맞았어요`)
-    expect(bodyOf(1, 'en')).toContain(`only ${R.all} of the ${N}`)
+    expect(bodyOf(1, 'en')).toContain(`Only ${R.all} came back right`)
     expect(bodyOf(2)).toContain(`창은 ${fmt(WINDOW_13)}토큰이라 자료 ${fmt(60000)}토큰이 다 들어가요`)
     expect(bodyOf(2)).toContain(`${fmt(4000)}토큰이라 ${relevantPct_13('all')}%예요`)
     expect(bodyOf(2)).toContain(QUOTE_13.text.ko)
@@ -4088,7 +4088,7 @@ describe('13강 — 단계별로 지킬 것', () => {
     expect(bodyOf(7)).toContain('100%, 100%, 12%, 7%')
     expect(bodyOf(7)).toContain(`${fmt(30000)}토큰 가운데 시험 질문에 쓰이는 몫이 ${fmt(1000)}토큰`)
     expect(bodyOf(8)).toContain(MATERIAL_CUES_13.headers.text.ko)
-    expect(bodyOf(8)).toContain(`${N}개 가운데 ${R.headers}개를 맞혔어요`)
+    expect(bodyOf(8)).toContain(`맞힌 질문이 ${N}개 가운데 ${R.headers}개가 됐어요`)
     expect(bodyOf(9)).toContain(MATERIAL_CUES_13.quote.text.ko)
     expect(bodyOf(9)).toContain(`옮겨 쓴 문장 ${LONG_TOKENS_13.quote}토큰이 먼저 차고, 답 ${LONG_TOKENS_13.answer}토큰이`)
     expect(bodyOf(9)).toContain(`${N}개를 모두 맞혔어요`)
