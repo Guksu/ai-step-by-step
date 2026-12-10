@@ -83,8 +83,9 @@ export const CUE_LABEL: Record<MaterialCueId | 'cite', Text> = {
 
 // ── 자리 ──────────────────────────────────────────────────
 // 지난 레슨과 같은 무대 — 띠는 위에서 오른쪽 아래로, 모델은 가운데 앞, 휴대폰은 왼쪽 앞. 넓은 배치의 오른쪽 열에 범례 → 판 · 표 → 말풍선을 쌓고,
-// 좁은 배치는 카드가 모두 아래 줄에 쌓인다(말풍선 · 표가 판보다 위 칸). 6 ~ 8단계는 띠 · 휴대폰 대신 자료(뒤) · 맞춰 보기(왼쪽 앞)가
-// 모델과 세모꼴로 선다 — 자료의 이름 알약이 모델 · 맞춰 보기 지붕에 닿지 않게 자료를 뒤로 뺐다.
+// 좁은 배치는 카드가 모두 아래 줄에 쌓인다(말풍선 · 표가 판보다 위 칸). 6 ~ 8단계는 띠 · 휴대폰 대신 맞춰 보기(왼쪽)와 그 오른쪽 뒤의
+// 자료가 선다 — 자료와 맞춰 보기의 지붕이 화면에서 거의 같은 높이라 둘 사이 다리 선이 짧고, 모델은 오른쪽 앞에서 두 상자 사이 빈 바닥으로
+// 맞춰 보기에 닿는다. 두 선이 서로 만나지 않고 어느 선도 셋째 물건 위를 지나지 않는다(넓은 · 좁은 배치 모두).
 // 판이 두 줄이라 카드 줄이 높다. 판과 말풍선 · 표를 함께 쌓으면 그림이 0.5배보다 작아져서(600 넓은 무대 · 좁은 배치),
 // 4 · 5단계에는 판을 두지 않고(칩이 같은 수를 보인다), 6 · 8단계 말풍선과 7단계 판은 넓은 배치에만 둔다
 
@@ -93,8 +94,8 @@ const AT: Record<string, Placement> = {
   legend: { wide: [8.4, 0.15], tall: [0.12, 0.12] },
   model: { wide: [275, 225], tall: [160, 90] },
   phone: { wide: [-190, 240], tall: [-10, 200] },
-  material: { wide: [-55, 45], tall: [-170, -90] },
-  matcher: { wide: [25, 365], tall: [-60, 230] },
+  material: { wide: [-100, 0], tall: [-120, -200] },
+  matcher: { wide: [-200, 200], tall: [-180, 60] },
   ask: { wide: [0.2, 4.5], tall: [0.12, 7] },
   answer: { wide: [7.6, 3.4], tall: [0.12, 8] },
   board: { wide: [7.6, 1.7], tall: [0.12, 9.9] },
@@ -303,12 +304,12 @@ const writeLink: Link = {
   toAnchor: { wide: 'right', tall: { side: 'right', at: 0.45 } },
 }
 /**
- * 6 · 8단계: 자료 → 맞춰 보기는 바닥 선, 모델(답) → 맞춰 보기는 지붕에서 지붕으로 건너가는 다리 선.
- * 맞춰 보기가 자료의 앞쪽 아래에 서서, 자료 지붕에서 건너가면 선이 자료의 지붕 그림과 앞면을 가로지른다 — 그래서 자료의 오른 변에서 나가
- * 오른쪽으로 비켜 내려온 뒤 맞춰 보기의 오른 변(보이는 변)에 닿는다. 자료 선에는 이름을 달지 않는다(자료의 이름 알약과 같은 말이 둘 선다)
+ * 6 · 8단계: 자료 → 맞춰 보기는 지붕에서 지붕으로 건너가는 짧은 다리 선(두 지붕이 거의 같은 높이라 다리가 어느 옆면도 가로지르지 않는다),
+ * 모델(답) → 맞춰 보기는 모델의 왼 변에서 나가 맞춰 보기의 오른 변(보이는 변)에 닿는 바닥 선. 예전에는 자료 선이 바닥으로 내려와 모델
+ * 지붕 모서리를 스치고 답 다리와 엇갈렸다. 자료 선에는 이름을 달지 않는다(자료의 이름 알약과 같은 말이 둘 선다)
  */
-const sourceLink: Link = { from: 'material', to: 'matcher', fromAnchor: { side: 'right', at: 0.5 }, toAnchor: { side: 'right', at: 0.5 }, bend: { wide: 185, tall: 75 } }
-const answerLink: Link = { from: 'model', to: 'matcher', fromAnchor: { roof: 0.4 }, toAnchor: { roof: 0.65 }, over: { wide: 20, tall: 16 }, label: T('답 · 꼬리표', 'answer · citations'), shortLabel: T('답', 'answer'), labelSnug: true }
+const sourceLink: Link = { from: 'material', to: 'matcher', fromAnchor: { roof: 0.5 }, toAnchor: { roof: 0.35 }, over: 30 }
+const answerLink: Link = { from: 'model', to: 'matcher', fromAnchor: { side: 'left', at: 0.5 }, toAnchor: { side: 'right', at: 0.5 }, label: T('답 · 꼬리표', 'answer · citations'), shortLabel: T('답', 'answer'), labelSnug: true }
 
 const FILL_GAP = 34
 const fillBurst = ({ id, tokens, after }: { id: string; tokens: number; after: string }): Flow => ({ id, route: ['fill'], kind: 'token', mode: 'burst', count: packetsOf(tokens), gap: FILL_GAP, after })

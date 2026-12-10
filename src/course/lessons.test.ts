@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { diff } from '../engine/diff'
 import { boxesOverlap, polygonHitsBox, polygonsOverlap, segmentHitsBox, type Box, type Point } from '../engine/iso'
-import { fitScenes, isHiddenAt, layoutScene, modeFor, pointAlong, thingGeom, type SceneLayout } from '../engine/layout'
+import { fitScenes, isHiddenAt, layoutScene, modeFor, outlineBulge, pointAlong, thingGeom, type SceneLayout } from '../engine/layout'
 import { legendEntries, stripTotals } from '../engine/strip'
 import { FONT, measureBubble, panelDims, textWidth } from '../engine/measure'
 import { boxToPoint, labelInk, mapFlats } from '../engine/mapLayout'
@@ -4629,6 +4629,22 @@ const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scene: Scen
     const a = pointAlong({ link: g, dist: g.length - ARROW })
     const b = g.pts[g.pts.length - 1]
     for (const [id, box] of flats) if (segmentHitsBox({ a, b, box, inset: -2 })) problems.push(`${where}: 선 ${g.id}의 화살촉을 ${id}가 가린다`)
+    // 선은 양 끝이 아닌 물건 위로 그어지거나 그 물건을 스치지 않는다 — 물건은 둥근 모서리로 외곽선을 부풀려 그리므로(outlineBulge), 숨지 않은
+    // 선의 점이 윤곽에서 (부푼 너비 + 2)px 안에 들면 화면에서 선이 그 물건의 지붕 · 앞면 위나 모서리에 붙어 보인다(14강 좁은 배치 8단계: 자료 →
+    // 맞춰 보기 바닥 선이 모델 윤곽에서 6.8px 밖을 지나, 화면에서는 모델 지붕 모서리를 가로질렀다). 바닥 검사는 바닥 좌표만 보고, 옆면 검사는
+    // 양 끝 물건만 보므로 셋째 물건은 여기서 본다
+    for (const t of things) {
+      if (t.id === link.from || t.id === link.to || t.entity.ghost || NEAR_OK.has(`${lessonId}:${g.id}:${t.id}`)) continue
+      for (let d = 0; d <= g.length; d += 2) {
+        // 물건 뒤로 숨는 구간의 어귀는 윤곽에 닿는 것이 맞다(선이 물건 뒤로 들어간다) — 어귀 앞뒤 BEHIND_EDGE px는 보지 않는다
+        if (g.hidden.some(([a, b]) => d > a - BEHIND_EDGE && d < b + BEHIND_EDGE)) continue
+        const p = pointAlong({ link: g, dist: d })
+        if (t.outlines.some((o) => gapToOutline(o, p) < outlineBulge({ entity: t.entity, k: l.fit.k }) + 2)) {
+          problems.push(`${where}: 선 ${g.id}가 물건 ${t.id} 위를 지나거나 스친다`)
+          break
+        }
+      }
+    }
     // 선은 제 양 끝 물건의 옆면을 가로지르지 않는다 — 지붕에서 나온 선이 앞쪽 아래의 물건으로 내려가면 제 물건의 지붕 그림과 앞면 위로
     // 그어진다(14강 6 · 8단계 자료 → 맞춰 보기). 바닥 검사는 양 끝 물건을 빼므로 화면에서 따로 본다. 끝에서 8px 안, 변에서 2px 안,
     // 물건 뒤로 숨는 구간은 세지 않는다. 띠는 지붕이 길게 이어져 제 구간에서 오르는 선이 다른 구간 위를 지나는 것이 정상이라 뺀다
@@ -4674,6 +4690,28 @@ const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scene: Scen
  * 30px 남짓 지난다 — 이 검사가 생기기 전에 확정한 그림이라 그대로 두고 리드에게 알린다
  */
 const SIDE_CROSS_OK = new Set(['words-as-numbers:lookup:from'])
+
+/** 셋째 물건 가까이 지나도 되는 선(레슨:선:물건) — 1강 좁은 배치 6단계의 질문 선은 모델의 왼쪽 아래 변을 따라 나란히 지난다
+ * (선이 변과 나란해 가로지르지 않고, 승인된 그림이라 그대로 둔다) */
+const NEAR_OK = new Set(['question-journey:ask:model'])
+
+/** 선이 물건 뒤로 숨는 구간의 어귀에서 윤곽 검사를 쉬는 길이(px) — 어귀에서는 선이 윤곽에 닿아야 숨는다 */
+const BEHIND_EDGE = 16
+
+/** 점에서 볼록 다각형까지의 화면 거리(안이면 0) — 변을 밀어낸 다각형은 꼭짓점에서 거리를 부풀리므로 모서리 가까이는 실제 거리로 잰다 */
+const gapToOutline = (poly: Point[], p: Point) => {
+  if (deepInside(poly, p, 0)) return 0
+  return Math.min(
+    ...poly.map((a, i) => {
+      const b = poly[(i + 1) % poly.length]
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      const len2 = dx * dx + dy * dy
+      const u = len2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+      return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy)
+    }),
+  )
+}
 
 /** 볼록 다각형의 변들에서 안쪽으로 d 넘게 들어간 점인가(d가 음수면 바깥 |d|까지 넉넉하게 본다) */
 const deepInside = (poly: Point[], p: Point, d: number) => {
