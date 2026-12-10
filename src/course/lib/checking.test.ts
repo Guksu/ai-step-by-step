@@ -102,11 +102,14 @@ describe('14강 하루의 답(설계 3절)', () => {
   })
 
   it('말풍선의 글: 문장마다 [꼬리표]. 10번은 "받은 날부터 14일 … [공지 · 2024년 12월]"', () => {
-    expect(replyText(ANSWERS[9])).toEqual({ ko: '받은 날부터 14일 안에 하면 돼요. [공지 · 2024년 12월]', en: 'You have 14 days from delivery. [Notice · Dec 2024]' })
+    // 대괄호 안의 빈칸은 줄바꿈하지 않는 빈칸이라 꼬리표가 두 줄로 갈리지 않는다
+    expect(replyText(ANSWERS[9])).toEqual({ ko: '받은 날부터 14일 안에 하면 돼요. [공지\u00a0·\u00a02024년\u00a012월]', en: 'You have 14 days from delivery. [Notice\u00a0·\u00a0Dec\u00a02024]' })
+    for (const a of ANSWERS)
+      for (const lang of ['ko', 'en'] as const) for (const tag of replyText(a)[lang].match(/\[[^\]]*\]/g) ?? []) expect(tag, tag).not.toContain(' ')
     expect(replyText(ANSWERS[9], false)).toEqual(STORY.wrong)
     expect(replyText(ANSWERS[0], false)).toEqual(STORY.right)
     expect(ANSWERS[0].ask).toEqual(ASK)
-    expect(replyText(ANSWERS[2]).ko).toBe('주문할 때 선물 포장을 고를 수 있어요. [자주 묻는 질문] 포장지는 세 가지 중에 골라요.')
+    expect(replyText(ANSWERS[2]).ko).toBe('주문할 때 선물 포장을 고를 수 있어요. [자주\u00a0묻는\u00a0질문] 포장지는 세 가지 중에 골라요.')
     // 포장지 이야기는 자료 어디에도 없다
     for (const t of [NOTES_TEXT, FAQ_TEXT, ...NOTICES, ...Object.values(PRODUCTS).map((p) => p.text)]) expect(t.ko).not.toContain('포장지')
   })

@@ -410,10 +410,12 @@
 
 | 한국어 | 영어 | 쓰는 법 |
 |---|---|---|
-| 출처 꼬리표 · 꼬리표 | citation | 4단계에서 한 번 풀어 이름 붙인다("이 레슨은 문장 끝에 단 머리글을 출처 꼬리표, 줄여서 꼬리표라고 불러요" / "This lesson calls the header at the end of a sentence a citation"). 뒤로는 "꼬리표". 13강의 "머리글"(자료 앞에 붙인 이름)과 같은 글이 답의 문장 끝에 붙은 것이다. 9강의 "이름표"와 다른 말. 말풍선에서는 문장 끝의 대괄호 글 "[공지 · 2024년 12월]"이 꼬리표다. "인용"을 본문에서 쓰지 않는다 |
+| 출처 꼬리표 · 꼬리표 | citation | 4단계에서 한 번 풀어 이름 붙인다("이 레슨은 문장 끝에 단 머리글을 출처 꼬리표, 줄여서 꼬리표라고 불러요" / "This lesson calls the header at the end of a sentence a citation"). 뒤로는 "꼬리표". 13강의 "머리글"(자료 앞에 붙인 이름)과 같은 글이 답의 문장 끝에 붙은 것이다. 9강의 "이름표"와 다른 말. 말풍선에서는 문장 끝의 대괄호 글 "[공지 · 2024년 12월]"이 꼬리표다(대괄호 안 빈칸은 줄바꿈하지 않는 빈칸 — 꼬리표가 두 줄로 갈리지 않는다). "인용"을 본문에서 쓰지 않는다 |
 | 꼬리표 지시 | cite instruction | 4단계 지시 "답의 문장마다 끝에 옮긴 자료의 머리글을 달아요." 범례 "꼬리표 지시" / "Cite" |
-| 맞춰 보기 | matcher (물건) · matching (하는 일) | 6단계에서 한 번 풀어 이름 붙인다("이 레슨은 이 일을 맞춰 보기라고 불러요" / "This lesson calls what it does matching"). 물건 이름 "맞춰 보기" / "Matcher", 돋보기 아이콘. "검증기" · "정규식"을 본문에서 쓰지 않는다. 맞춰 보기가 하는 일은 "맞대 보다 · 걸리다", 운영자가 하는 일은 "확인하다"(둘 다 "읽다"를 쓰지 않는다 — "읽기"는 모델이 띠를 읽는 선의 이름) |
+| 맞춰 보기 | matcher (프로그램 · 물건) | 6단계에서 한 번 풀어 이름 붙인다("이 레슨은 이 프로그램을 맞춰 보기라고 불러요" / "This lesson calls this program the matcher" — 영어에서 "matching"을 따로 이름 붙이면 바로 뒤의 "the matcher"가 풀리지 않은 말이 된다). 물건 이름 "맞춰 보기" / "Matcher", 돋보기 아이콘. "검증기" · "정규식"을 본문에서 쓰지 않는다. 맞춰 보기가 하는 일은 "맞대 보다 · 걸리다", 운영자가 하는 일은 "확인하다"(둘 다 "읽다"를 쓰지 않는다 — "읽기"는 모델이 띠를 읽는 선의 이름) |
 | 걸리다 · 걸린 답 | flagged | 맞춰 보기가 골라낸 답. 판의 빨간 점 |
+| 빠뜨린 조건 | missed condition | 16번이 틀린 까닭(2단계 표 "Missed condition", 정산표 "Math, missed conditions", 본문 "missed one of the refund conditions"). "rule"은 맞춰 보기의 규칙 셋에만 쓴다 |
+| 글자 그대로 맞대기 | exact-text match | 정산표의 맞춰 보기 줄 "Exact-text match, flags" |
 | 확인한 답 · 놓친 틀린 답 | answers checked · errors missed (칩) · wrong answers missed (본문) | 칩 이름. 값은 "5 / 20" · "3". 영어 칩은 짧게 "Errors missed"(390 화면에서 "Wrong answers missed"가 잘렸다), 본문은 "wrong answers missed" |
 | 규정이 걸린 답 | policy answers | 4강에서 정한 확인 범위(환불 · 교환). 방법 이름 "규정이 걸린 답만" / "Policy answers only" |
 | 다 확인 · 걸린 답만 · 둘을 겹침 | check them all · flagged answers only · both together | 방법 이름(표 · 본문) |

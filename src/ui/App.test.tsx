@@ -284,9 +284,9 @@ describe('레슨 화면', () => {
     for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/checking-answers/1')
   })
 
-  it('13강의 마지막 버튼은 영어에서 "Next: Checking the answer"', async () => {
+  it('13강의 마지막 버튼은 영어에서 "Next: Checking answers"', async () => {
     await open('#/long-material/10', 'en')
-    expect(screen.getAllByText('Next: Checking the answer').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Next: Checking answers').length).toBeGreaterThan(0)
   })
 
   it('14강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 첫 화면으로 가는 "첫 화면"', async () => {

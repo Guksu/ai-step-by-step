@@ -111,7 +111,7 @@ export const WHY_NAME: Record<WrongWhy, Text> = {
   otherProduct: { ko: '섞인 상품', en: 'Wrong item' },
   oldNotice: { ko: '지난 공지', en: 'Past notice' },
   math: { ko: '셈', en: 'Math' },
-  droppedCondition: { ko: '빠뜨린 조건', en: 'Missed rule' },
+  droppedCondition: { ko: '빠뜨린 조건', en: 'Missed condition' },
 }
 
 /** 답의 문장 하나. cite가 있으면 quote는 챗봇 칸에 옮겨 쓴 글(자료에서 옮겼다는 글 — 틀릴 수 있다) */
@@ -236,7 +236,7 @@ export const ANSWERS: readonly DayAnswer[] = [
   },
   // 16: 옮긴 글은 안내에 그대로 있는데, 바로 다음 문장(신지 않은 새 상품만)을 답에서 빠뜨렸다
   {
-    label: { ko: '신은 상품 환불', en: 'Worn-item refund' },
+    label: { ko: '신은 상품 환불', en: 'Refund if worn' },
     ask: { ko: '한 번 신어 본 운동화도 환불돼요?', en: "Can I return sneakers I've worn once?" },
     sentences: [{ text: { ko: '네, 받은 날부터 7일 안이면 환불돼요.', en: 'Yes, you can return them within 7 days of delivery.' }, cite: notes, quote: NOTE_QUOTE.refund }],
     wrong: 'droppedCondition',
@@ -266,9 +266,12 @@ export const nums = (pred: (a: DayAnswer, i: number) => boolean) => ANSWERS.flat
 export const WRONG = nums((a) => !!a.wrong)
 export const POLICY = nums((a) => !!a.policy)
 
+/** 말풍선 안의 꼬리표 "[이름]". 대괄호 안의 빈칸은 줄바꿈하지 않는 빈칸 — 꼬리표가 두 줄로 갈리면 "[공지 / · 2024년 12월]"처럼 이름이 끊겨 읽힌다 */
+export const citeTag = (c: Cite, lang: 'ko' | 'en') => `[${citeName(c)[lang].replace(/ /g, '\u00a0')}]`
+
 /** 말풍선의 글: 문장마다 그 뒤에 [꼬리표]. tags가 false면 꼬리표 없이(4단계 전의 답) */
 export const replyText = (a: DayAnswer, tags = true): Text => {
-  const one = (lang: 'ko' | 'en') => a.sentences.map((s) => (tags && s.cite ? `${s.text[lang]} [${citeName(s.cite)[lang]}]` : s.text[lang])).join(' ')
+  const one = (lang: 'ko' | 'en') => a.sentences.map((s) => (tags && s.cite ? `${s.text[lang]} ${citeTag(s.cite, lang)}` : s.text[lang])).join(' ')
   return { ko: one('ko'), en: one('en') }
 }
 

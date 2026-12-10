@@ -646,7 +646,7 @@ export const boardCounts = (entity: BoardEntity): Partial<Record<BoardResult, nu
 /** slim 판(11강)의 치수: 칸(번호 위 · 아이콘 아래), 세 수 하나의 폭(아이콘 + 틈 + 수)과 그 사이 */
 export const SLIM_BOARD = { cellW: 22, cellH: 38, gap: 3, numY: 14, iconY: 28, countGap: 12, countIconGap: 4, titleGap: 16, rowGap: 6 }
 /** 걸린 칸의 점(14강): 칸 오른쪽 위 모서리에 걸친 원. 두 줄 판의 줄 사이(rowGap)는 이 점이 윗줄에 닿지 않게 벌린다 */
-export const BOARD_FLAG = { r: 3.5, dx: -1, dy: 1 }
+export const BOARD_FLAG = { r: 4.5, dx: -2, dy: 2 }
 
 const measureSlimBoard = ({ entity, lang, tight, maxWidth }: { entity: BoardEntity; lang: Lang; tight: boolean; maxWidth: number }): BoardLayout => {
   const pad = tight ? 10 : 12

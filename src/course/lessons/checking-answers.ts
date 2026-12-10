@@ -94,7 +94,7 @@ const AT: Record<string, Placement> = {
   model: { wide: [275, 225], tall: [160, 90] },
   phone: { wide: [-190, 240], tall: [-10, 200] },
   material: { wide: [-55, 45], tall: [-170, -90] },
-  matcher: { wide: [55, 365], tall: [-60, 230] },
+  matcher: { wide: [25, 365], tall: [-60, 230] },
   ask: { wide: [0.2, 4.5], tall: [0.12, 7] },
   answer: { wide: [7.6, 3.4], tall: [0.12, 8] },
   board: { wide: [7.6, 1.7], tall: [0.12, 9.9] },
@@ -261,12 +261,12 @@ const timeTable: PanelEntity = {
 /** 10단계 정산표 */
 const recap: PanelEntity = {
   kind: 'panel',
-  title: T('답 확인하기', 'Checking the answer'),
+  title: T('답 확인하기', 'Checking answers'),
   lines: [
     { label: T('말투', 'Tone'), value: T('맞는지 알려 주지 않음', "Doesn't tell you"), word: true },
     { label: T('꼬리표', 'Citations'), value: T('문장마다 옮긴 자료', 'Source of each sentence'), word: true },
-    { label: MATCHER, value: T('글자로 맞대 걸러 냄', 'Matches letters, flags'), word: true },
-    { label: T('남는 것', "What's left"), value: T('셈, 빠뜨린 조건', 'Math, dropped conditions'), word: true },
+    { label: MATCHER, value: T('글자로 맞대 걸러 냄', 'Exact-text match, flags'), word: true },
+    { label: T('남는 것', "What's left"), value: T('셈, 빠뜨린 조건', 'Math, missed conditions'), word: true },
     { label: T('직접 물을 때', 'Asking yourself'), value: T('원문을 열어 확인', 'Open the original'), word: true },
   ],
   width: { wide: 300, tall: 330 },
@@ -302,9 +302,13 @@ const writeLink: Link = {
   fromAnchor: { wide: { side: 'left', at: 0.45 }, tall: { side: 'bottom', at: 0.15 } },
   toAnchor: { wide: 'right', tall: { side: 'right', at: 0.45 } },
 }
-/** 6 ~ 8단계: 자료 → 맞춰 보기, 모델(답) → 맞춰 보기. 둘 다 지붕에서 지붕으로 건너간다. 자료 선에는 이름을 달지 않는다(자료의 이름 알약과 같은 말이 둘 선다) */
-const sourceLink: Link = { from: 'material', to: 'matcher', fromAnchor: { roof: 0.5 }, toAnchor: { roof: 0.35 }, over: { wide: 30, tall: 16 } }
-const answerLink: Link = { from: 'model', to: 'matcher', fromAnchor: { roof: 0.4 }, toAnchor: { roof: 0.65 }, over: { wide: 30, tall: 16 }, label: T('답 · 꼬리표', 'answer · citations'), shortLabel: T('답', 'answer'), labelSnug: true }
+/**
+ * 6 · 8단계: 자료 → 맞춰 보기는 바닥 선, 모델(답) → 맞춰 보기는 지붕에서 지붕으로 건너가는 다리 선.
+ * 맞춰 보기가 자료의 앞쪽 아래에 서서, 자료 지붕에서 건너가면 선이 자료의 지붕 그림과 앞면을 가로지른다 — 그래서 자료의 오른 변에서 나가
+ * 오른쪽으로 비켜 내려온 뒤 맞춰 보기의 오른 변(보이는 변)에 닿는다. 자료 선에는 이름을 달지 않는다(자료의 이름 알약과 같은 말이 둘 선다)
+ */
+const sourceLink: Link = { from: 'material', to: 'matcher', fromAnchor: { side: 'right', at: 0.5 }, toAnchor: { side: 'right', at: 0.5 }, bend: { wide: 185, tall: 75 } }
+const answerLink: Link = { from: 'model', to: 'matcher', fromAnchor: { roof: 0.4 }, toAnchor: { roof: 0.65 }, over: { wide: 20, tall: 16 }, label: T('답 · 꼬리표', 'answer · citations'), shortLabel: T('답', 'answer'), labelSnug: true }
 
 const FILL_GAP = 34
 const fillBurst = ({ id, tokens, after }: { id: string; tokens: number; after: string }): Flow => ({ id, route: ['fill'], kind: 'token', mode: 'burst', count: packetsOf(tokens), gap: FILL_GAP, after })
@@ -391,7 +395,7 @@ const steps: Step[] = [
     body: [
       T(
         `틀린 답 ${WRONG.length}개를 하나씩 보면, 앞 레슨들에서 본 틀림이 한 판에 모였어요. 3번은 자료에 없는 말을 지어냈어요(네 번째 레슨). 5번은 이름이 비슷한 다른 상품의 문장을 썼고, 10번은 지난 공지의 14일을 썼어요(지난 레슨). 12번은 배송 날짜를 세다 틀렸어요(열두 번째 레슨). 16번은 환불 조건 하나를 빠뜨렸어요.`,
-        `Look at the ${WRONG.length} wrong answers one by one, and the kinds of mistakes from earlier lessons all show up on one board. Answer 3 made up something that isn't in the material (the fourth lesson). Answer 5 used a sentence about a different product with a similar name, and answer 10 used the 14 days from a past notice (the last lesson). Answer 12 got the delivery day wrong while counting (the twelfth lesson). Answer 16 left out one of the refund conditions.`,
+        `Look at the ${WRONG.length} wrong answers one by one, and the kinds of mistakes from earlier lessons all show up on one board. Answer 3 made up something that isn't in the material (the fourth lesson). Answer 5 used a sentence about a different product with a similar name, and answer 10 used the 14 days from a past notice (the last lesson). Answer 12 got the delivery day wrong while counting (the twelfth lesson). Answer 16 missed one of the refund conditions.`,
       ),
       T(
         `그림에는 어느 답이 왜 틀렸는지 미리 적어 둘게요. 운영자는 아직 몰라요. 운영자가 본 것은 1단계에서 확인한 ${POL.checked}개뿐이에요.`,
@@ -418,7 +422,7 @@ const steps: Step[] = [
     title: T('틀린 답도 말투는 같아요', 'A wrong answer sounds just the same'),
     body: [
       T(
-        `1번과 10번은 같은 질문에 온 답이에요. <b>${q(A(1).ask).ko}</b> 1번은 <b>${q(replyText(A(1), false)).ko}</b>라고, 10번은 <b>${q(replyText(A(10), false)).ko}</b>라고 답했어요. 두 답은 날짜 하나만 다르고 말투는 같아요.`,
+        `1번과 10번은 같은 질문에 온 답이에요. <b>${q(A(1).ask).ko}</b> 1번은 <b>${q(replyText(A(1), false)).ko}</b>라고, 10번은 <b>${q(replyText(A(10), false)).ko}</b>라고 답했어요. 두 답은 숫자 하나만 다르고 말투는 같아요.`,
         `Answers 1 and 10 came in for the same question: <b>${q(A(1).ask).en}</b> Answer 1 said <b>${q(replyText(A(1), false)).en}</b> Answer 10 said <b>${q(replyText(A(10), false)).en}</b> The two differ in one number, and they sound exactly alike.`,
       ),
       T(
@@ -498,15 +502,15 @@ const steps: Step[] = [
   {
     short: T('꼬리표 없는 문장', 'No citation'),
     chapter: 'insight',
-    title: T('꼬리표가 없는 문장은 자료에서 오지 않았어요', "A sentence without a citation didn't come from the material"),
+    title: T('꼬리표가 없는 문장은 자료에서 옮기지 않았다는 표시예요', "A sentence without a citation is a sign it wasn't quoted"),
     body: [
       T(
-        '꼬리표를 달게 하자 꼬리표가 없는 문장이 눈에 띄었어요. 챗봇은 자료에서 옮긴 문장 끝에만 꼬리표를 달아요. 꼬리표가 없는 문장은 자료에서 옮겨 오지 않은 문장이에요.',
-        "Once citations were required, the sentences without one stood out. The chatbot puts a citation only after a sentence it quoted from the material, so a sentence with no citation wasn't taken from the material.",
+        '꼬리표를 달게 하자, 말풍선만 봐도 꼬리표가 없는 문장이 금방 보여요. 챗봇은 자료에서 옮긴 문장 끝에 꼬리표를 달아요. 그래서 꼬리표가 없는 문장은, 챗봇이 지시대로 했다면 자료에서 옮기지 않았다는 표시예요.',
+        "With citations required, a glance at the bubble shows which sentences have none. The chatbot ends each sentence it quoted from the material with a citation. So a sentence with no citation is a sign, if the chatbot followed the instruction, that it wasn't quoted from the material.",
       ),
       T(
-        `3번 답이 그랬어요. 고객이 <b>${q(A(3).ask).ko}</b>라고 묻자 챗봇은 <b>${q(replyText(A(3))).ko}</b>라고 답했어요. 앞 문장에는 자주 묻는 질문의 꼬리표가 있고, 포장지 이야기에는 꼬리표가 없어요. 자료 어디에도 포장지 이야기는 없어요. 말풍선의 빨간 밑줄이 그 문장이에요.`,
-        `Answer 3 was one. A customer asked <b>${q(A(3).ask).en}</b> and the chatbot replied <b>${q(replyText(A(3))).en}</b> The first sentence carries the FAQ citation, and the sentence about wrapping paper has none. Nothing about wrapping paper appears anywhere in the material. The red underline in the bubble marks that sentence.`,
+        `3번 답이 그랬어요. 고객이 <b>${q(A(3).ask).ko}</b>라고 묻자 챗봇은 <b>${q(replyText(A(3))).ko}</b>라고 답했어요. 앞 문장에는 자주 묻는 질문의 꼬리표가 있고, 뒤 문장에는 꼬리표가 없어요. 자료 어디에도 포장지 이야기는 없어요. 말풍선의 빨간 밑줄이 그 뒤 문장이에요.`,
+        `Answer 3 was one. A customer asked <b>${q(A(3).ask).en}</b> and the chatbot replied <b>${q(replyText(A(3))).en}</b> The first sentence carries the FAQ citation, and the second has none. Nothing about wrapping paper appears anywhere in the material. The red underline in the bubble marks that second sentence.`,
       ),
       T(
         `하루의 답 가운데 꼬리표가 없는 문장이 있는 답은 ${nList(NO_CITE).ko}번, ${NO_CITE.length}개예요. 8번은 고맙다는 고객에게 한 인사이고, 15번은 어느 상품인지 되물은 말이에요. 둘은 자료가 필요 없는 답이라 맞았어요.`,
@@ -540,16 +544,16 @@ const steps: Step[] = [
     title: T('프로그램이 꼬리표를 자료와 맞대 봐요', 'A program matches the citations against the material'),
     body: [
       T(
-        '꼬리표도 챗봇이 쓴 글이라 틀릴 수 있어요. 자료에 없는 글을 옮긴 것처럼 쓰거나, 다른 상품의 문장을 옮길 수도 있어요. 그래서 운영자는 작은 프로그램을 붙였어요. 이 레슨은 이 일을 맞춰 보기라고 불러요. 답이 나가면 맞춰 보기가 꼬리표를 자료와 글자로 맞대 보고, 어긋나는 곳이 있으면 그 답이 걸려요.',
-        'A citation is also text the chatbot wrote, so it can be wrong too. It can present text that isn\'t in the material as a quote, or quote a sentence about a different product. So the shop owner added a small program. This lesson calls what it does matching. Each time an answer goes out, the matcher matches its citations against the material, letter by letter, and if anything doesn\'t line up, the answer is flagged.',
+        '꼬리표도 챗봇이 쓴 글이라 틀릴 수 있어요. 자료에 없는 글을 옮긴 것처럼 쓰거나, 다른 상품의 문장을 옮길 수도 있어요. 그래서 운영자는 작은 프로그램을 붙였어요. 이 레슨은 이 프로그램을 맞춰 보기라고 불러요. 답이 나가면 맞춰 보기가 꼬리표를 자료와 글자로 맞대 보고, 어긋나는 곳이 있으면 그 답이 걸려요.',
+        'A citation is also text the chatbot wrote, so it can be wrong too. It can present text that isn\'t in the material as a quote, or quote a sentence about a different product. So the shop owner added a small program. This lesson calls this program the matcher. Each time an answer goes out, the matcher matches its citations against the material, letter by letter, and if anything doesn\'t line up, the answer is flagged.',
       ),
       T(
-        '맞춰 보는 규칙은 셋이에요. 첫째, 옮긴 글이 꼬리표가 가리키는 자료에 글자 그대로 있는지 봐요. 둘째, 꼬리표가 지난 공지를 가리키는지 봐요. 지난 레슨의 공지는 모두 지난 공지예요. 셋째, 꼬리표의 상품 이름이 고객의 질문에 있는지 봐요. 꼬리표가 없는 문장도 걸려요. 맞춰 보기는 글자가 같은지만 보고, 문장의 뜻이 맞는지는 보지 못해요.',
-        "There are three rules. First, the quoted text has to appear, word for word, in the material the citation names. Second, the citation can't point to a past notice; all the notices from the last lesson are past notices. Third, the product name in the citation has to appear in the customer's question. A sentence with no citation gets flagged too. The matcher compares letters only. It can't tell whether a sentence means the right thing.",
+        '맞춰 보는 규칙은 셋이에요. 첫째, 옮긴 글이 꼬리표가 가리키는 자료에 글자 그대로 있는지 봐요. 둘째, 꼬리표가 지난 공지를 가리키는지 봐요. 지난 레슨의 공지는 모두 지난 공지예요. 셋째, 꼬리표의 상품 이름이 고객의 질문에 있는지 봐요. 꼬리표가 없는 문장도 걸려요. 맞춰 보기는 글자가 같은지를 봐요.',
+        "There are three rules. First, the quoted text has to appear, word for word, in the material the citation names. Second, the citation can't point to a past notice; all the notices from the last lesson are past notices. Third, the product name in the citation has to appear in the customer's question. A sentence with no citation gets flagged too. The matcher compares the letters.",
       ),
       T(
-        `판의 빨간 점이 걸린 답이에요. ${nList(FLAGGED).ko}번, ${FLG.checked}개가 걸렸어요. 5번은 ${P.slippers.name.ko}의 문장을 옮기고 그 꼬리표를 달아, 질문의 ${P.boots.name.ko}와 이름이 달랐어요. 20번은 답이 맞았지만 자료의 "젖은 천으로 닦아요" 문장을 한 낱말 바꿔 옮겨서 걸렸어요.`,
-        `On the board, a red dot marks a flagged answer. ${FLG.checked} were flagged: ${nList(FLAGGED).en}. Answer 5 quoted and cited the ${P.slippers.name.en.toLowerCase()}, while the question named the ${P.boots.name.en.toLowerCase()}. Answer 20 was right, but it got flagged because it changed one word when quoting the "Wipe them with a damp cloth" sentence.`,
+        `판의 빨간 점이 걸린 답이에요. ${nList(FLAGGED).ko}번, ${FLG.checked}개가 걸렸어요. 5번은 ${P.slippers.name.ko}의 문장을 옮겨, 꼬리표의 상품 이름이 질문의 ${P.boots.name.ko}와 달랐어요. 20번은 답이 맞았지만 자료의 "젖은 천으로 닦아요" 문장을 한 낱말 바꿔 옮겨서 걸렸어요.`,
+        `On the board, a red dot marks a flagged answer. ${FLG.checked} were flagged: ${nList(FLAGGED).en}. Answer 5 quoted a sentence about the ${P.slippers.name.en.toLowerCase()}, so the product name in its citation didn't match the ${P.boots.name.en.toLowerCase()} in the question. Answer 20 was right, but it got flagged because it changed one word when quoting the "Wipe them with a damp cloth" sentence.`,
       ),
       T(
         `운영자는 걸린 ${FLG.checked}개만 확인해 틀린 답 ${wrongs(FLAGGED).length}개(${nList(wrongs(FLAGGED)).ko}번)를 찾았어요. 1단계와 거의 같은 시간에 ${wrongs(POLICY).length}개 대신 ${wrongs(FLAGGED).length}개를 찾았고, 놓친 틀린 답은 ${POL.missed}개에서 ${FLG.missed}개로 줄었어요.`,
@@ -591,8 +595,8 @@ const steps: Step[] = [
         `That takes time, though. Say checking one answer takes ${MINUTES_PER_ANSWER} minute (an example). Checking all of them takes ${ALL.minutes} minutes, and checking only the flagged ones takes ${FLG.minutes}. For a shop that gets ${fmt(BIG_DAY)} answers a day, checking them all takes ${fmt(minutesFor('all', BIG_DAY))} minutes, more than ${Math.floor(minutesFor('all', BIG_DAY) / 60)} hours, against ${fmt(minutesFor('flagged', BIG_DAY))} minutes for the flagged ones.`,
       ),
       T(
-        '확인할 답을 줄이면 시간을 아끼는 대신 틀린 답을 조금 놓쳐요. 표는 세 방법을 나란히 놓았어요.',
-        'Checking fewer answers saves time, and a few wrong ones get through. The table puts the three methods side by side.',
+        '확인할 답을 줄이면 시간을 아끼는 대신 놓치는 틀린 답이 늘어요. 표는 세 방법을 나란히 놓았어요.',
+        'Checking fewer answers saves time, and more wrong answers get through. The table puts the three methods side by side.',
       ),
     ],
     forBuilders: T(
@@ -600,7 +604,7 @@ const steps: Step[] = [
       'Instead of reviewing everything, sample by risk. Set the balance by weighing review time against the impact of missed errors.',
     ),
     changes: [
-      T('- 말풍선, 선과 흐름', '- The bubble, lines and flows'),
+      T(`- 자료 · ${MATCHER.ko} · 말풍선, 선과 흐름`, '- The material, matcher and bubble, with their lines and flows'),
       T(`~ 판(넓은 배치에만): ${DAY}칸 모두 드러남(틀림 ${nList(WRONG).ko}번)`, `~ Board (wide layout only): all ${DAY} cells shown (wrong: ${nList(WRONG).en})`),
       T(
         `+ 표: 확인에 드는 시간(${(['policy', 'flagged', 'all'] as const).map((m) => `${METHOD_NAME[m].ko} ${minutesFor(m)}분`).join(' · ')})`,
@@ -609,7 +613,8 @@ const steps: Step[] = [
       T(`~ 지표 칩: 확인한 답 ${ALL.checked} / ${DAY} · 놓친 틀린 답 ${ALL.missed}`, `~ Metric chips: answers checked ${ALL.checked} / ${DAY} · errors missed ${ALL.missed}`),
     ],
     metrics: chips('all'),
-    scene: { entities: { material, matcher, model, table: timeTable, board: { ...board('all'), only: 'wide' } }, links: {}, flows: [] },
+    // 맞춰 보기를 쓰지 않는 단계라 자료 · 맞춰 보기를 치운다(선 없이 서 있으면 좁은 배치에서 무엇을 하는 물건인지 흐려진다)
+    scene: { entities: { model, table: timeTable, board: { ...board('all'), only: 'wide' } }, links: {}, flows: [] },
   },
   {
     short: T('겹치기', 'Both'),
@@ -635,6 +640,7 @@ const steps: Step[] = [
     ),
     changes: [
       T('- 표', '- The table'),
+      T(`+ 자료 · ${MATCHER.ko}, 자료 → ${MATCHER.ko}, 모델 → ${MATCHER.ko}: 답 · 꼬리표`, '+ Material and the matcher, material → matcher, model → matcher: answer and citations'),
       T(
         `+ 말풍선(넓은 배치에만): 12번 답(빨간 테두리, ${q(MARKS[12][0]).ko} 문장에 빨간 밑줄)`,
         `+ Bubble (wide layout only): answer 12 (red outline, ${q(MARKS[12][0]).en} underlined in red)`,
@@ -690,15 +696,15 @@ const steps: Step[] = [
   {
     short: T('복습', 'Recap'),
     chapter: 'recap',
-    title: T('답 확인하기', 'Checking the answer'),
+    title: T('답 확인하기', 'Checking answers'),
     body: [
       T(
         `정리해 볼게요. 운영자는 하루의 답 ${DAY}개 가운데 어느 답을 확인할지 정해야 했어요. 말투로는 맞는 답과 틀린 답을 가를 수 없었어요. 그래서 답의 문장마다 옮긴 자료의 이름을 꼬리표로 달게 했고, 맞춰 보기가 꼬리표를 자료와 글자로 맞대 확인할 답을 ${FLG.checked}개로 줄였어요.`,
         `To sum up, the shop owner had to decide which of the day's ${DAY} answers to check. Tone couldn't separate right answers from wrong ones. So the chatbot was told to cite the material behind each sentence, and the matcher matched those citations against the material letter by letter, cutting the answers to check down to ${FLG.checked}.`,
       ),
       T(
-        `규정이 걸린 답만 확인했을 때 놓친 틀린 답은 ${POL.missed}개였고, 걸린 답을 겹쳐 확인하자 ${BOTH.missed}개로 줄었어요. 남은 12번처럼 옮긴 문장은 맞고 답을 틀리게 쓴 답은 글자를 맞대서는 걸리지 않아요. 챗봇에게 직접 물을 때도 출처를 묻고, 그 원문을 직접 열어 확인해요.`,
-        `Checking only the policy answers missed ${POL.missed} wrong answers; adding the flagged ones brought that down to ${BOTH.missed}. An answer like 12, with the right quote but a wrong answer, doesn't get caught by matching letters. When you ask a chatbot yourself, ask for the source and open the original to check.`,
+        `규정이 걸린 답만 확인했을 때 놓친 틀린 답은 ${POL.missed}개였고, 두 방법을 겹쳐 확인하자 ${BOTH.missed}개로 줄었어요. 남은 12번처럼 옮긴 문장은 맞고 답을 틀리게 쓴 답은 글자를 맞대서는 걸리지 않아요. 챗봇에게 직접 물을 때도 출처를 묻고, 그 원문을 직접 열어 확인해요.`,
+        `Checking only the policy answers missed ${POL.missed} wrong answers; layering the two methods brought that down to ${BOTH.missed}. An answer like 12, with the right quote but a wrong answer, doesn't get caught by matching letters. When you ask a chatbot yourself, ask for the source and open the original to check.`,
       ),
     ],
     callout: {
@@ -723,7 +729,7 @@ const steps: Step[] = [
 
 export const checkingAnswers: Lesson = {
   id: 'checking-answers',
-  title: T('답 확인하기', 'Checking the answer'),
+  title: T('답 확인하기', 'Checking answers'),
   summary: T(
     '하루 동안 답 20개를 낸 챗봇과 함께, 말투로는 가를 수 없는 틀린 답을 출처 꼬리표와 맞춰 보기로 골라내는 법과 그래도 남는 답을 봐요.',
     "Follow a chatbot that gave 20 answers in a day. See how citations and a matcher pick out wrong answers that tone can't, and which ones still slip through.",

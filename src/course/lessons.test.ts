@@ -4326,7 +4326,8 @@ describe('14강 — 단계별로 지킬 것', () => {
     expect(textOf(3)).toEqual(CK.replyText(CK.ANSWERS[9], false))
     expect(textOf(3, 'right')).toEqual(CK.replyText(CK.ANSWERS[0], false))
     expect(textOf(4)).toEqual(CK.replyText(CK.ANSWERS[9]))
-    expect(textOf(4).ko).toBe('받은 날부터 14일 안에 하면 돼요. [공지 · 2024년 12월]')
+    // 대괄호 안은 줄바꿈하지 않는 빈칸이다(꼬리표가 두 줄로 갈리지 않게)
+    expect(textOf(4).ko).toBe('받은 날부터 14일 안에 하면 돼요. [공지\u00a0·\u00a02024년\u00a012월]')
     expect(textOf(5)).toEqual(CK.replyText(CK.ANSWERS[2]))
     expect(textOf(8)).toEqual(CK.replyText(CK.ANSWERS[11]))
     for (const n of [3, 4, 5, 6, 8]) expect((step(n).scene.entities.answer as BubbleEntity).tone, `step ${n}`).toBe('bad')
@@ -4356,7 +4357,7 @@ describe('14강 — 단계별로 지킬 것', () => {
     expect(bodyOf(8)).toContain('틀린 답 4개')
     expect(bodyOf(9)).toContain(CK.ASK_SOURCE.ask.ko)
     expect(bodyOf(10)).toContain(`확인할 답을 ${FLG.checked}개로 줄였어요`)
-    expect(bodyOf(10)).toContain(`${POL.missed}개였고, 걸린 답을 겹쳐 확인하자 ${BOTH.missed}개로`)
+    expect(bodyOf(10)).toContain(`${POL.missed}개였고, 두 방법을 겹쳐 확인하자 ${BOTH.missed}개로`)
     // 본문에는 "5 / 20" 꼴을 쓰지 않는다(칩의 꼴)
     for (const lang of LANGS) for (let n = 1; n <= 10; n++) expect(bodyOf(n, lang), `${lang} ${n}`).not.toMatch(/\d \/ \d/)
   })
@@ -4369,11 +4370,17 @@ describe('14강 — 단계별로 지킬 것', () => {
     expect(numbers).toEqual([])
   })
 
-  it('대조는 둘까지, 수사 의문문이 없다(따옴표 안 질문은 인용), 쓰지 않는 말이 없다', () => {
-    const ko = prose('ko').flatMap((t) => t.match(/뜻이지|이지 [^.]*아니|뿐[^.]*(지는|지 않|아니)|아니라|, not |지 않고|만 하지 않|만이 아니|지 않거든/g) ?? [])
-    expect(ko.length, ko.join()).toBeLessThanOrEqual(2)
-    const en = prose('en').flatMap((t) => t.match(/, not |\bnot [^.]*, but\b|\bIt'?s not\b[^.]*—|doesn't mean|\b(doesn't|isn't|don't)\b[^.]*\.\s+(It|They)\b|isn't the only|never at|doesn't make/g) ?? [])
-    expect(en.length, en.join()).toBeLessThanOrEqual(2)
+  it('대조는 3 · 8단계에 하나씩, 수사 의문문이 없다(따옴표 안 질문은 인용), 쓰지 않는 말이 없다', () => {
+    // 대조(설계 2절)는 3단계(말투)와 8단계(맞춰 보기가 못 보는 것)에만 하나씩. "~만 보고, ~지 못해요/않아요"도 대조다
+    const KO_CONTRAST = /뜻이지|이지 [^.]*아니|뿐[^.]*(지는|지 않|아니)|아니라|, not |지 않고|만 하지 않|만이 아니|지 않거든|만 보고[^.]*(못해요|않아요)/g
+    const EN_CONTRAST = /, not |\bnot [^.]*, but\b|\bIt'?s not\b[^.]*—|doesn't mean|\b(doesn't|isn't|don't)\b[^.]*\.\s+(It|They)\b|isn't the only|never at|doesn't make|\bonly\b[^.]*\.\s+(It|They) (can't|doesn't)/g
+    const contrastSteps = (lang: 'ko' | 'en', re: RegExp) =>
+      lesson().steps.flatMap((s, i) => [...s.body, ...(s.callout ? [s.callout.text] : [])].flatMap((t) => (plain(t[lang]).match(re) ?? []).map(() => i + 1)))
+    expect(contrastSteps('ko', KO_CONTRAST)).toEqual([3, 8])
+    expect(contrastSteps('en', EN_CONTRAST)).toEqual([3, 8])
+    // 넓힌 식이 고치기 전 6단계 문장을 잡는다
+    expect('맞춰 보기는 글자가 같은지만 보고, 문장의 뜻이 맞는지는 보지 못해요.').toMatch(KO_CONTRAST)
+    expect("The matcher compares letters only. It can't tell whether a sentence means the right thing.").toMatch(EN_CONTRAST)
     for (const t of [...prose('ko'), ...prose('en')]) expect(t.replace(/"[^"]*"/g, '""'), t).not.toMatch(/\?/)
     for (const t of prose('ko')) expect(t, t).not.toMatch(/셈이에요|셈이죠|사실상|결국|핵심은|마법|무게|덜어 ?내/)
     for (const t of prose('en')) expect(t, t).not.toMatch(/\blet'?s\b|\bdive\b|\bcrucial\b|\bessentially\b|\bmagic|\bsimply\b|\bjust\b|\bweigh/i)
@@ -4417,8 +4424,8 @@ describe('14강 — 단계별로 지킬 것', () => {
     for (const name of ['the third lesson', 'the fourth lesson', 'the twelfth lesson', 'the last lesson']) expect(en, name).toContain(name)
     expect(bodyOf(4)).toContain('출처 꼬리표, 줄여서 꼬리표라고 불러요')
     expect(bodyOf(4, 'en')).toContain('calls the header at the end of a sentence a citation')
-    expect(bodyOf(6)).toContain(`이 일을 ${MATCHER_14.ko}라고 불러요`)
-    expect(bodyOf(6, 'en')).toContain('calls what it does matching')
+    expect(bodyOf(6)).toContain(`이 프로그램을 ${MATCHER_14.ko}라고 불러요`)
+    expect(bodyOf(6, 'en')).toContain(`calls this program the ${MATCHER_14.en.toLowerCase()}`)
     for (const n of [1, 2, 3]) expect(bodyOf(n), `step ${n}`).not.toMatch(/꼬리표|맞춰 보기/)
     for (const n of [1, 2, 3, 4, 5]) expect(bodyOf(n), `step ${n}`).not.toMatch(/맞춰 보기/)
   })
@@ -4535,7 +4542,7 @@ const distToPolyline = (p: Point, pts: Point[]) => {
   return best
 }
 
-const problemsOf = ({ l, scene, where }: { l: SceneLayout; scene: Scene; where: string }) => {
+const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scene: Scene; where: string; lessonId: string }) => {
   const problems: string[] = []
   const { width, height } = l
   const things = Object.values(l.things)
@@ -4622,6 +4629,21 @@ const problemsOf = ({ l, scene, where }: { l: SceneLayout; scene: Scene; where: 
     const a = pointAlong({ link: g, dist: g.length - ARROW })
     const b = g.pts[g.pts.length - 1]
     for (const [id, box] of flats) if (segmentHitsBox({ a, b, box, inset: -2 })) problems.push(`${where}: 선 ${g.id}의 화살촉을 ${id}가 가린다`)
+    // 선은 제 양 끝 물건의 옆면을 가로지르지 않는다 — 지붕에서 나온 선이 앞쪽 아래의 물건으로 내려가면 제 물건의 지붕 그림과 앞면 위로
+    // 그어진다(14강 6 · 8단계 자료 → 맞춰 보기). 바닥 검사는 양 끝 물건을 빼므로 화면에서 따로 본다. 끝에서 8px 안, 변에서 2px 안,
+    // 물건 뒤로 숨는 구간은 세지 않는다. 띠는 지붕이 길게 이어져 제 구간에서 오르는 선이 다른 구간 위를 지나는 것이 정상이라 뺀다
+    for (const end of ['from', 'to'] as const) {
+      const t = l.things[link[end]]
+      if (!t || t.entity.kind === 'strip' || SIDE_CROSS_OK.has(`${lessonId}:${g.id}:${end}`)) continue
+      for (let d = 8; d <= g.length - 8; d += 2) {
+        const p = pointAlong({ link: g, dist: end === 'from' ? d : g.length - d })
+        if (isHiddenAt(g, end === 'from' ? d : g.length - d)) continue
+        if (t.outlines.some((o) => o.length === 6 && deepInside(o, p, 2) && !deepInside(roofOf(o), p, -2))) {
+          problems.push(`${where}: 선 ${g.id}가 제 ${end === 'from' ? '시작' : '끝'} 물건 ${t.id}의 옆면을 가로지른다`)
+          break
+        }
+      }
+    }
     // 카드·알약이 선을 덮지 않는다(자기 라벨은 선 옆에 붙는다)
     for (const [id, box] of flats) {
       if (id === `label:${g.id}`) continue
@@ -4647,6 +4669,31 @@ const problemsOf = ({ l, scene, where }: { l: SceneLayout; scene: Scene; where: 
   return problems
 }
 
+/**
+ * 옆면 가로지르기 검사에서 빼는 선(레슨:선:끝). 5강 좁은 배치의 번호로 꺼내기는 모델 지붕 끝(0.95)에서 앞쪽 판으로 건너가며 모델의 앞 모서리를
+ * 30px 남짓 지난다 — 이 검사가 생기기 전에 확정한 그림이라 그대로 두고 리드에게 알린다
+ */
+const SIDE_CROSS_OK = new Set(['words-as-numbers:lookup:from'])
+
+/** 볼록 다각형의 변들에서 안쪽으로 d 넘게 들어간 점인가(d가 음수면 바깥 |d|까지 넉넉하게 본다) */
+const deepInside = (poly: Point[], p: Point, d: number) => {
+  const area = poly.reduce((a, q, i) => {
+    const r = poly[(i + 1) % poly.length]
+    return a + q.x * r.y - r.x * q.y
+  }, 0)
+  const turn = Math.sign(area)
+  if (!turn) return false
+  return poly.every((a, i) => {
+    const b = poly[(i + 1) % poly.length]
+    const len = Math.hypot(b.x - a.x, b.y - a.y)
+    if (len < 1e-6) return true
+    return (turn * ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x))) / len > d
+  })
+}
+
+/** 상자 실루엣(뒤 위 · 오른쪽 위 · 오른쪽 아래 · 앞 아래 · 왼쪽 아래 · 왼쪽 위)에서 지붕 네 꼭짓점. 앞 위 꼭짓점은 앞 아래를 기둥 높이만큼 올린 곳 */
+const roofOf = (o: Point[]): Point[] => [o[0], o[1], { x: o[3].x + o[1].x - o[2].x, y: o[3].y + o[1].y - o[2].y }, o[5]]
+
 const LAYOUT_CASES = READY_LESSON_IDS.flatMap((id) => SIZES.map(([w, h]) => [id, w, h] as [string, number, number]))
 
 describe('배치', () => {
@@ -4662,7 +4709,7 @@ describe('배치', () => {
       for (const { label, scene } of stepScenes(step)) for (const lang of LANGS) {
         const l = layoutScene({ scene, lang, width, height, fit })
         expect(l.mode).toBe(modeFor(width))
-        problems.push(...problemsOf({ l, scene, where: `${width}x${height} ${lang} step ${i + 1} ${label}` }))
+        problems.push(...problemsOf({ l, scene, where: `${width}x${height} ${lang} step ${i + 1} ${label}`, lessonId: id }))
       }
     })
     expect([...new Set(problems)]).toEqual([])
