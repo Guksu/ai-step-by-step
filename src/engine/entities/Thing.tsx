@@ -295,7 +295,7 @@ const StripThing = ({
           // 채움이 달린 구간(9강 빈 칸, 12강 풀이 · 답)은 점선 윤곽 위로 흐름이 닿는 만큼 차오른다
           if (p.empty || p.fill) return <EmptyPart key={`empty:${p.id}`} p={p} t={t} fit={fit} filled={fills[p.id ?? ''] ?? 0} />
           const m = motions?.parts[p.id ?? ''] ?? null
-          const cls = [p.reserved ? 'is-reserved' : '', p.tone === 'light' ? 'is-light' : '', p.tag ? 'is-tag' : ''].filter(Boolean).join(' ')
+          const cls = [p.reserved ? 'is-reserved' : '', p.tone === 'light' ? 'is-light' : '', p.tag ? 'is-tag' : '', p.header ? 'is-header' : ''].filter(Boolean).join(' ')
           if (motions?.filled?.[p.id ?? '']) {
             // 빈자리가 찼다(10강): 그 자리의 점선 윤곽 위에 구간 상자가 불투명도로만 나타난다(9강 빈 칸 채움과 같은 꼴)
             return (

@@ -149,6 +149,11 @@ export type StripSegment = {
   alternate?: true
   /** 앞 단계의 띠에 없던 이 구간은 불투명도로 나타난다(11강 7단계: 예시 수를 바꾸면 예시 구간이 들어온다). 처음 그린 띠에서는 그대로 */
   fadeIn?: true
+  /**
+   * 머리글 구간(13강): 자료 앞에 운영자가 적은 이름 · 날짜. 이름표처럼 짧은 고정 길이(TAGGED.header, 이름표보다 짧다)이고,
+   * 이름표(짙은 마디)와 갈리게 흰 면 + 그 역할의 외곽선 색으로 칠한다. 범례에는 머리글 모두를 한 줄로 묶는다. 띠가 tagged일 때만 쓴다
+   */
+  header?: true
 }
 
 export type StripEntity = EntityBase & {
@@ -182,6 +187,10 @@ export type StripEntity = EntityBase & {
    * taggedLayout의 나눔으로 거꾸로 센다(strip.ts anchoredLength). 있으면 width를 쓰지 않는다. tagged인 띠만
    */
   anchor?: { id: string; length: PerMode<number> }
+  /*
+   * 13강: tagged와 capacity를 함께 쓸 수 있다 — 창 길이의 띠에 이름표 · 머리글(고정 길이) · 채움 · 표시 줄이 실리고,
+   * 남은 자리가 띠 끝까지 빈 칸이다. 범례는 이름표 띠의 묶음 + 머리글 · 이름표 줄 + 남은 자리(또는 넘침). 밀려난 구간은 다루지 않는다
+   */
 }
 
 /** 낱말 지도의 점 하나(5강). x·y는 데이터 좌표(0~10) — 판 윗면에 같은 비율로 펼친다 */

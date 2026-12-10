@@ -244,6 +244,24 @@
   fill: color-mix(in srgb, var(--c5) 68%, #000000);
   stroke: color-mix(in srgb, var(--c5) 68%, #000000);
 }
+/* 13강 머리글 구간: 자료 앞의 짧은 마디. 이름표(짙은 마디)와 갈리게 흰 면 + 그 역할의 외곽선 색 —
+   운영자가 쓴 보통 글자라 띠의 다른 구간과 같은 입체이고, 면만 종이처럼 희다. 짧아서 글이 아니라 길이 · 면으로 가리킨다 */
+.is-header .iso-top {
+  fill: var(--iso-pill);
+  stroke: var(--c5);
+}
+.is-header .iso-front {
+  fill: color-mix(in srgb, var(--iso-pill) 80%, var(--c3));
+  stroke: var(--c5);
+}
+.is-header .iso-side {
+  fill: color-mix(in srgb, var(--iso-pill) 60%, var(--c3));
+  stroke: var(--c5);
+}
+.is-header .iso-sil {
+  fill: var(--c5);
+  stroke: var(--c5);
+}
 /* 9강 빈 챗봇 칸: 남은 자리(2강)와 같은 점선 윤곽 + 옅은 윗면·앞면(앞 이름표의 옆면을 덮는다).
    채움은 상자 하나이고, 한 조각 더 긴 상자가 불투명도로만 나타난다 */
 /* 무대 바탕과 섞은 불투명한 옅은 색 — 반투명이면 앞 이름표의 옆면이 비쳐 그 이름표만 커 보인다 */
@@ -1203,6 +1221,12 @@
 .legend-swatch.swatch-dropped {
   fill-opacity: 0.45;
   stroke-width: 2.6;
+}
+/* 13강 머리글: 띠의 머리글과 같은 흰 면 + 역할 외곽선 */
+.legend-swatch.swatch-header {
+  fill: var(--iso-pill);
+  stroke: var(--c5);
+  stroke-width: 2;
 }
 .legend-swatch.swatch-tag {
   fill: var(--c5);
