@@ -392,11 +392,11 @@
 | 자료 | material | 설정 칸에 넣는 글 전부. 칩 이름 "자료" / "Material", 띠의 자료 구간과 범례 줄의 이름도 같다 — 범례는 자료를 한 줄 "자료 60,000"으로 묶는다(자료마다 줄을 두지 않는다. 어느 자료인지는 2단계 표시 · 막대 · 본문이 말한다). "문서" · "컨텍스트"를 본문에서 쓰지 않는다 |
 | 자료 양 | how much material | 만져 보기 이름. 값 "안내만 · 골라 넣음 · 상품 전부 · 다 넣음" / "Notes only · Hand-picked · All products · Everything" |
 | 쓰이는 비율 | relevant (칩) · relevant share (본문) | 시험 질문에 쓰이는 자료 ÷ 자료 양 |
-| 골라 넣기 | hand-picking · putting in only what's needed | 5단계에서 한 번 풀어 이름 붙인다("이 레슨은 이렇게 넣는 방법을 골라 넣기라고 불러요" / "This lesson calls that hand-picking"). 반대말은 "빼다"(7.3 · 7.5 — "덜어 내다"를 본문 동사로 쓰지 않는다). 정산표 이름 "Picking" |
+| 골라 넣기 | hand-picking · putting in only what's needed | 5단계에서 한 번 풀어 이름 붙인다("이 레슨은 이렇게 넣는 방법을 골라 넣기라고 불러요" / "This lesson calls that hand-picking"). 반대말은 "빼다"(7.3 · 7.5 — "덜어 내다"를 본문 동사로 쓰지 않는다). 정산표 이름 "Hand-picking" |
 | 지난 공지 | past notices | 자료 이름 |
 | 자주 묻는 질문 | FAQ | 영어 본문은 처음에 "frequently asked questions (FAQ)"로 한 번, 뒤는 "FAQ". 한국어는 늘 "자주 묻는 질문" |
-| 머리글 | header | 자료마다 앞에 붙인 이름 · 날짜. 9강의 "이름표"와 다른 말이고 띠에서도 다른 꼴(흰 면의 짧은 마디)이다. 범례 "머리글 20×5" / "Headers 20×5" |
-| 따를 쪽 지시 | notes-first instruction | 8단계 지시. 범례 "따를 쪽 지시" / "Notes first", 본문 "the notes-first instruction"("Follow notes"는 294 무대에서 범례를 한 열로 무너뜨렸다) |
+| 머리글 | header | 자료마다 앞에 붙인 이름 · 날짜. 9강의 "이름표"와 다른 말이고 띠에서도 다른 꼴(띠 위로 솟은 흰 판)이다. 본문 · 바뀐 것 목록은 색으로 가리키지 않고 "자료마다 맨 앞에 붙은 짧은 마디" / "the short segment at the front of each kind of material"로 쓴다. 범례 "머리글 20×5" / "Headers 20×5" |
+| 따를 쪽 지시 · 따를 쪽 | notes-first instruction · which one to follow | 8단계 지시. 범례 "따를 쪽 지시" / "Notes first", 본문 "the notes-first instruction"("Follow notes"는 294 무대에서 범례를 한 열로 무너뜨렸다). "따를 쪽"은 영어로 "which one to follow"("which side"는 쓰지 않는다 — 정산표만 294 무대 폭 때문에 "Headers, which to follow"). 지시가 하는 일은 "따를 쪽으로 기울게 한다" / "tilts the model toward the notes" — "정해 준다"처럼 세게 쓰지 않는다 |
 | 옮겨 쓰기 · 옮겨 쓰기 지시 · 옮겨 쓴 문장 | quoting · quote · quote-first instruction | 9단계. 범례 "옮겨 쓰기 지시" / "Quote first", 띠 구간 "옮겨 쓴 문장" / "Quote" |
 | 세기가 나뉜다 | the strength is split | 6강의 "세기"와 같은 말(3단계) |
 | 창 | window | 2강과 같다. 띠 · 범례 제목 "창 · 100,000토큰" / "Window · 100,000 tokens" — 합이 아니라 창 크기만(칩의 자료 양과 어긋나지 않게) |

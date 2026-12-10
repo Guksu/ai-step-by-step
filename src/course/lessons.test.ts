@@ -4053,12 +4053,17 @@ describe('13강 — 단계별로 지킬 것', () => {
       const flowIds = typeof live.flow === 'string' ? [live.flow] : [...live.flow]
       const fills = scene.flows.filter((f) => flowIds.includes(f.id))
       expect(fills.length, n).toBe(flowIds.length)
-      expect(live.over, n).toBe(fills.reduce((a, f) => a + (f.count ?? 0), 0))
+      // 9단계는 흐름마다 줄 하나(옮겨 쓴 줄 · 답 줄) — over가 흐름마다의 배열이고, 말풍선 글의 줄 수와 같다
+      if (Array.isArray(live.over)) {
+        expect(live.over, n).toEqual(fills.map((f) => f.count ?? 0))
+        for (const lang of ['ko', 'en'] as const) expect(b.text[lang].split('\n').length, `${n} ${lang}`).toBe(fills.length)
+      } else expect(live.over, n).toBe(fills.reduce((a, f) => a + (f.count ?? 0), 0))
       const segFills = winOf(scene).segments.filter((s) => s.fill).map((s) => s.fill!.flow)
       expect(segFills.sort(), n).toEqual(flowIds.sort())
     }
     expect(bubbleOf(step(1).scene)!.tone).toBe('bad')
     for (const n of [5, 6, 8, 9]) expect(bubbleOf(step(n).scene)!.tone, `${n}`).toBeUndefined()
+    expect(bubbleOf(step(9).scene)!.live!.over).toEqual([5, 4])
     // 9단계: 옮겨 쓴 문장 → 답, 옮겨 쓴 문장은 쇼핑몰 안내에 있다
     expect(win(9).segments.slice(-2).map((s) => s.id)).toEqual(['quote', 'answer'])
     expect(SHOP_NOTES_TEXT_13.ko).toContain(QUOTE_13.text.ko)
@@ -4068,7 +4073,7 @@ describe('13강 — 단계별로 지킬 것', () => {
   it('본문의 수는 표와 같다', () => {
     expect(bodyOf(1)).toContain(`모두 ${fmt(60000)}토큰이에요`)
     expect(bodyOf(1)).toContain(`${N}개 가운데 ${R.all}개만 맞았어요`)
-    expect(bodyOf(1, 'en')).toContain(`only ${R.all} of the ${N}`)
+    expect(bodyOf(1, 'en')).toContain(`Only ${R.all} came back right`)
     expect(bodyOf(2)).toContain(`창은 ${fmt(WINDOW_13)}토큰이라 자료 ${fmt(60000)}토큰이 다 들어가요`)
     expect(bodyOf(2)).toContain(`${fmt(4000)}토큰이라 ${relevantPct_13('all')}%예요`)
     expect(bodyOf(2)).toContain(QUOTE_13.text.ko)
@@ -4088,7 +4093,7 @@ describe('13강 — 단계별로 지킬 것', () => {
     expect(bodyOf(7)).toContain('100%, 100%, 12%, 7%')
     expect(bodyOf(7)).toContain(`${fmt(30000)}토큰 가운데 시험 질문에 쓰이는 몫이 ${fmt(1000)}토큰`)
     expect(bodyOf(8)).toContain(MATERIAL_CUES_13.headers.text.ko)
-    expect(bodyOf(8)).toContain(`${N}개 가운데 ${R.headers}개를 맞혔어요`)
+    expect(bodyOf(8)).toContain(`맞힌 질문이 ${N}개 가운데 ${R.headers}개가 됐어요`)
     expect(bodyOf(9)).toContain(MATERIAL_CUES_13.quote.text.ko)
     expect(bodyOf(9)).toContain(`옮겨 쓴 문장 ${LONG_TOKENS_13.quote}토큰이 먼저 차고, 답 ${LONG_TOKENS_13.answer}토큰이`)
     expect(bodyOf(9)).toContain(`${N}개를 모두 맞혔어요`)
@@ -4176,8 +4181,8 @@ describe('13강 — 단계별로 지킬 것', () => {
     const l2 = lessons.find((l) => l.id === 'tokens-and-memory')!
     const callouts = l2.steps.flatMap((s) => (s.callout ? [s.callout.text] : []))
     const long = callouts.find((t) => t.ko.includes('글이 아주 길면'))!
-    expect(long.ko).toContain('가운데 부분을 덜 챙기기도 해요')
-    expect(long.en).toContain('give less weight to the middle')
+    expect(long.ko).toContain('가운데 부분이 덜 쓰이기도 해요')
+    expect(long.en).toContain('the part in the middle can get used less')
     expect(long.ko).not.toContain('앞부분')
   })
 

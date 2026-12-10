@@ -319,6 +319,23 @@ export const liveShown = ({ from, arrived, words, over }: { from: number; arrive
   return Math.max(0, Math.min(words - 1, from + Math.round(((words - from) * arrived) / over)))
 }
 
+/** 말풍선 글의 줄마다 낱말 수(13강 live의 줄마다 흐름) */
+export const bubbleLineWords = ({ text, lang }: { text: { ko: string; en: string }; lang: Lang }) => bubbleParas(pick({ text, lang })).map((p) => p.length)
+/**
+ * live의 over가 흐름마다 있을 때(13강): 흐름 i의 도착이 줄 i만 쓴다. 줄마다 liveShown의 비례 쓰기와 같고(마지막 도착 전에는
+ * 한 낱말 이상 남긴다), 앞 줄이 다 써지기 전에는 다음 줄로 넘어가지 않는다. 옮겨 쓴 줄과 답 줄을 한 over로 고르게 펴면
+ * 옮겨 쓰는 동안 답 줄의 첫 낱말이 먼저 나왔다. 끝나는 때는 그대로 — 마지막 흐름의 마지막 도착에서 글 전부
+ */
+export const liveShownLines = ({ from, arrived, lines, over }: { from: number; arrived: readonly number[]; lines: readonly number[]; over: readonly number[] }) => {
+  let total = 0
+  for (let i = 0; i < lines.length; i++) {
+    const part = liveShown({ from: i === 0 ? from : 0, arrived: arrived[i] ?? 0, words: lines[i], over: over[i] ?? 1 })
+    total += part
+    if (part < lines[i]) break
+  }
+  return total
+}
+
 export const measureBubble = ({
   entity,
   lang,

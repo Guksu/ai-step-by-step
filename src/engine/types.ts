@@ -179,7 +179,9 @@ export type StripEntity = EntityBase & {
   legendAt: Placement
   /**
    * 9강 꼴: 이름표 구간·빈 칸을 쓸 수 있고, 작은 구간의 최소 길이가 짧으며(TAGGED.min), 범례는 이름·역할·면이 같은 구간을
-   * 한 줄로 묶는다("규칙 30×2"). 없으면 1~8강의 띠와 한 픽셀도 다르지 않다
+   * 한 줄로 묶는다("규칙 30×2"). 없으면 1~8강의 띠와 한 픽셀도 다르지 않다.
+   * 13강: capacity와 함께 쓸 수 있다 — 창 길이의 띠에 이름표 · 머리글(고정 길이) · 채움 · 표시 줄이 실리고, 남은 자리가 띠 끝까지
+   * 빈 칸이다(strip.ts taggedCapacityLayout). 범례는 이름표 띠의 묶음 + 머리글 · 이름표 줄 + 남은 자리(또는 넘침). 밀려난 구간은 다루지 않는다
    */
   tagged?: true
   /**
@@ -187,10 +189,6 @@ export type StripEntity = EntityBase & {
    * taggedLayout의 나눔으로 거꾸로 센다(strip.ts anchoredLength). 있으면 width를 쓰지 않는다. tagged인 띠만
    */
   anchor?: { id: string; length: PerMode<number> }
-  /*
-   * 13강: tagged와 capacity를 함께 쓸 수 있다 — 창 길이의 띠에 이름표 · 머리글(고정 길이) · 채움 · 표시 줄이 실리고,
-   * 남은 자리가 띠 끝까지 빈 칸이다. 범례는 이름표 띠의 묶음 + 머리글 · 이름표 줄 + 남은 자리(또는 넘침). 밀려난 구간은 다루지 않는다
-   */
 }
 
 /** 낱말 지도의 점 하나(5강). x·y는 데이터 좌표(0~10) — 판 윗면에 같은 비율로 펼친다 */
@@ -342,9 +340,10 @@ export type BubbleEntity = EntityBase & {
    * 도착하기 전에는 "…"(쓰는 중)이다. 동작 줄이기에서는 글 전부를 보인다.
    * from은 언어마다 다를 수 있다(3강 7단계: 이미 쓴 "받은 날부터"는 2낱말, "You can return them within"은 5낱말).
    * flow가 여럿이면 도착 수를 더한다. over: 흐름들의 도착이 over에 닿으면 글 전부 — 남은 낱말을 도착 수에 비례해 보인다
-   * (12강: 띠의 챗봇 칸을 채우는 풀이 · 답 흐름이 말풍선도 써서, 언어마다 낱말 수가 달라도 띠와 함께 끝난다)
+   * (12강: 띠의 챗봇 칸을 채우는 풀이 · 답 흐름이 말풍선도 써서, 언어마다 낱말 수가 달라도 띠와 함께 끝난다).
+   * over가 흐름마다의 배열이면 흐름 i의 도착이 글의 줄 i만 쓴다(13강: 옮겨 쓴 줄 → 답 줄, measure.ts liveShownLines)
    */
-  live?: { flow: string | readonly string[]; from: PerLang<number>; over?: number }
+  live?: { flow: string | readonly string[]; from: PerLang<number>; over?: number | readonly number[] }
   /** 이보다 길면 줄임표로 자른다. pieces가 있으면 "… +N조각"으로 줄인다. 배치마다 다를 수 있다(11강: 문장으로 풀어 쓴 카드는 넓은 배치에서 다섯 줄, 좁은 배치에서 세 줄) */
   maxLines?: PerMode<number>
   maxWidth?: PerMode<number>

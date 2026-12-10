@@ -229,17 +229,34 @@ export const taggedLayout = ({ entity, lang, length }: { entity: StripEntity; la
 
 /**
  * 13강: 창이 있는 이름표 띠. 띠 전체 길이가 창이고, 이름표 · 머리글은 고정 길이, 나머지 구간과 남은 자리가 그 밖의 길이를
- * allocate로 나눈다(작은 것 = 최소 길이 + 몫/3, 최소 길이는 2강의 minLength — baseCapacity로 줄일 수 있다). 넘치면 2강처럼
+ * allocate로 나눈다(머리글의 길이는 나눈 뒤 제 자료의 몫에서 — 아래)(작은 것 = 최소 길이 + 몫/3, 최소 길이는 2강의 minLength — baseCapacity로 줄일 수 있다). 넘치면 2강처럼
  * 띠 끝 너머로 넘친 조각. 밀려난 구간은 다루지 않는다(이 꼴을 쓰는 레슨에 없다)
  */
 const taggedCapacityLayout = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): CapacityLayout => {
   const cap = entity.capacity ?? 1
   const { room, over } = stripTotals({ entity, lang })
   const keep = kept(entity)
-  const fixedSum = keep.reduce((a, s) => a + fixedLength(s), 0)
+  // 머리글은 나눔에 넣지 않는다 — 머리글이 붙어도(7 → 8단계) 다른 구간의 길이가 그대로이게, 길이는 아래에서 제 자료의 몫에서 가져간다
+  const fixedSum = keep.reduce((a, s) => a + (s.header ? 0 : fixedLength(s)), 0)
   const free = [...keep.map((s) => (fixedLength(s) ? 0 : sizeOf(s.size, lang))), ...(room > 0 ? [room] : [])]
   const total = free.reduce((a, b) => a + b, 0)
-  const w = allocate({ sizes: free, total, length: Math.max(0, length - fixedSum), min: minLength({ entity, length }) })
+  const min = minLength({ entity, length })
+  const w = allocate({ sizes: free, total, length: Math.max(0, length - fixedSum), min })
+  // 머리글 하나에 TAGGED.header: 뒤의 자료가 머리글을 빼고도 최소 길이 이상이면 그 자료에서, 아니면(최소 길이 언저리의 작은 자료)
+  // 남은 자리에서 가져간다. 남은 자리도 모자라면 머리글 아닌 구간 모두에서 비율대로(띠가 창 길이를 꼭 채우게)
+  const roomIdx = room > 0 ? w.length - 1 : -1
+  let short = 0
+  keep.forEach((s, i) => {
+    if (!s.header) return
+    const j = keep.findIndex((t, k) => k > i && !fixedLength(t))
+    if (j >= 0 && w[j] - TAGGED.header >= min) w[j] -= TAGGED.header
+    else if (roomIdx >= 0 && w[roomIdx] - TAGGED.header >= min) w[roomIdx] -= TAGGED.header
+    else short += TAGGED.header
+  })
+  if (short > 0) {
+    const sum = w.reduce((a, b) => a + b, 0)
+    for (let i = 0; i < w.length; i++) w[i] *= Math.max(0, sum - short) / Math.max(1, sum)
+  }
   let x = 0
   const parts = keep.map((s, i) => {
     const len = fixedLength(s) || w[i]
