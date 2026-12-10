@@ -252,10 +252,10 @@ const recap: PanelEntity = {
   kind: 'panel',
   title: T('긴 자료 다루기', 'Working with long material'),
   lines: [
-    { label: T('다 넣으면', 'All in'), value: T('지난 자료 섞임, 가운데 묻힘', 'Old mixes in, middle lost'), word: true },
-    { label: T('골라 넣기', 'Picking'), value: T('질문마다 필요한 자료만', 'What each question needs'), word: true },
+    { label: T('다 넣으면', 'All in'), value: T('지난 자료 섞임, 가운데 묻힘', 'Old info mixes in; middle lost'), word: true },
+    { label: T('골라 넣기', 'Hand-picking'), value: T('질문마다 필요한 자료만', 'What each question needs'), word: true },
     { label: T('너무 빼면', 'Too little'), value: T('다시 지어냄', 'It makes things up again'), word: true },
-    { label: T('다 넣어야 하면', 'Keep it all'), value: T('머리글과 따를 쪽', 'Headers, which to follow'), word: true },
+    { label: T('다 넣어야 하면', 'Need it all'), value: T('머리글과 따를 쪽', 'Headers, which one to follow'), word: true },
     { label: T('옮겨 쓰기', 'Quoting'), value: T('쓸 문장을 먼저', 'Quote the sentences first'), word: true },
   ],
   width: { wide: 300, tall: 330 },
@@ -280,6 +280,8 @@ const askLink: Link = {
 const readLink: Link = { ...shopReadLink(), shortLabel: T('읽기', 'read'), labelSnug: true, fromAnchor: { wide: { roof: 0.25 }, tall: { roof: 0.3 } }, toAnchor: { wide: { roof: 0.4 }, tall: { roof: 0.3 } }, over: { wide: 28, tall: 14 } }
 /** 이어 쓰기 선이 없는 단계(2 · 3 · 4 · 10)의 읽기 선 — 좁은 배치에서 지붕에 바짝 붙여 건너간다(12강과 같다) */
 const readLinkLow: Link = { ...readLink, over: { wide: 28, tall: 0 } }
+/** 2단계의 읽기 선: 표시 둘(안내 "7일" · 공지 "14일")보다 뒤에서 나간다 — 0.25 · 0.3에서 나가면 선이 공지 표시의 세로 선과 점을 건너갔다 */
+const readLinkMarks: Link = { ...readLinkLow, fromAnchor: { wide: { roof: 0.8 }, tall: { roof: 0.8 } } }
 
 /** 모델이 챗봇 칸을 이어 쓴다 — 새 토큰이 붙는 끝(답)에 내려앉는다(12강과 같다) */
 const fillLink: Link = {
@@ -320,7 +322,9 @@ const chatbot = ({ amount, quoted = false, ids = IDS, asked = true }: { amount: 
   const fills = quoted ? [quote, say] : [say]
   const pieces = fills.reduce((n, f) => n + (f.count ?? 0), 0)
   const write: Flow = { id: ids.write, route: ['write'], kind: 'token', mode: 'burst', count: pieces, gap: FILL_GAP, after: ids.read }
-  return { flows: [...(asked ? [askBurst(4)] : []), read, ...fills, write], live: { flow: fills.map((f) => f.id), from: 0, over: pieces } }
+  // 옮겨 쓰는 단계는 흐름마다 줄 하나 — 옮겨 쓴 줄은 옮겨 쓰는 흐름이, 답 줄은 답 흐름이 쓴다(끝나는 때는 같다)
+  const over = quoted ? fills.map((f) => f.count ?? 0) : pieces
+  return { flows: [...(asked ? [askBurst(4)] : []), read, ...fills, write], live: { flow: fills.map((f) => f.id), from: 0, over } }
 }
 
 const askLinks = { ask: askLink, read: readLink, fill: fillLink, write: writeLink }
@@ -387,15 +391,15 @@ const steps: Step[] = [
     body: [
       T(
         `네 번째 레슨에서 쇼핑몰 안내를 넣자 챗봇이 지어낸 답이 줄었어요. 그 모습을 본 운영자는 이번에는 가게의 자료를 전부 설정 칸에 넣었어요. ${M.notes.long.ko}, ${M.faq.long.ko}, ${M.products.long.ko}, ${M.notices.long.ko}, ${M.reviews.long.ko}까지 다섯 가지, 모두 ${fmt(ALL)}토큰이에요.`,
-        `In the fourth lesson, adding the shop notes cut down the answers the chatbot made up. Seeing that, the shop owner went further this time and put all of the shop's material into the setup part: the ${M.notes.long.en}, frequently asked questions (FAQ), ${M.products.long.en}, ${M.notices.long.en} and ${M.reviews.long.en}. That's five kinds of material, ${fmt(ALL)} tokens in all.`,
+        `In the fourth lesson, adding the shop notes meant the chatbot made up fewer answers. Seeing that, the shop owner went further this time and put all of the shop's material into the setup part. That meant the ${M.notes.long.en}, frequently asked questions (FAQ), ${M.products.long.en}, ${M.notices.long.en} and ${M.reviews.long.en}. That's five kinds of material, ${fmt(ALL)} tokens in all.`,
       ),
       T(
         `고객이 첫 레슨의 질문을 다시 물었어요. <b>${q(STORY.ask).ko}</b> 챗봇은 <b>${q(STORY.wrong).ko}</b>라고 답했어요. 맞는 답은 쇼핑몰 안내에 적힌 7일이에요. 말풍선의 빨간 밑줄이 틀린 기간이에요.`,
-        `A customer asked the question from the first lesson again: <b>${q(STORY.ask).en}</b> The chatbot answered, <b>${q(STORY.wrong).en}</b> The right answer is 7 days, as the shop notes say. The red underline in the bubble marks the wrong number.`,
+        `A customer asked the question from the first lesson again, <b>${q(STORY.ask).en}</b> The chatbot answered, <b>${q(STORY.wrong).en}</b> The right answer is 7 days, as the shop notes say. The red underline in the bubble marks the wrong number.`,
       ),
       T(
-        `운영자는 네 번째 레슨에서처럼 시험 질문 ${N}개를 다시 물었어요. 이번에는 ${N}개 가운데 ${RIGHT.all}개만 맞았어요. 안내만 넣었을 때 맞던 1 ~ 3번도 이번에는 틀렸어요. 그림의 판에서 체크 표시가 맞힌 질문, 빨간 세모가 틀린 질문이에요. 숫자는 모두 설명을 위한 견본이에요.`,
-        `As in the fourth lesson, the owner asked the ${N} test questions again. This time only ${RIGHT.all} of the ${N} came back right. Questions 1 to 3, which were right with the shop notes alone, were wrong this time. On the board, a check mark is a question answered right and a red triangle is one answered wrong. All the numbers are examples.`,
+        `운영자는 네 번째 레슨에서처럼 이번 자료에 맞춰 시험 질문 ${N}개를 정해 물었어요. ${N}개 가운데 ${RIGHT.all}개만 맞았어요. 답이 쇼핑몰 안내에 있는 1 ~ 3번도 틀렸어요. 그림의 판에서 체크 표시가 맞힌 질문, 빨간 세모가 틀린 질문이에요. 숫자는 모두 설명을 위한 견본이에요.`,
+        `As in the fourth lesson, the owner set up ${N} test questions, this time for the new material. Only ${RIGHT.all} came back right. Even questions 1 to 3, whose answers are in the shop notes, were wrong. On the board, a check mark is a question answered right and a red triangle is one answered wrong. All the numbers are examples.`,
       ),
     ],
     changes: [
@@ -421,12 +425,12 @@ const steps: Step[] = [
     title: T('창에는 다 들어가요', 'It all fits in the window'),
     body: [
       T(
-        `이 그림의 창은 ${fmt(WINDOW)}토큰이라 자료 ${fmt(ALL)}토큰이 다 들어가요. 띠 전체 길이가 창이고, 설정 칸의 다섯 자료 뒤에 고객의 질문과 챗봇의 답이 이어져요. 끝의 빈 칸이 남은 자리예요. 두 번째 레슨처럼 챗봇이 뺀 대화는 없어요.`,
-        `The window in this picture is ${fmt(WINDOW)} tokens, so all ${fmt(ALL)} tokens of material fit. The whole strip is the window: the five kinds of material in the setup part come first, followed by the customer's question and the chatbot's answer. The empty stretch at the end is room left. Unlike the second lesson, the chatbot didn't drop any chat.`,
+        `이 그림의 창은 ${fmt(WINDOW)}토큰이라 자료 ${fmt(ALL)}토큰이 다 들어가요. 띠 전체 길이가 창이고, 설정 칸의 다섯 자료 뒤에 고객의 질문과 챗봇의 답이 이어져요. 끝의 빈 칸이 남은 자리예요. 두 번째 레슨에서는 창이 넘쳐 챗봇이 오래된 대화를 뺐지만, 여기서는 뺀 것이 없어요.`,
+        `The window in this picture is ${fmt(WINDOW)} tokens, so all ${fmt(ALL)} tokens of material fit. The whole strip is the window. The five kinds of material in the setup part come first, followed by the customer's question and the chatbot's answer. The empty stretch at the end is room left. Unlike in the second lesson, the chatbot didn't have to drop any of the chat.`,
       ),
       T(
         `지표 칩의 쓰이는 비율은 넣은 자료 가운데 시험 질문에 실제로 쓰이는 몫이에요. 다섯 자료 ${fmt(ALL)}토큰 가운데 시험 질문에 쓰이는 것은 ${fmt(USED_ALL)}토큰이라 ${relevantPct('all')}%예요.`,
-        `The "Relevant" chip shows the relevant share: how much of the material is actually used by the test questions. Of the ${fmt(ALL)} tokens of material, ${fmt(USED_ALL)} tokens are, which makes ${relevantPct('all')}%.`,
+        `The "Relevant" chip shows the relevant share, the part of the material that the test questions actually use. Of the ${fmt(ALL)} tokens of material, ${fmt(USED_ALL)} tokens are, which makes ${relevantPct('all')}%.`,
       ),
       T(
         `이 자료에는 환불 기간이 두 번 나와요. 쇼핑몰 안내에는 이렇게 적혀 있어요. <b>${q(QUOTE.text).ko}</b> 지난 공지에는 이런 글이 있어요. <b>${q(NOTICES[0]).ko}</b> 띠 위의 "${MARK.notes.ko}" 표시와 "${MARK.notices.ko}" 표시가 두 문장이 놓인 자리예요.`,
@@ -435,7 +439,7 @@ const steps: Step[] = [
     ],
     forBuilders: T(
       '컨텍스트 창이 커도 긴 입력은 첫 토큰까지의 지연과 비용을 늘려요. 창 크기는 넣을 수 있는 상한이고, 채워야 할 목표가 아니에요.',
-      'Even with a large context window, a long input adds to time-to-first-token and to cost. The window size is a ceiling on what you can put in; it is not a target to fill.',
+      'Even with a large context window, a long input adds to time-to-first-token and to cost. The window size is a ceiling on what you can put in; it isn\'t a target to fill.',
     ),
     changes: [
       T('- 휴대폰 · 말풍선 · 판, 휴대폰 → 띠 선, 이어 쓰기 선, 모델 → 휴대폰 선', '- The phone, bubbles and board, and the phone → strip, continues and model → phone lines'),
@@ -444,7 +448,7 @@ const steps: Step[] = [
     metrics: chips({ amount: 'all', right: RIGHT.all }),
     scene: {
       entities: { window: windowStrip({ amount: 'all', answer: 'wrong', marks: true }), model },
-      links: { read: readLinkLow },
+      links: { read: readLinkMarks },
       flows: [],
     },
   },
@@ -492,15 +496,15 @@ const steps: Step[] = [
     body: [
       T(
         `판을 다시 보면 지난 공지와 상관없는 질문도 틀렸어요. 7번은 ${P.rainBoots.name.ko}를 세탁기에 넣어도 되는지, 8번은 ${P.boots.name.ko}의 사이즈를 어떻게 고르는지 물었어요. 두 답 모두 상품 설명에 있어요.`,
-        `Look at the board again, and some questions that have nothing to do with the notices went wrong too. Question 7 asked whether the ${P.rainBoots.name.en.toLowerCase()} can go in the washing machine, and question 8 asked how to pick a size for the ${P.boots.name.en.toLowerCase()}. Both answers are in the product descriptions.`,
+        `Look at the board again. Some questions that have nothing to do with the notices went wrong too. Question 7 asked whether the ${P.rainBoots.name.en.toLowerCase()} can go in the washing machine, and question 8 asked how to pick a size for the ${P.boots.name.en.toLowerCase()}. Both answers are in the product descriptions.`,
       ),
       T(
-        `자리 막대는 같은 문장을 자료 ${fmt(ALL)}토큰의 앞, 가운데, 끝에 두고 같은 질문을 ${POSITION_TRIES}번씩 물었을 때 맞힌 비율이에요. 앞에 두면 ${POS[0].pct}%, 끝에 두면 ${POS[2].pct}%를 맞혔고, 한가운데에 두면 ${POS[1].pct}%로 떨어졌어요. 긴 자료의 가운데에 묻힌 내용은 앞이나 끝에 있을 때보다 덜 쓰이는 경향이 있어요. 여러 연구에서 본 경향이고, 모델마다 정도가 달라요.`,
+        `자리 막대는 같은 문장을 자료 ${fmt(ALL)}토큰의 앞, 가운데, 끝에 두고 같은 질문을 ${POSITION_TRIES}번씩 물었을 때 맞힌 비율이에요. 앞에 두면 ${POS[0].pct}%, 끝에 두면 ${POS[2].pct}%를 맞혔고, 가운데에 두면 ${POS[1].pct}%로 떨어졌어요. 긴 자료의 가운데에 묻힌 내용은 앞이나 끝에 있을 때보다 덜 쓰이는 경향이 있어요. 여러 연구에서 본 경향이고, 모델마다 정도가 달라요.`,
         `The position bars put the same sentence at the start, middle and end of the ${fmt(ALL)} tokens of material and asked the same question ${POSITION_TRIES} times each. At the start it was right ${POS[0].pct}% of the time and at the end ${POS[2].pct}%, but in the middle it fell to ${POS[1].pct}%. Content buried in the middle of long material tends to get used less than content at the start or end. Several studies have seen this, and how strong it is varies from model to model.`,
       ),
       T(
-        `7번의 세탁 문장은 상품 설명 300개의 한가운데에 있었어요. 8번은 이름이 비슷한 ${P.slippers.name.ko} 설명의 "${P.slippers.size.ko}" 조언과 섞였어요. ${P.boots.name.ko}는 ${P.boots.size.ko}예요.`,
-        `The washing sentence for question 7 was right in the middle of the 300 product descriptions. Question 8 got mixed up with the "${P.slippers.size.en.toLowerCase()}" advice in the description of the ${P.slippers.name.en.toLowerCase()}, which have a similar name. The ${P.boots.name.en.toLowerCase()} are ${P.boots.size.en.toLowerCase()}.`,
+        `7번의 세탁 문장은 상품 설명 300개 한가운데, 자료의 앞과 끝 어디에서도 먼 자리에 있었어요. 8번은 이름이 비슷한 ${P.slippers.name.ko} 설명의 "${P.slippers.size.ko}" 조언과 섞였어요. ${P.boots.name.ko}는 ${P.boots.size.ko}예요.`,
+        `The washing sentence for question 7 sat deep in the product descriptions, far from both the start and the end of the material. Question 8 got mixed up with the "${P.slippers.size.en.toLowerCase()}" advice in the description of the ${P.slippers.name.en.toLowerCase()}, which have a similar name. The ${P.boots.name.en.toLowerCase()} are ${P.boots.size.en.toLowerCase()}.`,
       ),
     ],
     forBuilders: T(
@@ -529,7 +533,7 @@ const steps: Step[] = [
     body: [
       T(
         '운영자는 방법을 바꿨어요. 질문이 올 때마다 그 질문에 맞는 자료만 골라 설정 칸에 넣어요. 쇼핑몰 안내와 자주 묻는 질문, 그리고 그 질문에 나온 상품의 설명이에요. 이 레슨은 이렇게 넣는 방법을 골라 넣기라고 불러요.',
-        "The owner changed the approach. Each time a question comes in, only the material that fits that question goes into the setup part: the shop notes, the FAQ, and the descriptions of the products the question mentions. This lesson calls that hand-picking.",
+        "The owner changed the approach. Each time a question comes in, only the material that fits that question goes into the setup part. That means the shop notes, the FAQ, and the descriptions of the products the question mentions. This lesson calls that hand-picking.",
       ),
       T(
         `그림의 띠는 열 질문에 골라 넣은 자료를 합해 그렸어요. 상품 설명은 고른 넷을 한 구간으로 모아 ${fmt(PICKED_PRODUCTS)}토큰이고, 자료는 모두 ${fmt(PICKED)}토큰이에요. 모두 시험 질문에 쓰이는 자료라 쓰이는 비율이 ${relevantPct('picked')}%예요. 띠의 남은 자리도 크게 늘었어요.`,
@@ -576,7 +580,7 @@ const steps: Step[] = [
       ),
       T(
         `맞힌 질문은 ${N}개 가운데 ${RIGHT.notes}개로 줄었어요. 1번 질문은 안내에 답이 있어서 말풍선의 답은 그대로 7일이에요. 모델이 받는 글이 짧으면 읽는 시간도 줄어, 첫 레슨에서 본 첫 글자가 더 빨리 떠요.`,
-        `Questions right dropped to ${RIGHT.notes} of the ${N}. Question 1's answer is in the notes, so the bubble still says 7 days. A shorter model input also takes less time to read, so the first character from the first lesson shows up sooner.`,
+        `Questions right dropped to ${RIGHT.notes} of the ${N}. Question 1's answer is in the notes, so the bubble still says 7 days. A shorter model input also takes less time to read, so, as in the first lesson, the first words show up sooner.`,
       ),
     ],
     forBuilders: T(
@@ -609,7 +613,7 @@ const steps: Step[] = [
       ),
       T(
         `자료를 늘려 가면 맞힌 질문은 ${AMOUNTS.map((a) => `${RIGHT[a]}개`).join(', ')}로 늘다가 줄어요. 쓰이는 비율은 ${AMOUNTS.map((a) => `${relevantPct(a)}%`).join(', ')}예요. 상품 전부를 넣으면 상품 설명 ${fmt(M.products.tokens)}토큰 가운데 시험 질문에 쓰이는 몫이 ${fmt(PRODUCTS_USED)}토큰뿐이라, 7번이 가운데에 묻히고 8번이 ${P.slippers.name.ko}와 섞여요.`,
-        `As the material grows, questions right go ${AMOUNTS.map((a) => RIGHT[a]).join(', ')}: up, then down. The relevant share goes ${AMOUNTS.map((a) => `${relevantPct(a)}%`).join(', ')}. With all the products in, only ${fmt(PRODUCTS_USED)} of the ${fmt(M.products.tokens)} tokens of product descriptions are used by the test questions, so question 7 gets lost in the middle and question 8 gets mixed up with the ${P.slippers.name.en.toLowerCase()}.`,
+        `As the material grows, questions right go from ${RIGHT.notes} to ${RIGHT.picked}, then ${RIGHT.products}, then ${RIGHT.all}. They rise, then fall. The relevant share goes ${AMOUNTS.map((a) => `${relevantPct(a)}%`).join(', ')}. With all the products in, only ${fmt(PRODUCTS_USED)} of the ${fmt(M.products.tokens)} tokens of product descriptions are used by the test questions, so question 7 gets lost in the middle and question 8 gets mixed up with the ${P.slippers.name.en.toLowerCase()}.`,
       ),
       T(
         '자료를 넣을지는 양이 아니라 이 질문에 쓰이는지로 정해요.',
@@ -635,16 +639,16 @@ const steps: Step[] = [
     title: T('다 넣어야 하면 머리글을 붙여요', 'If it all has to go in, add headers'),
     body: [
       T(
-        '어떤 질문이 올지 몰라 자료를 다 넣어야 할 때도 있어요. 운영자는 자료마다 맨 앞에 이름과 날짜를 적은 줄을 붙였어요. 이 레슨은 이 줄을 머리글이라고 불러요. 아홉 번째 레슨의 이름표처럼 글을 나눠 주지만, 머리글은 운영자가 쓴 보통 글자예요. 띠에서 자료마다 앞에 붙은 흰 마디가 머리글이에요.',
-        "Sometimes you can't tell which question will come, so all the material has to go in. The owner added a line at the very start of each kind of material with its name and date. This lesson calls that line a header. Like the tags in the ninth lesson, headers divide up the text, but a header is ordinary text the owner wrote. On the strip, the white segment in front of each kind of material is its header.",
+        '어떤 질문이 올지 몰라 자료를 다 넣어야 할 때도 있어요. 운영자는 자료마다 맨 앞에 이름과 날짜를 적은 줄을 붙였어요. 이 레슨은 이 줄을 머리글이라고 불러요. 아홉 번째 레슨의 이름표처럼 글을 나눠 주지만, 머리글은 운영자가 쓴 보통 글자예요. 띠에서 자료마다 맨 앞에 붙은 짧은 마디가 머리글이에요.',
+        "Sometimes you can't tell which question will come, so all the material has to go in. The owner added a line at the very start of each kind of material with its name and date. This lesson calls that line a header. Like the tags in the ninth lesson, headers divide up the text, but a header is ordinary text the owner wrote. On the strip, the short segment at the front of each kind of material is its header.",
       ),
       T(
-        `설정 칸 끝에는 한 줄을 더했어요. <b>${q(cueText('headers')).ko}</b> 이제 1 ~ 3번이 돌아와 ${N}개 가운데 ${RIGHT.headers}개를 맞혔어요. 말풍선의 답도 7일이에요.`,
-        `At the end of the setup part, the owner added one more line: <b>${q(cueText('headers')).en}</b> Questions 1 to 3 came back, and the chatbot got ${RIGHT.headers} of the ${N} right. The bubble says 7 days too.`,
+        `설정 칸 끝에는 한 줄을 더했어요. <b>${q(cueText('headers')).ko}</b> 머리글이 어느 글이 공지이고 어느 글이 안내인지 적어 주니, 지시가 따를 쪽을 가리킬 수 있어요. 이제 1 ~ 3번을 다시 맞혀, 맞힌 질문이 ${N}개 가운데 ${RIGHT.headers}개가 됐어요. 말풍선의 답도 7일이에요.`,
+        `At the end of the setup part, the owner added one more line, <b>${q(cueText('headers')).en}</b> The headers say which text is a notice and which is the shop notes, so the instruction has something to point at. Questions 1 to 3 were right again, and the chatbot got ${RIGHT.headers} of the ${N} right. The bubble says 7 days too.`,
       ),
       T(
-        `가운데에 묻힌 7번과 ${P.slippers.name.ko}와 섞인 8번은 그대로 틀려요. 지시는 어느 쪽을 따를지 정해 줄 뿐, 묻힌 문장을 꺼내 주지는 않아요.`,
-        `Question 7, buried in the middle, and question 8, mixed up with the ${P.slippers.name.en.toLowerCase()}, are still wrong. The instruction says which side to follow; it doesn't dig the buried sentence back out.`,
+        `가운데에 묻힌 7번과 ${P.slippers.name.ko}와 섞인 8번은 그대로 틀려요. 지시는 따를 쪽으로 기울게 할 뿐, 묻힌 문장을 꺼내 주지는 않아요.`,
+        `Question 7, buried in the middle, and question 8, mixed up with the ${P.slippers.name.en.toLowerCase()}, are still wrong. The instruction tilts the model toward the notes; it doesn't dig the buried sentence back out.`,
       ),
     ],
     forBuilders: T(
@@ -655,8 +659,8 @@ const steps: Step[] = [
       T('- 만져 보기', '- Try it'),
       T('+ 휴대폰 → 띠 선', '+ The phone → strip line'),
       T(
-        `~ 띠: 자료 다섯(${fmt(ALL)})으로, 자료마다 앞에 머리글(흰 마디), 설정 칸 끝에 따를 쪽 지시`,
-        `~ The strip: back to all five kinds of material (${fmt(ALL)}), with a header (white segment) in front of each, and the notes-first instruction at the end of the setup part`,
+        `~ 띠: 자료 다섯(${fmt(ALL)})으로, 자료마다 맨 앞에 머리글(짧은 마디), 설정 칸 끝에 따를 쪽 지시`,
+        `~ The strip: back to all five kinds of material (${fmt(ALL)}), with a header (the short segment) at the front of each kind of material, and the notes-first instruction at the end of the setup part`,
       ),
       T('~ 말풍선: 7일(맞음)', '~ Bubble: 7 days (right)'),
       T(`~ 판: 맞음 ${RIGHT.headers} · 틀림 ${N - RIGHT.headers}`, `~ Board: right ${RIGHT.headers} · wrong ${N - RIGHT.headers}`),
@@ -686,7 +690,7 @@ const steps: Step[] = [
     body: [
       T(
         `운영자는 지시를 하나 더 넣었어요. <b>${q(cueText('quote')).ko}</b> 이제 챗봇 칸에는 쇼핑몰 안내에서 옮겨 쓴 문장 ${L.quote}토큰이 먼저 차고, 답 ${L.answer}토큰이 그 뒤를 이어요. 말풍선에도 옮겨 쓴 줄이 먼저 나오고 마지막 줄에 답이 와요.`,
-        `The owner added one more instruction: <b>${q(cueText('quote')).en}</b> Now the chatbot part fills first with ${L.quote} tokens quoted from the shop notes, and the ${L.answer}-token answer follows. The bubble shows the quoted line first too, with the answer on the last line.`,
+        `The owner added one more instruction, <b>${q(cueText('quote')).en}</b> Now the chatbot part fills first with ${L.quote} tokens quoted from the shop notes, and the ${L.answer}-token answer follows. The bubble shows the quoted line first too, with the answer on the last line.`,
       ),
       T(
         `옮겨 쓴 문장은 모델이 받는 글 끝, 답 바로 앞에 붙어요. 그래서 답을 쓸 때 그 문장이 다시 읽혀요. 지난 레슨의 풀이와 같은 원리예요. 이 견본에서는 가운데에 묻힌 7번과 섞인 8번까지, ${N}개를 모두 맞혔어요.`,
@@ -694,7 +698,7 @@ const steps: Step[] = [
       ),
       T(
         '엉뚱한 문장을 옮기면 답도 틀려요. 그래도 그때는 옮겨 쓴 줄을 보고 어디서 틀렸는지 알 수 있어요. 이 이야기는 다음 레슨으로 이어져요. 옮겨 쓰는 만큼 고객은 조금 더 기다려요.',
-        "Quote the wrong sentence, and the answer is wrong too. But then the quoted line shows where it went wrong, which is where the next lesson picks up. The customer waits a little longer for the quoting.",
+        "Quote the wrong sentence, and the answer is wrong too. But then the quoted line shows where it went wrong, which is where the next lesson picks up. Quoting first also makes the customer wait a little longer.",
       ),
     ],
     forBuilders: T(
@@ -730,16 +734,16 @@ const steps: Step[] = [
     title: T('긴 자료 다루기', 'Working with long material'),
     body: [
       T(
-        '정리해 볼게요. 창에 다 들어가도 다 잘 쓰이지는 않아요. 자료를 다 넣으면 지난 공지와 지금 안내가 섞이고, 긴 자료의 가운데에 묻힌 내용은 덜 쓰였어요. 그래서 챗봇은 환불 기간을 14일이라고 틀렸어요.',
-        "To sum up, even when it all fits in the window, not all of it gets used well. With everything in, past notices mixed with the current notes, and content buried in the middle of long material got used less. That's how the chatbot got the refund window wrong with 14 days.",
+        '정리해 볼게요. 창에 다 들어가도 다 잘 쓰이지는 않아요. 자료를 다 넣으면 지난 공지와 지금 안내가 섞여, 챗봇은 환불 기간을 14일이라고 틀렸어요. 긴 자료의 가운데에 묻힌 내용도 덜 쓰였어요.',
+        'To sum up, even when it all fits in the window, not all of it gets used well. With everything in, the past notices mixed with the current notes, so the chatbot said 14 days instead of 7. Content buried in the middle got used less, too.',
       ),
       T(
         `질문마다 필요한 자료만 골라 넣으면 자료가 ${fmt(ALL)}토큰에서 ${fmt(PICKED)}토큰으로 짧아지고, 맞힌 질문은 ${RIGHT.all}개에서 ${RIGHT.picked}개로 늘어요. 너무 많이 빼면 다시 지어내요. 다 넣어야 할 때는 자료마다 머리글을 붙여 따를 쪽을 적고, 답하기 전에 쓸 문장을 옮겨 쓰게 해요.`,
-        `Hand-pick only what each question needs, and the material shrinks from ${fmt(ALL)} tokens to ${fmt(PICKED)} while questions right go from ${RIGHT.all} to ${RIGHT.picked}. Take out too much, and it makes things up again. When everything has to go in, add a header to each kind of material, say which side to follow, and have it quote the sentences it will use before answering.`,
+        `Hand-pick only what each question needs, and the material shrinks from ${fmt(ALL)} tokens to ${fmt(PICKED)} while questions right go from ${RIGHT.all} to ${RIGHT.picked}. Take out too much, and it makes things up again. When everything has to go in, add a header to each kind of material, say which one to follow, and have it quote the sentences it will use before answering.`,
       ),
       T(
         '이제 고객은 운동화 환불을 받은 날부터 7일 안에 하면 된다는 맞는 답을 받아요.',
-        'And the customer now gets the right answer: 7 days from delivery to return the sneakers.',
+        'And the customer now gets the right answer. They have 7 days from delivery to return the sneakers.',
       ),
     ],
     callout: {
@@ -756,7 +760,7 @@ const steps: Step[] = [
     changes: [
       T('- 휴대폰 · 말풍선 · 판, 휴대폰 → 띠 선, 이어 쓰기 선, 모델 → 휴대폰 선', '- The phone, bubbles and board, and the phone → strip, continues and model → phone lines'),
       T(`~ 띠: 5단계의 꼴(골라 넣은 자료 ${fmt(PICKED)})`, `~ The strip: as in step 5 (hand-picked material, ${fmt(PICKED)})`),
-      T('+ 정산표: 다 넣으면 · 골라 넣기 · 너무 빼면 · 다 넣어야 하면 · 옮겨 쓰기', '+ Panel: all in · picking · too little · keep it all · quoting'),
+      T('+ 정산표: 다 넣으면 · 골라 넣기 · 너무 빼면 · 다 넣어야 하면 · 옮겨 쓰기', '+ Panel: all in · hand-picking · too little · need it all · quoting'),
       T('~ 지표 칩: 모두 —', '~ Metric chips: all —'),
     ],
     metrics: chips(),
@@ -799,7 +803,7 @@ export const longMaterial: Lesson = {
       text: T('질문마다 필요한 자료만 골라 넣으면 짧아지고 더 맞지만, 너무 많이 빼면 다시 지어낸다는 것을 말할 수 있어요', 'Explain how hand-picking what each question needs makes the input shorter and more accurate, and how taking out too much brings back made-up answers'),
       step: 6,
     },
-    { text: T('다 넣어야 할 때는 자료마다 머리글을 붙이고 어느 쪽을 따를지 적을 수 있어요', 'When everything has to go in, add a header to each kind of material and say which side to follow'), step: 8 },
+    { text: T('다 넣어야 할 때는 자료마다 머리글을 붙이고 어느 쪽을 따를지 적을 수 있어요', 'When everything has to go in, add a header to each kind of material and say which one to follow'), step: 8 },
     { text: T('답하기 전에 쓸 문장을 먼저 옮겨 쓰게 하면 묻힌 내용도 답에 쓰이는 경우가 는다는 것을 알아요', 'Know that having it quote the sentences it will use before answering helps buried content make it into the answer more often'), step: 9 },
   ],
   steps,

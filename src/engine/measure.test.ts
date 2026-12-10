@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ANSWER_TEXT, BLANK, CURVE, FONT, FONT_SMALL, bubbleWords, clampLines, liveShown, measureBlank, measureBubble, measureCard, measureCurve, textWidth, FONT_BODY, wrapText, type BarsLayout } from './measure'
+import { ANSWER_TEXT, BLANK, CURVE, FONT, FONT_SMALL, bubbleWords, bubbleLineWords, clampLines, liveShown, liveShownLines, measureBlank, measureBubble, measureCard, measureCurve, textWidth, FONT_BODY, wrapText, type BarsLayout } from './measure'
 import type { BarsEntity, BlankEntity, BubbleEntity, CurveEntity } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -86,6 +86,30 @@ describe('live의 비례 쓰기(12강 — 띠를 채우는 흐름이 말풍선�
     // 넘쳐 도착해도 글보다 많이 보이지 않는다
     expect(liveShown({ from: 0, arrived: 25, words: 17, over: 20 })).toBe(17)
     expect(liveShown({ from: 2, arrived: 5, words: 12, over: 10 })).toBe(7)
+  })
+})
+
+describe('live의 줄마다 흐름(13강 — 옮겨 쓴 줄은 옮겨 쓰는 흐름이, 답 줄은 답 흐름이 쓴다)', () => {
+  it('글의 줄마다 낱말 수', () => {
+    expect(bubbleLineWords({ text: T('하나 둘\n셋', 'one\ntwo three'), lang: 'ko' })).toEqual([2, 1])
+    expect(bubbleLineWords({ text: T('하나 둘\n셋', 'one\ntwo three'), lang: 'en' })).toEqual([1, 2])
+  })
+  it('흐름 i는 줄 i만 쓴다 — 앞 줄이 다 써지기 전에는 다음 줄의 낱말이 나오지 않는다', () => {
+    // 옮겨 쓴 줄 6낱말 · 패킷 5, 답 줄 6낱말 · 패킷 4
+    const at = (q: number, a: number) => liveShownLines({ from: 0, arrived: [q, a], lines: [6, 6], over: [5, 4] })
+    expect(at(0, 0)).toBe(0)
+    expect(at(2, 0)).toBe(2)
+    // 옮겨 쓰는 흐름의 마지막 조각 전에는 첫 줄도 다 보이지 않는다
+    expect(at(4, 0)).toBe(5)
+    expect(at(5, 0)).toBe(6)
+    expect(at(5, 1)).toBe(8)
+    // 끝나는 때는 그대로 — 답 흐름의 마지막 조각에서 글 전부
+    expect(at(5, 3)).toBe(11)
+    expect(at(5, 4)).toBe(12)
+    expect(at(9, 9)).toBe(12)
+  })
+  it('앞 흐름이 덜 끝났으면 뒤 흐름의 도착은 세지 않는다', () => {
+    expect(liveShownLines({ from: 0, arrived: [3, 2], lines: [6, 6], over: [5, 4] })).toBe(4)
   })
 })
 

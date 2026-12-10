@@ -574,8 +574,8 @@ const steps: Step[] = [
     callout: {
       kind: 'tip',
       text: T(
-        '창 안에 들어 있어도 글이 아주 길면 모델이 가운데 부분을 덜 챙기기도 해요. 긴 자료를 다루는 법은 03 모듈에서 봐요.',
-        'Even inside the window, a very long text can lead the model to give less weight to the middle. Module 03 shows how to handle long material.',
+        '창 안에 들어 있어도 글이 아주 길면 가운데 부분이 덜 쓰이기도 해요. 긴 자료를 다루는 법은 03 모듈에서 봐요.',
+        'Even inside the window, when a text gets very long, the part in the middle can get used less. Module 03 shows how to handle long material.',
       ),
     },
     forBuilders: T(

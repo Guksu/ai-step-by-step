@@ -19,6 +19,9 @@ export const Legend = ({ body, ghost }: { body: LegendLayout; ghost: boolean }) 
               <rect key={role} className={`legend-swatch swatch-tag ramp-${role}`} x={j * (LEGEND.swatch / 3)} y={3} width={LEGEND.swatch / 3} height={LEGEND.swatch} />
             ))}
           </g>
+        ) : it.swatch === 'header' ? (
+          // 머리글(13강): 납작한 판 — 칸 아래쪽 절반의 흰 면 + 외곽선. 네모 칸(지시 · 자료)과 꼴로 갈린다
+          <rect className={`legend-swatch ramp-${it.role} swatch-header`} data-legend={it.id} y={3 + LEGEND.swatch / 2} width={LEGEND.swatch} height={LEGEND.swatch / 2} rx={2} />
         ) : (
           <rect className={`legend-swatch ramp-${it.role} swatch-${it.swatch}`} data-legend={it.id} y={3} width={LEGEND.swatch} height={LEGEND.swatch} rx={3} />
         )}

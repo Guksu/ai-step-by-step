@@ -21,7 +21,7 @@ import { chunkMotions, FloorShadow, ThingShape, type ChunkMotion } from './entit
 import { Tokens } from './entities/Tokens'
 import type { Fit } from './iso'
 import { fitScenes, isHiddenAt, layoutScene, pointAlong, type CardLayout, type LinkLayout, type SceneLayout, type ThingLayout } from './layout'
-import { bubbleWords, FONT, liveShown } from './measure'
+import { bubbleLineWords, bubbleWords, FONT, liveShown, liveShownLines } from './measure'
 import { emptyPacketState, prefillFlows, stepPackets, syncFlows } from './packets'
 import type { BubbleEntity, Flow, Lang, Link, Packet, PacketKind, Scene } from './types'
 
@@ -637,7 +637,13 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
     if (e.kind !== 'bubble' || !e.live) continue
     const from = typeof e.live.from === 'number' ? e.live.from : e.live.from[lang]
     const arrived = liveFlowsOf(e.live).reduce((n, f) => n + (counts[f] ?? 0), 0)
-    shown[id] = reducedMotion ? undefined : liveShown({ from, arrived, words: bubbleWords({ text: e.text, lang }), over: e.live.over })
+    const over = e.live.over
+    // over가 흐름마다 있으면 흐름 i가 줄 i를 쓴다(13강 — 옮겨 쓴 줄 → 답 줄)
+    shown[id] = reducedMotion
+      ? undefined
+      : typeof over === 'object'
+        ? liveShownLines({ from, arrived: liveFlowsOf(e.live).map((f) => counts[f] ?? 0), lines: bubbleLineWords({ text: e.text, lang }), over })
+        : liveShown({ from, arrived, words: bubbleWords({ text: e.text, lang }), over })
   }
   // 동작 줄이기면 빈 칸은 처음부터 꽉 찬다(말풍선이 글 전부를 보이는 것과 같다)
   const fills: Record<string, Record<string, number>> = {}
