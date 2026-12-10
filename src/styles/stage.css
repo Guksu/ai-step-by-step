@@ -1453,6 +1453,16 @@
 .board-cell-alert.is-on {
   opacity: 1;
 }
+/* 14강: 확인하지 않아 놓친 틀린 칸은 끊긴 테두리(확인한 틀린 칸의 이어진 테두리와 모양으로 갈린다) */
+.board-cell-alert.is-missed {
+  stroke-dasharray: 3 2.5;
+}
+/* 14강: 맞춰 보기에서 걸린 칸의 점 — 카드 면 색 테두리로 칸 모서리와 떼어 점 모양이 보이게 */
+.stage-svg .board-flag {
+  fill: var(--pk-bad);
+  stroke: var(--iso-card);
+  stroke-width: 1.5;
+}
 .card-board .board-icon {
   opacity: 0;
   transition: opacity var(--motion-base) linear;

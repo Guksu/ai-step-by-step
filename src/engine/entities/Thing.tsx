@@ -84,7 +84,14 @@ const CardThing = ({ entity, t, fit }: { entity: CardEntity; t: ThingLayout; fit
   return (
     <g>
       <IsoBox box={{ ...f, z0: 0, z1: h }} ramp={rampOf(entity.role, dead)} r={9} fit={fit} />
-      {entity.icon === 'model' ? <Chip at={top} k={fit.k} /> : <FlatIcon name={entity.icon} at={top} k={fit.k} />}
+      {entity.icon === 'model' ? (
+        <Chip at={top} k={fit.k} />
+      ) : (
+        // 아이콘 선 색(--c5)은 역할 색 묶음에서 온다. 상자 묶음 밖이라 따로 감싼다(14강 — 모델이 아닌 카드 물건이 처음 나왔다)
+        <g className={`ramp-${rampOf(entity.role, dead)}`}>
+          <FlatIcon name={entity.icon} at={top} k={fit.k} />
+        </g>
+      )}
     </g>
   )
 }

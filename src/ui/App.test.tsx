@@ -273,20 +273,46 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('Next: Working with long material').length).toBeGreaterThan(0)
   })
 
-  it('13강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 첫 화면으로 가는 "첫 화면"', async () => {
+  it('13강의 마지막 단계: 완료로 적고, 마지막 버튼은 다음 레슨(14강) 제목이고 14강 1단계로 가는 링크다', async () => {
     await open('#/long-material/10')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['long-material'])
     expect(saved.last).toEqual({ id: 'long-material', step: 10 })
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
+    expect(screen.getAllByText('다음: 답 확인하기').length).toBeGreaterThan(0)
+    for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/checking-answers/1')
+  })
+
+  it('13강의 마지막 버튼은 영어에서 "Next: Checking the answer"', async () => {
+    await open('#/long-material/10', 'en')
+    expect(screen.getAllByText('Next: Checking the answer').length).toBeGreaterThan(0)
+  })
+
+  it('14강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 첫 화면으로 가는 "첫 화면"', async () => {
+    await open('#/checking-answers/10')
+    const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+    expect(saved.completed).toEqual(['checking-answers'])
+    expect(saved.last).toEqual({ id: 'checking-answers', step: 10 })
+    const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
+    expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
     expect(screen.getAllByText('첫 화면').length).toBeGreaterThan(0)
     for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/')
   })
 
-  it('13강의 마지막 버튼은 영어에서 "Home"', async () => {
-    await open('#/long-material/10', 'en')
+  it('14강의 마지막 버튼은 영어에서 "Home"', async () => {
+    await open('#/checking-answers/10', 'en')
     expect(screen.getAllByText('Home').length).toBeGreaterThan(0)
+  })
+
+  it('14강 주소로 바로 열면 그 단계가 나오고, 진도에 마지막 자리로 적힌다. 판은 칸 20개, 6단계는 걸린 칸 여섯에 점', async () => {
+    await open('#/checking-answers/6')
+    expect(screen.getByText(/10단계 중 6단계/)).toBeInTheDocument()
+    expect(JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!).last).toEqual({ id: 'checking-answers', step: 6 })
+    expect(document.querySelectorAll('[data-entity="board"] .board-flag')).toHaveLength(6)
+    // 모델이 아닌 카드 물건(자료 · 맞춰 보기)의 지붕 아이콘은 역할 색을 받는다 — 역할 색 묶음 밖에 그려 선 색이 비어 보이지 않던 곳
+    expect(document.querySelector('[data-entity="material"] .iso-flat-icon')!.closest('.ramp-system')).not.toBeNull()
+    expect(document.querySelector('[data-entity="matcher"] .iso-flat-icon')!.closest('.ramp-data')).not.toBeNull()
   })
 
   it('13강 주소로 바로 열면 그 단계가 나오고, 진도에 마지막 자리로 적힌다', async () => {
@@ -681,7 +707,7 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(27)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(26)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
@@ -695,6 +721,7 @@ describe('첫 화면', () => {
     expect(within(map).getByRole('link', { name: '예시로 가르치기' })).toHaveAttribute('href', '#/teaching-by-example/1')
     expect(within(map).getByRole('link', { name: '생각할 자리 주기' })).toHaveAttribute('href', '#/room-to-think/1')
     expect(within(map).getByRole('link', { name: '긴 자료 다루기' })).toHaveAttribute('href', '#/long-material/1')
+    expect(within(map).getByRole('link', { name: '답 확인하기' })).toHaveAttribute('href', '#/checking-answers/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {

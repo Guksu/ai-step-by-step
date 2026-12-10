@@ -1,7 +1,9 @@
 // 시험 질문 판(4강 9단계): 운영자가 정해 둔 질문 10개를 그 설정으로 물은 결과.
 // 칸마다 결과 아이콘(판이 쓰는 셋)을 겹쳐 두고 지금 결과만 보인다(is-on) — 고르기를 바꾸면 같은 요소의 불투명도가 바뀐다(CSS 전이).
-// 지어낸 칸은 빨간 테두리도 불투명도로 켠다. 아래 세 수는 칸에서 센다(measure.ts의 boardCounts)
-import { BOARD, boardCounts, boardResults, CARD_R, FONT, FONT_SMALL, SLIM_BOARD, type BoardLayout } from '../measure'
+// 지어낸 칸은 빨간 테두리도 불투명도로 켠다. 아래 세 수는 칸에서 센다(measure.ts의 boardCounts).
+// 14강: 확인 전 칸(pending)은 아이콘이 켜지지 않은 빈 칸, 걸린 칸(flag)은 오른쪽 위 모서리의 빨간 점, 놓친 칸(missed)은 끊긴 빨간 테두리.
+// 셋 다 없는 판(4 · 11 · 12 · 13강)은 요소가 그대로다
+import { BOARD, BOARD_FLAG, boardCounts, boardResults, CARD_R, FONT, FONT_SMALL, SLIM_BOARD, type BoardLayout } from '../measure'
 import type { BoardEntity, Lang } from '../types'
 import { ResultIcon } from './ResultIcon'
 
@@ -22,9 +24,9 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
         if (body.slim)
           // slim(11강): 번호 위, 아이콘 아래
           return (
-            <g key={i} className="board-cell" data-cell={i + 1} data-result={cell.result} transform={`translate(${at.x} ${at.y})`}>
+            <g key={i} className="board-cell" data-cell={i + 1} data-result={cell.result} {...(cell.flag ? { 'data-flag': 'true' } : {})} transform={`translate(${at.x} ${at.y})`}>
               <rect className="board-cell-face" width={body.cellW} height={body.cellH} rx={7} />
-              <rect className={`board-cell-alert${cell.result === 'made-up' ? ' is-on' : ''}`} x={0.75} y={0.75} width={body.cellW - 1.5} height={body.cellH - 1.5} rx={6.5} />
+              <rect className={`board-cell-alert${cell.result === 'made-up' ? ' is-on' : ''}${cell.missed ? ' is-missed' : ''}`} x={0.75} y={0.75} width={body.cellW - 1.5} height={body.cellH - 1.5} rx={6.5} />
               <text className="board-num mono" x={body.cellW / 2} y={SLIM_BOARD.numY} fontSize={FONT_SMALL} textAnchor="middle">
                 {i + 1}
               </text>
@@ -33,6 +35,7 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
                   <ResultIcon key={r} kind={r} on={r === cell.result} className="board-icon" />
                 ))}
               </g>
+              {cell.flag && <circle className="board-flag" cx={body.cellW + BOARD_FLAG.dx} cy={BOARD_FLAG.dy} r={BOARD_FLAG.r} />}
             </g>
           )
         return (
@@ -56,6 +59,7 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
         )
       })}
       {body.slim &&
+        entity.counts !== false &&
         results.map((r, i) => {
           // 이름 없이 아이콘 + 수. 이름은 마우스를 올렸을 때 보이는 title(넓은 꼴과 바뀐 것 목록이 이름을 말한다)
           const x = body.slim!.countsX + i * (body.slim!.countW + SLIM_BOARD.countGap)
