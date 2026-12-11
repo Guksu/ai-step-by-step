@@ -459,6 +459,9 @@ export type PanelEntity = EntityBase & {
  */
 export type BoardResult = 'grounded' | 'unknown' | 'made-up' | 'off'
 
+/** 칸의 결과: 위의 넷 + 'pending'(14강: 확인 전 — 아이콘이 켜지지 않은 빈 칸. 아래 수에 세지 않는다) */
+export type BoardCellResult = BoardResult | 'pending'
+
 /**
  * 시험 질문 판(4강 9단계): 제목 + 칸(짧은 이름과 결과 아이콘) + 아래 세 수. 세 수는 칸에서 센다(따로 적지 않는다).
  * 넓은 배치는 짧은 이름이 있는 한 열, 좁은 꼴은 번호와 아이콘만 다섯 열 두 줄 — 아래 세 수가 아이콘의 뜻을 말한다
@@ -466,7 +469,11 @@ export type BoardResult = 'grounded' | 'unknown' | 'made-up' | 'off'
 export type BoardEntity = EntityBase & {
   kind: 'board'
   title: Text
-  cells: { label: Text; result: BoardResult }[]
+  /**
+   * 칸. flag(14강): 맞춰 보기에서 걸린 칸 — 오른쪽 위 모서리에 빨간 점(흰 테두리).
+   * missed(14강): 확인하지 않아 놓친 틀린 칸 — 그림에만 드러내고 빨간 테두리를 끊긴 선으로
+   */
+  cells: { label: Text; result: BoardCellResult; flag?: true; missed?: true }[]
   /** 이 판이 쓰는 결과와 아래 수 줄의 차례. 없으면 4강의 셋(근거 · 모름 · 지어냄) */
   results?: BoardResult[]
   /** 결과의 이름(아래 수 줄의 이름표) — results의 결과마다 */
@@ -477,6 +484,10 @@ export type BoardEntity = EntityBase & {
    * 'always'(12강)면 넓은 배치의 큰 무대(820 이상)에서도 이 꼴이다 — 오른쪽 열에 범례 · 판 · 말풍선을 함께 쌓으면 한 열 열 줄의 판(높이 350쯤)이 들어가지 않는다
    */
   slim?: true | 'always'
+  /** slim 판의 한 줄 칸 수(14강: 칸 20개를 열 칸씩 두 줄로). 없으면 한 줄에 모두 */
+  cols?: number
+  /** false면 아래 수 줄을 그리지 않는다(14강: 확인 전 칸이 있으면 수가 뜻이 없고, 칩이 그 일을 한다) */
+  counts?: false
 }
 
 /**

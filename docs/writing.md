@@ -406,6 +406,27 @@
 
 단계 꼬리표: 1 문제 · 2 준비 · 3 원리 · 4 원리 · 5 방법 · 6 맞바꿈 · 7 원리 · 8 방법 · 9 방법 · 10 복습.
 
+### 7.15 14강에서 정한 것
+
+| 한국어 | 영어 | 쓰는 법 |
+|---|---|---|
+| 출처 꼬리표 · 꼬리표 | citation | 4단계에서 한 번 풀어 이름 붙인다("이 레슨은 문장 끝에 단 머리글을 출처 꼬리표, 줄여서 꼬리표라고 불러요" / "This lesson calls the header at the end of a sentence a citation"). 뒤로는 "꼬리표". 13강의 "머리글"(자료 앞에 붙인 이름)과 같은 글이 답의 문장 끝에 붙은 것이다. 9강의 "이름표"와 다른 말. 말풍선에서는 문장 끝의 대괄호 글 "[공지 · 2024년 12월]"이 꼬리표다(대괄호 안 빈칸은 줄바꿈하지 않는 빈칸 — 꼬리표가 두 줄로 갈리지 않는다). "인용"을 본문에서 쓰지 않는다 |
+| 꼬리표 지시 | cite instruction | 4단계 지시 "답의 문장마다 끝에 옮긴 자료의 머리글을 달아요." 범례 "꼬리표 지시" / "Cite" |
+| 맞춰 보기 | matcher (프로그램 · 물건) | 6단계에서 한 번 풀어 이름 붙인다("이 레슨은 이 프로그램을 맞춰 보기라고 불러요" / "This lesson calls this program the matcher" — 영어에서 "matching"을 따로 이름 붙이면 바로 뒤의 "the matcher"가 풀리지 않은 말이 된다). 물건 이름 "맞춰 보기" / "Matcher", 돋보기 아이콘. "검증기" · "정규식"을 본문에서 쓰지 않는다. 맞춰 보기가 하는 일은 "맞대 보다 · 걸리다", 운영자가 하는 일은 "확인하다"(둘 다 "읽다"를 쓰지 않는다 — "읽기"는 모델이 띠를 읽는 선의 이름) |
+| 걸리다 · 걸린 답 | flagged | 맞춰 보기가 골라낸 답. 판의 빨간 점 |
+| 빠뜨린 조건 | missed condition | 16번이 틀린 까닭(2단계 표 "Missed condition", 정산표 "Math, missed conditions", 본문 "missed one of the refund conditions"). "rule"은 맞춰 보기의 규칙 셋에만 쓴다 |
+| 글자 그대로 맞대기 | exact-text match | 정산표의 맞춰 보기 줄 "Exact-text match, flags" |
+| 확인한 답 · 놓친 틀린 답 | answers checked · errors missed (칩) · wrong answers missed (본문) | 칩 이름. 값은 "5 / 20" · "3". 영어 칩은 짧게 "Errors missed"(390 화면에서 "Wrong answers missed"가 잘렸다), 본문은 "wrong answers missed" |
+| 규정이 걸린 답 | policy answers | 4강에서 정한 확인 범위(환불 · 교환). 방법 이름 "규정이 걸린 답만" / "Policy answers only" |
+| 다 확인 · 걸린 답만 · 둘을 겹침 | check them all · flagged answers only · both together | 방법 이름(표 · 본문) |
+| 틀린 까닭 다섯 | made up · wrong item · past notice · math · missed rule | 2단계 표의 값 "지어냄 · 섞인 상품 · 지난 공지 · 셈 · 빠뜨린 조건". 영어는 294 무대의 표에 한 줄로 들게 짧게 쓴다 |
+| 원문 | the original | 9단계. 챗봇이 댄 출처가 가리키는 글. "직접 열어 확인해요" |
+| 운영자 | shop owner | 12강과 같다 |
+| 앞 레슨 부르기 | the third lesson … | "세 번째 · 네 번째 · 열두 번째 레슨", 바로 앞 13강은 "지난 레슨" |
+| 08 안전의 몫 | — | "내보내기 전에 사람이 확인할 곳" · 위험 판단은 10단계 콜아웃에만 적는다(테스트). 본문은 답이 나간 뒤 어느 답을 확인할지만 다룬다 |
+
+단계 꼬리표: 1 문제 · 2 준비 · 3 원리 · 4 방법 · 5 원리 · 6 방법 · 7 맞바꿈 · 8 원리 · 9 방법 · 10 복습.
+
 ## 8. 영어판
 
 - 한국어를 옮기지 말고 같은 내용을 영어로 새로 쓴다. 문장 순서·나눔은 바꿔도 된다. 숫자와 사실만 같으면 된다.

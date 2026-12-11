@@ -638,12 +638,15 @@ export const boardResults = (entity: BoardEntity): BoardResult[] => entity.resul
 /** 아래 수는 칸에서 센다 — 칸과 어긋날 수 없게. 판이 쓰는 결과만 열쇠로 둔다 */
 export const boardCounts = (entity: BoardEntity): Partial<Record<BoardResult, number>> => {
   const out: Partial<Record<BoardResult, number>> = Object.fromEntries(boardResults(entity).map((r) => [r, 0]))
-  for (const c of entity.cells) out[c.result] = (out[c.result] ?? 0) + 1
+  // 확인 전(14강)은 결과가 아니라서 세지 않는다
+  for (const c of entity.cells) if (c.result !== 'pending') out[c.result] = (out[c.result] ?? 0) + 1
   return out
 }
 
 /** slim 판(11강)의 치수: 칸(번호 위 · 아이콘 아래), 세 수 하나의 폭(아이콘 + 틈 + 수)과 그 사이 */
-export const SLIM_BOARD = { cellW: 22, cellH: 38, gap: 3, numY: 14, iconY: 28, countGap: 12, countIconGap: 4, titleGap: 16 }
+export const SLIM_BOARD = { cellW: 22, cellH: 38, gap: 3, numY: 14, iconY: 28, countGap: 12, countIconGap: 4, titleGap: 16, rowGap: 6 }
+/** 걸린 칸의 점(14강): 칸 오른쪽 위 모서리에 걸친 원. 두 줄 판의 줄 사이(rowGap)는 이 점이 윗줄에 닿지 않게 벌린다 */
+export const BOARD_FLAG = { r: 4.5, dx: -2, dy: 2 }
 
 const measureSlimBoard = ({ entity, lang, tight, maxWidth }: { entity: BoardEntity; lang: Lang; tight: boolean; maxWidth: number }): BoardLayout => {
   const pad = tight ? 10 : 12
@@ -651,19 +654,27 @@ const measureSlimBoard = ({ entity, lang, tight, maxWidth }: { entity: BoardEnti
   const S = SLIM_BOARD
   const numW = textWidth({ text: String(n), size: FONT_SMALL, mono: true, bold: true })
   const top = pad + BOARD.titleH + BOARD.titleGap
-  const cells = entity.cells.map((_, i) => ({ x: pad + i * (S.cellW + S.gap), y: top }))
-  const gridW = n * S.cellW + (n - 1) * S.gap
+  // cols(14강): 열 칸씩 여러 줄. 없으면 한 줄에 모두(11 · 12 · 13강 그대로)
+  const cols = Math.min(entity.cols ?? n, n)
+  const rows = Math.ceil(n / cols)
+  const cells = entity.cells.map((_, i) => ({ x: pad + (i % cols) * (S.cellW + S.gap), y: top + Math.floor(i / cols) * (S.cellH + S.rowGap) }))
+  const gridW = cols * S.cellW + (cols - 1) * S.gap
+  const gridBottom = top + rows * S.cellH + (rows - 1) * S.rowGap
+  const titleW = textWidth({ text: pick({ text: entity.title, lang }), size: FONT, bold: true })
+  if (entity.counts === false) {
+    // 수 줄 없이 제목과 칸만(14강)
+    const w = pad * 2 + Math.max(gridW, titleW)
+    return { kind: 'board', w, h: gridBottom + pad - 4, compact: true, cols, pad, cellW: S.cellW, cellH: S.cellH, numW, cells, countsY: gridBottom, slim: { countsX: pad, countW: 0 } }
+  }
   const countW = BOARD.icon + S.countIconGap + textWidth({ text: String(n), size: FONT, mono: true, bold: true })
   const k = boardResults(entity).length
   const countsW = k * countW + (k - 1) * S.countGap
-  const titleW = textWidth({ text: pick({ text: entity.title, lang }), size: FONT, bold: true })
   // 세 수는 제목 줄 끝에 — 제목과 함께 한 줄에 들지 않으면 칸 아래 한 줄
   const inline = pad * 2 + titleW + S.titleGap + countsW <= maxWidth
   const w = pad * 2 + Math.max(gridW, inline ? titleW + S.titleGap + countsW : Math.max(titleW, countsW))
-  const gridBottom = top + S.cellH
   const countsY = inline ? pad : gridBottom + BOARD.countsGap
   const h = (inline ? gridBottom : countsY + BOARD.countH) + pad - 4
-  return { kind: 'board', w, h, compact: true, cols: n, pad, cellW: S.cellW, cellH: S.cellH, numW, cells, countsY, slim: { countsX: inline ? w - pad - countsW : pad, countW } }
+  return { kind: 'board', w, h, compact: true, cols, pad, cellW: S.cellW, cellH: S.cellH, numW, cells, countsY, slim: { countsX: inline ? w - pad - countsW : pad, countW } }
 }
 
 export const measureBoard = ({ entity, lang, compact, tight, maxWidth = Infinity }: { entity: BoardEntity; lang: Lang; compact: boolean; tight: boolean; maxWidth?: number }): BoardLayout => {

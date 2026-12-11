@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { BOARD, boardCounts, FONT, FONT_SMALL, measureBubble, measureCard, measurePanel, panelDims, SOURCE, sourceHeight, textWidth } from '../measure'
-import type { BoardEntity, BoardResult, BubbleEntity, PanelEntity } from '../types'
+import { BOARD, boardCounts, FONT, FONT_SMALL, measureBubble, measureCard, measurePanel, panelDims, SLIM_BOARD, SOURCE, sourceHeight, textWidth } from '../measure'
+import type { BoardCellResult, BoardEntity, BoardResult, BubbleEntity, PanelEntity } from '../types'
 import { Board } from './Board'
 import { Bubble } from './Bubble'
 import { Panel } from './Panel'
@@ -179,6 +179,100 @@ describe('시험 질문 판', () => {
     for (const [mode, stageWidth] of [['wide', 662], ['tall', 398], ['tall', 294]] as const) {
       expect(layoutOf({ e: always, mode, stageWidth }), `${mode} ${stageWidth}`).toEqual(layoutOf({ e: base, mode, stageWidth }))
     }
+  })
+
+  describe('14강: 두 줄 판 · 확인 전 칸 · 걸린 점 · 놓친 칸 · 수 줄 숨김', () => {
+    const RES20 = (n: number): BoardCellResult[] => Array.from({ length: n }, (_, i) => (i % 4 === 0 ? 'pending' : i % 4 === 1 ? 'made-up' : 'grounded'))
+    const twenty = (over: Partial<BoardEntity> = {}): BoardEntity => ({
+      kind: 'board',
+      title: T('하루의 답 20개', "A day's 20 answers"),
+      cells: RES20(20).map((result, i) => ({ label: T(`답 ${i + 1}`, `Answer ${i + 1}`), result, ...(i === 3 ? { flag: true as const } : {}), ...(i === 6 ? { missed: true as const } : {}) })),
+      results: ['grounded', 'made-up'],
+      names: { grounded: T('맞음', 'Right'), 'made-up': T('틀림', 'Wrong') },
+      slim: 'always',
+      cols: 10,
+      counts: false,
+      at,
+      ...over,
+    })
+
+    it('cols: slim 판을 열 칸씩 두 줄로 — 320 화면의 무대(294)에도 든다. cols가 없으면 전과 같다', () => {
+      for (const [mode, stageWidth] of [['wide', 950], ['wide', 600], ['tall', 294], ['tall', 398]] as const) {
+        const b = layoutOf({ e: twenty(), mode, stageWidth })
+        expect(b.cols, `${stageWidth}`).toBe(10)
+        expect(new Set(b.cells.map((c) => c.y)).size).toBe(2)
+        expect(new Set(b.cells.map((c) => c.x)).size).toBe(10)
+        // 두 줄 사이는 걸린 점(칸 오른쪽 위 모서리에 걸친다)이 윗줄과 닿지 않게 벌린다
+        expect(b.cells[10].y - b.cells[0].y - b.cellH).toBe(SLIM_BOARD.rowGap)
+        expect(b.w, `${stageWidth}`).toBeLessThanOrEqual(stageWidth - 24)
+      }
+      const ten: BoardEntity = { ...board(RULE), slim: 'always' }
+      for (const [mode, stageWidth] of [['wide', 950], ['tall', 294]] as const)
+        expect(layoutOf({ e: { ...ten, cols: 10 }, mode, stageWidth })).toEqual(layoutOf({ e: ten, mode, stageWidth }))
+    })
+
+    it('counts: false면 아래 수를 그리지 않고 그만큼 낮다', () => {
+      const shown = layoutOf({ e: twenty({ counts: undefined }), mode: 'tall', stageWidth: 294 })
+      const hidden = layoutOf({ e: twenty(), mode: 'tall', stageWidth: 294 })
+      expect(hidden.h).toBeLessThanOrEqual(shown.h)
+      const { container } = render(
+        <svg>
+          <Board entity={twenty()} body={hidden} lang="ko" />
+        </svg>,
+      )
+      expect(container.querySelector('[data-count]')).toBeNull()
+      // 수 줄이 없으면 맨 아래 칸 밑이 카드 바닥에서 pad - 4 위
+      expect(hidden.h).toBe(hidden.cells[19].y + hidden.cellH + hidden.pad - 4)
+    })
+
+    it('pending(확인 전): 아이콘이 하나도 켜지지 않은 빈 칸. 결과가 드러나면 같은 요소의 불투명도가 바뀐다', () => {
+      const e = twenty()
+      const body = layoutOf({ e, mode: 'tall', stageWidth: 294 })
+      const { container, rerender } = render(
+        <svg>
+          <Board entity={e} body={body} lang="ko" />
+        </svg>,
+      )
+      const cell = () => container.querySelector('[data-cell="1"]')!
+      const before = cell()
+      expect(before.getAttribute('data-result')).toBe('pending')
+      expect(before.querySelectorAll('.board-icon.is-on')).toHaveLength(0)
+      expect(before.querySelector('.board-cell-alert.is-on')).toBeNull()
+      const shown: BoardEntity = { ...e, cells: e.cells.map((c) => ({ ...c, result: c.result === 'pending' ? 'grounded' : c.result })) }
+      rerender(
+        <svg>
+          <Board entity={shown} body={body} lang="ko" />
+        </svg>,
+      )
+      expect(cell()).toBe(before)
+      expect(cell().querySelector('.board-icon.is-on')?.getAttribute('data-icon')).toBe('grounded')
+    })
+
+    it('flag: 걸린 칸에 점(모양으로도 보이게 흰 테두리), 없으면 그리지 않는다. missed: 놓친 틀린 칸은 끊긴 테두리', () => {
+      const e = twenty()
+      const { container } = render(
+        <svg>
+          <Board entity={e} body={layoutOf({ e, mode: 'wide', stageWidth: 950 })} lang="ko" />
+        </svg>,
+      )
+      expect([...container.querySelectorAll('.board-flag')].map((f) => f.closest('[data-cell]')!.getAttribute('data-cell'))).toEqual(['4'])
+      expect(container.querySelector('[data-cell="4"]')!.getAttribute('data-flag')).toBe('true')
+      expect(container.querySelector('[data-cell="7"] .board-cell-alert')!.classList.contains('is-missed')).toBe(true)
+      expect(container.querySelectorAll('.board-cell-alert.is-missed')).toHaveLength(1)
+      // 4 · 11 · 12강 판(flag · missed가 없다)에는 점도 끊긴 테두리도 없다
+      const { container: old } = render(
+        <svg>
+          <Board entity={board(EVENTS)} body={layoutOf({ e: board(EVENTS), mode: 'wide', stageWidth: 950 })} lang="ko" />
+        </svg>,
+      )
+      expect(old.querySelector('.board-flag')).toBeNull()
+      expect(old.querySelector('.is-missed')).toBeNull()
+      expect(old.querySelector('[data-flag]')).toBeNull()
+    })
+
+    it('수는 확인 전 칸을 세지 않는다', () => {
+      expect(boardCounts(twenty())).toEqual({ grounded: 10, 'made-up': 5 })
+    })
   })
 
   it('그림 안 글자는 12px 이상', () => {
