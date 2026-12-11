@@ -15,6 +15,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'being-specific': () => import('./being-specific').then((m) => m.beingSpecific),
   'teaching-by-example': () => import('./teaching-by-example').then((m) => m.teachingByExample),
   'room-to-think': () => import('./room-to-think').then((m) => m.roomToThink),
+  'long-material': () => import('./long-material').then((m) => m.longMaterial),
 }
 
 export const READY_LESSON_IDS = Object.keys(LOADERS)

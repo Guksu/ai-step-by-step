@@ -381,3 +381,88 @@ describe('가운데 빈자리(10강)', () => {
     expect(legendEntries({ entity: ninth, lang: 'ko' }).some((x) => x.swatch === 'gap')).toBe(false)
   })
 })
+
+describe('창이 있는 이름표 띠(13강, capacity + tagged)', () => {
+  // 13강의 꼴: 이름표 · 머리글은 고정 길이, 나머지 구간과 남은 자리가 창 기준으로 길이를 나눈다
+  const L = 400
+  const windowed = (segments: StripSegment[], over: Partial<StripEntity> = {}) =>
+    strip(segments, { capacity: 100000, baseCapacity: 20000, tagged: true, ...over })
+  const segs = [
+    seg('tag-setup', 3, { role: 'system', tag: true }),
+    seg('header-notes', 20, { role: 'system', header: true }),
+    seg('notes', 1000, { role: 'system' }),
+    seg('header-products', 20, { role: 'system', header: true }),
+    seg('products', 30000, { role: 'system' }),
+    seg('tag-customer', 3, { role: 'user', tag: true }),
+    seg('question', 9, { role: 'user' }),
+    seg('tag-chatbot', 3, { role: 'model', tag: true }),
+    seg('answer', 20, { role: 'model', fill: { flow: 'say', pieces: 4 }, fadeIn: true, markRow: { wide: 1, tall: 0 } }),
+  ]
+
+  it('이름표 · 머리글은 고정 길이, 나머지와 남은 자리가 창 길이를 꼭 채운다', () => {
+    const c = capacityLayout({ entity: windowed(segs), lang: 'ko', length: L })
+    const len = (id: string) => {
+      const p = c.parts.find((x) => x.id === id)!
+      return p.x1 - p.x0
+    }
+    expect(len('tag-setup')).toBe(TAGGED.tag)
+    expect(len('header-notes')).toBe(TAGGED.header)
+    expect(TAGGED.header).toBeLessThan(TAGGED.tag)
+    expect(c.room).toBeDefined()
+    expect(c.room!.x1).toBeCloseTo(L, 6)
+    expect(c.room!.size).toBe(100000 - 31078)
+    expect(c.contentEnd).toBeCloseTo(c.room!.x0, 6)
+    // 큰 구간의 길이는 수에 비례(상품 + 그 머리글 : 남은 자리 = 30,000 : 68,922 — 머리글은 제 자료의 몫에서 길이를 가져간다)
+    expect((len('products') + TAGGED.header) / (c.room!.x1 - c.room!.x0 + TAGGED.header)).toBeCloseTo(30000 / 68922, 6)
+    // 작은 구간은 최소 길이(baseCapacity로 줄인 값)를 받는다
+    const min = minLength({ entity: windowed(segs), length: L })
+    expect(min).toBeCloseTo(12, 6)
+    expect(len('question')).toBeGreaterThanOrEqual(min)
+    expect(c.dropped).toEqual([])
+  })
+
+  it('머리글은 제 자료의 몫에서 길이를 가져간다 — 머리글이 붙어도 다른 구간은 그대로, 작은 자료의 머리글은 남은 자리에서', () => {
+    const lens = (list: StripSegment[]) => {
+      const c = capacityLayout({ entity: windowed(list), lang: 'ko', length: L })
+      const out: Record<string, number> = Object.fromEntries(c.parts.map((p) => [p.id, p.x1 - p.x0]))
+      return { ...out, room: c.room!.x1 - c.room!.x0 } as Record<string, number>
+    }
+    const without = lens(segs.filter((s) => !s.header))
+    const withH = lens(segs)
+    // 머리글의 토큰(20 × 2)만큼 남은 자리의 수가 줄어 길이가 0.1px 안쪽으로 달라진다 — 소수 첫째 자리까지 견준다
+    // 큰 자료(상품)는 제 길이에서 머리글만큼 줄고, 머리글 + 자료는 머리글이 없을 때와 같다
+    expect(withH['products'] + withH['header-products']).toBeCloseTo(without['products'], 1)
+    // 작은 자료(안내)는 최소 길이 언저리라 줄이지 않는다 — 그 머리글은 남은 자리에서 가져간다
+    expect(withH['notes']).toBeCloseTo(without['notes'], 1)
+    expect(withH.room).toBeCloseTo(without.room - TAGGED.header, 1)
+    // 다른 구간은 한 픽셀도 바뀌지 않는다
+    for (const id of ['tag-setup', 'tag-customer', 'question', 'tag-chatbot', 'answer']) expect(withH[id], id).toBeCloseTo(without[id], 1)
+  })
+
+  it('이름표 · 머리글 · 채움 · 표시 줄 · 들어오기가 구간에 그대로 실린다', () => {
+    const parts = capacityLayout({ entity: windowed(segs), lang: 'ko', length: L }).parts
+    expect(parts.find((p) => p.id === 'tag-setup')).toMatchObject({ tag: true })
+    expect(parts.find((p) => p.id === 'header-notes')).toMatchObject({ header: true })
+    expect(parts.find((p) => p.id === 'answer')).toMatchObject({ fill: { flow: 'say', pieces: 4 }, fadeIn: true })
+    const marked = capacityLayout({ entity: windowed(segs.map((s) => (s.id === 'answer' ? { ...s, mark: T('답', 'A') } : s))), lang: 'ko', length: L }).parts
+    expect(marked.find((p) => p.id === 'answer')).toMatchObject({ mark: '답', markRow: { wide: 1, tall: 0 } })
+  })
+
+  it('tagged가 아닌 창 띠(2강)는 이 값들을 싣지 않는다 — 1~12강 그대로', () => {
+    const plain = strip([seg('a', 100, { fadeIn: true, markRow: { wide: 1, tall: 0 }, mark: T('m', 'm') })])
+    const p = capacityLayout({ entity: plain, lang: 'ko', length: L }).parts[0]
+    expect(p).not.toHaveProperty('fadeIn')
+    expect(p).not.toHaveProperty('markRow')
+  })
+
+  it('범례: 묶은 구간 → 머리글 → 이름표 → 남은 자리', () => {
+    const rows = legendEntries({ entity: windowed(segs), lang: 'ko' }).map((r) => `${r.label} ${r.value} ${r.swatch}`)
+    expect(rows).toEqual(['notes 1,000 role', 'products 30,000 role', 'question 9 role', 'answer 20 role', '머리글 20×2 header', '이름표 3×3 tag', '남은 자리 68,922 room'])
+    expect(legendEntries({ entity: windowed(segs), lang: 'en' }).at(-3)!.label).toBe('Headers')
+  })
+
+  it('9강 이름표 띠(창 없음)의 범례는 그대로다', () => {
+    const nine = strip(segs.filter((s) => !s.header), { capacity: undefined, tagged: true })
+    expect(legendEntries({ entity: nine, lang: 'ko' }).map((r) => r.label)).toEqual(['notes', 'products', 'question', 'answer', '이름표'])
+  })
+})

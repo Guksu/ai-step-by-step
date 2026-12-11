@@ -257,6 +257,9 @@ const EmptyPart = ({ p, t, fit, filled }: { p: StripPart; t: ThingLayout; fit: F
   )
 }
 
+/** 머리글 판의 높이(띠 높이에 대한 비율) */
+const HEADER_RISE = 1.45
+
 const StripThing = ({
   t,
   fit,
@@ -276,7 +279,8 @@ const StripThing = ({
   const room = extra?.room ? bandPolygons({ x0: extra.room.x0, x1: extra.room.x1, t, fit }) : null
   const over = extra?.over ? bandPolygons({ x0: extra.over.x0, x1: extra.over.x1, t, fit }) : null
   const dropped = extra?.dropped ?? []
-  const box = (p: { x0: number; x1: number }) => ({ x0: p.x0, y0: f.y0, x1: p.x1, y1: f.y1, z0: 0, z1: THING.strip.h })
+  // 머리글(13강)은 띠 위로 솟은 흰 판(색인 탭처럼). 같은 높이면 짧은 마디가 9강 이름표 · 번갈아 옅은 자료와 함께 바코드처럼 읽혔고, 낮은 판은 이웃 구간에 가려 보이지 않았다
+  const box = (p: { x0: number; x1: number; header?: true }) => ({ x0: p.x0, y0: f.y0, x1: p.x1, y1: f.y1, z0: 0, z1: p.header ? THING.strip.h * HEADER_RISE : THING.strip.h })
   const isMoving = (p: StripPart) => !!p.movedFrom && !!motions?.parts[p.id ?? '']
   // 움직임이 바뀌면 다시 그려 처음부터 움직이게 열쇠에 자리를 넣는다
   const chunkKey = (p: { id?: string; x0: number }, m: ChunkMotion) => `${p.id}:${Math.round(p.x0)}:${m?.kind ?? 'still'}`
@@ -295,7 +299,7 @@ const StripThing = ({
           // 채움이 달린 구간(9강 빈 칸, 12강 풀이 · 답)은 점선 윤곽 위로 흐름이 닿는 만큼 차오른다
           if (p.empty || p.fill) return <EmptyPart key={`empty:${p.id}`} p={p} t={t} fit={fit} filled={fills[p.id ?? ''] ?? 0} />
           const m = motions?.parts[p.id ?? ''] ?? null
-          const cls = [p.reserved ? 'is-reserved' : '', p.tone === 'light' ? 'is-light' : '', p.tag ? 'is-tag' : ''].filter(Boolean).join(' ')
+          const cls = [p.reserved ? 'is-reserved' : '', p.tone === 'light' ? 'is-light' : '', p.tag ? 'is-tag' : '', p.header ? 'is-header' : ''].filter(Boolean).join(' ')
           if (motions?.filled?.[p.id ?? '']) {
             // 빈자리가 찼다(10강): 그 자리의 점선 윤곽 위에 구간 상자가 불투명도로만 나타난다(9강 빈 칸 채움과 같은 꼴)
             return (
