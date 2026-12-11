@@ -303,6 +303,27 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     expect(stripTotals({ entity: writing, lang: 'ko' }).used).toBe(166)
   })
 
+  it('범례의 이름표 견본: 세 역할(설정 · 고객 · 챗봇)뿐이면 1 ~ 14강 그대로(roles 없음), 다른 역할의 이름표가 있으면 그 역할을 뒤에 덧붙인다(15강의 도구 결과 칸)', () => {
+    const tagRow = (e: StripEntity) => legendEntries({ entity: e, lang: 'ko' }).find((x) => x.swatch === 'tag')!
+    expect(tagRow(before).roles).toBeUndefined()
+    expect('roles' in tagRow(before)).toBe(false)
+    const withTool = strip(
+      [
+        { ...seg('tag-setup', 3, { role: 'system' }), tag: true },
+        seg('notes', 200, { role: 'system' }),
+        { ...seg('tag-customer', 3, { role: 'user' }), tag: true },
+        seg('question', 20, { role: 'user' }),
+        { ...seg('tag-bot', 3, { role: 'model' }), tag: true },
+        seg('call', 20, { role: 'model', tone: 'light' }),
+        { ...seg('tag-result', 3, { role: 'tool' }), tag: true },
+        seg('result', 40, { role: 'tool' }),
+        { ...seg('tag-bot2', 3, { role: 'model' }), tag: true },
+      ],
+      { capacity: undefined, tagged: true },
+    )
+    expect(tagRow(withTool)).toMatchObject({ value: '3×5', roles: ['system', 'user', 'model', 'tool'] })
+  })
+
   it('범례: 이름·역할·면이 같은 구간을 한 줄로 묶고(같은 수면 "30×2", 다르면 합), 이름표는 맨 뒤 한 줄 "3×5", 빈 칸은 없다', () => {
     const rows = legendEntries({ entity: before, lang: 'ko' }).map((x) => `${x.label} ${x.value} ${x.swatch}`)
     expect(rows).toEqual(['설정 800 role', '규칙 30×2 light', '고객 36 role', '챗봇 24 role', '이름표 3×5 tag'])

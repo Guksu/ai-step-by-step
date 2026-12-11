@@ -275,6 +275,34 @@ describe('after·delay — 먼저 읽고 그다음 쓴다', () => {
     expect(after.state.packets.length).toBeGreaterThan(0)
   })
 
+  it('after에 묶음 여럿을 주면 모두 다 도착한 뒤에 시작한다(15강: 도구 결과 둘이 다 닿은 뒤 다시 읽기)', () => {
+    const quick = burst({ id: 'quick', route: ['q'], count: 2, gap: 10 })
+    const slow = burst({ id: 'slow', route: ['s'], count: 2, gap: 10 })
+    const both = stream({ id: 'both', route: ['w'], rate: 20, after: ['quick', 'slow'] })
+    const lens = { q: 20, s: 400, w: 10000 }
+    let s = emptyPacketState()
+    let quickDone = -1
+    let firstBoth = -1
+    for (let i = 0; i < 400; i += 1) {
+      s = stepPackets({ state: s, dt: DT_MAX, flows: [quick, slow, both], lengths: lens, random: never }).state
+      if (s.flows.quick?.done && quickDone < 0) quickDone = i
+      if (!s.flows.slow?.done) expect(s.packets.some((p) => p.flow === 'both'), `step ${i}`).toBe(false)
+      if (s.packets.some((p) => p.flow === 'both') && firstBoth < 0) firstBoth = i
+    }
+    expect(quickDone).toBeGreaterThan(0)
+    expect(firstBoth).toBeGreaterThan(quickDone)
+    expect(prefillFlows({ state: emptyPacketState(), flows: [both], lengths: lens, paused: false }).packets).toHaveLength(0)
+  })
+
+  it('그려지지 않은 선(이 배치에 없는 물건의 선)의 묶음은 다 지나간 것으로 본다 — 그 뒤 흐름이 멈추지 않게(15강: 좁은 배치에 휴대폰이 없다)', () => {
+    const ask = burst({ id: 'ask', route: ['gone'], count: 3, gap: 10 })
+    const read = burst({ id: 'read', route: ['a'], count: 2, gap: 10, after: 'ask' })
+    const { state } = run({ flows: [ask, read], lengths: { a: 40 }, steps: 2 })
+    expect(state.flows.ask?.done).toBe(true)
+    expect(state.packets.some((p) => p.flow === 'read')).toBe(true)
+    expect(state.packets.some((p) => p.flow === 'ask')).toBe(false)
+  })
+
   it('다시 재생(빈 상태에서 다시 시작)하면 after 흐름도 다시 기다린다', () => {
     const { state } = run({ flows: [read, write], lengths, steps: 80 })
     expect(state.packets.some((p) => p.flow === 'write')).toBe(true)

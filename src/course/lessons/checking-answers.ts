@@ -711,8 +711,8 @@ const steps: Step[] = [
     callout: {
       kind: 'tip',
       text: T(
-        `이 레슨으로 03 잘 시키기를 마쳤어요. 누구나 길의 다음 레슨은 05 도구와 에이전트의 "${TOOL_USE.title.ko}"예요(준비 중). 답을 내보내기 전에 사람이 확인할 곳은 08 안전의 "${HOW_MUCH.title.ko}"에서 다뤄요.`,
-        `This lesson finishes 03, Asking well. The next lesson on the Everyone path is "${TOOL_USE.title.en}" in 05, Tools and agents (coming soon). Where a person should check answers before they go out is covered in "${HOW_MUCH.title.en}" in 08, Safety.`,
+        `이 레슨으로 03 잘 시키기를 마쳤어요. 누구나 길의 다음 레슨은 05 도구와 에이전트의 "${TOOL_USE.title.ko}"예요. 답을 내보내기 전에 사람이 확인할 곳은 08 안전의 "${HOW_MUCH.title.ko}"에서 다뤄요.`,
+        `This lesson finishes 03, Asking well. The next lesson on the Everyone path is "${TOOL_USE.title.en}" in 05, Tools and agents. Where a person should check answers before they go out is covered in "${HOW_MUCH.title.en}" in 08, Safety.`,
       ),
     },
     forBuilders: T(

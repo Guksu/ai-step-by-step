@@ -5,6 +5,7 @@ import {
   cellCorner,
   fitInputs,
   fitScenes,
+  bridgePoints,
   isHiddenAt,
   layoutCards,
   layoutScene,
@@ -97,6 +98,27 @@ describe('선의 끝점(anchor)과 길', () => {
     expect(toSide).toBe('bottom')
     expect(end.x).toBeCloseTo((q.x0 + q.x1) / 2)
     expect(end.y).toBeCloseTo(s.foot.y1)
+  })
+
+  it('{ segment, at }은 구간 안의 그 비율 자리에 닿는다(15강: 한 구간에 두 선이 닿을 때 끝점을 떼어 놓는다). at이 없으면 가운데', () => {
+    const s = geom(strip())
+    const q = s.parts!.find((p) => p.id === 'question')!
+    const link: Link = { from: 'model', to: 'window', fromAnchor: 'top', toAnchor: { segment: 'question', at: 0.2 } }
+    const end = linkFloor({ link, from: geom(model), to: s, mode: 'wide' }).pts.at(-1)!
+    expect(end.x).toBeCloseTo(q.x0 + (q.x1 - q.x0) * 0.2)
+    expect(end.y).toBeCloseTo(s.foot.y1)
+  })
+
+  it('다리 선의 { segment, at, across }는 구간 지붕의 그 자리다(across 0 뒤 ~ 1 앞, 없으면 가운데)', () => {
+    const s = geom(strip())
+    const q = s.parts!.find((p) => p.id === 'question')!
+    const bridge = (toAnchor: Link['toAnchor']) => bridgePoints({ link: { from: 'model', to: 'window', fromAnchor: { roof: 0.5 }, toAnchor, over: 30 }, from: geom(model), to: s, mode: 'wide' }).at(-1)!
+    const plain = bridge({ segment: 'question' })
+    expect(plain.x).toBeCloseTo((q.x0 + q.x1) / 2)
+    expect(plain.y).toBeCloseTo((s.foot.y0 + s.foot.y1) / 2)
+    const moved = bridge({ segment: 'question', at: 0.8, across: 0.9 })
+    expect(moved.x).toBeCloseTo(q.x0 + (q.x1 - q.x0) * 0.8)
+    expect(moved.y).toBeCloseTo(s.foot.y0 + (s.foot.y1 - s.foot.y0) * 0.9)
   })
 
   it('content-end는 띠의 끝 변(right)에 닿는다', () => {

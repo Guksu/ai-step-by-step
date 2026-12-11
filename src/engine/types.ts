@@ -77,6 +77,8 @@ export type IconName =
   | 'setup'
   | 'chat'
   | 'kept'
+  // 15강의 칩: 왕복(서로 반대로 가는 두 화살)
+  | 'trip'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 
@@ -570,7 +572,11 @@ export type Side = 'top' | 'bottom' | 'left' | 'right'
  * 선의 끝점. `{ roof }`는 다리 선(over)에서 지붕 위의 자리(바닥 x를 따라 0~1, y는 가운데).
  * 다리 선에서는 `{ segment }`·'content-end'도 그 구간의 지붕을 뜻한다
  */
-export type Anchor = 'auto' | Side | 'content-end' | { side: Side; at: number } | { segment: string } | { roof: number; across?: number }
+/**
+ * { segment }: 띠 구간의 앞 변(바닥 선) 또는 지붕(다리 선). at은 구간 안의 비율(0 구간의 시작 ~ 1 끝, 없으면 가운데),
+ * across는 다리 선이 내려앉는 지붕의 깊이(0 뒤 ~ 1 앞, 없으면 가운데). 15강처럼 한 구간에 두 선(채우기 · 실행)이 닿을 때 끝점을 떼어 놓는다
+ */
+export type Anchor = 'auto' | Side | 'content-end' | { side: Side; at: number } | { segment: string; at?: number; across?: number } | { roof: number; across?: number }
 
 export type Link = {
   from: string
@@ -632,8 +638,8 @@ export type Flow = {
   hold?: number
   /** 0~1, 끝에서 실패할 확률 */
   fail?: number
-  /** 그 id의 burst가 다 도착한 뒤에 시작한다("먼저 읽고 그다음 쓴다") */
-  after?: string
+  /** 그 id의 burst가 다 도착한 뒤에 시작한다("먼저 읽고 그다음 쓴다"). 여럿이면 모두 다 도착한 뒤(15강: 도구 결과 둘이 다 닿은 뒤 다시 읽기) */
+  after?: string | string[]
   /** 시작을 늦추는 초(after가 있으면 그 뒤로부터) */
   delay?: number
 }

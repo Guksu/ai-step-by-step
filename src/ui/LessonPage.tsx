@@ -2,7 +2,7 @@
 // 폭에 따라 세 칸 → 두 칸(목록은 서랍) → 한 열(아래에 이전·다음 고정 바)로 바뀐다. 바꾸는 것은 CSS다.
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { lessonScenes } from '../course/lib'
-import { nextLessonMeta } from '../course/modules'
+import { nextReadyLessonMeta } from '../course/modules'
 import type { ControlValue, Lesson } from '../course/types'
 import type { Lang } from '../engine/types'
 import { COPY } from '../i18n/ui'
@@ -148,7 +148,8 @@ export const LessonPage = ({
     [step],
   )
 
-  const nextMeta = nextLessonMeta(lesson.id)
+  // 목록 순서로 다음 준비된 레슨(준비 중인 레슨은 건너뛴다). 없으면 첫 화면
+  const nextMeta = nextReadyLessonMeta(lesson.id)
   const isLast = step === total
   const nextHref = isLast ? (nextMeta?.ready ? `#/${nextMeta.id}/1` : '#/') : `#/${lesson.id}/${step + 1}`
   const nextText = isLast ? (nextMeta?.ready ? copy.nextLesson(nextMeta.title[lang]) : copy.toList) : copy.next
