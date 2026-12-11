@@ -275,6 +275,35 @@ describe('after·delay — 먼저 읽고 그다음 쓴다', () => {
     expect(after.state.packets.length).toBeGreaterThan(0)
   })
 
+  it('after + delay인 burst는 늦춤 뒤 count개를 낸다 — 늦추는 동안 "다 지나갔다"로 끝나지 않는다(15강: 실행 뒤 도구 결과)', () => {
+    const run1 = burst({ id: 'run', route: ['r'], count: 1, gap: 10 })
+    const result = burst({ id: 'result', route: ['q'], count: 4, gap: 10, after: 'run', delay: 0.5 })
+    const next = stream({ id: 'next', route: ['w'], rate: 20, after: 'result' })
+    const lens = { r: 20, q: 200, w: 10000 }
+    let s = emptyPacketState()
+    let most = 0
+    let firstNext = -1
+    let resultGone = -1
+    for (let i = 0; i < 200; i += 1) {
+      s = stepPackets({ state: s, dt: DT_MAX, flows: [run1, result, next], lengths: lens, random: never }).state
+      const n = s.packets.filter((p) => p.flow === 'result').length
+      most = Math.max(most, n)
+      if (most > 0 && n === 0 && resultGone < 0) resultGone = i
+      if (s.packets.some((p) => p.flow === 'next') && firstNext < 0) firstNext = i
+    }
+    expect(most).toBe(4)
+    expect(resultGone).toBeGreaterThan(0)
+    expect(firstNext).toBeGreaterThanOrEqual(resultGone)
+  })
+
+  it('delay인 burst(after 없이)도 늦춤 뒤 count개를 낸다(5강의 번호로 꺼내기)', () => {
+    const late = burst({ id: 'late', count: 3, gap: 10, delay: 0.3 })
+    const early = run({ flows: [late], lengths: { a: 400 }, steps: 5 })
+    expect(early.state.packets).toHaveLength(0)
+    const after = run({ flows: [late], lengths: { a: 400 }, steps: 4, state: early.state })
+    expect(after.state.packets).toHaveLength(3)
+  })
+
   it('after에 묶음 여럿을 주면 모두 다 도착한 뒤에 시작한다(15강: 도구 결과 둘이 다 닿은 뒤 다시 읽기)', () => {
     const quick = burst({ id: 'quick', route: ['q'], count: 2, gap: 10 })
     const slow = burst({ id: 'slow', route: ['s'], count: 2, gap: 10 })

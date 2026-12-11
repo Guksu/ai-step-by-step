@@ -115,7 +115,7 @@ export const prefillFlows = ({
     }
     next = {
       packets: [...next.packets, ...added].slice(0, MAX_PACKETS),
-      flows: { ...next.flows, [flow.id]: { acc: 0, started: true } },
+      flows: { ...next.flows, [flow.id]: { acc: 0, started: true, sent: true } },
       nextId: next.nextId + added.length,
     }
   }
@@ -206,8 +206,10 @@ export const stepPackets = ({
   // 그 묶음을 기다리는 흐름이 멈추지 않게(15강: 좁은 배치에는 휴대폰이 없어 질문 묶음이 없다)
   for (const flow of flows) {
     const fs = flowStates[flow.id]
-    if (flow.mode === 'burst' && lengths[flow.route[0]] === undefined && !fs?.done) flowStates[flow.id] = { acc: 0, started: true, emitted: 0, done: true }
-    else if (flow.mode === 'burst' && fs?.started && !fs.done && inFlight(flow.id) === 0) flowStates[flow.id] = { ...fs, done: true }
+    if (flow.mode === 'burst' && lengths[flow.route[0]] === undefined && !fs?.done) flowStates[flow.id] = { acc: 0, started: true, sent: true, emitted: 0, done: true }
+    // 묶음을 내보낸(sent) 뒤 날아가는 패킷이 없을 때만 끝 — 늦추는 동안(started인데 아직 내보내지 않음)에 끝으로 보면
+    // 묶음이 한 번도 나가지 않았다(15강 도구 결과 · 5강 번호로 꺼내기)
+    else if (flow.mode === 'burst' && fs?.sent && !fs.done && inFlight(flow.id) === 0) flowStates[flow.id] = { ...fs, done: true }
   }
 
   const ordered = [...flows.filter((f) => f.follow === undefined), ...flows.filter((f) => f.follow !== undefined)]
@@ -232,13 +234,13 @@ export const stepPackets = ({
     }
     if (flow.mode === 'burst') {
       let emitted = 0
-      if (!fs.started) {
+      if (!fs.sent) {
         const added = burstPackets({ flow, nextId, head: 0 })
         packets.push(...added.slice(0, Math.max(0, MAX_PACKETS - packets.length)))
         nextId += added.length
         emitted = added.length
       }
-      flowStates[flow.id] = { ...fs, acc: 0, started: true, wait: 0, emitted }
+      flowStates[flow.id] = { ...fs, acc: 0, started: true, sent: true, wait: 0, emitted }
       continue
     }
     if (flow.follow !== undefined) {

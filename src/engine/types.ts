@@ -142,8 +142,8 @@ export type StripSegment = {
    * 첫 id의 자리에서 들려 나와 내려앉고, 나머지 id마다 같은 꼴의 사본이 그 자리에서 함께 날아와 겹친다
    */
   movedFrom?: string[]
-  /** 표시 알약을 한 줄(1) 또는 두 줄(2) 위에 띄운다(9강 6단계·10강 9단계: 이웃한 구간 셋에 표시가 붙어 같은 높이면 겹친다). 배치마다 다를 수 있다 */
-  markRow?: PerMode<0 | 1 | 2>
+  /** 표시 알약을 한 줄(1) · 두 줄(2) · 세 줄(3) 위에 띄운다(9강 6단계·10강 9단계: 이웃한 구간 셋에 표시가 붙어 같은 높이면 겹친다. 15강 9단계: 표시가 높이 건너는 실행 선을 덮지 않게 세 줄). 배치마다 다를 수 있다 */
+  markRow?: PerMode<0 | 1 | 2 | 3>
   /**
    * 이웃한 같은 이름의 구간과 갈리게 면을 번갈아 옅게 그렸다(11강의 예시 구간들). 범례에서는 면과 상관없이 이름 · 역할이 같은
    * 구간과 한 줄로 묶는다("예시 50×3" — 범례 칸 면은 첫 구간을 따른다). tagged인 띠만
@@ -671,10 +671,11 @@ export type Packet = {
 }
 
 /**
- * acc: stream의 쌓인 발생량. started: burst를 보냈는지(또는 stream이 시작했는지).
- * done: burst가 다 도착했는지. wait: 시작까지 남은 초(delay). emitted: 이번 프레임에 낸 수(follow가 읽는다)
+ * acc: stream의 쌓인 발생량. started: 문이 열렸다(after가 풀리고 늦춤을 세기 시작했다, 또는 stream이 시작했다).
+ * sent: burst의 묶음을 내보냈다 — 늦추는 동안은 started이지만 sent가 아니다.
+ * done: burst를 내보냈고 다 도착했다. wait: 시작까지 남은 초(delay). emitted: 이번 프레임에 낸 수(follow가 읽는다)
  */
-export type FlowState = { acc: number; started: boolean; done?: boolean; wait?: number; emitted?: number }
+export type FlowState = { acc: number; started: boolean; sent?: boolean; done?: boolean; wait?: number; emitted?: number }
 
 export type PacketState = {
   packets: Packet[]

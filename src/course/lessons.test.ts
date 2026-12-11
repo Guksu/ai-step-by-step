@@ -3,6 +3,7 @@ import { diff } from '../engine/diff'
 import { boxesOverlap, polygonHitsBox, polygonsOverlap, segmentHitsBox, type Box, type Point } from '../engine/iso'
 import { fitScenes, isHiddenAt, layoutScene, modeFor, outlineBulge, pointAlong, thingGeom, type SceneLayout } from '../engine/layout'
 import { legendEntries, stripTotals } from '../engine/strip'
+import { DT_MAX, emptyPacketState, MAX_PACKETS, prefillFlows, stepPackets } from '../engine/packets'
 import { FONT, measureBubble, panelDims, textWidth } from '../engine/measure'
 import { boxToPoint, labelInk, mapFlats } from '../engine/mapLayout'
 import { rowFlats } from '../engine/rowLayout'
@@ -4620,20 +4621,22 @@ describe('15강 — 단계별로 지킬 것', () => {
     expect(bodyOf(6)).toContain(`기다림 ${WAIT.order.toFixed(1)}초`)
     // 7단계: 늘어난 1.3초 가운데 도구 실행 0.5초, 요청서 쓰기 0.4초 · 다시 읽기 0.4초
     expect(bodyOf(7)).toContain('늘어난 1.3초 가운데 도구 실행에 든 것은 0.5초')
-    expect(bodyOf(7)).toContain('요청서 쓰기 0.4초와 다시 읽기 0.4초')
+    expect(bodyOf(7)).toContain('요청서를 쓰는 0.4초와, 왕복이 하나 늘어 다시 읽는 0.4초')
+    expect(bodyOf(7)).toContain('다섯을 더한 값이에요')
     expect(bodyOf(8)).toContain(`기다림은 ${WAIT.both.toFixed(1)}초`)
     expect(bodyOf(8)).toContain(`기다림 ${WAIT.refund.toFixed(1)}초`)
     expect(bodyOf(9)).toContain(GUESS.ko)
     expect(bodyOf(10)).toContain(`${WAIT.none.toFixed(1)}초에서 ${WAIT.order.toFixed(1)}초`)
   })
 
-  it('대조는 5 · 9단계에만, 수사 의문문이 없다(따옴표 안 질문은 인용), 쓰지 않는 말이 없다', () => {
-    const KO_CONTRAST = /뜻이지|이지 [^.]*아니|뿐[^.]*(지는|지 않|아니)|아니라|, not |지 않고|만 하지 않|만이 아니|지 않거든|만 보고[^.]*(못해요|않아요)|뿐, /g
+  it('대조("…이 아닌" · ", not" 꼴 포함)는 5 · 9단계에만, 수사 의문문이 없다(따옴표 안 질문은 인용), 쓰지 않는 말이 없다', () => {
+    const KO_CONTRAST = /뜻이지|이지 [^.]*아니|뿐[^.]*(지는|지 않|아니)|아니라|아닌|, not |지 않고|만 하지 않|만이 아니|지 않거든|만 보고[^.]*(못해요|않아요)|뿐, /g
     const EN_CONTRAST = /, not |\bnot [^.]*, but\b|\bIt'?s not\b[^.]*—|doesn't mean|\b(doesn't|isn't|don't)\b[^.]*\.\s+(It|They)\b|isn't the only|\bonly\b[^.]*\.\s+[A-Z][^.]*\bis the\b/g
     const contrastSteps = (lang: 'ko' | 'en', re: RegExp) =>
       lesson().steps.flatMap((s, i) => [...s.body, ...(s.callout ? [s.callout.text] : [])].flatMap((t) => (plain(t[lang]).match(re) ?? []).map(() => i + 1)))
+    // 5단계(요청서를 쓰는 것과 실행하는 것)는 두 언어 모두 대조가 있고, 그 밖에는 9단계에만 있을 수 있다(영어 9단계는 대조 없이 두 문장으로 쓴다)
     expect([...new Set(contrastSteps('ko', KO_CONTRAST))]).toEqual([5, 9])
-    expect([...new Set(contrastSteps('en', EN_CONTRAST))]).toEqual([5, 9])
+    expect([...new Set(contrastSteps('en', EN_CONTRAST))]).toEqual([5])
     for (const t of [...prose('ko'), ...prose('en')]) expect(t.replace(/"[^"]*"/g, '""'), t).not.toMatch(/\?/)
     for (const t of prose('ko')) expect(t, t).not.toMatch(/셈이에요|셈이죠|사실상|결국|핵심은|마법|덜어 ?내/)
     for (const t of prose('en')) expect(t, t).not.toMatch(/\blet'?s\b|\bdive\b|\bcrucial\b|\bessentially\b|\bmagic|\bsimply\b|\bjust\b/i)
@@ -4665,10 +4668,14 @@ describe('15강 — 단계별로 지킬 것', () => {
     expect(bodyOf(9)).toContain('여덟 번째 레슨에서 본 대로')
   })
 
-  it('9단계: 틀린 값의 표시 · 틀린 답 말풍선, 취소 도구가 없는 일은 경고 콜아웃', () => {
+  it('9단계: 틀린 값의 표시 · 틀린 답 말풍선(답 흐름의 도착으로 글이 늘어난다), 고객의 질문은 그대로, 취소 도구가 없는 일은 경고 콜아웃', () => {
     const w = step(9).scene.entities.window as StripEntity
     expect(w.segments.find((x) => x.id === 'call-order')!.mark).toBeDefined()
-    expect((step(9).scene.entities.answer as BubbleEntity).tone).toBe('bad')
+    const answer = step(9).scene.entities.answer as BubbleEntity
+    expect(answer.tone).toBe('bad')
+    expect(answer.live).toBeDefined()
+    expect(step(9).scene.flows.map((f) => f.id)).toContain(answer.live!.flow)
+    expect(step(9).scene.entities.ask).toBeDefined()
     expect(step(9).callout!.kind).toBe('warn')
     expect(step(9).callout!.text.ko).toContain('취소 도구가 없으니')
   })
@@ -4680,13 +4687,13 @@ describe('15강 — 단계별로 지킬 것', () => {
     expect(l14.steps.at(-1)!.callout!.text.ko).toContain(lesson().title.ko)
   })
 
-  it('맞춤: 넓은 배치 950 0.78 · 822 0.56 · 662 · 654 0.58 · 600 0.54, 좁은 배치 584 0.76 · 398 · 356 0.50 · 326 0.62 · 294 0.56 이상', () => {
+  it('맞춤: 넓은 배치 950 0.80 · 822 0.72 · 662 0.58 · 654 0.56 · 600 0.52, 좁은 배치 584 0.76 · 398 · 356 0.50 · 326 0.62 · 294 0.56 이상', () => {
     const want: [number, number, number][] = [
-      [950, 560, 0.78],
-      [822, 522, 0.56],
+      [950, 560, 0.8],
+      [822, 522, 0.72],
       [662, 520, 0.58],
-      [654, 520, 0.58],
-      [600, 520, 0.54],
+      [654, 520, 0.56],
+      [600, 520, 0.52],
       [584, 600, 0.76],
       [398, 600, 0.5],
       [356, 600, 0.5],
@@ -4699,6 +4706,59 @@ describe('15강 — 단계별로 지킬 것', () => {
       expect(fit.k, `${w}`).toBeGreaterThanOrEqual(k - 1e-9)
     }
   })
+
+  it('5단계의 "실행" · "도구 결과"는 무대 크기 10개 × 두 언어에서 이름이 그려진다(자리가 모자라면 짧은 이름 "결과"), 읽기 선의 이름은 늘 "읽기"', () => {
+    const missing: string[] = []
+    const scene = step(5).scene
+    for (const [width, height] of SIZES) {
+      const fit = fitScenes({ scenes: lessonScenes(lesson()), width, height })
+      for (const lang of LANGS) {
+        const l = layoutScene({ scene, lang, width, height, fit })
+        for (const id of ['run-order', 'result-order']) {
+          const link = scene.links[id]
+          const got = l.links[id]?.label?.text
+          if (got !== link.label?.[lang] && got !== link.shortLabel?.[lang]) missing.push(`${width} ${lang} ${id}: ${got ?? '없음'}`)
+        }
+      }
+    }
+    expect(missing).toEqual([])
+    expect(scene.links['run-order'].shortLabel).toBeUndefined()
+    for (const s of lesson().steps) if (s.scene.links.read) expect(s.scene.links.read.label).toEqual({ ko: '읽기', en: 'read' })
+    for (const s of lesson().steps) expect(s.scene.links.read?.shortLabel).toBeUndefined()
+  }, SLOW)
+})
+
+describe('패킷 흐름', () => {
+  // 그림의 움직임은 동작 줄이기 경로(픽셀 비교)로는 보이지 않는다. 모든 레슨 · 장면(조작 값 포함) · 배치에서 패킷을 끝까지 흘려,
+  // 그려진 선 위의 묶음(burst)이 count개를 다 내는지 본다(15강: 늦춤이 있는 묶음이 한 번도 나가지 않았다)
+  it('그려진 선 위의 burst는 count개를 다 낸다', () => {
+    const missing: string[] = []
+    for (const lesson of lessons) {
+      const scenes = lessonScenes(lesson)
+      for (const [width, height] of SIZES) {
+        const fit = fitScenes({ scenes, width, height })
+        scenes.forEach((scene, i) => {
+          const l = layoutScene({ scene, lang: 'ko', width, height, fit })
+          const lengths: Record<string, number> = {}
+          for (const [id, g] of Object.entries(l.links)) lengths[id] = g.length
+          const bursts = scene.flows.filter((f) => f.mode === 'burst' && lengths[f.route[0]] !== undefined)
+          if (!bursts.length) return
+          const seen: Record<string, Set<number>> = Object.fromEntries(bursts.map((f) => [f.id, new Set<number>()]))
+          let s = prefillFlows({ state: emptyPacketState(), flows: scene.flows, lengths, paused: false })
+          for (let t = 0; t < 1200; t += 1) {
+            for (const p of s.packets) seen[p.flow]?.add(p.id)
+            if (bursts.every((f) => s.flows[f.id]?.done)) break
+            s = stepPackets({ state: s, dt: DT_MAX, flows: scene.flows, lengths, random: () => 1 }).state
+          }
+          for (const f of bursts) {
+            const want = Math.min(f.count ?? 1, MAX_PACKETS)
+            if (seen[f.id].size !== want) missing.push(`${lesson.id} ${width} scene ${i} ${f.id}: ${seen[f.id].size} / ${want}`)
+          }
+        })
+      }
+    }
+    expect([...new Set(missing)]).toEqual([])
+  }, SLOW)
 })
 
 describe('글쓰기 점검', () => {

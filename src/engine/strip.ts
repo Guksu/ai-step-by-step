@@ -36,7 +36,7 @@ export type StripPart = {
   empty?: true
   fill?: { flow: string; pieces: number }
   movedFrom?: string[]
-  markRow?: PerMode<0 | 1 | 2>
+  markRow?: PerMode<0 | 1 | 2 | 3>
   /** 11강: 앞 꼴에 없던 구간이면 불투명도로 나타난다(StripSegment와 같은 뜻) */
   fadeIn?: true
   /** 13강: 머리글 구간(StripSegment와 같은 뜻) */

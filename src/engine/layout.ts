@@ -269,7 +269,7 @@ export type MarkLayout = {
 
 export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, bold: true }) + MARK.padX * 2
 
-/** lift: 줄 위에 띄운 알약(markRow 1·2)의 더 올라간 거리(px, 줄마다 MARK.row) — 세로 선이 그만큼 길다 */
+/** lift: 줄 위에 띄운 알약(markRow 1~3)의 더 올라간 거리(px, 줄마다 MARK.row) — 세로 선이 그만큼 길다 */
 type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true; lift?: number }
 
 const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {

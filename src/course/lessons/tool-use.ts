@@ -81,15 +81,16 @@ const secs = (n: number) => T(`${s1(n)}초`, `${s1(n)} s`)
 
 // ── 자리 ──────────────────────────────────────────────────
 // 12 · 13 · 14강과 같은 무대 — 띠는 위에서 오른쪽 아래로, 모델은 가운데 앞, 휴대폰은 왼쪽 앞. 고객의 질문은 왼쪽 아래(넓은 배치만).
-// 도구 둘은 띠 끝(챗봇 칸 · 도구 결과 칸)의 앞쪽에 선다 — 띠 구간에서 나가는 선이 띠의 앞 변에서 나가므로.
+// 도구 상자는 띠 끝(챗봇 칸 · 도구 결과 칸)의 앞, 모델의 오른쪽에 선다. 실행은 띠 위로 건너 상자 지붕에 닿고, 도구 결과는 상자 뒷변에서
+// 바닥을 따라 띠의 앞 변으로 간다(두 선이 겹쳐 나란히 가지 않게).
 // 넓은 배치의 오른쪽 열에 범례 → 표 → 챗봇의 답을 쌓는다. 좁은 배치는 카드가 모두 아래 줄에 쌓인다
 
 const AT: Record<string, Placement> = {
   window: { wide: [-150, 50], tall: [-160, -10] },
   legend: { wide: [8.4, 0.15], tall: [0.12, 0.12] },
-  model: { wide: [275, 225], tall: [200, 140] },
+  model: { wide: [90, 260], tall: [200, 140] },
   phone: { wide: [-190, 240], tall: [-10, 200] },
-  tools: { wide: [275, -250], tall: [-30, 170] },
+  tools: { wide: [330, 290], tall: [-30, 170] },
   ask: { wide: [0.2, 4.5], tall: [0.12, 7] },
   answer: { wide: [7.6, 3.6], tall: [0.12, 8] },
   panel: { wide: [7.4, 3.6], tall: [0.12, 9.9] },
@@ -119,8 +120,8 @@ const chips = (c?: ToolCase, o: { done?: boolean; tone?: Tone } = {}): Metrics =
 const phone: DeviceEntity = { kind: 'device', label: CUSTOMER, at: AT.phone, only: 'wide' }
 const model = { ...shopModel, at: AT.model }
 /**
- * 도구 둘(주문 조회 · 재고 조회)은 상자 하나로 그린다. 상자 둘은 넓은 배치의 오른쪽 열(범례 · 표 · 답)과 좁은 배치의 범례 사이에
- * 들어가지 않는다(600 무대에서 맞춤 0.5 아래). 어느 도구인지는 요청서 구간의 표시와 표가 말한다
+ * 도구 둘(주문 조회 · 재고 조회)은 상자 하나로 그린다 — 상자를 둘 그리면 그림이 작아진다.
+ * 어느 도구인지는 요청서 구간의 표시와 표가 말한다
  */
 const tools = { tools: { kind: 'card', icon: 'tool', label: T('도구', 'Tools'), role: 'tool', at: AT.tools } satisfies CardEntity }
 
@@ -201,7 +202,7 @@ const windowStrip = ({
     tone: 'light',
     fadeIn: true,
     ...fillOf('call', ids ? `${ids.call}${i ? `-${t}` : ''}` : undefined, TT.call),
-    ...(i === 0 && marks.call ? { mark: marks.call, markSide: { wide: 'left', tall: 'right' }, markRow: { wide: 2, tall: 1 } } : {}),
+    ...(i === 0 && marks.call ? { mark: marks.call, markSide: { wide: 'left', tall: 'right' }, markRow: { wide: 3, tall: 1 } } : {}),
   }))
   const results: StripSegment[] = c.calls.map((t, i) => ({
     id: `result-${t}`,
@@ -308,10 +309,9 @@ const askLink: Link = {
   labelOnly: 'wide',
 }
 /** 받는 글 전체를 읽는다(12강의 선). 6단계의 다시 읽기도 같은 선의 두 번째 묶음이다 */
+/** 선 이름은 단계마다 "읽기" 하나다 — 긴 이름("한꺼번에 읽기")과 짧은 이름이 자리마다 번갈아 들면 같은 선이 두 이름으로 보인다 */
 const readLink: Link = {
-  ...shopReadLink(),
-  shortLabel: T('읽기', 'read'),
-  labelSnug: true,
+  ...shopReadLink(T('읽기', 'read')),
   fromAnchor: { wide: { roof: 0.15 }, tall: { roof: 0.3 } },
   toAnchor: { wide: { roof: 0.4 }, tall: { roof: 0.3 } },
   over: { wide: 28, tall: 30 },
@@ -336,29 +336,29 @@ const callLink = (t: ToolId = 'order') => fillLink({ segment: `call-${t}`, from:
 const answerLink = fillLink({ segment: 'answer', from: { roof: 0.7, across: 0.75 }, label: T('이어 쓰기', 'continues'), shortLabel: T('쓰기', 'writes') })
 
 /**
- * 도구 상자는 띠 뒤에 서므로 실행 · 도구 결과는 다리 선이다(14강의 자료 선처럼). 실행은 낮게, 도구 결과는 높게 건너
- * 두 선의 가로 마디가 겹치지 않게 한다. 요청서가 둘이면 상자 지붕의 다른 자리에 닿는다
+ * 도구 상자는 띠 끝의 앞에 선다. 실행은 요청서 구간의 앞 가장자리에서 도구의 뒷변 왼쪽으로,
+ * 도구 결과는 도구의 뒷변 오른쪽에서 도구 결과 구간으로 바닥을 따라 간다 — 두 선이 닿는 자리를 떼어 평행으로 겹치지 않게
  */
-const ROOF: Record<ToolId, { run: { roof: number; across: number }; result: { roof: number; across: number } }> = {
-  order: { run: { roof: 0.2, across: 0.3 }, result: { roof: 0.6, across: 0.6 } },
-  stock: { run: { roof: 0.5, across: 0.3 }, result: { roof: 0.3, across: 0.75 } },
+const TOOL_SIDE: Record<ToolId, { run: number; result: number }> = {
+  order: { run: 0.15, result: 0.45 },
+  stock: { run: 0.6, result: 0.9 },
 }
 /** 챗봇이 요청서대로 도구를 실행한다: 띠의 요청서 구간 → 도구 */
 const runLink = (t: ToolId): Link => ({
   from: 'window',
   to: 'tools',
-  fromAnchor: { segment: `call-${t}`, at: 0.75, across: 0.9 },
-  toAnchor: ROOF[t].run,
-  over: { wide: 24, tall: 20 },
+  fromAnchor: { segment: `call-${t}`, at: 0.65, across: 1 },
+  toAnchor: { roof: TOOL_SIDE[t].run, across: 0.35 },
+  over: { wide: 90, tall: 80 },
   label: T('실행', 'run'),
 })
 /** 도구가 돌려준 도구 결과: 도구 → 띠의 도구 결과 구간 */
 const resultLink = (t: ToolId): Link => ({
   from: 'tools',
   to: 'window',
-  fromAnchor: ROOF[t].result,
-  toAnchor: { segment: `result-${t}` },
-  over: { wide: 48, tall: 40 },
+  fromAnchor: { wide: { side: 'top', at: TOOL_SIDE[t].result }, tall: { roof: TOOL_SIDE[t].result, across: 0.75 } },
+  toAnchor: { segment: `result-${t}`, at: 0.5, across: 1 },
+  over: { wide: false, tall: 40 },
   label: T('도구 결과', 'tool result'),
   shortLabel: T('결과', 'result'),
 })
@@ -394,7 +394,7 @@ type Run = { flows: Flow[]; live?: NonNullable<BubbleEntity['live']> }
  * 한 경우의 흐름. upto: 어디까지 흘리는가(called = 요청서까지 · resulted = 실행과 도구 결과만 · answered = 처음부터 답까지).
  * 요청서가 없으면 질문 → 읽기 → 답. 있으면 질문 → 읽기 → 요청서 → 실행 → (도구 실행 시간) → 도구 결과 → 다시 읽기 → 답
  */
-const runOf = ({ c, key, upto, asked = true }: { c: ToolCase; key: string; upto: 'called' | 'resulted' | 'answered'; asked?: boolean }): Run => {
+const tripOf = ({ c, key, upto, asked = true }: { c: ToolCase; key: string; upto: 'called' | 'resulted' | 'answered'; asked?: boolean }): Run => {
   const id = idsOf(key)
   const reads = readsOf(c)
   const flows: Flow[] = []
@@ -438,11 +438,13 @@ const linksOf = ({ c, upto, asked = true }: { c: ToolCase; upto: 'called' | 'res
   if (c.calls.length && upto !== 'called') for (const t of c.calls) Object.assign(links, { [`run-${t}`]: runLink(t), [`result-${t}`]: resultLink(t) })
   // 쓰기 선은 실행 · 도구 결과 선 뒤에 넣는다(그리는 순서 = 넣은 순서). 구간이 짧은 좁은 배치에서 이웃 요청서의 실행 선이
   // 요청서 쓰기 선의 화살촉 옆을 지나, 앞에 그리면 화살촉이 덮였다(8단계 도착 + 재고, 360 화면)
+  // 답 쓰기 선은 요청서 쓰기 선보다 먼저 넣는다 — 답 쓰기 선이 요청서 구간 위를 건너가며 요청서 쓰기 선의 화살촉을 덮었다(6 · 8단계, 1440 화면)
+  if (upto === 'answered') links.fillAnswer = answerLink
   if (c.calls.length && upto !== 'resulted') {
     links.fillCall = callLink(c.calls[0])
     for (const t of c.calls.slice(1)) links[`fillCall-${t}`] = callLink(t)
   }
-  if (upto === 'answered') Object.assign(links, { fillAnswer: answerLink, write: writeLink })
+  if (upto === 'answered') links.write = writeLink
   return links
 }
 
@@ -457,7 +459,7 @@ export const questionView = (value: ControlValue) => {
   const v = (CHOICES as readonly string[]).includes(String(value)) ? (String(value) as ChoiceId) : 'order'
   const c = CASES[v]
   const key = `q-${v}`
-  const run = runOf({ c, key, upto: 'answered', asked: false })
+  const run = tripOf({ c, key, upto: 'answered', asked: false })
   const scene: Scene = {
     entities: {
       phone,
@@ -494,7 +496,7 @@ const TOTAL = {
 }
 const FIRST = { none: firstWordsOf(C.none), order: firstWordsOf(C.order) }
 
-const RUN = { s1: runOf({ c: C.none, key: 's1', upto: 'answered' }), s4: runOf({ c: C.order, key: 's4', upto: 'called' }), s5: runOf({ c: C.order, key: 's5', upto: 'resulted' }), s6: runOf({ c: C.order, key: 's6', upto: 'answered' }), s9: runOf({ c: C.guess, key: 's9', upto: 'answered' }) }
+const RUN = { s1: tripOf({ c: C.none, key: 's1', upto: 'answered' }), s4: tripOf({ c: C.order, key: 's4', upto: 'called' }), s5: tripOf({ c: C.order, key: 's5', upto: 'resulted' }), s6: tripOf({ c: C.order, key: 's6', upto: 'answered' }), s9: tripOf({ c: C.guess, key: 's9', upto: 'answered' }) }
 
 const steps: Step[] = [
   {
@@ -556,10 +558,10 @@ const steps: Step[] = [
       ),
     ],
     callout: {
-      kind: 'insight',
+      kind: 'tip',
       text: T(
         `여덟 번째 레슨에서 본 대로, 설정 칸의 오늘 날짜 ${q(TODAY_LINE).ko}도 운영자가 넣어 준 글이에요. 모델이 스스로 알아낸 날짜가 아니에요.`,
-        `As the eighth lesson showed, today's date in the setup part, ${q(TODAY_LINE).en}, is text the shop owner put there. The model didn't work it out on its own.`,
+        `As the eighth lesson showed, today's date in the setup part, "${TODAY_LINE.en}," is text the shop owner put there. The model didn't work it out on its own.`,
       ),
     },
     forBuilders: T(
@@ -583,8 +585,8 @@ const steps: Step[] = [
     title: T('운영자가 도구 둘과 그 설명을 붙였어요', 'The owner added two tools and described them'),
     body: [
       T(
-        `운영자는 챗봇에 작은 프로그램 둘을 붙였어요. 이 레슨은 모델이 쓴 요청서를 받아 챗봇이 실행하는 작은 프로그램을 <span class="term">도구</span>라고 불러요. ${q(TOOLS.order.name).ko} 도구는 그날 주문한 상품의 상태와 도착 예정일을, ${q(TOOLS.stock.name).ko} 도구는 상품과 사이즈의 남은 수량을 쇼핑몰의 기록에서 찾아요.`,
-        `The owner connected two small programs to the chatbot. This lesson calls a small program that the chatbot runs from a tool call the model writes a <span class="term">tool</span>. ${q(TOOLS.order.name).en} finds the status and delivery date of what was ordered on a given day, and ${q(TOOLS.stock.name).en} finds how many are left in an item and size, both from the shop's records.`,
+        `운영자는 챗봇에 작은 프로그램 둘을 붙였어요. 이 레슨은 모델이 쓴 글대로 챗봇이 실행해 주는 작은 프로그램을 <span class="term">도구</span>라고 불러요. ${q(TOOLS.order.name).ko} 도구는 그날 주문한 상품의 상태와 도착 예정일을, ${q(TOOLS.stock.name).ko} 도구는 상품과 사이즈의 남은 수량을 쇼핑몰의 기록에서 찾아요.`,
+        `The owner connected two small programs to the chatbot. This lesson calls a small program the chatbot runs for the model a <span class="term">tool</span>. ${q(TOOLS.order.name).en} finds the status and delivery date of what was ordered on a given day, and ${q(TOOLS.stock.name).en} finds how many are left in an item and size, both from the shop's records.`,
       ),
       T(
         `모델이 도구가 있다는 것을 어떻게 아는지가 다음 물음이에요. 운영자가 설정 칸 끝에 도구 설명을 적었어요. 도구 이름, 하는 일, 넣을 값을 한 도구에 ${TOOLS.order.tokens}토큰씩, 모두 ${TT.descriptions}토큰이에요. 띠에서 오늘 날짜 뒤의 옅은 구간이에요. 이제 띠는 질문까지 ${TOTAL.asked}토큰이에요.`,
@@ -597,7 +599,7 @@ const steps: Step[] = [
     ],
     callout: {
       kind: 'insight',
-      text: T('모델에게 도구는 설정 칸의 글로만 있어요. 도구 설명에 적힌 도구만 요청서에 쓸 수 있어요.', 'To the model, the tools exist only as text in the setup part. Only tools in the descriptions can show up in a tool call.'),
+      text: T('모델에게 도구는 설정 칸의 글로만 있어요. 챗봇이 실행할 수 있는 도구는 설명에 적힌 것뿐이에요.', 'To the model, the tools exist only as text in the setup part. The chatbot can run only the tools in the descriptions.'),
     },
     forBuilders: T(
       '도구 정의는 이름 · 설명 · 입력 스키마(JSON Schema)예요. 정의는 요청마다 입력 토큰으로 들어가고 입력 요금이 붙어요. 설명에 언제 쓰고 언제 쓰지 않는지를 적으면 고르는 정확도가 올라요.',
@@ -622,16 +624,16 @@ const steps: Step[] = [
     title: T('모델은 답 대신 요청서를 써요', 'The model writes a tool call in place of an answer'),
     body: [
       T(
-        `고객이 같은 질문을 보냈어요. 모델은 질문과 도구 설명을 함께 읽고, 이번에는 챗봇 칸에 답 대신 짧은 글 ${TT.call}토큰을 썼어요. <b>${q(CALLS.order).ko}</b> 이 레슨은 어느 도구를 어떤 값으로 실행할지 적은 이 글을 <span class="term">요청서</span>라고 불러요. 레슨 제목의 "도구 쓰기"는 모델이 요청서를 쓰고 챗봇이 그 도구를 실행하는 일을 함께 부르는 말이에요.`,
-        `The customer sent the same question. The model read it together with the tool descriptions, and this time it wrote a short ${TT.call}-token text in the chatbot part in place of an answer: <b>${q(CALLS.order).en}</b> This lesson calls this text, which says which tool to run with which values, a <span class="term">tool call</span>. The "using tools" in the lesson title covers both halves: the model writes a tool call, and the chatbot runs that tool.`,
+        `고객이 같은 질문을 보냈어요. 모델은 질문과 도구 설명을 함께 읽고, 이번에는 챗봇 칸에 답 대신 짧은 글 ${TT.call}토큰을 썼어요. <b>${q(CALLS.order).ko}</b>라는 글이에요. 이 레슨은 어느 도구를 어떤 값으로 실행할지 적은 이 글을 <span class="term">요청서</span>라고 불러요. 레슨 제목의 "도구 쓰기"는 모델이 요청서를 쓰고 챗봇이 그 도구를 실행하는 일을 함께 부르는 말이에요.`,
+        `The customer sent the same question. The model read it together with the tool descriptions, and this time it wrote a short ${TT.call}-token text in the chatbot part in place of an answer: <b>"${CALLS.order.en}."</b> This lesson calls this text, which says which tool to run with which values, a <span class="term">tool call</span>. The "using tools" in the lesson title covers both halves: the model writes a tool call, and the chatbot runs that tool.`,
       ),
       T(
-        `"어제"를 12월 10일로 쓸 수 있었던 것은 설정 칸에 오늘 날짜가 있어서예요. 요청서도 답처럼 토큰으로 쓴 글이고, 꼴이 정해져 있어요. 도구 이름 다음에 값이 와요. 챗봇은 이 꼴을 보고 고객에게 보낼 답이 아닌 요청서인 것을 알아봐요.`,
-        `The model could turn "yesterday" into Dec 10 because today's date is in the setup part. A tool call is written in tokens, like an answer, and it has a fixed shape: the tool name, then the values. The chatbot recognizes that shape and treats the text as a tool call, which it keeps from the customer.`,
+        `"어제"를 12월 10일로 쓸 수 있었던 것은 설정 칸에 오늘 날짜가 있어서예요. 요청서도 답처럼 토큰으로 쓴 글이고, 꼴이 정해져 있어요. 도구 이름 다음에 값이 와요. 챗봇은 이 꼴을 보고 이 글을 요청서로 알아봐요.`,
+        `The model could turn "yesterday" into Dec 10 because today's date is in the setup part. A tool call is written in tokens, like an answer, and it has a fixed shape: the tool name, then the values. The chatbot recognizes that shape and treats the text as a tool call.`,
       ),
       T(
         `요청서 끝에서 끝 표시가 뽑히면 모델의 쓰기는 거기서 멈춰요. 첫 레슨에서 본 그 끝 표시예요. 고객 화면으로는 아직 아무것도 가지 않았어요. 여기까지가 한 번의 <span class="term">왕복</span>이에요. 이 레슨은 챗봇이 모델이 받는 글을 보내고 모델이 쓴 글을 받아 오는 한 번을 왕복이라고 불러요.`,
-        `When the end token is picked at the end of the tool call, the model's writing stops there. It's the same end token from the first lesson. Nothing has gone to the customer's screen yet. That is one <span class="term">round trip</span>: this lesson calls one pass, where the chatbot sends the model input and gets back what the model wrote, a round trip.`,
+        `When the end token is picked at the end of the tool call, the model's writing stops there. It's the same end token from the first lesson. Nothing has gone to the customer's screen yet. That is one <span class="term">round trip</span>: the chatbot sends the model input and gets back what the model wrote.`,
       ),
     ],
     callout: {
@@ -670,11 +672,11 @@ const steps: Step[] = [
     body: [
       T(
         `챗봇이 요청서를 받아 ${q(TOOLS.order.name).ko} 도구를 실행했어요. 모델은 요청서를 쓸 뿐, 실행하는 것은 챗봇이에요. 그림에서 띠의 요청서에서 도구로 가는 선이 챗봇이 실행하는 길이에요.`,
-        `The chatbot took the tool call and ran ${q(TOOLS.order.name).en}. The model only writes the tool call. Running it is the chatbot's job. In the picture, the line from the tool call in the strip to the tool is the chatbot running it.`,
+        `The chatbot took the tool call and ran "${TOOLS.order.name.en}." The model only writes the tool call. Running it is the chatbot's job. In the picture, the line from the tool call in the strip to the tool is the chatbot running it.`,
       ),
       T(
-        `도구가 주문 기록을 찾는 데 ${s1(TOOLS.order.run)}초가 걸렸고, ${TT.result}토큰의 글이 돌아왔어요. <b>${q(RESULTS.order).ko}</b> 이 레슨은 이 글을 <span class="term">도구 결과</span>라고 불러요.`,
-        `The tool took ${s1(TOOLS.order.run)} seconds to find the order record and sent back ${TT.result} tokens of text: <b>${q(RESULTS.order).en}</b> This lesson calls this text the <span class="term">tool result</span>.`,
+        `도구가 주문 기록을 찾는 데 ${s1(TOOLS.order.run)}초가 걸렸고, ${TT.result}토큰의 글이 돌아왔어요. <b>${q(RESULTS.order).ko}</b>라는 글이에요. 이 레슨은 이 글을 <span class="term">도구 결과</span>라고 불러요.`,
+        `The tool took ${s1(TOOLS.order.run)} seconds to find the order record and sent back ${TT.result} tokens of text: <b>"${RESULTS.order.en}."</b> This lesson calls this text the <span class="term">tool result</span>.`,
       ),
       T(
         `챗봇은 도구 결과를 모델이 받는 글 끝에 새 칸으로 붙이고, 칸 맨 앞에 이름표를 넣었어요. 아홉 번째 레슨의 이름표와 같은 꼴이고, 색은 도구와 같은 주황이에요. 이 레슨은 이 칸을 <span class="term">도구 결과 칸</span>이라고 불러요. 그 뒤에 빈 챗봇 칸을 붙이자 띠는 ${TOTAL.resulted}토큰이 됐어요.`,
@@ -687,7 +689,7 @@ const steps: Step[] = [
     ),
     changes: [
       T('- 표 "요청서", 휴대폰 → 띠 선, 읽기 선, 요청서 쓰기 선, 고객의 질문', '- The table "Tool call", and the phone → strip, read and writes-the-call lines, and the customer\'s question'),
-      T(`+ 띠의 요청서 → ${TOOLS.order.name.ko}: 실행, ${TOOLS.order.name.ko} → 띠: 도구 결과`, `+ Tool call in the strip → ${TOOLS.order.name.en}: run, ${TOOLS.order.name.en} → strip: tool result`),
+      T('+ 띠의 요청서 → 도구: 실행, 도구 → 띠: 도구 결과', '+ Tool call in the strip → tools: run, tools → strip: tool result'),
       T(`+ 띠: 도구 결과 칸(주황 이름표 · 도구 결과 ${TT.result}), 빈 챗봇 칸, 모두 ${TOTAL.resulted}토큰`, `+ The strip: a tool result part (orange tag · tool result ${TT.result}), an empty chatbot part, ${TOTAL.resulted} tokens in all`),
       T('+ 표: 도구 결과(상품 · 주문 · 보냄 · 도착 예정)', '+ Table: the tool result (item · ordered · shipped · arrives)'),
     ],
@@ -710,11 +712,11 @@ const steps: Step[] = [
     title: T('모델이 도구 결과까지 다시 읽고 답을 써요', 'The model reads it all again, tool result included, and answers'),
     body: [
       T(
-        `챗봇은 늘어난 글을 모델에게 새로 보냈어요. 두 번째 왕복이에요. 첫 레슨에서 모델은 한 차례 안에서 쓴 토큰을 끝에 붙여 가며 썼어요. 이번 도구 결과는 모델의 쓰기가 멈춘 사이 챗봇이 모델 밖에서 붙인 글이에요. 모델은 지난 왕복을 기억하지 않으므로, 설정 칸부터 도구 결과 칸까지 ${R.order[1]}토큰을 처음부터 다시 읽어요.`,
-        `The chatbot sent the longer text to the model as a new round trip, the second one. The model in the first lesson added its own tokens to the end as it wrote, all in one pass. The tool result is text the chatbot added from outside the model while the writing had stopped. The model doesn't remember the last round trip, so it reads all ${R.order[1]} tokens again, from the setup part through the tool result part.`,
+        `챗봇은 늘어난 글을 모델에게 새로 보냈어요. 두 번째 왕복이에요. 첫 레슨에서 모델은 한 조각 늘어난 글을 다시 읽고 다음 토큰을 썼어요. 한 차례 안에서는 새로 붙은 토큰만 더 읽으면 되지만, 왕복이 바뀌면 처음부터 다시 읽어요. 이번 도구 결과는 모델의 쓰기가 멈춘 사이 챗봇이 모델 밖에서 붙인 글이에요. 모델은 지난 왕복을 기억하지 않으므로, 설정 칸부터 도구 결과 칸까지 ${R.order[1]}토큰을 처음부터 다시 읽어요.`,
+        `The chatbot sent the longer text to the model as a new round trip, the second one. In the first lesson, the model read text that had grown by one piece and wrote the next token. Within one pass it only reads the new tokens further, but a new round trip starts the reading over from the beginning. The tool result is text the chatbot added from outside the model while the writing had stopped. The model doesn't remember the last round trip, so it reads all ${R.order[1]} tokens again, from the setup part through the tool result part.`,
       ),
       T(
-        `그리고 빈 챗봇 칸에 답을 썼어요. <b>${q(STORY.answer).ko}</b> 이번에는 고객 화면에도 답이 가요. 왕복 ${tripsOf(C.order)}번, 기다림 ${s1(WAIT.order)}초예요. 그림은 눈으로 따라갈 수 있게 실제보다 느리게 그렸어요.`,
+        `그리고 빈 챗봇 칸에 <b>${q(STORY.answer).ko}</b>라고 답을 썼어요. 이번에는 고객 화면에도 답이 가요. 왕복 ${tripsOf(C.order)}번, 기다림 ${s1(WAIT.order)}초예요. 그림은 눈으로 따라갈 수 있게 실제보다 느리게 그렸어요.`,
         `Then it wrote the answer in the empty chatbot part: <b>${q(STORY.answer).en}</b> This time the answer goes to the customer's screen too. That's ${tripsOf(C.order)} round trips and a ${s1(WAIT.order)}-second wait. The picture runs slower than real life so you can follow it.`,
       ),
       T(
@@ -757,19 +759,19 @@ const steps: Step[] = [
     title: T('왕복이 하나 늘어 기다림이 길어져요', 'One more round trip makes the wait longer'),
     body: [
       T(
-        `도구가 없던 첫 단계는 ${s1(WAIT.none)}초였어요. 읽기 ${s1(waitParts(C.none).read)}초에 답 쓰기 ${s1(waitParts(C.none).answer)}초예요. 이번에는 ${s1(WAIT.order)}초예요. 그림의 표처럼 읽기 ${s1(W.read)}초, 요청서 쓰기 ${s1(W.call)}초, 도구 실행 ${s1(W.run)}초, 다시 읽기 ${s1(W.reread)}초, 답 쓰기 ${s1(W.answer)}초가 더해졌어요.`,
+        `도구가 없던 첫 단계는 ${s1(WAIT.none)}초였어요. 읽기 ${s1(waitParts(C.none).read)}초에 답 쓰기 ${s1(waitParts(C.none).answer)}초예요. 이번에는 ${s1(WAIT.order)}초예요. 그림의 표처럼 읽기 ${s1(W.read)}초, 요청서 쓰기 ${s1(W.call)}초, 도구 실행 ${s1(W.run)}초, 다시 읽기 ${s1(W.reread)}초, 답 쓰기 ${s1(W.answer)}초, 다섯을 더한 값이에요.`,
         `The first step, with no tools, took ${s1(WAIT.none)} seconds: ${s1(waitParts(C.none).read)} to read and ${s1(waitParts(C.none).answer)} to write the answer. This time it's ${s1(WAIT.order)}. As the table shows, that's ${s1(W.read)} to read, ${s1(W.call)} to write the tool call, ${s1(W.run)} to run the tool, ${s1(W.reread)} to read again and ${s1(W.answer)} to write the answer.`,
       ),
       T(
-        `늘어난 ${s1(WAIT.order - WAIT.none)}초 가운데 도구 실행에 든 것은 ${s1(W.run)}초예요. 나머지는 요청서 쓰기 ${s1(W.call)}초와 다시 읽기 ${s1(W.reread)}초, 왕복이 하나 더 생긴 몫이에요. 고객 화면의 첫 글자는 ${s1(FIRST.none)}초에서 ${s1(FIRST.order)}초로 늦게 떠요. 상담원에게 넘어가던 질문에 이제 챗봇이 답할 수 있고, 그 대신 기다림이 늘었어요.`,
-        `Of the extra ${s1(WAIT.order - WAIT.none)} seconds, running the tool took ${s1(W.run)}. The rest, ${s1(W.call)} for writing the tool call and ${s1(W.reread)} for reading again, comes from the extra round trip. The first words on the customer's screen show up at ${s1(FIRST.order)} seconds in place of ${s1(FIRST.none)}. The chatbot can now answer questions that used to go to the support team, and the wait grew in exchange.`,
+        `늘어난 ${s1(WAIT.order - WAIT.none)}초 가운데 도구 실행에 든 것은 ${s1(W.run)}초예요. 나머지는 요청서를 쓰는 ${s1(W.call)}초와, 왕복이 하나 늘어 다시 읽는 ${s1(W.reread)}초예요. 고객 화면의 첫 글자는 ${s1(FIRST.none)}초에서 ${s1(FIRST.order)}초로 늦게 떠요. 상담원에게 넘어가던 질문에 이제 챗봇이 답할 수 있고, 그 대신 기다림이 늘었어요.`,
+        `Of the extra ${s1(WAIT.order - WAIT.none)} seconds, running the tool took ${s1(W.run)}. The rest is ${s1(W.call)} for writing the tool call and ${s1(W.reread)} for reading again on the extra round trip. The first words on the customer's screen show up at ${s1(FIRST.order)} seconds in place of ${s1(FIRST.none)}. The chatbot can now answer questions that used to go to the support team, and the wait grew in exchange.`,
       ),
     ],
     callout: {
       kind: 'tip',
       text: T(
-        `도구 설명도 자리를 차지해요. 도구 하나에 ${TOOLS.order.tokens}토큰이면 열 개는 ${TOOLS.order.tokens * 10}토큰이고, 요청서가 필요 없는 질문에서도 모델이 매번 읽어요. 도구가 많아지면 설명이 길어져, 열세 번째 레슨의 긴 자료처럼 맞는 도구를 고르기 어려워질 수 있어요.`,
-        `The tool descriptions take up room too. At ${TOOLS.order.tokens} tokens per tool, ten tools are ${TOOLS.order.tokens * 10} tokens, and the model reads them every time, even for questions that need no tool call. With many tools the descriptions grow long, and as with the long material in the thirteenth lesson, picking the right tool can get harder.`,
+        `도구 설명도 자리를 차지해요. 도구 하나에 ${TOOLS.order.tokens}토큰이면 열 개는 ${TOOLS.order.tokens * 10}토큰이고, 요청서가 필요 없는 질문에서도 모델이 매번 읽어요. 도구가 많아지면 설명이 길어져, 열세 번째 레슨의 긴 자료처럼 맞는 요청서를 쓰기 어려워질 수 있어요.`,
+        `The tool descriptions take up room too. At ${TOOLS.order.tokens} tokens per tool, ten tools are ${TOOLS.order.tokens * 10} tokens, and the model reads them every time, even for questions that need no tool call. With many tools the descriptions grow long, and as with the long material in the thirteenth lesson, writing the right tool call can get harder.`,
       ),
     },
     forBuilders: T(
@@ -794,8 +796,8 @@ const steps: Step[] = [
     title: T('요청서는 질문에 따라 나와요', 'Whether a tool call comes out depends on the question'),
     body: [
       T(
-        `그림 아래 만져 보기에서 "${CHOICE_LABEL.ko}"를 고를 수 있어요. 처음은 지금까지 본 ${q(CHOICE_NAME.order).ko} 질문이에요. 띠 · 말풍선 · 칩이 고른 질문을 따라 바뀌어요.`,
-        `In Try it, under the picture, you can pick the "${CHOICE_LABEL.en}." It starts on the ${q(CHOICE_NAME.order).en} question from before. The strip, bubble and chips follow your choice.`,
+        `그림 아래 만져 보기에서 질문을 고를 수 있어요. 처음은 지금까지 본 ${q(CHOICE_NAME.order).ko} 질문이에요. 띠 · 말풍선 · 칩이 고른 질문을 따라 바뀌어요.`,
+        `In Try it, under the picture, you can pick a question. It starts on the ${q(CHOICE_NAME.order).en} question from before. The strip, bubble and chips follow your choice.`,
       ),
       T(
         `${q(CHOICE_NAME.refund).ko} 질문은 쇼핑몰 안내에 답이 있어서, 모델이 요청서 없이 바로 답을 써요. 요청서 0개, 왕복 1번, 기다림 ${s1(WAIT.refund)}초예요. 그래도 도구 설명 ${TT.descriptions}토큰은 읽었어요. 모델이 읽은 ${R.refund[0]}토큰 가운데 ${TT.descriptions}토큰이에요.`,
@@ -826,12 +828,12 @@ const steps: Step[] = [
     title: T('값이 틀리면 도구는 틀린 값 그대로 찾아요', 'With a wrong value, the tool looks up the wrong value'),
     body: [
       T(
-        `설정 칸에 오늘 날짜가 없었다면 어땠을지 볼게요. 실제로 고객이 받은 답이 아닌, 가정한 장면이에요. 여덟 번째 레슨에서 본 대로 모델은 ${DATES.cutoff.ko}까지의 글로 배웠고, 오늘이 며칠인지 몰라요. 그래서 "어제"를 배운 시점 언저리의 날로 짐작해 <b>"${VALUE_NAME.date.ko}: ${GUESS.ko}"</b>이라고 썼어요.`,
-        `Here's what would happen if today's date were missing from the setup part. This is a what-if, not an answer a customer got. As the eighth lesson showed, the model learned from text up to ${DATES.cutoff.en} and doesn't have today's date. So it filled in "yesterday" with a guess near its learned-until point and wrote <b>"${VALUE_NAME.date.en}: ${GUESS.short}"</b>.`,
+        `설정 칸에 오늘 날짜가 없었다면 어땠을지 볼게요. 가정해 보는 장면이에요. 여덟 번째 레슨에서 본 대로 모델은 ${DATES.cutoff.ko}까지의 글로 배웠고, 오늘이 며칠인지 몰라요. 그래서 "어제"를 배운 시점 언저리의 날로 짐작하기 쉬워요. 이번에도 그렇게 짐작해 <b>"${VALUE_NAME.date.ko}: ${GUESS.ko}"</b>이라고 썼어요.`,
+        `Here's what would happen if today's date were missing from the setup part. This is a what-if. As the eighth lesson showed, the model learned from text up to ${DATES.cutoff.en} and doesn't have today's date. So it filled in "yesterday" with a guess near its learned-until point and wrote <b>"${VALUE_NAME.date.en}: ${GUESS.short}."</b>`,
       ),
       T(
         `챗봇은 그 요청서대로 실행했고, ${q(TOOLS.order.name).ko} 도구는 <b>${q(RESULTS.none).ko}</b>을 돌려줬어요. 모델은 그 도구 결과를 읽고 <b>${q(STORY.guessAnswer).ko}</b>라고 답했어요. 도구는 받은 값 그대로 찾을 뿐, 값이 맞는지는 따지지 않아요.`,
-        `The chatbot ran the tool call as written, and ${q(TOOLS.order.name).en} sent back <b>${q(RESULTS.none).en}</b> The model read that tool result and answered, <b>${q(STORY.guessAnswer).en}</b> The tool looks up exactly the value it gets. Whether that value is right is something it doesn't check.`,
+        `The chatbot ran the tool call as written, and ${q(TOOLS.order.name).en} sent back <b>"${RESULTS.none.en}."</b> The model read that tool result and answered, <b>${q(STORY.guessAnswer).en}</b> The tool looks up exactly the value it gets. Whether that value is right is something it doesn't check.`,
       ),
       T(
         `칩은 여섯 번째 단계와 거의 같고 답만 틀렸어요. 왕복의 수로는 틀린 것을 알 수 없어요. 앞 단계들의 띠에 오늘 날짜가 처음부터 있었던 까닭이에요.`,
@@ -841,8 +843,8 @@ const steps: Step[] = [
     callout: {
       kind: 'warn',
       text: T(
-        `맞는 도구가 없는 일도 있어요. 고객이 주문을 취소해 달라고 하면, 이 챗봇에는 취소 도구가 없으니 요청서를 쓸 수 없고 상담원을 권하는 것이 맞는 답이에요. "취소했어요"라고 쓰면 지어낸 답이에요(네 번째 레슨). 무엇을 바꾸는 도구 앞에서 사람이 확인할 곳은 08 안전의 "${HOW_MUCH.title.ko}"에서 다뤄요.`,
-        `Some requests have no tool that fits. If a customer asks to cancel an order, this chatbot has no cancel tool, so it can't write a tool call, and offering the support team is the right answer. Writing "I've canceled it" would be a made-up answer (the fourth lesson). Where a person should check before a tool changes something is covered in "${HOW_MUCH.title.en}" in 08, Safety.`,
+        `맞는 도구가 없는 일도 있어요. 고객이 주문을 취소해 달라고 하면, 이 챗봇에는 취소 도구가 없으니 쓸 요청서가 없고 상담원을 권하는 것이 맞는 답이에요. "취소했어요"라고 쓰면 지어낸 답이에요(네 번째 레슨). 무엇을 바꾸는 도구 앞에서 사람이 확인할 곳은 08 안전의 "${HOW_MUCH.title.ko}"에서 다뤄요.`,
+        `Some requests have no tool that fits. If a customer asks to cancel an order, this chatbot has no cancel tool, so there's no tool call to write, and offering the support team is the right answer. Writing "I've canceled it" would be a made-up answer (the fourth lesson). Where a person should check before a tool changes something is covered in "${HOW_MUCH.title.en}" in 08, Safety.`,
       ),
     },
     forBuilders: T(
@@ -850,7 +852,7 @@ const steps: Step[] = [
       'Validate arguments before running (schema, ranges, date format). For relative dates, give the current date and time zone in the system prompt, or design the tool to return recent orders so the model has fewer values to fill in. Make empty results say "none" plainly. Leave out tools that change things (cancel, refund), or put a human approval in front of them (08, guardrails and permissions).',
     ),
     changes: [
-      T('- 만져 보기, 고객의 질문 말풍선', "- Try it, and the customer's question bubble"),
+      T('- 만져 보기', '- Try it'),
       T('+ 휴대폰 → 띠: 질문', '+ The phone → strip line'),
       T(`- 띠: 오늘 날짜`, `- The strip: today's date`),
       T(`~ 띠: 요청서의 주문한 날 ${GUESS.ko}(표시), 도구 결과 15, 답 15, 모두 ${TOTAL.guess}토큰`, `~ The strip: the tool call's order date is ${GUESS.short} (label), tool result 15, answer 15, ${TOTAL.guess} tokens in all`),
@@ -861,6 +863,7 @@ const steps: Step[] = [
     scene: {
       entities: {
         phone,
+        ask: ask(STORY.ask),
         window: windowStrip({ c: C.guess, stage: 'answered', fills: { call: true, result: true, answer: true }, ids: idsOf('s9'), marks: { call: MARK.guess } }),
         model,
         ...tools,
@@ -891,7 +894,7 @@ const steps: Step[] = [
     callout: {
       kind: 'next',
       text: T(
-        `다음 레슨은 05 도구와 에이전트의 "${AGENT.title.ko}"예요(준비 중). 도구 결과를 읽은 모델이 또 요청서를 쓰면 왕복이 이어져요. 몇 번이나 이어지는지 다음 레슨에서 봐요.`,
+        `다음 레슨은 05 도구와 에이전트의 "${AGENT.title.ko}" 레슨이에요(준비 중). 도구 결과를 읽은 모델이 또 요청서를 쓰면 왕복이 이어져요. 몇 번이나 이어지는지 다음 레슨에서 봐요.`,
         `The next lesson is "${AGENT.title.en}" in 05, Tools and agents (coming soon). If the model reads a tool result and writes another tool call, the round trips keep going. The next lesson looks at how many times that can go on.`,
       ),
     },
@@ -902,7 +905,7 @@ const steps: Step[] = [
     changes: [
       T('- 휴대폰 · 말풍선, 휴대폰 → 띠 선, 요청서 쓰기 · 실행 · 도구 결과 · 이어 쓰기 · 답 토큰 선', '- The phone and bubble, and the phone → strip, writes-the-call, run, tool result, continues and answer-token lines'),
       T(`~ 띠: 여섯 번째 단계의 꼴(오늘 날짜 · 요청서 · 도구 결과 · 답, 모두 ${TOTAL.order}토큰)`, `~ The strip: as in step 6 (today's date, tool call, tool result and answer, ${TOTAL.order} tokens in all)`),
-      T('+ 정산표: 모델 · 요청서 · 챗봇 · 대가 · 값이 틀리면', '+ Panel: model · tool call · chatbot · trade-off · wrong values'),
+      T('+ 표: 도구 쓰기(모델 · 챗봇 · 대가 · 기다림 · 값이 틀리면)', '+ Table: using tools (model · chatbot · trade-off · wait · wrong value)'),
       T('~ 지표 칩: 모두 —', '~ Metric chips: all —'),
     ],
     metrics: chips(),
@@ -919,7 +922,7 @@ export const toolUse: Lesson = {
   title: T('도구 쓰기', 'Using tools'),
   summary: T(
     '주문을 볼 수 없던 고객센터 챗봇에 도구 둘을 붙여, 모델이 요청서를 쓰고 챗봇이 실행해 도구 결과를 돌려주는 한 번의 왕복과 그 대가를 봐요.',
-    'Give a support chatbot that had no view of orders two tools. Watch the model write a tool call, the chatbot run it and hand back the tool result, and how much longer the answer takes.',
+    "Add two tools to a support chatbot that couldn't see orders. Watch the model write a tool call, the chatbot run it and hand back the tool result, and how much longer the answer takes.",
   ),
   minutes: 10,
   level: 'beginner',
