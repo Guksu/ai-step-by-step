@@ -738,7 +738,7 @@ const steps: Step[] = [
     body: [
       T(
         `운영자는 행사 안내 다음에 <span class="term">규칙</span> 한 줄을 넣었어요. 안내에 없는 것은 모른다고 하고 상담원 연결을 권하라는 줄이에요. 규칙 ${SIZE.rule}토큰이 늘어 모델이 받는 글은 ${TOTAL.q2Rule}토큰이 됐어요.`,
-        `The shop owner added a one-line <span class="term">rule</span> after the event notes: if something isn't in the notes, say you don't know and offer to connect our support team. The rule adds ${SIZE.rule} tokens, so the model input is now ${TOTAL.q2Rule} tokens.`,
+        `The shop owner added a one-line <span class="term">rule</span> after the event notes: if something isn't in the notes, say you don't know and offer to connect them with our support team. The rule adds ${SIZE.rule} tokens, so the model input is now ${TOTAL.q2Rule} tokens.`,
       ),
       T(
         `같은 질문에 후보가 다시 달라졌어요. 1등 후보는 ${pctOf(O.q2r[0])}인 ${NOT_YET.ko} 토큰이고, ${pctOf(O.q2r[1])}인 ${q(Q2_RULE.labels[1]).ko} 토큰과 ${pctOf(O.q2r[2])}인 ${q(Q2_RULE.labels[2]).ko} 토큰도 모른다고 하는 답으로 가요. 뽑기는 ${NOT_YET.ko} 토큰에 멈췄고, 답은 <b>"${ANSWER_NOT_YET.ko}"</b>가 됐어요. 근거 줄에는 모름 · 규칙대로라고 적혔어요.`,

@@ -4722,7 +4722,7 @@ describe('15강 — 단계별로 지킬 것', () => {
         for (const id of ['run-order', 'result-order']) {
           const link = scene.links[id]
           const got = l.links[id]?.label?.text
-          if (got !== link.label?.[lang] && got !== link.shortLabel?.[lang]) missing.push(`${width} ${lang} ${id}: ${got ?? '없음'}`)
+          if (!got || (got !== link.label?.[lang] && got !== link.shortLabel?.[lang])) missing.push(`${width} ${lang} ${id}: ${got ?? '없음'}`)
         }
       }
     }
@@ -4825,6 +4825,10 @@ describe('16강 — 단계별로 지킬 것', () => {
     expect(NOT_RUN).toEqual({ ko: '실행 안 함', en: 'Not run' })
     const at = (v: string) => marked(limitView(v).scene.entities.window as StripEntity)
     expect([at('2'), at('3'), at('4'), at('5'), at('10')]).toEqual([['call-2:실행 안 함'], ['call-3:실행 안 함'], [], [], []])
+    // 요청서 쓰기 흐름이 있는 장면(1 · 8단계, 9단계 2 · 3번)은 그 흐름이 다 닿은 뒤에 표시가 나타난다. 흐름이 없는 2단계는 처음부터
+    const after = (w: StripEntity) => w.segments.filter((x) => x.mark).map((x) => !!x.markAfterFill && !!x.fill && x.fill.flow.length > 0)
+    expect([after(strip(1)), after(strip(8)), after(limitView('2').scene.entities.window as StripEntity), after(limitView('3').scene.entities.window as StripEntity)]).toEqual([[true], [true], [true], [true]])
+    expect(strip(2).segments.find((x) => x.mark)?.fill).toBeUndefined()
   })
 
   it('말풍선: 4단계 답은 "신지 않은 새 상품이면"으로 시작하고 답 흐름의 도착으로 늘어난다. 정해 둔 글은 요청서를 다 쓴 뒤 한꺼번에(live.whole)', () => {
@@ -4851,7 +4855,11 @@ describe('16강 — 단계별로 지킬 것', () => {
     const routes = (n: number) => step(n).scene.flows.map((f) => f.route[0])
     expect(routes(3)).toEqual(['run-2', 'result-2', 'read', 'fillCall-3'])
     expect(routes(4)).toEqual(['run-3', 'result-3', 'read', 'fillAnswer', 'write'])
-    expect(routes(7)).toEqual(['read', 'fillCall-2a', 'fillCall-2b', 'run-2a', 'result-2a', 'run-2b', 'result-2b', 'read', 'fillAnswer'])
+    expect(routes(7)).toEqual(['read', 'fillCall-2a', 'fillCall-2a', 'run-2a', 'result-2a', 'run-2b', 'result-2b', 'read', 'fillAnswer'])
+    // 요청서 둘은 쓰기 선 하나로(좁은 배치에서 선 일곱이 띠 위에 엉키지 않게) — 두 흐름이 차례로 두 구간을 채운다
+    expect(Object.keys(step(7).scene.links).filter((id) => id.startsWith('fillCall'))).toEqual(['fillCall-2a'])
+    const fills7 = (step(7).scene.entities.window as StripEntity).segments.filter((x) => x.id?.startsWith('call-2')).map((x) => x.fill?.flow)
+    expect(fills7).toEqual(['call2a-s7', 'call2b-s7'])
     const read3 = step(7).scene.flows.filter((f) => f.route[0] === 'read')[1]
     expect(read3.after).toEqual(['result2a-s7', 'result2b-s7'])
     expect(routes(8)).toEqual(['read', 'fillCall-5'])
@@ -4875,7 +4883,7 @@ describe('16강 — 단계별로 지킬 것', () => {
   })
 
   it('본문의 수는 계산과 같다: 막힘 대기 = 2.0 × (한도 − 3), 한 번 막힌 실행은 왕복 5번', () => {
-    for (const L of LIMITS_16.filter((l) => l >= 4)) expect(runOf16('stuck', L).stuckWait).toBeCloseTo(STUCK_WAIT * (L - 3), 9)
+    for (const L of LIMITS_16.filter((l) => l >= 4)) expect(runOf16({ plan: 'stuck', limit: L }).stuckWait).toBeCloseTo(STUCK_WAIT * (L - 3), 9)
     expect(bodyOf(8)).toContain(`그중 ${STUCK_WAIT * (LIMIT_16.set - 3)}초는`)
     expect(bodyOf(8)).toContain(`왕복 ${STUCK.trips}번, 읽은 양 2,700토큰, 기다림 8.8초`)
     expect(ONCE.trips).toBe(5)
@@ -4883,10 +4891,14 @@ describe('16강 — 단계별로 지킬 것', () => {
     expect(bodyOf(9)).toContain('7.7초에 답이 나와요')
     expect(bodyOf(2)).toContain('왕복은 적어도 세 번이에요')
     expect(bodyOf(3)).toContain('운영자는 최대 왕복을 5번으로 올렸어요')
+    // 3단계는 규칙이 지난 레슨과 같고 바뀐 것은 한도뿐이라고 먼저 말하고, 5단계는 바뀐 것이 최대 왕복 하나라고 맺는다
+    expect(bodyOf(3)).toContain('챗봇의 규칙은 지난 레슨과 같아요')
+    expect(bodyOf(3)).toContain('운영자가 바꾼 것은 한도예요')
+    expect(bodyOf(5)).toContain('바뀐 것은 최대 왕복 하나예요')
     expect(bodyOf(3)).not.toContain('필요한')
     expect(bodyOf(4)).toContain('왕복 4번, 기다림 4.9초')
     expect(bodyOf(6)).toContain('2,082토큰')
-    expect(bodyOf(6)).toContain('이 설정에서 904토큰')
+    expect(bodyOf(6)).toContain("도구 설명이 셋인 지금 띠로 세면 904토큰")
     expect(bodyOf(7)).toContain('왕복이 몇 번일지는')
     expect(bodyOf(7)).toContain('다른 고객이 같은 질문을')
     expect(bodyOf(3)).toContain('같은 질문을 다시 보내 보면')
@@ -4905,15 +4917,16 @@ describe('16강 — 단계별로 지킬 것', () => {
   })
 
   it('대조는 5 · 8단계에만, 수사 의문문이 없다(따옴표 안 질문은 인용), 쓰지 않는 말이 없다', () => {
-    // "실행하지 않고 … 보냈어요"처럼 일의 순서를 잇는 "지 않고"는 대조가 아니라서 세지 않는다
-    const KO_CONTRAST = /뜻이지|이지 [^.]*아니|뿐[^.]*(지는|지 않|아니)|아니라|아닌|, not |만 하지 않|만이 아니|지 않거든|만 보고[^.]*(못해요|않아요)|뿐, /g
+    // "실행하지 않고 … 보냈어요"처럼 일의 순서를 잇는 "지 않고"는 대조가 아니라서 세지 않는다 "적혀 있지 않고, …"처럼 상태를 맞대는 "있지 않고"는 센다. 짧은 이름이 없는 선의 이름이 비면 빠진 것이다(아래 선 이름 테스트의 !got)
+    const KO_CONTRAST = /뜻이지|이지 [^.]*아니|뿐[^.]*(지는|지 않|아니)|아니라|아닌|, not |만 하지 않|만이 아니|지 않거든|만 보고[^.]*(못해요|않아요)|뿐, |있지 않고|없고, /g
     const EN_CONTRAST = /, not |\bnot [^.]*, but\b|\bIt'?s not\b[^.]*—|doesn't mean|\b(doesn't|isn't|don't)\b[^.]*\.\s+(It|They)\b|isn't the only|\bonly\b[^.]*\.\s+[A-Z][^.]*\bis the\b/g
     const contrastSteps = (lang: 'ko' | 'en', re: RegExp) =>
       lesson().steps.flatMap((s, i) => [...s.body, ...(s.callout ? [s.callout.text] : [])].flatMap((t) => (plain(t[lang]).match(re) ?? []).map(() => i + 1)))
     for (const n of contrastSteps('ko', KO_CONTRAST)) expect([5, 8]).toContain(n)
     for (const n of contrastSteps('en', EN_CONTRAST)) expect([5, 8]).toContain(n)
     for (const t of [...prose('ko'), ...prose('en')]) expect(t.replace(/"[^"]*"/g, '""'), t).not.toMatch(/\?/)
-    for (const t of prose('ko')) expect(t, t).not.toMatch(/셈이에요|셈이죠|사실상|결국|핵심은|마법|덜어 ?내|생각해요|알아서|스스로|결정해요/)
+    // "그것" · "~는 것이에요"는 가리키는 것이 흐려지는 꼴이라 쓰지 않는다(리드 검토)
+    for (const t of screenText('ko')) expect(t, t).not.toMatch(/셈이에요|셈이죠|사실상|결국|핵심은|마법|덜어 ?내|생각해요|알아서|스스로|결정해요|그것|는 것이에요/)
     for (const t of prose('en')) expect(t, t).not.toMatch(/\blet'?s\b|\bdive\b|\bcrucial\b|\bessentially\b|\bmagic|\bsimply\b|\bjust\b|\bthinks?\b|\bdecides?\b/i)
   })
 
@@ -4970,23 +4983,37 @@ describe('16강 — 단계별로 지킬 것', () => {
     }
   }, SLOW)
 
-  it('4단계의 선 이름: 넓은 배치는 읽기 · 실행 · 도구 결과 · 이어 쓰기, 좁은 배치는 실행이 무대 크기마다 두 언어로 그려진다(짧은 이름 허용). 좁은 배치의 읽기 · 도구 결과와 326 이하 영어의 이어 쓰기는 촘촘한 띠 옆에 자리가 없어 이름 없이 그린다(설계 §8)', () => {
+  it('3 · 4단계의 선 이름: 실행 선은 두 언어 · 무대 크기마다 이름이 있다(3단계는 326 이하 좁은 배치 제외), 4단계 넓은 배치는 읽기 · 도구 결과 · 이어 쓰기도. 짧은 이름은 실행 · 읽기 · 이어 쓰기에 없고, 도구 결과의 짧은 이름은 16강에서 뺐다 — 이름이 빈 칸이면 실패다(설계 §8)', () => {
     const missing: string[] = []
-    const scene = step(4).scene
     for (const [width, height] of SIZES) {
       const fit = fitScenes({ scenes: lessonScenes(lesson()), width, height })
-      const ids = width >= 600 ? ['read', 'run-3', 'result-3', 'fillAnswer'] : ['run-3']
-      for (const lang of LANGS) {
-        const l = layoutScene({ scene, lang, width, height, fit })
-        for (const id of ids) {
-          const link = scene.links[id]
-          const got = l.links[id]?.label?.text
-          if (got !== link.label?.[lang] && got !== link.shortLabel?.[lang]) missing.push(`${width} ${lang} ${id}: ${got ?? '없음'}`)
+      const want: [number, string[]][] = [
+        [3, width >= 356 ? ['run-2'] : []],
+        [4, width >= 600 ? ['read', 'run-3', 'result-3', 'fillAnswer'] : ['run-3']],
+      ]
+      for (const [n, ids] of want) {
+        const scene = step(n).scene
+        for (const lang of LANGS) {
+          const l = layoutScene({ scene, lang, width, height, fit })
+          for (const id of ids) {
+            const link = scene.links[id]
+            const got = l.links[id]?.label?.text
+            if (!got || (got !== link.label?.[lang] && got !== link.shortLabel?.[lang])) missing.push(`${n}단계 ${width} ${lang} ${id}: ${got ?? '없음'}`)
+          }
         }
       }
     }
     expect(missing).toEqual([])
   }, SLOW)
+
+  it('넓은 배치의 도구 결과 선은 짧은 이름("결과")으로 그리지 않고, 좁은 배치의 요청서 쓰기 · 이어 쓰기는 같은 짧은 이름("쓰기")이 되지 않는다', () => {
+    const bad: string[] = []
+    const shorts = (id: string) => id.startsWith('result') || id === 'fillAnswer'
+    for (const s of lesson().steps) {
+      for (const [id, link] of Object.entries(s.scene.links)) if (shorts(id) && link.shortLabel) bad.push(`${s.short.ko} ${id}`)
+    }
+    expect(bad).toEqual([])
+  })
 })
 
 describe('패킷 흐름', () => {

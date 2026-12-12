@@ -1427,6 +1427,14 @@
   opacity: 0;
 }
 
+/* 16강의 "실행 안 함" 표시(markAfterFill): 요청서 쓰기 흐름이 다 닿기 전에는 불투명도 0(자리는 그대로), 닿으면 나타난다 */
+.mark-after-fill {
+  transition: opacity var(--motion-base) linear;
+}
+.mark-after-fill.is-waiting {
+  opacity: 0;
+}
+
 /* 말풍선의 근거 줄: 본문 아래 흰 알약에 아이콘 + 글자. 다 쓰기 전에는 불투명도 0(자리는 그대로) */
 .bubble-source {
   transition: opacity var(--motion-base) linear;

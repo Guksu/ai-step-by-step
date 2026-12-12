@@ -656,6 +656,12 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
         ? liveShownLines({ from, arrived: liveFlowsOf(e.live).map((f) => counts[f] ?? 0), lines: bubbleLineWords({ text: e.text, lang }), over })
         : liveShown({ from, arrived, words: bubbleWords({ text: e.text, lang }), over })
   }
+  // markAfterFill(16강): 그 구간의 채우기 흐름이 다 닿기 전에는 표시를 감춘다
+  const afterFill = Object.entries(scene.entities).flatMap(([id, e]) =>
+    e.kind === 'strip' ? e.segments.filter((s) => s.mark && s.markAfterFill && s.fill).map((s) => ({ key: `${id}:${s.id ?? ''}`, fill: s.fill! })) : [],
+  )
+  const markAfter = new Set(afterFill.map((m) => m.key))
+  const markWaiting = new Set(reducedMotion ? [] : afterFill.filter((m) => (counts[m.fill.flow] ?? 0) < m.fill.pieces).map((m) => m.key))
   // 동작 줄이기면 빈 칸은 처음부터 꽉 찬다(말풍선이 글 전부를 보이는 것과 같다)
   const fills: Record<string, Record<string, number>> = {}
   for (const f of fillSegs) fills[f.id] = { ...fills[f.id], [f.seg]: reducedMotion ? f.fill.pieces : (counts[f.fill.flow] ?? 0) }
@@ -847,7 +853,15 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                   return (
                     <BuildG
                       key={`mark-${t.id}-${m.seg}-${m.dropped ? 'd' : 'k'}-${tm.motion ? `${tm.motion.kind}${Math.round(m.box.x)},${Math.round(m.box.y)}` : 'still'}`}
-                      className={tm.fresh && !tm.motion ? 'entity-motion' : undefined}
+                      className={
+                        [
+                          tm.fresh && !tm.motion ? 'entity-motion' : '',
+                          markAfter.has(`${t.id}:${m.seg}`) ? 'mark-after-fill' : '',
+                          markWaiting.has(`${t.id}:${m.seg}`) ? 'is-waiting' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ') || undefined
+                      }
                       build={plan?.parts[t.id]}
                       data-mark={`${t.id}:${m.seg}`}
                       data-dropped={m.dropped ? 'true' : undefined}

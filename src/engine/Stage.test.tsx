@@ -621,6 +621,38 @@ describe('Stage — 16강', () => {
     expect(container.querySelector('[data-entity="say"]')?.textContent).toContain('support team')
   })
 
+  // "실행 안 함" 표시(markAfterFill): 그 구간의 요청서 쓰기 흐름이 다 닿기 전에는 감추고(is-waiting), 동작 줄이기면 처음부터 보인다
+  const stopped: Scene = {
+    entities: {
+      ...base,
+      window: {
+        kind: 'strip',
+        segments: [
+          { id: 'notes', label: T('안내', 'Notes'), size: 200, role: 'system' },
+          { id: 'call', label: T('요청서', 'Tool call'), size: 20, role: 'model', fill: { flow: 'w', pieces: 4 }, mark: T('실행 안 함', 'Not run'), markAfterFill: true },
+          { id: 'plain', label: T('질문', 'Question'), size: 20, role: 'user', mark: T('앞', 'Before') },
+        ],
+        width: 400,
+        at: { wide: [10, -10], tall: [-110, -66] },
+        legendAt: { wide: [8, 4.3], tall: [0.1, 0.1] },
+      },
+    },
+    links: { w: { from: 'model', to: 'window', toAnchor: { segment: 'call' }, over: 40 } },
+    flows: [{ id: 'w', route: ['w'], kind: 'token', mode: 'burst', count: 4, gap: 30 }],
+  }
+  const markOf = (c: HTMLElement, seg: string) => c.querySelector(`[data-mark="window:${seg}"]`)!
+
+  it('markAfterFill 표시는 채우기 흐름이 닿기 전에 감춰져(is-waiting) 있고, 다른 표시와 동작 줄이기는 그대로 보인다', () => {
+    const moving = render(<Stage scene={stopped} {...props} fitScenes={[stopped]} />)
+    expect(markOf(moving.container, 'call').classList.contains('mark-after-fill')).toBe(true)
+    expect(markOf(moving.container, 'call').classList.contains('is-waiting')).toBe(true)
+    expect(markOf(moving.container, 'plain').classList.contains('mark-after-fill')).toBe(false)
+    expect(markOf(moving.container, 'plain').classList.contains('is-waiting')).toBe(false)
+    const still = render(<Stage scene={stopped} {...props} fitScenes={[stopped]} reducedMotion />)
+    expect(markOf(still.container, 'call').classList.contains('is-waiting')).toBe(false)
+    expect(markOf(still.container, 'call').textContent).toBe('실행 안 함')
+  })
+
   it('깃발 아이콘(끝남 칩)이 그려진다', () => {
     const { container } = render(
       <svg>

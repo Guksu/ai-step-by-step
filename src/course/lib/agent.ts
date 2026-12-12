@@ -168,7 +168,7 @@ export const runLimited = ({ plan, limit }: { plan: Plan; limit: number }): Agen
   throw new Error('limit must be at least 1')
 }
 
-export const runOf = (id: PlanId, limit = 99) => runLimited({ plan: PLANS[id], limit })
+export const runOf = ({ plan, limit = 99 }: { plan: PlanId; limit?: number }) => runLimited({ plan: PLANS[plan], limit })
 
 // ── 날짜 ──────────────────────────────────────────────────
 
@@ -196,7 +196,7 @@ export const AGENT_VALUE_NAME = {
 } as const
 
 const join = (...parts: Text[]): Text => ({ ko: parts.map((p) => p.ko).join(' · '), en: parts.map((p) => p.en).join(' · ') })
-const kv = (k: Text, v: Text): Text => ({ ko: `${k.ko}: ${v.ko}`, en: `${k.en}: ${v.en}` })
+const kv = ({ k, v }: { k: Text; v: Text }): Text => ({ ko: `${k.ko}: ${v.ko}`, en: `${k.en}: ${v.en}` })
 const SNEAKERS = { ko: '운동화', en: 'sneakers' }
 
 /** 질문(고객) */
@@ -204,9 +204,9 @@ export const QUESTION: Text = { ko: '12월 4일에 산 운동화가 작아요. �
 
 /** 요청서(모델이 쓴 글). 교환 확인의 받은 날 · 재고 조회의 사이즈는 주문 조회의 도구 결과에서 온다 */
 export const CALL_TEXT: Record<AgentToolId, Text> = {
-  order: join(AGENT_TOOLS.order.name, kv(AGENT_VALUE_NAME.ordered, short(ORDER.day)), kv(AGENT_VALUE_NAME.item, SNEAKERS)),
-  exchange: join(AGENT_TOOLS.exchange.name, kv(AGENT_VALUE_NAME.received, short(RECEIVED)), kv(AGENT_VALUE_NAME.item, SNEAKERS)),
-  stock: join(AGENT_TOOLS.stock.name, kv(AGENT_VALUE_NAME.item, SNEAKERS), kv(AGENT_VALUE_NAME.size, { ko: String(SIZE.wanted), en: String(SIZE.wanted) })),
+  order: join(AGENT_TOOLS.order.name, kv({ k: AGENT_VALUE_NAME.ordered, v: short(ORDER.day) }), kv({ k: AGENT_VALUE_NAME.item, v: SNEAKERS })),
+  exchange: join(AGENT_TOOLS.exchange.name, kv({ k: AGENT_VALUE_NAME.received, v: short(RECEIVED) }), kv({ k: AGENT_VALUE_NAME.item, v: SNEAKERS })),
+  stock: join(AGENT_TOOLS.stock.name, kv({ k: AGENT_VALUE_NAME.item, v: SNEAKERS }), kv({ k: AGENT_VALUE_NAME.size, v: { ko: String(SIZE.wanted), en: String(SIZE.wanted) } })),
 }
 
 /** 도구 결과(도구가 돌려준 글) */

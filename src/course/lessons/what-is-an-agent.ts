@@ -84,14 +84,14 @@ const times = (n: number) => T(`${n}번`, `${n}`)
 
 // ── 수 ────────────────────────────────────────────────────
 
-const N = runOf('oneByOne')
-const BEFORE = runOf('oneByOne', LIMIT.before)
-const THIRD = runOf('oneByOne', 3)
-const BOTH = runOf('both')
-const STUCK = runOf('stuck', LIMIT.set)
-const ONCE = runOf('onceStuck')
-const REFUND = runOf('refund')
-const DELIVERY = runOf('delivery')
+const N = runOf({ plan: 'oneByOne' })
+const BEFORE = runOf({ plan: 'oneByOne', limit: LIMIT.before })
+const THIRD = runOf({ plan: 'oneByOne', limit: 3 })
+const BOTH = runOf({ plan: 'both' })
+const STUCK = runOf({ plan: 'stuck', limit: LIMIT.set })
+const ONCE = runOf({ plan: 'onceStuck' })
+const REFUND = runOf({ plan: 'refund' })
+const DELIVERY = runOf({ plan: 'delivery' })
 /** 15강의 수: 도구 없는 질문 · 요청서 하나짜리 질문 */
 const WAIT_15 = { none: waitOf(CASES.none), order: waitOf(CASES.order) }
 
@@ -159,7 +159,7 @@ const windowStrip = ({
   dense?: boolean
 }): StripEntity => {
   const p = PLANS[plan]
-  const fillOf = (id: string, tokens: number) => (fills[id] ? { fill: { flow: fills[id], pieces: packetsOf(tokens) } } : {})
+  const fillOf = ({ id, tokens }: { id: string; tokens: number }) => (fills[id] ? { fill: { flow: fills[id], pieces: packetsOf(tokens) } } : {})
   const segs: StripSegment[] = [
     tag('setup', 'system'),
     { id: 'notes', label: SEG_LABEL.notes, size: TK.notes, role: 'system' },
@@ -172,7 +172,7 @@ const windowStrip = ({
   for (const r of rounds) {
     segs.push(tag(`bot${r.n}`, 'model'))
     if (r.write.kind === 'answer') {
-      segs.push({ id: 'answer', label: SEG_LABEL.answer, size: r.write.tokens, role: 'model', fadeIn: true, ...fillOf('answer', r.write.tokens) })
+      segs.push({ id: 'answer', label: SEG_LABEL.answer, size: r.write.tokens, role: 'model', fadeIn: true, ...fillOf({ id: 'answer', tokens: r.write.tokens }) })
       continue
     }
     const w = r.write
@@ -186,13 +186,14 @@ const windowStrip = ({
         role: 'model',
         tone: 'light',
         fadeIn: true,
-        ...fillOf(`call-${id}`, TK.call),
-        ...(last && stopped && j === 0 ? { mark: NOT_RUN, ...markPlace } : {}),
+        ...fillOf({ id: `call-${id}`, tokens: TK.call }),
+        // 표시는 요청서를 다 쓴 뒤에 나타난다(markAfterFill) — 다 쓰기 전에는 실행하지 않을지 아직 모른다
+        ...(last && stopped && j === 0 ? { mark: NOT_RUN, ...markPlace, markAfterFill: true } : {}),
       } as StripSegment),
     )
     if (!r.executed) continue
     segs.push(tag(`res${r.n}`, 'tool'))
-    ids.forEach((id, j) => segs.push({ id: `result-${id}`, label: SEG_LABEL.result, size: w.results[j], role: 'tool', fadeIn: true, ...fillOf(`result-${id}`, w.results[j]) }))
+    ids.forEach((id, j) => segs.push({ id: `result-${id}`, label: SEG_LABEL.result, size: w.results[j], role: 'tool', fadeIn: true, ...fillOf({ id: `result-${id}`, tokens: w.results[j] }) }))
     if (r.n === rounds.length) segs.push(tag(`bot${r.n + 1}`, 'model'), emptyBot('next'))
   }
   return {
@@ -214,9 +215,28 @@ const SIDES: ToolSide[] = [
 /**
  * 실행 선이 떠나는 자리 · 도구 결과 선이 닿는 자리(구간 비율). 구간이 15강보다 짧아, 사이의 이름표를 두고 서로 먼 쪽에 둔다.
  * 요청서 둘(7단계 2a · 2b)은 선 끝 넷이 한 줄에 서므로 고르게 벌린다. 좁은 배치(runTall · resultTall)는 요청서 쓰기 · 이어 쓰기 다리가
- * 도구 결과 구간의 뒤쪽 위로 내려와 그 자리의 화살촉을 덮으므로, 실행 · 도구 결과 선을 구간 앞쪽으로 모은다
+ * 도구 결과 구간의 뒤쪽 위로 내려와 그 자리의 화살촉을 덮으므로, 실행 · 도구 결과 선을 구간 앞쪽으로 모은다.
+ * fill: 요청서 쓰기 선이 닿는 자리 — 실행 선이 떠나는 자리(0.2)와 떼어, 한 장면에 둘이 함께 그려질 때(1단계) 한 점에 엉키지 않게.
+ * 요청서 둘은 쓰기 선 하나가 앞 구간의 끝(0.85)에 닿는다
  */
-const RUN_AT = { one: { run: 0.2, result: 0.8 }, two: { run: [0.15, 0.6], result: [0.5, 0.9], runTall: [0.15, 0.3], resultTall: [0.15, 0.5], fill: [0.15, 0.85] } }
+const RUN_AT = { one: { run: 0.2, result: 0.8, fill: 0.75 }, two: { run: [0.15, 0.6], result: [0.5, 0.9], runTall: [0.15, 0.3], resultTall: [0.15, 0.5], fill: 0.85 } }
+/**
+ * 다리 높이. 넓은 배치의 실행 선은 15강(90)보다 높이 올라, 띠 위 왼쪽의 이름 자리가 이어 쓰기 · 요청서 쓰기 다리에서 떨어진다
+ * (90이면 실행 이름이 822 · 662 · 654 · 600 화면에서 들 자리가 없었다). 채우기 다리는 낮춰(40 → 20) 그 자리를 비운다.
+ * 표시(실행 안 함)가 선 장면(1단계, 9단계 2 · 3번)은 표시가 실행 선 위 세 줄에 서므로 실행 선을 15강 높이(90)로 두고(130이면 표시가 선을 덮고,
+ * 40이면 9단계 3번에서 실행 선의 내려오는 마디가 도구 결과 선의 화살촉을 덮었다), 채우기 다리도 15강 높이(40) 그대로 둔다
+ */
+const RUN_OVER = { wide: 130, tall: 80 }
+const RUN_OVER_MARKED = { wide: 90, tall: 80 }
+const FILL_OVER = { wide: 20, tall: 8 }
+const FILL_OVER_MARKED = { wide: 40, tall: 8 }
+/**
+ * 8단계: 실행하지 않은 요청서에 쓰기 선이 닿는 자리와 다리 높이. 넓은 배치는 표시가 구간 오른쪽 한 줄 위에 서서 선을 구간 앞 끝(0.05)에
+ * 낮은 다리로 닿게 한다. 좁은 배치는 표시가 왼쪽에 서므로 선을 구간 뒤쪽(0.85)에 닿게 해 표시의 세로줄과 화살촉을 떼고, 다리를 조금 올려
+ * 띠 위를 낮게 스치지 않게 한다
+ */
+const STOP_AT = { wide: 0.05, tall: 0.85 }
+const STOP_OVER = { wide: 12, tall: 24 }
 const CALL_FROM = [
   { roof: 0.6, across: 0.25 },
   { roof: 0.9, across: 0.3 },
@@ -235,6 +255,7 @@ const motionOf = ({
   from,
   phase,
   toPhone = true,
+  stopped = false,
   stopAt,
 }: {
   plan: PlanId
@@ -243,8 +264,10 @@ const motionOf = ({
   from: number
   phase: 'ask' | 'read' | 'run'
   toPhone?: boolean
-  /** 실행하지 않은 요청서에 채우기 선이 닿는 자리. 8단계는 표시가 오른쪽에 서서 선을 구간 앞 끝(0.05)에 닿게 한다 */
-  stopAt?: number
+  /** 최대 왕복에서 멈춘 장면(표시 "실행 안 함"이 실행 선 위에 선다): 실행 선 · 채우기 다리를 15강 높이로 둔다 */
+  stopped?: boolean
+  /** 실행하지 않은 요청서에 채우기 선이 닿는 자리. 8단계는 표시가 오른쪽에 서서 선을 구간 앞 끝(0.05)에 낮은 다리로 닿게 한다 */
+  stopAt?: { wide: number; tall: number }
 }): Motion => {
   const reads = runLimited({ plan: PLANS[plan], limit }).reads
   const rounds = roundsOf({ plan, limit })
@@ -277,20 +300,29 @@ const motionOf = ({
         flows.push(burst({ id: fid, route: 'fillAnswer', kind: 'token', count: n, after: id }))
         if (toPhone) flows.push(burst({ id: `write-${key}`, route: 'write', kind: 'token', count: n, after: id }))
         fills.answer = fid
-        answerLink = answerLinkTo()
+        answerLink = { ...answerLinkTo(), shortLabel: undefined, over: FILL_OVER }
         live = { flow: fid, from: 0, over: n }
         answered = true
         break
       }
-      for (const [j, cid] of callIds(r).entries()) {
+      // 요청서 둘(7단계)은 요청서 쓰기 선 하나로 잇는다: 모델이 한 번에 이어 쓴 두 요청서가 같은 선을 지나 차례로 구간을 채운다.
+      // 선이 둘이면 좁은 배치에서 실행 · 도구 결과 · 이어 쓰기와 함께 일곱 선이 띠 위 한 뼘에 엉켰다
+      const ids = callIds(r)
+      const shared = ids.length > 1 ? `fillCall-${ids[0]}` : undefined
+      for (const cid of ids) {
         const fid = `call${cid}-${key}`
-        flows.push(burst({ id: fid, route: `fillCall-${cid}`, kind: 'token', count: packetsOf(TK.call), after: prev as string }))
+        const route = shared ?? `fillCall-${cid}`
+        flows.push(burst({ id: fid, route, kind: 'token', count: packetsOf(TK.call), after: prev as string }))
         fills[`call-${cid}`] = fid
-        const at = r.write.kind === 'calls' && r.write.calls.length > 1 ? RUN_AT.two.fill[j] : !r.executed ? stopAt : undefined
-        const fill = callLinkTo({ segment: `call-${cid}`, from: CALL_FROM[fillIndex++ % CALL_FROM.length], ...(at !== undefined ? { at } : {}) })
-        // 표시가 선 구간(8단계)은 다리를 낮게 — 높은 다리는 그 구간 위의 표시 알약을 지난다
-        fillLinks[`fillCall-${cid}`] = !r.executed && stopAt !== undefined ? { ...fill, over: { wide: 12, tall: 8 } } : fill
         prev = fid
+        if (fillLinks[route]) continue
+        const at = shared ? RUN_AT.two.fill : !r.executed ? stopAt?.wide : RUN_AT.one.fill
+        const fill = { ...callLinkTo({ segment: `call-${cid}`, from: CALL_FROM[fillIndex++ % CALL_FROM.length], ...(at !== undefined ? { at } : {}) }), over: stopped ? FILL_OVER_MARKED : FILL_OVER }
+        // 표시가 선 구간(8단계)은 STOP_AT · STOP_OVER로 — 표시 알약 · 세로줄과 선이 겹치지 않게
+        fillLinks[route] =
+          !r.executed && stopAt !== undefined
+            ? { ...fill, toAnchor: { wide: { segment: `call-${cid}`, at: stopAt.wide, across: 0.2 }, tall: { segment: `call-${cid}`, at: stopAt.tall, across: 0.2 } }, over: STOP_OVER }
+            : fill
       }
       if (!r.executed) {
         // 한도: 실행하지 않는다. 정해 둔 글은 요청서를 다 쓴 뒤 한꺼번에 나타난다
@@ -308,11 +340,11 @@ const motionOf = ({
       flows.push(burst({ id: runId, route: `run-${cid}`, kind: 'call', count: 1, ...(prev !== undefined ? { after: prev } : {}) }))
       flows.push(burst({ id: resId, route: `result-${cid}`, kind: 'result', count: packetsOf(w.results[j]), after: runId, delay: w.none ? w.run : AGENT_TOOLS[w.calls[j]].run }))
       const two = w.calls.length > 1
-      const run = runLinkTo({ segment: `call-${cid}`, side, at: two ? RUN_AT.two.run[j] : RUN_AT.one.run })
+      const run = { ...runLinkTo({ segment: `call-${cid}`, side, at: two ? RUN_AT.two.run[j] : RUN_AT.one.run }), over: stopped ? RUN_OVER_MARKED : RUN_OVER }
       runs[`run-${cid}`] = two
         ? { ...run, fromAnchor: { wide: { segment: `call-${cid}`, at: RUN_AT.two.run[j], across: 1 }, tall: { segment: `call-${cid}`, at: RUN_AT.two.runTall[j], across: 1 } } }
         : run
-      const result = resultLinkTo({ segment: `result-${cid}`, side, at: two ? RUN_AT.two.result[j] : RUN_AT.one.result })
+      const result = { ...resultLinkTo({ segment: `result-${cid}`, side, at: two ? RUN_AT.two.result[j] : RUN_AT.one.result }), shortLabel: undefined }
       // 좁은 배치의 요청서 둘(7단계): 요청서 쓰기 · 이어 쓰기 다리가 도구 결과 구간 위로 내려와, 도구 결과 선의 끝을 그 다리 밖으로 옮긴다
       runs[`result-${cid}`] = two
         ? { ...result, toAnchor: { wide: { segment: `result-${cid}`, at: RUN_AT.two.result[j], across: 1 }, tall: { segment: `result-${cid}`, at: RUN_AT.two.resultTall[j], across: 1 } } }
@@ -333,7 +365,7 @@ const answerBubble = (live?: BubbleEntity['live']) => reply({ text: ANSWER_TEXT,
 // ── 카드 ──────────────────────────────────────────────────
 
 const toolName = (t: AgentToolId) => AGENT_TOOLS[t].name
-const arrow = (a: Text, b: Text) => T(`${a.ko} ← ${b.ko}`, `${a.en} ← ${b.en}`)
+const arrow = ({ to, from }: { to: Text; from: Text }) => T(`${to.ko} ← ${from.ko}`, `${to.en} ← ${from.en}`)
 const RECEIVED_NAME = T('받은 날', 'Delivery date')
 const SIZE_NAME = T('사이즈', 'size')
 
@@ -343,8 +375,8 @@ const needsPanel = panel({
   lines: [
     word(T('산 사이즈', 'Size bought'), toolName('order')),
     word(RECEIVED_NAME, toolName('order')),
-    word(T('교환 기한', 'Deadline'), arrow(toolName('exchange'), T('받은 날', 'date')), true),
-    word(T(`${SIZE.wanted} 재고`, `Size ${SIZE.wanted} stock`), arrow(toolName('stock'), SIZE_NAME), true),
+    word(T('교환 기한', 'Deadline'), arrow({ to: toolName('exchange'), from: T('받은 날', 'date') }), true),
+    word(T(`${SIZE.wanted} 재고`, `Size ${SIZE.wanted} stock`), arrow({ to: toolName('stock'), from: SIZE_NAME }), true),
   ],
   width: { wide: 330, tall: 374 },
 })
@@ -355,7 +387,7 @@ const perTripPanel = panel({
   lines: N.reads.map((read, i) => {
     const r = roundsOf({ plan: 'oneByOne', limit: 99 })[i]
     const wrote = r.write.kind === 'answer' ? T('답', 'Answer') : toolName(r.write.calls[0])
-    return word(T(`왕복 ${i + 1}`, `Trip ${i + 1}`), T(`${fmt(read)}토큰 → ${wrote.ko}`, `${fmt(read)} → ${wrote.en}`), r.write.kind === 'answer')
+    return word(T(`왕복 ${i + 1}`, `Round trip ${i + 1}`), T(`${fmt(read)}토큰 → ${wrote.ko}`, `${fmt(read)} → ${wrote.en}`), r.write.kind === 'answer')
   }),
 })
 
@@ -371,12 +403,13 @@ const waitPanel = panel({
 })
 
 /** 7단계: 질문마다 */
-const tripWait = (r: AgentRun) => T(`왕복 ${r.trips}번 · ${s1(r.wait)}초`, `${r.trips} ${r.trips === 1 ? 'trip' : 'trips'} · ${s1(r.wait)} s`)
+const plural = ({ n, one, many }: { n: number; one: string; many: string }) => `${n} ${n === 1 ? one : many}`
+const tripWait = (r: AgentRun) => T(`왕복 ${r.trips}번 · ${s1(r.wait)}초`, `${plural({ n: r.trips, one: 'round trip', many: 'round trips' })} · ${s1(r.wait)} s`)
 const byQuestionPanel = panel({
   title: T('질문마다', 'By question'),
   lines: [
     word(T('환불 기간', 'Return window'), tripWait(REFUND)),
-    word(T('주문 도착', 'Delivery date'), tripWait(DELIVERY)),
+    word(T('주문 도착', 'Delivery question'), tripWait(DELIVERY)),
     word(T('교환 · 하나씩', 'One at a time'), tripWait(N)),
     word(T('교환 · 둘을 한 번에', 'Both at once'), tripWait(BOTH), true),
   ],
@@ -390,7 +423,7 @@ const endWait = (r: AgentRun) => T(`${ENDED[r.endedBy].ko} · ${s1(r.wait)}초`,
 const stuckPanel = (limit: number) =>
   panel({
     title: T('막혔다면', 'If it got stuck'),
-    lines: [word(T('한 번 막히면', 'Stuck once'), endWait(runOf('onceStuck', limit))), word(T('계속 막히면', 'Stuck every time'), endWait(runOf('stuck', limit)), true)],
+    lines: [word(T('한 번 막히면', 'Stuck once'), endWait(runOf({ plan: 'onceStuck', limit }))), word(T('계속 막히면', 'Stuck every time'), endWait(runOf({ plan: 'stuck', limit })), true)],
   })
 
 /** 10단계 정산표 */
@@ -407,17 +440,16 @@ const recap = panel({
 })
 
 /** 9단계의 표 자리: 넓은 배치는 말풍선 아래, 좁은 배치는 말풍선 아래 줄 */
-const STUCK_AT = { wide: [7.4, 5.6] as [number, number], tall: [0.12, 9.9] as [number, number] }
+const STUCK_AT = { wide: [7.4, 5.6] as [number, number], tall: [0.12, 7.2] as [number, number] }
 
 // ── 9단계: 최대 왕복 고르기 ───────────────────────────────
 
-const plural = ({ n, one, many }: { n: number; one: string; many: string }) => `${n} ${n === 1 ? one : many}`
 export const limitView = (value: ControlValue) => {
   const limit = (LIMITS as readonly number[]).includes(Number(value)) ? Number(value) : LIMIT.set
-  const r = runOf('oneByOne', limit)
+  const r = runOf({ plan: 'oneByOne', limit })
   const key = `l${limit}`
   // 마지막 왕복만 흘린다: 그 앞 왕복의 실행부터(한도 2 · 3은 마지막 요청서를 쓰고 멈추고, 4 이상은 재고 조회의 실행 → 답)
-  const m = motionOf({ plan: 'oneByOne', limit, key, from: r.trips - 1, phase: 'run' })
+  const m = motionOf({ plan: 'oneByOne', limit, key, from: r.trips - 1, phase: 'run', stopped: r.endedBy === 'limit' })
   const scene: Scene = {
     entities: {
       phone,
@@ -431,8 +463,8 @@ export const limitView = (value: ControlValue) => {
     links: m.links,
     flows: m.flows,
   }
-  const once = runOf('onceStuck', limit)
-  const stuck = runOf('stuck', limit)
+  const once = runOf({ plan: 'onceStuck', limit })
+  const stuck = runOf({ plan: 'stuck', limit })
   const announce = T(
     `최대 왕복 ${limit}번. 왕복 ${r.trips}번, 기다림 ${s1(r.wait)}초, 끝남 ${ENDED[r.endedBy].ko}. 한 번 막히면 ${ENDED[once.endedBy].ko} ${s1(once.wait)}초, 계속 막히면 ${ENDED[stuck.endedBy].ko} ${s1(stuck.wait)}초.`,
     `Max round trips: ${limit}. ${plural({ n: r.trips, one: 'round trip', many: 'round trips' })}, ${s1(r.wait)} s wait, ended by ${ENDED[r.endedBy].en.toLowerCase()}. Stuck once: ${ENDED[once.endedBy].en.toLowerCase()}, ${s1(once.wait)} s. Stuck every time: ${ENDED[stuck.endedBy].en.toLowerCase()}, ${s1(stuck.wait)} s.`,
@@ -443,11 +475,11 @@ export const limitView = (value: ControlValue) => {
 // ── 단계 ──────────────────────────────────────────────────
 
 const M = {
-  s1: motionOf({ plan: 'oneByOne', limit: LIMIT.before, key: 's1', from: 1, phase: 'ask' }),
+  s1: motionOf({ plan: 'oneByOne', limit: LIMIT.before, key: 's1', from: 1, phase: 'ask', stopped: true }),
   s3: motionOf({ plan: 'oneByOne', limit: 3, key: 's3', from: 2, phase: 'run' }),
   s4: motionOf({ plan: 'oneByOne', limit: LIMIT.set, key: 's4', from: 3, phase: 'run' }),
   s7: motionOf({ plan: 'both', limit: LIMIT.set, key: 's7', from: 2, phase: 'read', toPhone: false }),
-  s8: motionOf({ plan: 'stuck', limit: LIMIT.set, key: 's8', from: 5, phase: 'read', stopAt: 0.05 }),
+  s8: motionOf({ plan: 'stuck', limit: LIMIT.set, key: 's8', from: 5, phase: 'read', stopped: true, stopAt: STOP_AT }),
 }
 
 const EX = AGENT_TOOLS.exchange
@@ -537,7 +569,7 @@ const steps: Step[] = [
     ),
     changes: [
       T('- 휴대폰 · 말풍선, 질문 · 요청서 쓰기 · 실행 · 도구 결과 선', '- The phone and bubbles, and the question, writes-the-call, run and tool result lines'),
-      T(`+ 표: 답에 필요한 것(산 사이즈 · 받은 날 · 교환 기한 · ${SIZE.wanted} 재고와 그것이 나오는 도구)`, `+ Table: what the answer needs (size bought · delivery date · exchange deadline · size ${SIZE.wanted} stock, and the tool each comes from)`),
+      T(`+ 표: 답에 필요한 것(산 사이즈 · 받은 날 · 교환 기한 · ${SIZE.wanted} 재고와 각각이 나오는 도구)`, `+ Table: what the answer needs (size bought · delivery date · exchange deadline · size ${SIZE.wanted} stock, and the tool each comes from)`),
     ],
     metrics: chips(BEFORE),
     scene: {
@@ -552,12 +584,12 @@ const steps: Step[] = [
     title: T('챗봇이 요청서를 이어서 실행해요', 'The chatbot keeps running tool calls'),
     body: [
       T(
-        '운영자는 챗봇의 규칙을 바꿨어요. 모델이 쓴 글이 요청서면, 챗봇은 그것을 실행해 도구 결과를 붙이고 다시 보내요. 이것을 모델이 답을 쓸 때까지 이어 가요. 왕복 사이에 사람이 끼어들지 않아요.',
-        "The shop owner changed the chatbot's rules. If what the model writes is a tool call, the chatbot runs it, adds the tool result and sends everything again. It keeps that up until the model writes an answer. No person steps in between round trips.",
+        '챗봇의 규칙은 지난 레슨과 같아요. 모델이 쓴 글이 요청서면, 챗봇은 그 요청서를 실행해 도구 결과를 붙이고 다시 보내요. 운영자가 바꾼 것은 한도예요.',
+        "The chatbot's rules are the same as in the last lesson. If what the model writes is a tool call, the chatbot runs that tool call, adds the tool result and sends everything again. What the shop owner changed is the limit.",
       ),
       T(
-        `끝없이 이어지지 않게 한 질문의 왕복 수에 한도도 뒀어요. 이 레슨은 이 한도를 <span class="term">최대 왕복</span>이라고 불러요. 지난 레슨의 챗봇은 최대 왕복이 ${LIMIT.before}번이었고, 운영자는 최대 왕복을 ${LIMIT.set}번으로 올렸어요.`,
-        `So it can't go on forever, the owner also set a limit on round trips per question. This lesson calls that limit <span class="term">max round trips</span>. The chatbot in the last lesson had max round trips of ${LIMIT.before}, and the owner raised it to ${LIMIT.set}.`,
+        `챗봇은 모델이 답을 쓸 때까지 이렇게 이어 가요. 왕복 사이에 사람이 끼어들지 않아요. 끝없이 이어지지 않게, 한 질문의 왕복 수에는 한도가 있어요. 이 레슨은 이 한도를 <span class="term">최대 왕복</span>이라고 불러요. 지난 레슨의 챗봇은 최대 왕복이 ${LIMIT.before}번이었고, 운영자는 최대 왕복을 ${LIMIT.set}번으로 올렸어요.`,
+        `The chatbot keeps this up until the model writes an answer. No person steps in between round trips. To keep it from going on forever, the owner also set a limit on round trips per question. This lesson calls that limit <span class="term">max round trips</span>. The chatbot in the last lesson had max round trips of ${LIMIT.before}, and the owner raised it to ${LIMIT.set}.`,
       ),
       T(
         `같은 질문을 다시 보내 보면 앞의 두 왕복은 첫 단계와 같아서, 그림은 두 번째 요청서를 실행하는 데서 시작해요. 챗봇이 교환 확인을 실행하자 ${s1(EX.run)}초 뒤에 도구 결과가 붙었어요. <b>${qd(R.exchange).ko}</b>`,
@@ -616,7 +648,7 @@ const steps: Step[] = [
     ],
     callout: {
       kind: 'insight',
-      text: T('왕복을 끝내는 것은 모델이 쓴 글의 꼴이에요. 요청서가 나오면 이어 가고, 답이 나오면 끝나요.', 'What ends the round trips is the shape of what the model writes. A tool call keeps them going, and an answer ends them.'),
+      text: T('최대 왕복에 닿기 전이면, 요청서가 나오면 이어 가고 답이 나오면 끝나요.', 'Before max round trips is reached, a tool call keeps the round trips going and an answer ends them.'),
     },
     forBuilders: T(
       'stop_reason이 tool_use가 아니면 루프가 끝나요(end_turn · max_tokens 등). 앱은 글의 내용이 아니라 stop_reason과 블록 종류로 가려요. 사용자에게는 마지막 응답만 보내고, 중간의 tool_use · tool_result는 감춰요.',
@@ -656,14 +688,14 @@ const steps: Step[] = [
         `For this question, the model read ${N.trips} times and wrote ${N.trips} times: three tool calls and one answer. The table shows what it read and wrote in each round trip.`,
       ),
       T(
-        '모델은 지난 레슨처럼 글을 쓸 뿐, 왕복을 이어 가는 것은 챗봇이에요. 어느 도구를 몇 번 실행할지는 챗봇의 규칙에 적혀 있지 않고, 모델이 쓴 요청서에 따라 달라져요.',
-        "The model only writes text, as in the last lesson, and it's the chatbot that keeps the round trips going. Which tool runs, and how many times, isn't written in the chatbot's rules. It depends on the tool calls the model writes.",
+        '모델은 지난 레슨처럼 글을 쓸 뿐, 왕복을 이어 가는 것은 챗봇이에요. 어느 도구를 몇 번 실행할지는 모델이 쓴 요청서에 따라 달라져요.',
+        "The model only writes text, as in the last lesson, and it's the chatbot that keeps the round trips going. Which tool runs, and how many times, depends on the tool calls the model writes.",
       ),
       T(
         '<b>이 강의는 모델 · 도구와 함께, 답이 나올 때까지 왕복을 이어 가는 이 챗봇 전체를 <span class="term">에이전트</span>라고 불러요.</b>',
-        '<b>This course calls the whole thing, this chatbot that keeps the round trips going until an answer comes out, together with the model and the tools, an <span class="term">agent</span>.</b>',
+        '<b>This course calls this whole setup an <span class="term">agent</span>: the chatbot that keeps the round trips going until an answer comes out, together with the model and the tools.</b>',
       ),
-      T('모델은 그대로예요. 같은 모델과 같은 도구에, 챗봇의 규칙 하나가 바뀌었어요.', 'The model is the same. Same model, same tools, and one changed rule in the chatbot.'),
+      T('모델은 그대로예요. 같은 모델과 같은 도구에, 바뀐 것은 최대 왕복 하나예요.', 'The model is the same. Same model, same tools, and the only change is max round trips.'),
     ],
     callout: {
       kind: 'tip',
@@ -697,8 +729,8 @@ const steps: Step[] = [
         "The model doesn't remember the last round trip, as the first lesson showed. So every round trip, it reads the longer text again from the start. The tool results stay in the strip and get read again in every later round trip.",
       ),
       T(
-        `첫 왕복은 ${N.reads[0]}토큰, 마지막 왕복은 ${N.reads.at(-1)}토큰을 읽었어요. 띠는 ${N.stripTotal}토큰이지만, 네 번 읽은 글을 더하면 ${fmt(N.readTotal)}토큰이에요. 칩의 "읽은 양"이 이 합이에요. 지난 레슨의 요청서 하나짜리 질문은 이 설정에서 ${fmt(DELIVERY.readTotal)}토큰이에요.`,
-        `The first round trip read ${N.reads[0]} tokens and the last read ${N.reads.at(-1)}. The strip holds ${N.stripTotal} tokens, but the four reads add up to ${fmt(N.readTotal)}. That sum is the "Tokens read" chip. With this setup, the one-tool-call question from the last lesson reads ${fmt(DELIVERY.readTotal)}.`,
+        `첫 왕복은 ${N.reads[0]}토큰, 마지막 왕복은 ${N.reads.at(-1)}토큰을 읽었어요. 띠는 ${N.stripTotal}토큰이지만, 네 번 읽은 글을 더하면 ${fmt(N.readTotal)}토큰이에요. 칩의 "읽은 양"이 이 합이에요. 지난 레슨의 요청서 하나짜리 질문은 도구 설명이 셋인 지금 띠로 세면 ${fmt(DELIVERY.readTotal)}토큰이에요.`,
+        `The first round trip read ${N.reads[0]} tokens and the last read ${N.reads.at(-1)}. The strip holds ${N.stripTotal} tokens, but the four reads add up to ${fmt(N.readTotal)}. That sum is the "Tokens read" chip. Counted on today's strip, with three tool descriptions, the one-tool-call question from the last lesson reads ${fmt(DELIVERY.readTotal)}.`,
       ),
       T(
         `기다림도 쌓여요. 도구 없는 질문은 ${s1(WAIT_15.none)}초, 지난 레슨의 요청서 하나짜리 질문은 ${s1(WAIT_15.order)}초, 이번 질문은 ${s1(N.wait)}초예요. 그림의 표처럼 읽기 ${N.trips}번에 ${s1(N.parts.read)}초, 요청서 쓰기에 ${s1(N.parts.call)}초, 도구 실행에 ${s1(N.parts.run)}초, 답 쓰기에 ${s1(N.parts.answer)}초가 들었어요. 고객 화면의 첫 글자는 ${s1(N.firstWords)}초에 떠요.`,
@@ -833,11 +865,11 @@ const steps: Step[] = [
       ),
       T(
         `2번이나 3번이면 답에 필요한 요청서를 다 실행하기 전에 한도에 닿아 정해 둔 글이 나가요. 첫 단계의 챗봇이 2번이었어요. 4번부터는 보통 경우가 왕복 ${N.trips}번, ${s1(N.wait)}초로 같아요. 한도는 상한이라, 모델이 답을 쓰면 그 전에 끝나요.`,
-        `At 2 or 3, the limit comes before every needed tool call has run, and the preset message goes out. The chatbot in the first step was at 2. From 4 up, the usual case stays at ${N.trips} round trips and ${s1(N.wait)} seconds. The limit is a ceiling, so when the model writes an answer, things end before it.`,
+        `At 2 or 3, the limit comes before every needed tool call has run, and the preset message goes out. The chatbot in the first step was at 2. From 4 up, the usual case stays at ${N.trips} round trips and ${s1(N.wait)} seconds. The limit is a ceiling, so when the model writes an answer, the round trips end before it.`,
       ),
       T(
-        `재고 조회가 한 번 응답이 없다가 다시 실행했을 때 응답했다면, 왕복이 ${ONCE.trips}번 필요해요. 표의 첫 줄이에요. 이때 최대 왕복이 4번이면 정해 둔 글이 나가고, ${LIMIT.set}번이면 ${s1(ONCE.wait)}초에 답이 나와요. 운영자가 ${LIMIT.set}번을 고른 까닭이에요. 대신 계속 막히면 한도만큼 이어져, 10번이면 ${s1(runOf('stuck', 10).wait)}초를 기다린 끝에 정해 둔 글이 나가요.`,
-        `If the Stock check failed to respond once and then responded when run again, it would take ${ONCE.trips} round trips. That's the first row of the table. At max round trips of 4 the preset message goes out, and at ${LIMIT.set} the answer arrives at ${s1(ONCE.wait)} seconds. That's why the owner picked ${LIMIT.set}. In return, a tool that stays stuck runs all the way to the limit: at 10, the preset message comes after a ${s1(runOf('stuck', 10).wait)}-second wait.`,
+        `재고 조회가 한 번 응답이 없다가 다시 실행했을 때 응답했다면, 왕복이 ${ONCE.trips}번 필요해요. 표의 첫 줄이에요. 이때 최대 왕복이 4번이면 정해 둔 글이 나가고, ${LIMIT.set}번이면 ${s1(ONCE.wait)}초에 답이 나와요. 운영자가 ${LIMIT.set}번을 고른 까닭이에요. 대신 계속 막히면 한도만큼 이어져, 10번이면 ${s1(runOf({ plan: 'stuck', limit: 10 }).wait)}초를 기다린 끝에 정해 둔 글이 나가요.`,
+        `If the Stock check failed to respond once and then responded when run again, it would take ${ONCE.trips} round trips. That's the first row of the table. At max round trips of 4 the preset message goes out, and at ${LIMIT.set} the answer arrives at ${s1(ONCE.wait)} seconds. That's why the owner picked ${LIMIT.set}. In return, if the tool stays stuck, the round trips run all the way to the limit: at 10, the preset message comes after a ${s1(runOf({ plan: 'stuck', limit: 10 }).wait)}-second wait.`,
       ),
     ],
     forBuilders: T(
@@ -868,11 +900,11 @@ const steps: Step[] = [
       ),
       T(
         `챗봇이 요청서를 실행해 붙이고 다시 보내기를 모델이 답을 쓸 때까지 이어 가자, 왕복 ${N.trips}번에 답이 나왔어요. 모델 · 도구와 함께 이렇게 왕복을 이어 가는 챗봇 전체가 에이전트예요.`,
-        `Once the chatbot kept running tool calls, adding tool results and sending again until the model wrote an answer, the answer came after ${N.trips} round trips. That whole chatbot, keeping the round trips going together with the model and the tools, is an agent.`,
+        `Once the chatbot kept running tool calls, adding tool results and sending again until the model wrote an answer, the answer came after ${N.trips} round trips. The chatbot that keeps the round trips going, together with the model and the tools, is an agent.`,
       ),
       T(
-        `대가는 왕복마다 처음부터 다시 읽는 것이에요. 읽은 양은 ${fmt(N.readTotal)}토큰, 기다림은 ${s1(N.wait)}초가 됐어요. 왕복은 모델이 답을 쓰거나 최대 왕복에 닿으면 끝나요. 최대 왕복이 낮으면 끝내기 전에 멈추고, 높으면 막혔을 때 오래 기다려요.`,
-        `The trade-off is reading everything again every round trip: ${fmt(N.readTotal)} tokens read and a ${s1(N.wait)}-second wait. The round trips end when the model writes an answer or max round trips is reached. Set it too low and it stops before finishing. Set it too high and a stuck run makes everyone wait.`,
+        `왕복마다 처음부터 다시 읽어야 해서, 읽은 양은 ${fmt(N.readTotal)}토큰, 기다림은 ${s1(N.wait)}초가 됐어요. 왕복은 모델이 답을 쓰거나 최대 왕복에 닿으면 끝나요. 최대 왕복이 낮으면 끝내기 전에 멈추고, 높으면 막혔을 때 오래 기다려요.`,
+        `Because every round trip reads everything again from the start, it came to ${fmt(N.readTotal)} tokens read and a ${s1(N.wait)}-second wait. The round trips end when the model writes an answer or max round trips is reached. Set it too low and it stops before finishing. Set it too high and a stuck run keeps the customer waiting.`,
       ),
     ],
     callout: {
@@ -905,8 +937,8 @@ export const whatIsAnAgent: Lesson = {
   id: 'what-is-an-agent',
   title: T('에이전트란', 'What an agent is'),
   summary: T(
-    '교환 질문처럼 앞 도구 결과를 읽어야 다음 요청서를 쓸 수 있을 때, 챗봇이 답이 나올 때까지 왕복을 이어 가는 모습과 그 대가, 왕복을 끝내는 최대 왕복을 봐요.',
-    'When the next tool call needs the last tool result, the chatbot keeps the round trips going until the model writes an answer. See what that makes, an agent, how the reading and the wait add up, and the max round trips that ends it.',
+    '교환 질문처럼 앞 도구 결과를 읽어야 다음 요청서를 쓸 수 있을 때, 챗봇이 답이 나올 때까지 왕복을 이어 가는 모습과 그 대가, 왕복이 끝나는 두 길(답 · 최대 왕복)을 봐요.',
+    'Some questions need the last tool result before the next tool call can be written. See how the chatbot keeps the round trips going until the model writes an answer, how the reading and the wait add up, and the two ways the round trips end: an answer or max round trips.',
   ),
   minutes: 10,
   level: 'beginner',
