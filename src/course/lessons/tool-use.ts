@@ -4,8 +4,8 @@
 // 모델이 받는 글 끝에 붙이고, 모델이 그 글을 다시 읽고 답한다. 그 대가(왕복 하나 · 기다림 · 자리), 요청서가 나오는 질문,
 // 값이 틀린 요청서를 차례로 본다.
 // 숫자는 견본이다. 토큰 수 · 읽는 양 · 왕복 · 기다림 · 날짜 · 말풍선의 글은 lib/tools.ts에서 나온다.
-import type { BubbleEntity, CardEntity, DeviceEntity, Flow, Link, PanelEntity, Placement, Scene, StripEntity, StripSegment, Text } from '../../engine/types'
-import { askBurst, bubble, model as shopModel, packetsOf, readLink as shopReadLink, s1, strip, T, WINDOW_NAME } from '../lib'
+import type { BubbleEntity, Flow, Link, Scene, StripEntity, StripSegment, Text } from '../../engine/types'
+import { askBurst, packetsOf, s1, strip, T } from '../lib'
 import {
   ARRIVAL,
   CALLS,
@@ -29,11 +29,39 @@ import {
   waitParts,
   WEEK,
 } from '../lib/tools'
+import {
+  answerLinkTo,
+  ask,
+  askLink,
+  burst,
+  callLinkTo,
+  emptyBot,
+  model,
+  panel,
+  phone,
+  q,
+  readCount,
+  readLink,
+  readLinkLow,
+  reply,
+  resultLinkTo,
+  runLinkTo,
+  secs,
+  SEG_LABEL,
+  tag,
+  TOOL_AT,
+  type ToolSide,
+  tools,
+  WINDOW_NAME,
+  word,
+  writeLink,
+} from '../lib/toolScene'
 import { DATES } from '../lib/training'
 import { lessonMeta } from '../modules'
 import type { ControlValue, Lesson, Metrics, Step } from '../types'
 
 export type { CaseId }
+export { SEG_LABEL }
 
 const TT = TOOL_TOKENS
 const AGENT = lessonMeta('what-is-an-agent')!
@@ -41,19 +69,6 @@ const HOW_MUCH = lessonMeta('how-much-to-trust')!
 
 // ── 이름 ──────────────────────────────────────────────────
 
-const CUSTOMER = T('고객', 'Customer')
-const CHATBOT = T('챗봇', 'Chatbot')
-
-/** 띠 구간의 이름(범례가 같은 이름을 쓴다) */
-export const SEG_LABEL = {
-  notes: T('쇼핑몰 안내', 'Shop notes'),
-  today: T('오늘 날짜', "Today's date"),
-  descriptions: T('도구 설명', 'Tool notes'),
-  question: T('질문', 'Question'),
-  call: T('요청서', 'Tool call'),
-  result: T('도구 결과', 'Tool result'),
-  answer: T('답', 'Answer'),
-}
 /** 도구 결과 칸 · 요청서 · 왕복의 이름(본문이 처음 풀어 쓸 때와 같은 글자) */
 export const NAMES = {
   tool: T('도구', 'tool'),
@@ -76,25 +91,10 @@ export const MARK = {
   guess: T(GUESS.ko, GUESS.short),
 }
 
-const q = (t: Text) => T(`"${t.ko}"`, `"${t.en}"`)
-const secs = (n: number) => T(`${s1(n)}초`, `${s1(n)} s`)
-
 // ── 자리 ──────────────────────────────────────────────────
-// 12 · 13 · 14강과 같은 무대 — 띠는 위에서 오른쪽 아래로, 모델은 가운데 앞, 휴대폰은 왼쪽 앞. 고객의 질문은 왼쪽 아래(넓은 배치만).
-// 도구 상자는 띠 끝(챗봇 칸 · 도구 결과 칸)의 앞, 모델의 오른쪽에 선다. 실행은 띠 위로 건너 상자 지붕에 닿고, 도구 결과는 상자 뒷변에서
-// 바닥을 따라 띠의 앞 변으로 간다(두 선이 겹쳐 나란히 가지 않게).
-// 넓은 배치의 오른쪽 열에 범례 → 표 → 챗봇의 답을 쌓는다. 좁은 배치는 카드가 모두 아래 줄에 쌓인다
+// 자리 · 물건 · 말풍선 · 표 · 선 · 흐름 묶음은 16강과 함께 쓰는 lib/toolScene.ts에 있다
 
-const AT: Record<string, Placement> = {
-  window: { wide: [-150, 50], tall: [-160, -10] },
-  legend: { wide: [8.4, 0.15], tall: [0.12, 0.12] },
-  model: { wide: [90, 260], tall: [200, 140] },
-  phone: { wide: [-190, 240], tall: [-10, 200] },
-  tools: { wide: [330, 290], tall: [-30, 170] },
-  ask: { wide: [0.2, 4.5], tall: [0.12, 7] },
-  answer: { wide: [7.6, 3.6], tall: [0.12, 8] },
-  panel: { wide: [7.4, 3.6], tall: [0.12, 9.9] },
-}
+const AT = TOOL_AT
 
 // ── 지표 ──────────────────────────────────────────────────
 // 요청서 · 왕복 · 기다림(설계 4절). 나빠짐은 7단계(맞바꿈)의 왕복 · 기다림에만 — 1단계의 1번 · 1.0초와 견준 대가
@@ -111,37 +111,6 @@ const chips = (c?: ToolCase, o: { done?: boolean; tone?: Tone } = {}): Metrics =
   }
 }
 
-// ── 부품(id는 단계 사이에 유지한다) ────────────────────────
-
-/**
- * 고객의 휴대폰은 넓은 배치에만. 좁은 배치에서는 그 자리에 도구 상자가 선다 — 휴대폰 · 띠 · 모델 · 도구를 다 두면 294 무대의 폭(맞춤 0.5)을
- * 넘는다. 좁은 배치에서 질문 · 답 묶음은 그려지지 않고(그 뒤 흐름은 기다리지 않는다), 답은 아래 카드가 보인다
- */
-const phone: DeviceEntity = { kind: 'device', label: CUSTOMER, at: AT.phone, only: 'wide' }
-const model = { ...shopModel, at: AT.model }
-/**
- * 도구 둘(주문 조회 · 재고 조회)은 상자 하나로 그린다 — 상자를 둘 그리면 그림이 작아진다.
- * 어느 도구인지는 요청서 구간의 표시와 표가 말한다
- */
-const tools = { tools: { kind: 'card', icon: 'tool', label: T('도구', 'Tools'), role: 'tool', at: AT.tools } satisfies CardEntity }
-
-/** 고객의 질문. 넓은 배치에만(12강과 같다 — 본문이 질문을 옮긴다) */
-const ask = (text: Text): BubbleEntity => ({ ...bubble({ from: 'user', name: CUSTOMER, text, maxWidth: { wide: 230, tall: 330 }, at: AT.ask }), only: 'wide' })
-
-/** 챗봇의 답. live: 답 구간을 채우는 흐름의 도착으로 글이 늘어난다. bad면 빨간 테두리와 이름 줄의 "틀림" */
-const reply = ({ text, live, bad = false, marks }: { text: Text; live?: BubbleEntity['live']; bad?: boolean; marks?: Text[] }): BubbleEntity => ({
-  ...bubble({
-    from: 'ai',
-    name: bad ? T(`${CHATBOT.ko} · 틀림`, `${CHATBOT.en} · Wrong`) : CHATBOT,
-    text,
-    maxWidth: { wide: 270, tall: 400 },
-    at: AT.answer,
-    ...(live ? { live } : {}),
-  }),
-  ...(bad ? { tone: 'bad' as const } : {}),
-  ...(marks ? { marks: marks.map((m) => ({ text: m, tone: 'bad' as const })) } : {}),
-})
-
 // ── 띠 ────────────────────────────────────────────────────
 // 9 · 12강의 이름표 띠에 칸이 하나 는다: 설정 칸(쇼핑몰 안내 · 오늘 날짜 · 도구 설명) · 고객 칸(질문) · 챗봇 칸(요청서) ·
 // 도구 결과 칸(도구 결과, 주황 이름표) · 챗봇 칸(답). 도구 설명은 설정과 같은 역할이라 옅게(12강의 지시와 같다), 요청서는 모델이 쓴
@@ -149,9 +118,6 @@ const reply = ({ text, live, bad = false, marks }: { text: Text; live?: BubbleEn
 
 export const PER_TOKEN = { wide: 0.6, tall: 0.4 }
 export const NOTES_LENGTH = { wide: TT.notes * PER_TOKEN.wide, tall: TT.notes * PER_TOKEN.tall }
-
-const tag = (id: string, role: StripSegment['role']): StripSegment => ({ id: `tag-${id}`, label: T('이름표', 'Tag'), size: TT.tag, role, tag: true })
-const emptyBot = (id: string): StripSegment => ({ id, label: CHATBOT, size: 0, role: 'model', empty: true, legend: false })
 
 /** 단계 안에서 띠가 어디까지 찼는가: asked(질문까지) · called(요청서까지) · resulted(도구 결과까지) · answered(답까지) */
 type Stage = 'asked' | 'called' | 'resulted' | 'answered'
@@ -227,16 +193,6 @@ const windowStrip = ({
 
 // ── 카드 ──────────────────────────────────────────────────
 
-const panel = ({ title, lines, width = { wide: 300, tall: 330 }, only }: { title: Text; lines: PanelEntity['lines']; width?: PanelEntity['width']; only?: 'wide' }): PanelEntity => ({
-  kind: 'panel',
-  title,
-  lines,
-  width,
-  stackTight: true,
-  at: AT.panel,
-  ...(only ? { only } : {}),
-})
-const word = (label: Text, value: Text, strong = false) => ({ label, value, word: true as const, ...(strong ? { strong: true as const } : {}) })
 const YES = T('있음', 'Yes')
 const NO = T('없음', 'No')
 
@@ -298,95 +254,24 @@ const recap = panel({
 
 // ── 선 ────────────────────────────────────────────────────
 
-/** 고객의 휴대폰에서 띠의 고객 칸(질문 구간)으로 */
-const askLink: Link = {
-  from: 'phone',
-  to: 'window',
-  fromAnchor: 'top',
-  toAnchor: { segment: 'question' },
-  bend: { wide: 150, tall: 50 },
-  label: T('질문', 'question'),
-  labelOnly: 'wide',
-}
-/** 받는 글 전체를 읽는다(12강의 선). 6단계의 다시 읽기도 같은 선의 두 번째 묶음이다 */
-/** 선 이름은 단계마다 "읽기" 하나다 — 긴 이름("한꺼번에 읽기")과 짧은 이름이 자리마다 번갈아 들면 같은 선이 두 이름으로 보인다 */
-const readLink: Link = {
-  ...shopReadLink(T('읽기', 'read')),
-  fromAnchor: { wide: { roof: 0.15 }, tall: { roof: 0.3 } },
-  toAnchor: { wide: { roof: 0.4 }, tall: { roof: 0.3 } },
-  over: { wide: 28, tall: 30 },
-}
-const readLinkLow: Link = { ...readLink, over: { wide: 28, tall: 0 } }
-
-/**
- * 모델이 챗봇 칸을 이어 쓴다(다리 선). to: 요청서 또는 답 구간. 한 장면에 채우기 선이 둘 · 셋이고(요청서 · 요청서 둘째 · 답) 요청서 구간에서는
- * 실행 선도 나가므로, 모델 지붕과 구간 지붕의 끝점을 서로 떼어 놓는다(14px 이상)
- */
-const fillLink = ({ segment, from, label, shortLabel }: { segment: string; from: { roof: number; across: number }; label: Text; shortLabel: Text }): Link => ({
-  from: 'model',
-  to: 'window',
-  fromAnchor: from,
-  toAnchor: { segment, at: 0.25, across: 0.2 },
-  over: { wide: 40, tall: 8 },
-  label,
-  shortLabel,
-})
 const CALL_FROM: Record<ToolId, { roof: number; across: number }> = { order: { roof: 0.6, across: 0.25 }, stock: { roof: 0.9, across: 0.3 } }
-const callLink = (t: ToolId = 'order') => fillLink({ segment: `call-${t}`, from: CALL_FROM[t], label: T('요청서 쓰기', 'writes the call'), shortLabel: T('쓰기', 'writes') })
-const answerLink = fillLink({ segment: 'answer', from: { roof: 0.7, across: 0.75 }, label: T('이어 쓰기', 'continues'), shortLabel: T('쓰기', 'writes') })
+const callLink = (t: ToolId = 'order') => callLinkTo({ segment: `call-${t}`, from: CALL_FROM[t] })
+const answerLink = answerLinkTo()
 
 /**
  * 도구 상자는 띠 끝의 앞에 선다. 실행은 요청서 구간의 앞 가장자리에서 도구의 뒷변 왼쪽으로,
  * 도구 결과는 도구의 뒷변 오른쪽에서 도구 결과 구간으로 바닥을 따라 간다 — 두 선이 닿는 자리를 떼어 평행으로 겹치지 않게
  */
-const TOOL_SIDE: Record<ToolId, { run: number; result: number }> = {
+const TOOL_SIDE: Record<ToolId, ToolSide> = {
   order: { run: 0.15, result: 0.45 },
   stock: { run: 0.6, result: 0.9 },
 }
 /** 챗봇이 요청서대로 도구를 실행한다: 띠의 요청서 구간 → 도구 */
-const runLink = (t: ToolId): Link => ({
-  from: 'window',
-  to: 'tools',
-  fromAnchor: { segment: `call-${t}`, at: 0.65, across: 1 },
-  toAnchor: { roof: TOOL_SIDE[t].run, across: 0.35 },
-  over: { wide: 90, tall: 80 },
-  label: T('실행', 'run'),
-})
+const runLink = (t: ToolId): Link => runLinkTo({ segment: `call-${t}`, side: TOOL_SIDE[t] })
 /** 도구가 돌려준 도구 결과: 도구 → 띠의 도구 결과 구간 */
-const resultLink = (t: ToolId): Link => ({
-  from: 'tools',
-  to: 'window',
-  fromAnchor: { wide: { side: 'top', at: TOOL_SIDE[t].result }, tall: { roof: TOOL_SIDE[t].result, across: 0.75 } },
-  toAnchor: { segment: `result-${t}`, at: 0.5, across: 1 },
-  over: { wide: false, tall: 40 },
-  label: T('도구 결과', 'tool result'),
-  shortLabel: T('결과', 'result'),
-})
-
-/** 모델에서 고객의 휴대폰으로 */
-const writeLink: Link = {
-  from: 'model',
-  to: 'phone',
-  fromAnchor: { wide: { side: 'left', at: 0.45 }, tall: { side: 'bottom', at: 0.15 } },
-  toAnchor: { wide: 'right', tall: { side: 'right', at: 0.45 } },
-}
+const resultLink = (t: ToolId): Link => resultLinkTo({ segment: `result-${t}`, side: TOOL_SIDE[t] })
 
 // ── 흐름 ──────────────────────────────────────────────────
-
-/** 채우기 묶음의 패킷 간격(9 · 12강과 같다) */
-const FILL_GAP = 34
-/** 읽기 묶음의 길이: 읽는 양에 비례(1강처럼 같은 속도로 길이만 다르게). 359토큰이 10개 */
-const readCount = (tokens: number) => Math.round(tokens / 36)
-const burst = ({ id, route, kind, count, after, delay, gap = FILL_GAP }: { id: string; route: string; kind: Flow['kind']; count: number; after?: Flow['after']; delay?: number; gap?: number }): Flow => ({
-  id,
-  route: [route],
-  kind,
-  mode: 'burst',
-  count,
-  gap,
-  ...(after !== undefined ? { after } : {}),
-  ...(delay ? { delay } : {}),
-})
 
 type Run = { flows: Flow[]; live?: NonNullable<BubbleEntity['live']> }
 
@@ -894,8 +779,8 @@ const steps: Step[] = [
     callout: {
       kind: 'next',
       text: T(
-        `다음 레슨은 05 도구와 에이전트의 "${AGENT.title.ko}" 레슨이에요(준비 중). 도구 결과를 읽은 모델이 또 요청서를 쓰면 왕복이 이어져요. 몇 번이나 이어지는지 다음 레슨에서 봐요.`,
-        `The next lesson is "${AGENT.title.en}" in 05, Tools and agents (coming soon). If the model reads a tool result and writes another tool call, the round trips keep going. The next lesson looks at how many times that can go on.`,
+        `다음 레슨은 05 도구와 에이전트의 "${AGENT.title.ko}" 레슨이에요. 도구 결과를 읽은 모델이 답 대신 또 요청서를 쓰는 질문도 있어요. 그때 챗봇이 어떻게 하는지 다음 레슨에서 봐요.`,
+        `The next lesson is "${AGENT.title.en}" in 05, Tools and agents. For some questions, the model reads a tool result and writes another tool call in place of an answer. The next lesson looks at what the chatbot does then.`,
       ),
     },
     forBuilders: T(

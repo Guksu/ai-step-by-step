@@ -1,6 +1,7 @@
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Stage } from './Stage'
+import { STAGE_ICON_PATHS, StageIcon } from './entities/StageIcon'
 import type { Scene } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -591,5 +592,41 @@ describe('Stage — 늦게 들어오는 카드와 멈춤', () => {
   it('늦추지 않는 카드는 멈춰도 is-paused를 달지 않는다', () => {
     const { container } = render(<Stage scene={A} {...props} paused />)
     expect(motionOf(container).classList.contains('is-paused')).toBe(false)
+  })
+})
+
+describe('Stage — 16강', () => {
+  // 정해 둔 글(live.whole): 낱말로 늘리지 않고, 흐름이 다 닿기 전에는 감춘다(자리는 글 전부)
+  const preset: Scene = {
+    entities: {
+      ...base,
+      say: { kind: 'bubble', from: 'ai', text: T('상담원을 연결해 드릴게요.', "I'll connect you to our support team."), live: { flow: 'w', from: 0, whole: true }, at: { wide: [0.2, 4], tall: [0.1, 7] } },
+    },
+    links: A.links,
+    flows: A.flows,
+  }
+  const bubbleOf = (c: HTMLElement) => c.querySelector('[data-entity="say"] .card-bubble')!
+
+  it('live.whole 말풍선은 흐름이 닿기 전에 감춰져(is-waiting) 있지만 글은 처음부터 전부다', () => {
+    const { container } = render(<Stage scene={preset} {...props} fitScenes={[preset]} />)
+    expect(bubbleOf(container).classList.contains('is-whole')).toBe(true)
+    expect(bubbleOf(container).classList.contains('is-waiting')).toBe(true)
+    expect(container.querySelector('[data-entity="say"]')?.textContent).toContain('상담원을 연결해 드릴게요.')
+    expect(container.querySelector('[data-entity="say"]')?.textContent).not.toContain('…')
+  })
+
+  it('동작 줄이기면 live.whole 말풍선은 처음부터 보인다', () => {
+    const { container } = render(<Stage scene={preset} {...props} fitScenes={[preset]} reducedMotion lang="en" />)
+    expect(bubbleOf(container).classList.contains('is-waiting')).toBe(false)
+    expect(container.querySelector('[data-entity="say"]')?.textContent).toContain('support team')
+  })
+
+  it('깃발 아이콘(끝남 칩)이 그려진다', () => {
+    const { container } = render(
+      <svg>
+        <StageIcon name="flag" x={0} y={0} />
+      </svg>,
+    )
+    expect(container.querySelectorAll('path').length).toBe(STAGE_ICON_PATHS.flag.length)
   })
 })

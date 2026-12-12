@@ -219,11 +219,11 @@ const slid = (m: ReturnType<typeof chunkMotions>) => Object.keys(m.parts).filter
 
 // ── 카드 ──────────────────────────────────────────────────
 
-const CardBodyView = ({ card, lang, reducedMotion, paused }: { card: CardLayout; lang: Lang; reducedMotion: boolean; paused: boolean }) => {
+const CardBodyView = ({ card, lang, reducedMotion, paused, waiting = false }: { card: CardLayout; lang: Lang; reducedMotion: boolean; paused: boolean; waiting?: boolean }) => {
   const e = card.entity
   const b = card.body
   if (e.kind === 'strip' && b.kind === 'legend') return <Legend body={b} ghost={!!e.ghost} />
-  if (e.kind === 'bubble' && b.kind === 'bubble') return <Bubble entity={e} body={b} />
+  if (e.kind === 'bubble' && b.kind === 'bubble') return <Bubble entity={e} body={b} waiting={waiting} />
   if (e.kind === 'tokens' && b.kind === 'tokens') return <Tokens entity={e} body={b} />
   if (e.kind === 'bars' && b.kind === 'bars') return <Bars entity={e} body={b} lang={lang} reducedMotion={reducedMotion} paused={paused} />
   if (e.kind === 'panel' && b.kind === 'panel') return <Panel entity={e} body={b} lang={lang} />
@@ -240,6 +240,7 @@ const CardView = ({
   reducedMotion,
   paused,
   build,
+  waiting = false,
 }: {
   card: CardLayout
   lang: Lang
@@ -247,6 +248,8 @@ const CardView = ({
   reducedMotion: boolean
   paused: boolean
   build?: BuildPart
+  /** live.whole 말풍선이 아직 다 닿지 않았다(감춘다) */
+  waiting?: boolean
 }) => {
   const legend = card.entity.kind === 'strip'
   const id = legend ? card.id.replace(/:legend$/, '') : card.id
@@ -268,7 +271,7 @@ const CardView = ({
         build={build && !exiting ? { delay: build.delay + late, y: build.y } : undefined}
         data-enter-delay={late || undefined}
       >
-        <CardBodyView card={card} lang={lang} reducedMotion={reducedMotion} paused={paused} />
+        <CardBodyView card={card} lang={lang} reducedMotion={reducedMotion} paused={paused} waiting={waiting} />
       </BuildG>
     </g>
   )
@@ -633,8 +636,16 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
     })
   }
   const shown: Record<string, number | undefined> = {}
+  // whole(16강): 낱말로 늘리지 않고 다 닿으면 한꺼번에 — 그 전에는 감춘다(자리는 글 전부로 잡는다)
+  const waiting = new Set<string>()
   for (const [id, e] of Object.entries(scene.entities)) {
     if (e.kind !== 'bubble' || !e.live) continue
+    if (e.live.whole) {
+      const arrivedAll = liveFlowsOf(e.live).reduce((n, f) => n + (counts[f] ?? 0), 0)
+      const need = typeof e.live.over === 'number' ? e.live.over : 1
+      if (!reducedMotion && arrivedAll < need) waiting.add(id)
+      continue
+    }
     const from = typeof e.live.from === 'number' ? e.live.from : e.live.from[lang]
     const arrived = liveFlowsOf(e.live).reduce((n, f) => n + (counts[f] ?? 0), 0)
     const over = e.live.over
@@ -881,7 +892,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                 <CardView key={`leaving-${c.id}`} card={c} lang={lang} exiting reducedMotion={reducedMotion} paused={paused} />
               ))}
               {Object.values(layout.cards).map((c) => (
-                <CardView key={c.id} card={c} lang={lang} exiting={false} reducedMotion={reducedMotion} paused={paused} build={plan?.parts[c.id]} />
+                <CardView key={c.id} card={c} lang={lang} exiting={false} reducedMotion={reducedMotion} paused={paused} build={plan?.parts[c.id]} waiting={waiting.has(c.id)} />
               ))}
             </g>
           </svg>

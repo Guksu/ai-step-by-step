@@ -113,7 +113,7 @@ export const ANSWER_NO_COUPON = T('지금은 첫 구매 쿠폰이 없어요.', "
 /** 7단계: 다시 지어낸 답("네"로 시작) */
 export const ANSWER_NEXT_SALE = T('네, 다음 달에도 20% 할인 행사가 있어요.', "Yes, there's a 20% off sale next month too.")
 /** 8단계: 규칙을 따른 답(뽑힌 "아직"으로 시작 — 설계의 "다음 달 행사는 아직…"을 첫 토큰에 맞춰 고쳤다) */
-export const ANSWER_NOT_YET = T('아직 다음 달 행사 안내는 없어요. 상담원을 연결해 드릴까요?', 'Not announced yet. Shall I get you an agent?')
+export const ANSWER_NOT_YET = T('아직 다음 달 행사 안내는 없어요. 상담원을 연결해 드릴까요?', 'Not announced yet. Need our support team?')
 /** 10단계: 시험 질문 9의 지어낸 답 — 교환 규정을 넓혀 읽었다 */
 export const ANSWER_LACES = T('네, 끈도 7일 안에 교환해 드려요.', 'Yes, laces can be exchanged within 7 days.')
 
@@ -738,7 +738,7 @@ const steps: Step[] = [
     body: [
       T(
         `운영자는 행사 안내 다음에 <span class="term">규칙</span> 한 줄을 넣었어요. 안내에 없는 것은 모른다고 하고 상담원 연결을 권하라는 줄이에요. 규칙 ${SIZE.rule}토큰이 늘어 모델이 받는 글은 ${TOTAL.q2Rule}토큰이 됐어요.`,
-        `The shop owner added a one-line <span class="term">rule</span> after the event notes: if something isn't in the notes, say you don't know and offer to connect an agent. The rule adds ${SIZE.rule} tokens, so the model input is now ${TOTAL.q2Rule} tokens.`,
+        `The shop owner added a one-line <span class="term">rule</span> after the event notes: if something isn't in the notes, say you don't know and offer to connect our support team. The rule adds ${SIZE.rule} tokens, so the model input is now ${TOTAL.q2Rule} tokens.`,
       ),
       T(
         `같은 질문에 후보가 다시 달라졌어요. 1등 후보는 ${pctOf(O.q2r[0])}인 ${NOT_YET.ko} 토큰이고, ${pctOf(O.q2r[1])}인 ${q(Q2_RULE.labels[1]).ko} 토큰과 ${pctOf(O.q2r[2])}인 ${q(Q2_RULE.labels[2]).ko} 토큰도 모른다고 하는 답으로 가요. 뽑기는 ${NOT_YET.ko} 토큰에 멈췄고, 답은 <b>"${ANSWER_NOT_YET.ko}"</b>가 됐어요. 근거 줄에는 모름 · 규칙대로라고 적혔어요.`,

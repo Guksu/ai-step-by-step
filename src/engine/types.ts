@@ -79,6 +79,8 @@ export type IconName =
   | 'kept'
   // 15강의 칩: 왕복(서로 반대로 가는 두 화살)
   | 'trip'
+  // 16강의 칩: 끝남(깃대에 단 세모 깃발)
+  | 'flag'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 
@@ -191,6 +193,11 @@ export type StripEntity = EntityBase & {
    * taggedLayout의 나눔으로 거꾸로 센다(strip.ts anchoredLength). 있으면 width를 쓰지 않는다. tagged인 띠만
    */
   anchor?: { id: string; length: PerMode<number> }
+  /**
+   * 16강: 이름표 · 작은 구간의 최소 길이를 줄인다(strip.ts DENSE) — 왕복이 여럿 붙어 이름표 · 작은 구간이 많은 띠.
+   * tagged이고 capacity가 없는 띠만. 없으면 9 ~ 15강의 띠와 한 픽셀도 다르지 않다
+   */
+  dense?: true
 }
 
 /** 낱말 지도의 점 하나(5강). x·y는 데이터 좌표(0~10) — 판 윗면에 같은 비율로 펼친다 */
@@ -344,8 +351,10 @@ export type BubbleEntity = EntityBase & {
    * flow가 여럿이면 도착 수를 더한다. over: 흐름들의 도착이 over에 닿으면 글 전부 — 남은 낱말을 도착 수에 비례해 보인다
    * (12강: 띠의 챗봇 칸을 채우는 풀이 · 답 흐름이 말풍선도 써서, 언어마다 낱말 수가 달라도 띠와 함께 끝난다).
    * over가 흐름마다의 배열이면 흐름 i의 도착이 글의 줄 i만 쓴다(13강: 옮겨 쓴 줄 → 답 줄, measure.ts liveShownLines)
+   * whole(16강): 글을 낱말로 늘리지 않는다 — 흐름들의 도착이 over(없으면 1)에 닿기 전에는 말풍선이 보이지 않고(불투명도 0, 자리는 잡아 둔다),
+   * 닿으면 글 전부가 한꺼번에 나타난다. 모델이 쓴 글이 아닌 말(운영자가 정해 둔 글)을 챗봇이 보낼 때. 동작 줄이기에서는 처음부터 보인다
    */
-  live?: { flow: string | readonly string[]; from: PerLang<number>; over?: number | readonly number[] }
+  live?: { flow: string | readonly string[]; from: PerLang<number>; over?: number | readonly number[]; whole?: true }
   /** 이보다 길면 줄임표로 자른다. pieces가 있으면 "… +N조각"으로 줄인다. 배치마다 다를 수 있다(11강: 문장으로 풀어 쓴 카드는 넓은 배치에서 다섯 줄, 좁은 배치에서 세 줄) */
   maxLines?: PerMode<number>
   maxWidth?: PerMode<number>

@@ -183,9 +183,14 @@ export const capacityLayout = ({ entity, lang, length }: { entity: StripEntity; 
  * min: 작은 구간의 최소 길이. 1강의 48이면 칸 여섯 개(규칙 둘 · 고객 둘 · 챗봇 · 빈 칸)가 띠의 절반을 넘게 먹어 설정 칸이 작아 보인다
  */
 export const TAGGED = { tag: 10, empty: 34, min: 24, header: 7 } as const
+/**
+ * 16강: 왕복이 여럿 붙어 이름표 11개 · 작은 구간 13개가 되는 띠(dense). 이름표와 작은 구간의 최소 길이만 줄인다 —
+ * TAGGED 그대로면 이름표 · 작은 구간만으로 띠가 15강의 두 배가 되어 레슨 전체의 맞춤이 0.5에 붙는다. 빈 칸은 칸으로 읽혀야 해서 그대로
+ */
+export const DENSE = { tag: 6, min: 16 } as const
 
 /** 이름표 띠의 고정 길이 구간: 이름표 · 머리글 · 빈 칸. 0이면 수에 따라 나눠 받는다 */
-const fixedLength = (s: StripSegment) => (s.tag ? TAGGED.tag : s.header ? TAGGED.header : s.empty ? TAGGED.empty : 0)
+const fixedLength = (s: StripSegment, dense = false) => (s.tag ? (dense ? DENSE.tag : TAGGED.tag) : s.header ? TAGGED.header : s.empty ? TAGGED.empty : 0)
 
 /** 이름표 띠의 구간 하나를 그릴 꼴로(9강 · 13강 같은 값을 싣는다) */
 const taggedPart = ({ s, lang, x0, x1 }: { s: StripSegment; lang: Lang; x0: number; x1: number }): StripPart => ({
@@ -214,13 +219,14 @@ const taggedPart = ({ s, lang, x0, x1 }: { s: StripSegment; lang: Lang; x0: numb
  * 창이 없는 띠만(9강은 창을 다루지 않는다)
  */
 export const taggedLayout = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): StripPart[] => {
-  const fixedSum = entity.segments.reduce((a, s) => a + fixedLength(s), 0)
-  const free = entity.segments.map((s) => (fixedLength(s) ? 0 : sizeOf(s.size, lang)))
+  const dense = !!entity.dense
+  const fixedSum = entity.segments.reduce((a, s) => a + fixedLength(s, dense), 0)
+  const free = entity.segments.map((s) => (fixedLength(s, dense) ? 0 : sizeOf(s.size, lang)))
   const total = free.reduce((a, b) => a + b, 0)
-  const w = allocate({ sizes: free, total, length: Math.max(0, length - fixedSum), min: TAGGED.min })
+  const w = allocate({ sizes: free, total, length: Math.max(0, length - fixedSum), min: dense ? DENSE.min : TAGGED.min })
   let x = 0
   return entity.segments.map((s, i) => {
-    const len = fixedLength(s) || w[i]
+    const len = fixedLength(s, dense) || w[i]
     const part = taggedPart({ s, lang, x0: x, x1: x + len })
     x += len
     return part

@@ -86,7 +86,7 @@ export const MODULES: CourseModule[] = [
     },
     lessons: [
       L('tool-use', '도구 쓰기', 'Using tools', { ...everyone, ready: true, steps: 10 }),
-      L('what-is-an-agent', '에이전트란', 'What an agent is', everyone),
+      L('what-is-an-agent', '에이전트란', 'What an agent is', { ...everyone, ready: true, steps: 10 }),
       L('structured-output', '구조화 출력', 'Structured output', builder),
       L('mcp', 'MCP', 'MCP', builder),
       L('memory-compaction', '기억과 압축', 'Memory and compaction', builder),

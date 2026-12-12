@@ -5,7 +5,8 @@ import { BUBBLE, CARD_R, FONT_SMALL, SOURCE, sourceHeight, type BubbleLayout } f
 import type { BubbleEntity } from '../types'
 import { ResultIcon } from './ResultIcon'
 
-export const Bubble = ({ entity, body }: { entity: BubbleEntity; body: BubbleLayout }) => {
+/** waiting: live.whole 말풍선이 아직 다 닿지 않았다 — 불투명도 0(자리는 그대로), 닿으면 한꺼번에 나타난다(16강의 정해 둔 글) */
+export const Bubble = ({ entity, body, waiting = false }: { entity: BubbleEntity; body: BubbleLayout; waiting?: boolean }) => {
   const role = entity.from === 'user' ? 'user' : 'model'
   let y = BUBBLE.padY
   const nameY = y + 12
@@ -14,7 +15,7 @@ export const Bubble = ({ entity, body }: { entity: BubbleEntity; body: BubbleLay
   if (body.bar !== undefined) y += BUBBLE.barH + BUBBLE.barGap
   const inner = body.w - BUBBLE.padX * 2
   return (
-    <g className={`card-bubble ramp-${role}${entity.past ? ' is-past' : ''}${entity.tone === 'bad' ? ' is-bad' : ''}`}>
+    <g className={`card-bubble ramp-${role}${entity.past ? ' is-past' : ''}${entity.tone === 'bad' ? ' is-bad' : ''}${entity.live?.whole ? ' is-whole' : ''}${waiting ? ' is-waiting' : ''}`}>
       <rect
         className="card-face card-face-role"
         width={body.w}
