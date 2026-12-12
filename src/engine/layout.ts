@@ -269,7 +269,7 @@ export type MarkLayout = {
 
 export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, bold: true }) + MARK.padX * 2
 
-/** lift: 줄 위에 띄운 알약(markRow 1·2)의 더 올라간 거리(px, 줄마다 MARK.row) — 세로 선이 그만큼 길다 */
+/** lift: 줄 위에 띄운 알약(markRow 1~3)의 더 올라간 거리(px, 줄마다 MARK.row) — 세로 선이 그만큼 길다 */
 type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true; lift?: number }
 
 const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
@@ -370,7 +370,7 @@ const resolve = ({ g, anchor, toward, arriving }: { g: ThingGeom; anchor: Anchor
   if (anchor === 'content-end') return { side: 'right', p: sidePoint(g.foot, 'right', 0.76), fixed: true }
   if (typeof anchor === 'object' && 'segment' in anchor) {
     const part = g.parts?.find((p) => p.id === anchor.segment)
-    if (part) return { side: 'bottom', p: { x: (part.x0 + part.x1) / 2, y: g.foot.y1 }, fixed: true }
+    if (part) return { side: 'bottom', p: { x: part.x0 + (part.x1 - part.x0) * (anchor.at ?? 0.5), y: g.foot.y1 }, fixed: true }
     return { side: 'bottom', p: null, fixed: false }
   }
   // 지붕 자리는 다리 선에서만 뜻이 있다. 바닥 선에서는 상대 쪽 변으로 본다
@@ -402,13 +402,12 @@ const roofPoint = ({ g, anchor }: { g: ThingGeom; anchor: Anchor | undefined }):
   if (anchor && typeof anchor === 'object' && 'roof' in anchor)
     return { x: f.x0 + (end - f.x0) * anchor.roof, y: anchor.across === undefined ? cy : f.y0 + (f.y1 - f.y0) * anchor.across, z: g.h }
   const parts = g.parts ?? []
-  const part =
-    anchor === 'content-end'
-      ? parts[parts.length - 1]
-      : anchor && typeof anchor === 'object' && 'segment' in anchor
-        ? parts.find((p) => p.id === anchor.segment)
-        : undefined
-  if (part) return { x: (part.x0 + part.x1) / 2, y: cy, z: g.h }
+  const seg = anchor && typeof anchor === 'object' && 'segment' in anchor ? anchor : null
+  const part = anchor === 'content-end' ? parts[parts.length - 1] : seg ? parts.find((p) => p.id === seg.segment) : undefined
+  if (part) {
+    const at = seg?.at ?? 0.5
+    return { x: part.x0 + (part.x1 - part.x0) * at, y: seg?.across === undefined ? cy : f.y0 + (f.y1 - f.y0) * seg.across, z: g.h }
+  }
   return { x: (f.x0 + f.x1) / 2, y: cy, z: g.h }
 }
 

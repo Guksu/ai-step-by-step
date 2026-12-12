@@ -77,6 +77,8 @@ export type IconName =
   | 'setup'
   | 'chat'
   | 'kept'
+  // 15강의 칩: 왕복(서로 반대로 가는 두 화살)
+  | 'trip'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 
@@ -140,8 +142,8 @@ export type StripSegment = {
    * 첫 id의 자리에서 들려 나와 내려앉고, 나머지 id마다 같은 꼴의 사본이 그 자리에서 함께 날아와 겹친다
    */
   movedFrom?: string[]
-  /** 표시 알약을 한 줄(1) 또는 두 줄(2) 위에 띄운다(9강 6단계·10강 9단계: 이웃한 구간 셋에 표시가 붙어 같은 높이면 겹친다). 배치마다 다를 수 있다 */
-  markRow?: PerMode<0 | 1 | 2>
+  /** 표시 알약을 한 줄(1) · 두 줄(2) · 세 줄(3) 위에 띄운다(9강 6단계·10강 9단계: 이웃한 구간 셋에 표시가 붙어 같은 높이면 겹친다. 15강 9단계: 표시가 높이 건너는 실행 선을 덮지 않게 세 줄). 배치마다 다를 수 있다 */
+  markRow?: PerMode<0 | 1 | 2 | 3>
   /**
    * 이웃한 같은 이름의 구간과 갈리게 면을 번갈아 옅게 그렸다(11강의 예시 구간들). 범례에서는 면과 상관없이 이름 · 역할이 같은
    * 구간과 한 줄로 묶는다("예시 50×3" — 범례 칸 면은 첫 구간을 따른다). tagged인 띠만
@@ -570,7 +572,11 @@ export type Side = 'top' | 'bottom' | 'left' | 'right'
  * 선의 끝점. `{ roof }`는 다리 선(over)에서 지붕 위의 자리(바닥 x를 따라 0~1, y는 가운데).
  * 다리 선에서는 `{ segment }`·'content-end'도 그 구간의 지붕을 뜻한다
  */
-export type Anchor = 'auto' | Side | 'content-end' | { side: Side; at: number } | { segment: string } | { roof: number; across?: number }
+/**
+ * { segment }: 띠 구간의 앞 변(바닥 선) 또는 지붕(다리 선). at은 구간 안의 비율(0 구간의 시작 ~ 1 끝, 없으면 가운데),
+ * across는 다리 선이 내려앉는 지붕의 깊이(0 뒤 ~ 1 앞, 없으면 가운데). 15강처럼 한 구간에 두 선(채우기 · 실행)이 닿을 때 끝점을 떼어 놓는다
+ */
+export type Anchor = 'auto' | Side | 'content-end' | { side: Side; at: number } | { segment: string; at?: number; across?: number } | { roof: number; across?: number }
 
 export type Link = {
   from: string
@@ -632,8 +638,8 @@ export type Flow = {
   hold?: number
   /** 0~1, 끝에서 실패할 확률 */
   fail?: number
-  /** 그 id의 burst가 다 도착한 뒤에 시작한다("먼저 읽고 그다음 쓴다") */
-  after?: string
+  /** 그 id의 burst가 다 도착한 뒤에 시작한다("먼저 읽고 그다음 쓴다"). 여럿이면 모두 다 도착한 뒤(15강: 도구 결과 둘이 다 닿은 뒤 다시 읽기) */
+  after?: string | string[]
   /** 시작을 늦추는 초(after가 있으면 그 뒤로부터) */
   delay?: number
 }
@@ -665,10 +671,11 @@ export type Packet = {
 }
 
 /**
- * acc: stream의 쌓인 발생량. started: burst를 보냈는지(또는 stream이 시작했는지).
- * done: burst가 다 도착했는지. wait: 시작까지 남은 초(delay). emitted: 이번 프레임에 낸 수(follow가 읽는다)
+ * acc: stream의 쌓인 발생량. started: 문이 열렸다(after가 풀리고 늦춤을 세기 시작했다, 또는 stream이 시작했다).
+ * sent: burst의 묶음을 내보냈다 — 늦추는 동안은 started이지만 sent가 아니다.
+ * done: burst를 내보냈고 다 도착했다. wait: 시작까지 남은 초(delay). emitted: 이번 프레임에 낸 수(follow가 읽는다)
  */
-export type FlowState = { acc: number; started: boolean; done?: boolean; wait?: number; emitted?: number }
+export type FlowState = { acc: number; started: boolean; sent?: boolean; done?: boolean; wait?: number; emitted?: number }
 
 export type PacketState = {
   packets: Packet[]

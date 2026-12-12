@@ -85,7 +85,7 @@ export const MODULES: CourseModule[] = [
       en: 'Turning a model that only talks into one that does work',
     },
     lessons: [
-      L('tool-use', '도구 쓰기', 'Using tools', everyone),
+      L('tool-use', '도구 쓰기', 'Using tools', { ...everyone, ready: true, steps: 10 }),
       L('what-is-an-agent', '에이전트란', 'What an agent is', everyone),
       L('structured-output', '구조화 출력', 'Structured output', builder),
       L('mcp', 'MCP', 'MCP', builder),
@@ -168,6 +168,16 @@ export const findModuleOf = (lessonId: string) => {
   const module = MODULES.find((m) => m.lessons.some((l) => l.id === lessonId))
   if (!module) return null
   return { module, index: module.lessons.findIndex((l) => l.id === lessonId) }
+}
+
+/**
+ * 전체 순서에서 다음 "준비된" 레슨 — 레슨 마지막 단계의 다음 버튼이 쓴다. 준비 중인 레슨(만드는 사람 길 등)은 건너뛴다.
+ * 없으면 null(버튼은 첫 화면으로). 레슨 글이 "이어지는 레슨"을 부를 때는 nextLessonMeta(준비와 상관없이 바로 다음)를 쓴다
+ */
+export const nextReadyLessonMeta = (lessonId: string) => {
+  const i = ALL_LESSONS.findIndex((l) => l.id === lessonId)
+  if (i < 0) return null
+  return ALL_LESSONS.slice(i + 1).find((l) => l.ready) ?? null
 }
 
 /** 전체 순서에서 다음 레슨(준비 여부와 상관없이) */

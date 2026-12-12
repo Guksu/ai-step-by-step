@@ -1,6 +1,7 @@
 // 띠의 범례 카드: 제목(합계) + 구간마다 색 조각·이름·수. 띠 막대 위에는 글자를 두지 않는다(눕지 않은 글자만).
 // 색 조각은 띠의 꼴을 따른다: 답 자리는 빗금, 남은 자리는 점선 윤곽, 넘침은 빨간 윤곽, 밀려남은 옅게
 import { CARD_R, FONT, FONT_SMALL, LEGEND, type LegendLayout } from '../measure'
+import { TAG_ROLES } from '../strip'
 
 export const Legend = ({ body, ghost }: { body: LegendLayout; ghost: boolean }) => (
   <g className={ghost ? 'card-legend is-ghost' : 'card-legend'}>
@@ -13,10 +14,11 @@ export const Legend = ({ body, ghost }: { body: LegendLayout; ghost: boolean }) 
     {body.items.map((it, i) => (
       <g key={i} transform={`translate(${it.x} ${it.y})`}>
         {it.swatch === 'tag' ? (
-          // 이름표(9강): 칸마다 그 칸의 가장 짙은 색이라 세 역할의 짙은 색을 나란히 — 설정 · 고객 · 챗봇
+          // 이름표(9강): 칸마다 그 칸의 가장 짙은 색이라 세 역할의 짙은 색을 나란히 — 설정 · 고객 · 챗봇.
+          // 15강: 그 밖의 역할(도구 결과 칸)의 이름표가 띠에 있으면 roles가 그 역할까지 덧붙여 온다
           <g className="legend-swatch-tag">
-            {(['system', 'user', 'model'] as const).map((role, j) => (
-              <rect key={role} className={`legend-swatch swatch-tag ramp-${role}`} x={j * (LEGEND.swatch / 3)} y={3} width={LEGEND.swatch / 3} height={LEGEND.swatch} />
+            {(it.roles ?? TAG_ROLES).map((role, j, all) => (
+              <rect key={role} className={`legend-swatch swatch-tag ramp-${role}`} x={j * (LEGEND.swatch / all.length)} y={3} width={LEGEND.swatch / all.length} height={LEGEND.swatch} />
             ))}
           </g>
         ) : it.swatch === 'header' ? (

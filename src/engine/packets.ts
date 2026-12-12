@@ -68,6 +68,9 @@ const burstPackets = ({ flow, nextId, head }: { flow: Flow; nextId: number; head
   )
 }
 
+/** after의 묶음 id들(하나면 하나짜리 목록) */
+export const afterIds = (flow: Flow): string[] => (flow.after === undefined ? [] : Array.isArray(flow.after) ? flow.after : [flow.after])
+
 /** 시작을 기다리는 흐름(after·delay·follow)은 미리 채우지 않는다 — 그 흐름의 뜻이 "나중에"다 */
 const gated = (flow: Flow) => flow.after !== undefined || (flow.delay ?? 0) > 0 || flow.follow !== undefined
 
@@ -112,7 +115,7 @@ export const prefillFlows = ({
     }
     next = {
       packets: [...next.packets, ...added].slice(0, MAX_PACKETS),
-      flows: { ...next.flows, [flow.id]: { acc: 0, started: true } },
+      flows: { ...next.flows, [flow.id]: { acc: 0, started: true, sent: true } },
       nextId: next.nextId + added.length,
     }
   }
@@ -199,10 +202,14 @@ export const stepPackets = ({
   let nextId = state.nextId
   const inFlight = (id: string) => packets.reduce((n, p) => n + (p.flow === id ? 1 : 0), 0)
 
-  // 묶음이 다 지나갔는지(after가 읽는다)
+  // 묶음이 다 지나갔는지(after가 읽는다). 그려지지 않은 선(이 배치에 없는 물건의 선)의 묶음은 지나간 것으로 본다 —
+  // 그 묶음을 기다리는 흐름이 멈추지 않게(15강: 좁은 배치에는 휴대폰이 없어 질문 묶음이 없다)
   for (const flow of flows) {
     const fs = flowStates[flow.id]
-    if (flow.mode === 'burst' && fs?.started && !fs.done && inFlight(flow.id) === 0) flowStates[flow.id] = { ...fs, done: true }
+    if (flow.mode === 'burst' && lengths[flow.route[0]] === undefined && !fs?.done) flowStates[flow.id] = { acc: 0, started: true, sent: true, emitted: 0, done: true }
+    // 묶음을 내보낸(sent) 뒤 날아가는 패킷이 없을 때만 끝 — 늦추는 동안(started인데 아직 내보내지 않음)에 끝으로 보면
+    // 묶음이 한 번도 나가지 않았다(15강 도구 결과 · 5강 번호로 꺼내기)
+    else if (flow.mode === 'burst' && fs?.sent && !fs.done && inFlight(flow.id) === 0) flowStates[flow.id] = { ...fs, done: true }
   }
 
   const ordered = [...flows.filter((f) => f.follow === undefined), ...flows.filter((f) => f.follow !== undefined)]
@@ -211,7 +218,7 @@ export const stepPackets = ({
     if (lengths[flow.route[0]] === undefined) continue
     const fs: FlowState = flowStates[flow.id] ?? { acc: 0, started: false, emitted: 0 }
     // 먼저 끝나야 하는 묶음이 아직이면 기다린다
-    if (flow.after !== undefined && !flowStates[flow.after]?.done) {
+    if (flow.after !== undefined && !afterIds(flow).every((id) => flowStates[id]?.done)) {
       flowStates[flow.id] = { acc: 0, started: false, emitted: 0 }
       continue
     }
@@ -227,13 +234,13 @@ export const stepPackets = ({
     }
     if (flow.mode === 'burst') {
       let emitted = 0
-      if (!fs.started) {
+      if (!fs.sent) {
         const added = burstPackets({ flow, nextId, head: 0 })
         packets.push(...added.slice(0, Math.max(0, MAX_PACKETS - packets.length)))
         nextId += added.length
         emitted = added.length
       }
-      flowStates[flow.id] = { ...fs, acc: 0, started: true, wait: 0, emitted }
+      flowStates[flow.id] = { ...fs, acc: 0, started: true, sent: true, wait: 0, emitted }
       continue
     }
     if (flow.follow !== undefined) {

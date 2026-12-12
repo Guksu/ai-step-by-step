@@ -193,7 +193,7 @@ export type LegendLayout = {
   w: number
   h: number
   title?: string
-  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch; id?: string; word?: true }[]
+  items: { x: number; y: number; label: string; value: string; role: string; ghost: boolean; swatch: LegendSwatch; id?: string; word?: true; roles?: string[] }[]
 }
 export type BarsLayout = {
   kind: 'bars'
@@ -487,7 +487,7 @@ export const measureLegend = ({
     const col = i % cols
     const row = Math.floor(i / cols)
     const x = LEGEND.pad + widths.slice(0, col).reduce((a, b) => a + b + LEGEND.itemGap, 0)
-    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost, swatch: c.swatch, ...(c.id ? { id: c.id } : {}), ...(c.word ? { word: true as const } : {}) }
+    return { x, y: top + row * LEGEND.rowH, label: c.label, value: c.value, role: c.role, ghost, swatch: c.swatch, ...(c.id ? { id: c.id } : {}), ...(c.word ? { word: true as const } : {}), ...(c.roles ? { roles: c.roles } : {}) }
   })
   const rows = Math.ceil(cells.length / cols)
   const gridW = widths.reduce((a, b) => a + b, 0) + LEGEND.itemGap * (cols - 1)

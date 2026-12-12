@@ -36,7 +36,7 @@ export type StripPart = {
   empty?: true
   fill?: { flow: string; pieces: number }
   movedFrom?: string[]
-  markRow?: PerMode<0 | 1 | 2>
+  markRow?: PerMode<0 | 1 | 2 | 3>
   /** 11강: 앞 꼴에 없던 구간이면 불투명도로 나타난다(StripSegment와 같은 뜻) */
   fadeIn?: true
   /** 13강: 머리글 구간(StripSegment와 같은 뜻) */
@@ -278,7 +278,10 @@ export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dr
  * id: 띠 구간의 id(구간 칸만). 스타일이 한 구간의 색 조각만 고를 수 있게(4강 규칙).
  * word: 값이 수가 아니라 낱말이다(10강 "빈자리 · 받지 못함") — 고정폭이면 띄어쓰기가 벌어지니 본문 글꼴로 재고 그린다
  */
-export type LegendEntry = { label: string; value: string; role: string; swatch: LegendSwatch; id?: string; word?: true }
+export type LegendEntry = { label: string; value: string; role: string; swatch: LegendSwatch; id?: string; word?: true; roles?: string[] }
+
+/** 이름표 견본이 늘 그리는 세 역할(9강: 설정 · 고객 · 챗봇) */
+export const TAG_ROLES = ['system', 'user', 'model'] as const
 
 /**
  * 9강: 구간 하나(anchor)가 바라는 바닥 길이가 되는 띠 길이. taggedLayout의 나눔을 그대로 거꾸로 찾는다.
@@ -344,7 +347,17 @@ const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Le
   const headers = kept(entity).filter((s) => s.header)
   if (headers.length) out.push({ label: LEGEND_TEXT.header[lang], value: value(headers.map((s) => sizeOf(s.size, lang))), role: headers[0].role, swatch: 'header' })
   const tags = kept(entity).filter((s) => s.tag)
-  if (tags.length) out.push({ label: LEGEND_TEXT.tag[lang], value: value(tags.map((s) => sizeOf(s.size, lang))), role: tags[0].role, swatch: 'tag' })
+  if (tags.length) {
+    // 견본은 세 역할을 나란히 그린다. 그 밖의 역할(15강 도구 결과 칸)의 이름표가 있을 때만 그 역할을 뒤에 덧붙인다 — 1 ~ 14강은 그대로
+    const extra = [...new Set(tags.map((s) => s.role))].filter((r) => !(TAG_ROLES as readonly string[]).includes(r))
+    out.push({
+      label: LEGEND_TEXT.tag[lang],
+      value: value(tags.map((s) => sizeOf(s.size, lang))),
+      role: tags[0].role,
+      swatch: 'tag',
+      ...(extra.length ? { roles: [...TAG_ROLES, ...extra] } : {}),
+    })
+  }
   const gaps = kept(entity).filter((s) => s.empty && s.legend !== false)
   if (gaps.length) out.push({ label: LEGEND_TEXT.gap[lang], value: LEGEND_TEXT.notReceived[lang], role: gaps[0].role, swatch: 'gap', word: true })
   return out
