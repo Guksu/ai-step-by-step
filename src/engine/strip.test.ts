@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allocate, anchoredLength, CAP, capacityLayout, legendEntries, minLength, stripTotals, TAGGED, taggedLayout } from './strip'
+import { allocate, anchoredLength, CAP, capacityLayout, DENSE, legendEntries, minLength, stripTotals, TAGGED, taggedLayout } from './strip'
 import type { StripEntity, StripSegment } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -271,6 +271,27 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     const total = 800 + 30 + 10 + 24 + 30 + 26
     expect(len('c1')).toBeCloseTo(TAGGED.min + ((10 / total) * rest) / 3)
     expect(len('notes')).toBeGreaterThan(len('rule') * 3)
+  })
+
+  it('16강 dense: 이름표 · 작은 구간의 최소 길이만 DENSE로 줄고(빈 칸은 그대로), dense가 없는 띠는 TAGGED 그대로다', () => {
+    const dense: StripEntity = { ...before, dense: true }
+    const parts = taggedLayout({ entity: dense, lang: 'ko', length: W })
+    const len = (id: string) => {
+      const p = parts.find((x) => x.id === id)!
+      return p.x1 - p.x0
+    }
+    for (const id of ['tag-setup', 'tag-c1', 'tag-b1', 'tag-c2', 'tag-b2']) expect(len(id)).toBeCloseTo(DENSE.tag)
+    expect(len('empty')).toBeCloseTo(TAGGED.empty)
+    expect(parts[parts.length - 1].x1).toBeCloseTo(W)
+    const rest = W - DENSE.tag * 5 - TAGGED.empty
+    const total = 800 + 30 + 10 + 24 + 30 + 26
+    expect(len('c1')).toBeCloseTo(DENSE.min + ((10 / total) * rest) / 3)
+    expect(DENSE.tag).toBeLessThan(TAGGED.tag)
+    expect(DENSE.min).toBeLessThan(TAGGED.min)
+    // 같은 바닥 길이(anchor)의 설정 구간이면 dense 띠가 더 짧다
+    const plain = anchoredLength({ entity: before, lang: 'ko', id: 'notes', length: 90 })
+    const short = anchoredLength({ entity: dense, lang: 'ko', id: 'notes', length: 90 })
+    expect(short).toBeLessThan(plain)
   })
 
   it('이름표·빈 칸·옮겨 온 자리·채움이 구간에 실린다(그리기가 쓴다)', () => {
