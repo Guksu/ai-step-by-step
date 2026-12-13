@@ -37,6 +37,14 @@ export const modelGhost: CardEntity = { ...model, ghost: true }
 
 export const WINDOW_NAME = T('모델이 받는 글', 'Model input')
 export const ASK = T('운동화 환불 며칠까지 돼요?', 'How many days do I have to return sneakers?')
+/**
+ * 1강의 답: 쇼핑몰 안내(모델이 받는 글의 앞부분)에 적힌 환불 규정에서 나온다. 40조각 — 한글 47자(조각당 1~2자), 영어 34낱말 + 문장부호.
+ * 17강의 첫 고객이 받는 답도 같은 글이다(번호 없이 쇼핑몰 안내만으로 나오는 답)
+ */
+export const REFUND_ANSWER = T(
+  '받은 날부터 7일 안에 환불을 신청하면 돼요. 신지 않은 새 상품이어야 하고, 상자와 구성품도 함께 보내 주세요.',
+  'You can ask for a refund within 7 days of receiving them. They have to be new and unworn, and please send them back in the original box with all the parts that came with them.',
+)
 
 /** 받는 글의 구간 세 가지(1강의 처음 질문). id는 선의 끝점이 쓴다 */
 export const shopSeg = {

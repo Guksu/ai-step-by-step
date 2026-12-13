@@ -157,6 +157,7 @@ const ThingView = ({
   reducedMotion,
   build,
   fills,
+  masking,
 }: {
   t: ThingLayout
   fit: Fit
@@ -167,6 +168,8 @@ const ThingView = ({
   build?: BuildPart
   /** 띠의 빈 칸마다 찬 조각 수(9강) */
   fills?: Record<string, number>
+  /** 빗금이 아직 나타나지 않은 가린 구간(17강) */
+  masking?: string[]
 }) => {
   const key = shapeKey(t, fit)
   const last = useRef({ key, t, fit })
@@ -202,7 +205,7 @@ const ThingView = ({
   return (
     <g className={`thing kind-${t.entity.kind}${t.entity.ghost ? ' is-ghost' : ''}`} data-entity={exiting ? undefined : t.id} data-depth={t.depth}>
       <BuildG key={t.entity.ghost ? 'ghost' : 'real'} className={exiting ? 'entity-motion is-exiting' : 'entity-motion'} build={exiting ? undefined : build}>
-        <ThingShape t={t} fit={fit} motions={motion.current.m} paused={paused} reducedMotion={reducedMotion} fills={fills} />
+        <ThingShape t={t} fit={fit} motions={motion.current.m} paused={paused} reducedMotion={reducedMotion} fills={fills} masking={masking} />
       </BuildG>
       {old && !exiting && (
         // 옛 꼴에서는 밀려난 구간·옮겨 온 구간·찬 빈자리를 그리지 않는다 — 새 꼴의 구간이 움직이거나 나타나는 동안 같은 덩어리가 두 번 보이지 않게
@@ -627,6 +630,8 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
       .filter((e): e is BubbleEntity => e.kind === 'bubble' && !!e.live)
       .flatMap((e) => liveFlowsOf(e.live!)),
     ...fillSegs.map((f) => f.fill.flow),
+    // 17강: 가린 구간이 기다리는 흐름(그 묶음이 다 닿으면 빗금이 나타난다)
+    ...Object.values(scene.entities).flatMap((e) => (e.kind === 'strip' ? e.segments.flatMap((s) => (s.masked && s.maskAfter ? [s.maskAfter] : [])) : [])),
   ])
   const onArrive = (flow: string) => {
     if (!liveFlows.has(flow)) return
@@ -662,6 +667,12 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   )
   const markAfter = new Set(afterFill.map((m) => m.key))
   const markWaiting = new Set(reducedMotion ? [] : afterFill.filter((m) => (counts[m.fill.flow] ?? 0) < m.fill.pieces).map((m) => m.key))
+  // maskAfter(17강): 가린 구간의 빗금과 표시는 그 흐름의 묶음이 다 닿은 뒤에 나타난다. 기다리는지는 배치를 잰 뒤에 정한다(아래 masking) —
+  // 그 흐름의 선이 이 배치에 없으면 다 지나간 것으로 본다
+  const maskSegs = Object.entries(scene.entities).flatMap(([id, e]) =>
+    e.kind === 'strip' ? e.segments.filter((s) => s.masked && s.maskAfter).map((s) => ({ id, seg: s.id ?? '', flow: scene.flows.find((f) => f.id === s.maskAfter) })) : [],
+  )
+  for (const m of maskSegs) if (m.flow) markAfter.add(`${m.id}:${m.seg}`)
   // 동작 줄이기면 빈 칸은 처음부터 꽉 찬다(말풍선이 글 전부를 보이는 것과 같다)
   const fills: Record<string, Record<string, number>> = {}
   for (const f of fillSegs) fills[f.id] = { ...fills[f.id], [f.seg]: reducedMotion ? f.fill.pieces : (counts[f.fill.flow] ?? 0) }
@@ -669,6 +680,14 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   const fit = size ? lessonFit({ scenes: scenes.length ? scenes : [scene], width: size.w, height: size.h }) : null
   const layout: SceneLayout | null = size && fit ? layoutScene({ scene, lang, width: size.w, height: size.h, fit, shown }) : null
   const plan: BuildPlan | null = building && layout && fit ? planBuild({ layout, scene, k: fit.k }) : null
+  const masking: Record<string, string[]> = {}
+  for (const m of maskSegs) {
+    const f = m.flow
+    const drawn = !!f && f.route.every((r) => !!layout?.links[r])
+    if (reducedMotion || !f || !drawn || (counts[f.id] ?? 0) >= (f.count ?? 1)) continue
+    masking[m.id] = [...(masking[m.id] ?? []), m.seg]
+    markWaiting.add(`${m.id}:${m.seg}`)
+  }
   const buildTotal = plan?.total ?? null
   useEffect(
     function finishBuild() {
@@ -818,6 +837,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                   reducedMotion={reducedMotion}
                   build={exiting ? undefined : plan?.parts[t.id]}
                   fills={exiting ? undefined : fills[t.id]}
+                  masking={exiting ? undefined : masking[t.id]}
                 />
               ))}
             </g>

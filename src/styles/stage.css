@@ -213,6 +213,25 @@
 .is-reserved .iso-side {
   fill: url(#iso-hatch);
 }
+/* 가린 구간(17강): 무채색 빗금. 옅은 면 위 한 겹으로, maskAfter면 질문이 닿을 때까지 불투명도 0(자리는 그대로) */
+.iso-mask-bg {
+  fill: var(--iso-mask-bg);
+}
+.iso-mask-line {
+  stroke: var(--iso-mask-line);
+  stroke-width: 1.5;
+}
+.is-masked .iso-top,
+.is-masked .iso-front,
+.is-masked .iso-side {
+  fill: url(#iso-mask);
+}
+.strip-mask {
+  transition: opacity var(--motion-base) linear;
+}
+.strip-mask.is-waiting {
+  opacity: 0;
+}
 /* 같은 역할의 이웃과 갈리게 한 단계 옅은 면(2강의 처음 주고받기). 외곽선은 그대로 */
 .is-light .iso-top {
   fill: var(--c1);
@@ -1202,6 +1221,9 @@
 }
 .legend-swatch.swatch-reserved {
   fill: url(#iso-hatch);
+}
+.legend-swatch.swatch-masked {
+  fill: url(#iso-mask);
 }
 .legend-swatch.swatch-room {
   fill: none;

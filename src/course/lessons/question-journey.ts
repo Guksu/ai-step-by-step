@@ -23,6 +23,7 @@ import {
   READ,
   readBurst,
   readLink as shopReadLink,
+  REFUND_ANSWER,
   s1,
   seconds,
   segment,
@@ -156,11 +157,8 @@ const END_PICK = next({
   ],
 })
 
-// 답은 쇼핑몰 안내(모델이 받는 글의 앞부분)에 적힌 규정에서 나온다. 40조각 — 한글 47자(조각당 1~2자), 영어 34낱말 + 문장부호
-const ANSWER_TEXT = T(
-  '받은 날부터 7일 안에 환불을 신청하면 돼요. 신지 않은 새 상품이어야 하고, 상자와 구성품도 함께 보내 주세요.',
-  'You can ask for a refund within 7 days of receiving them. They have to be new and unworn, and please send them back in the original box with all the parts that came with them.',
-)
+// 답은 쇼핑몰 안내(모델이 받는 글의 앞부분)에 적힌 규정에서 나온다. 40조각 — 17강이 같은 글을 쓰므로 lib/shop.ts에 둔다
+const ANSWER_TEXT = REFUND_ANSWER
 
 const answerName = (n: number) => T(`챗봇 · ${fmt(n)}조각`, `Chatbot · ${fmt(n)} tokens`)
 const WRITING = T('챗봇 · 쓰는 중', 'Chatbot · writing')
