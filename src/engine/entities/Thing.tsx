@@ -273,6 +273,7 @@ const StripThing = ({
   motions,
   hide = [],
   fills = {},
+  masking = [],
 }: {
   t: ThingLayout
   fit: Fit
@@ -280,6 +281,8 @@ const StripThing = ({
   hide?: string[]
   /** 빈 칸마다 찬 조각 수(9강 4단계 — Stage가 흐름의 도착 수로 센다) */
   fills?: Record<string, number>
+  /** 빗금이 아직 나타나지 않은 가린 구간의 id(17강 maskAfter — Stage가 흐름의 도착 수로 정한다) */
+  masking?: string[]
 }) => {
   const f = t.geom.foot
   const extra = t.geom.strip
@@ -330,7 +333,15 @@ const StripThing = ({
           }
           const copies = (p.movedFrom ?? []).slice(1).map((from) => ({ from, m: motions?.copies?.[`${p.id}<${from}`] ?? null })).filter((c) => c.m)
           const key = chunkKey({ id: p.id ?? String(i), x0: p.x0 }, m)
-          const one = (
+          const one = p.masked ? (
+            // 가린 구간(17강): 그 역할의 옅은 면 위에 무채색 빗금을 한 겹 더 그린다. 빗금 겹만 기다렸다가(maskAfter) 불투명도로 나타난다
+            <g key={key} data-segment={p.id ?? i} className={`strip-part${motionClass(m)}`} style={motionStyle(m)}>
+              <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className="is-light" />
+              <g className={`strip-mask${masking.includes(p.id ?? '') ? ' is-waiting' : ''}`} data-mask={`${t.id}:${p.id ?? ''}`}>
+                <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className="is-masked" />
+              </g>
+            </g>
+          ) : (
             <g key={key} data-segment={p.id ?? i} className={`strip-part${motionClass(m)}`} style={motionStyle(m)}>
               <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className={cls || undefined} />
             </g>
@@ -745,6 +756,7 @@ export const ThingShape = ({
   paused = false,
   reducedMotion = false,
   fills,
+  masking,
 }: {
   t: ThingLayout
   fit: Fit
@@ -754,6 +766,8 @@ export const ThingShape = ({
   reducedMotion?: boolean
   /** 띠의 빈 칸마다 찬 조각 수(9강) */
   fills?: Record<string, number>
+  /** 빗금이 아직 나타나지 않은 가린 구간(17강) */
+  masking?: string[]
 }) => {
   const e = t.entity
   if (e.ghost) return <GhostThing t={t} />
@@ -765,7 +779,7 @@ export const ThingShape = ({
     case 'store':
       return <StoreThing role={e.role} t={t} fit={fit} />
     case 'strip':
-      return <StripThing t={t} fit={fit} motions={motions} hide={hide} fills={fills} />
+      return <StripThing t={t} fit={fit} motions={motions} hide={hide} fills={fills} masking={masking} />
     case 'map':
       return <MapThing t={t} fit={fit} />
     case 'row':

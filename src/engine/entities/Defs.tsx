@@ -47,6 +47,11 @@ export const StageDefs = ({ k }: { k: number }) => {
         <rect width={7} height={7} className="iso-hatch-bg" />
         <path d="M0 0V7" className="iso-hatch-line" />
       </pattern>
+      {/* 가린 구간(17강): 무채색 면 위 빗금. 답 자리 빗금(모델 보라, 45°)과 색 · 결이 반대라 섞이지 않는다 */}
+      <pattern id="iso-mask" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+        <rect width={6} height={6} className="iso-mask-bg" />
+        <path d="M0 0V6" className="iso-mask-line" />
+      </pattern>
       <filter id="iso-soft" x="-20%" y="-30%" width="140%" height="180%">
         <feDropShadow dx="0" dy="8" stdDeviation="10" className="iso-soft-shadow" />
       </filter>

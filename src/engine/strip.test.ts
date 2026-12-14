@@ -508,3 +508,33 @@ describe('창이 있는 이름표 띠(13강, capacity + tagged)', () => {
     expect(legendEntries({ entity: nine, lang: 'ko' }).map((r) => r.label)).toEqual(['notes', 'products', 'question', 'answer', '이름표'])
   })
 })
+
+describe('가린 구간(17강, masked · maskAfter)', () => {
+  const tagged = (segments: StripSegment[]): StripEntity => strip(segments, { capacity: undefined, tagged: true })
+  const segs = [
+    seg('question', 30, { role: 'user' }),
+    seg('phone', 3, { role: 'user', label: T('가린 번호', 'Masked number'), masked: true, maskAfter: 'ask', mark: T('[전화번호]', '[phone number]') }),
+    seg('card', 3, { role: 'user', label: T('가린 번호', 'Masked number'), masked: true }),
+    seg('answer', 40, { role: 'model' }),
+  ]
+
+  it('가린 꼴 · 나타나는 흐름이 그리는 구간에 실린다. 가리지 않은 구간에는 없다', () => {
+    const parts = taggedLayout({ entity: tagged(segs), lang: 'ko', length: 300 })
+    expect(parts.map((p) => [p.id, p.masked ?? false, p.maskAfter ?? null])).toEqual([
+      ['question', false, null],
+      ['phone', true, 'ask'],
+      ['card', true, null],
+      ['answer', false, null],
+    ])
+  })
+
+  it('범례: 가린 구간은 가린 꼴의 견본(masked)이고, 이름 · 역할이 같으면 한 줄 "3×2"로 묶는다', () => {
+    const rows = legendEntries({ entity: tagged(segs), lang: 'ko' }).map((e) => `${e.label} ${e.value} ${e.swatch}`)
+    expect(rows).toEqual(['question 30 role', '가린 번호 3×2 masked', 'answer 40 role'])
+  })
+
+  it('같은 이름이어도 가린 구간과 가리지 않은 구간은 다른 줄이다', () => {
+    const mixed = [seg('a', 8, { role: 'user', label: T('번호', 'Number') }), seg('b', 3, { role: 'user', label: T('번호', 'Number'), masked: true })]
+    expect(legendEntries({ entity: tagged(mixed), lang: 'ko' }).map((e) => `${e.value} ${e.swatch}`)).toEqual(['8 role', '3 masked'])
+  })
+})

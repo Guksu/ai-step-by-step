@@ -653,6 +653,58 @@ describe('Stage — 16강', () => {
     expect(markOf(still.container, 'call').textContent).toBe('실행 안 함')
   })
 
+  // 가린 구간(17강, maskAfter): 질문 흐름이 다 닿기 전에는 빗금과 표시를 감춘다(is-waiting). 그 흐름의 선이 이 배치에 없으면(휴대폰이 넓은 배치에만)
+  // 다 지나간 것으로 보고 처음부터 보인다. 동작 줄이기도 처음부터
+  const masking = (phoneOnly?: 'wide' | 'tall'): Scene => ({
+    entities: {
+      ...base,
+      phone: { ...(base.phone as Extract<Scene['entities'][string], { kind: 'device' }>), ...(phoneOnly ? { only: phoneOnly } : {}) },
+      window: {
+        kind: 'strip',
+        tagged: true,
+        segments: [
+          { id: 'question', label: T('질문', 'Question'), size: 30, role: 'user' },
+          { id: 'phone', label: T('가린 번호', 'Masked number'), size: 3, role: 'user', masked: true, maskAfter: 'ask', mark: T('[전화번호]', '[phone number]') },
+          { id: 'card', label: T('가린 번호', 'Masked number'), size: 3, role: 'user', masked: true },
+        ],
+        width: 400,
+        at: { wide: [10, -10], tall: [-110, -66] },
+        legendAt: { wide: [8, 4.3], tall: [0.1, 0.1] },
+      },
+    },
+    links: { ask: { from: 'phone', to: 'window', fromAnchor: 'top', toAnchor: { segment: 'question' } } },
+    flows: [{ id: 'ask', route: ['ask'], kind: 'prompt', mode: 'burst', count: 4, gap: 12 }],
+  })
+  const maskOf = (c: HTMLElement, seg: string) => c.querySelector(`[data-mask="window:${seg}"]`)
+
+  it('maskAfter 구간의 빗금과 표시는 그 흐름이 다 닿기 전에 감춰지고, maskAfter가 없는 가린 구간 · 동작 줄이기는 처음부터 보인다', () => {
+    const s = masking()
+    const moving = render(<Stage scene={s} {...props} fitScenes={[s]} />)
+    expect(maskOf(moving.container, 'phone')!.classList.contains('is-waiting')).toBe(true)
+    expect(markOf(moving.container, 'phone').classList.contains('is-waiting')).toBe(true)
+    expect(maskOf(moving.container, 'card')!.classList.contains('is-waiting')).toBe(false)
+    expect(maskOf(moving.container, 'question')).toBeNull()
+    const still = render(<Stage scene={s} {...props} fitScenes={[s]} reducedMotion />)
+    expect(maskOf(still.container, 'phone')!.classList.contains('is-waiting')).toBe(false)
+    expect(markOf(still.container, 'phone').classList.contains('is-waiting')).toBe(false)
+  })
+
+  it('maskAfter의 흐름이 이 배치에 그려지지 않으면(선이 없다) 처음부터 보인다', () => {
+    const s = masking('tall')
+    const { container } = render(<Stage scene={s} {...props} fitScenes={[s]} />)
+    expect(maskOf(container, 'phone')!.classList.contains('is-waiting')).toBe(false)
+    expect(markOf(container, 'phone').classList.contains('is-waiting')).toBe(false)
+  })
+
+  it('눈 가림 아이콘(가린 항목 칩)이 그려진다', () => {
+    const { container } = render(
+      <svg>
+        <StageIcon name="hide" x={0} y={0} />
+      </svg>,
+    )
+    expect(container.querySelectorAll('path').length).toBe(STAGE_ICON_PATHS.hide.length)
+  })
+
   it('깃발 아이콘(끝남 칩)이 그려진다', () => {
     const { container } = render(
       <svg>

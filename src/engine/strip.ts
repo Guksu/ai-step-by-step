@@ -41,6 +41,9 @@ export type StripPart = {
   fadeIn?: true
   /** 13강: 머리글 구간(StripSegment와 같은 뜻) */
   header?: true
+  /** 17강: 가린 구간 · 빗금이 나타나기를 기다리는 흐름(StripSegment와 같은 뜻) */
+  masked?: true
+  maskAfter?: string
 }
 
 export type DroppedPart = StripPart & {
@@ -212,6 +215,8 @@ const taggedPart = ({ s, lang, x0, x1 }: { s: StripSegment; lang: Lang; x0: numb
   ...(s.fill ? { fill: s.fill } : {}),
   ...(s.movedFrom ? { movedFrom: s.movedFrom } : {}),
   ...(s.fadeIn ? { fadeIn: true as const } : {}),
+  ...(s.masked ? { masked: true as const } : {}),
+  ...(s.masked && s.maskAfter ? { maskAfter: s.maskAfter } : {}),
 })
 
 /**
@@ -279,7 +284,7 @@ const taggedCapacityLayout = ({ entity, lang, length }: { entity: StripEntity; l
 
 // ── 범례 ──────────────────────────────────────────────────
 
-export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dropped' | 'tag' | 'gap' | 'header'
+export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dropped' | 'tag' | 'gap' | 'header' | 'masked'
 /**
  * id: 띠 구간의 id(구간 칸만). 스타일이 한 구간의 색 조각만 고를 수 있게(4강 규칙).
  * word: 값이 수가 아니라 낱말이다(10강 "빈자리 · 받지 못함") — 고정폭이면 띄어쓰기가 벌어지니 본문 글꼴로 재고 그린다
@@ -336,7 +341,8 @@ const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Le
   for (const s of kept(entity)) {
     if (s.tag || s.header || s.empty || s.legend === false) continue
     // 번갈아 옅은 구간(11강)은 면이 갈려도 같은 줄 — 면은 띠에서 이웃을 가르려는 것일 뿐 다른 것이 아니다
-    const key = `${s.label[lang]}|${s.role}|${s.alternate ? 'alternate' : (s.tone ?? '')}`
+    // 가린 구간(17강)은 같은 이름이어도 가리지 않은 구간과 다른 줄이다(견본이 빗금)
+    const key = `${s.label[lang]}|${s.role}|${s.alternate ? 'alternate' : (s.tone ?? '')}|${s.masked ? 'masked' : ''}`
     const g = groups.find((x) => x.key === key)
     if (g) g.sizes.push(sizeOf(s.size, lang))
     else groups.push({ key, seg: s, sizes: [sizeOf(s.size, lang)] })
@@ -346,7 +352,7 @@ const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Le
     label: seg.label[lang],
     value: value(sizes),
     role: seg.role,
-    swatch: seg.tone === 'light' ? 'light' : 'role',
+    swatch: seg.masked ? 'masked' : seg.tone === 'light' ? 'light' : 'role',
     ...(seg.id ? { id: seg.id } : {}),
   }))
   // 머리글(13강): 이름표 앞 한 줄. 이름표와 같은 꼴("20×5")
