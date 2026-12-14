@@ -696,6 +696,41 @@ describe('Stage — 16강', () => {
     expect(markOf(container, 'phone').classList.contains('is-waiting')).toBe(false)
   })
 
+  // 표시가 기다리는 흐름(18강 markAfter): "확인 기다림"은 요청서를 다 쓴 뒤가 아니라 확인 묶음이 상담원에게 닿은 뒤에 나타난다.
+  // 확인 선이 이 배치에 없으면(상담원이 넓은 배치에만) 채우기만 기다린다
+  const awaiting = (staffOnly?: 'wide' | 'tall'): Scene => ({
+    entities: {
+      ...stopped.entities,
+      staff: { kind: 'card', icon: 'user', label: T('상담원', 'Support team'), role: 'system', at: { wide: [250, -100], tall: [160, 200] }, ...(staffOnly ? { only: staffOnly } : {}) },
+      window: {
+        ...(stopped.entities.window as Extract<Scene['entities'][string], { kind: 'strip' }>),
+        segments: [
+          { id: 'notes', label: T('안내', 'Notes'), size: 200, role: 'system' },
+          { id: 'call', label: T('요청서', 'Tool call'), size: 20, role: 'model', fill: { flow: 'w', pieces: 4 }, mark: T('확인 기다림', 'Awaiting OK'), markAfterFill: true, markAfter: 'c' },
+        ],
+      },
+    },
+    links: { ...stopped.links, c: { from: 'window', to: 'staff', fromAnchor: { segment: 'call' }, over: 40 } },
+    flows: [...stopped.flows, { id: 'c', route: ['c'], kind: 'call', mode: 'burst', count: 1, after: 'w' }],
+  })
+
+  it('markAfter 표시는 처음에 감춰져 있고(is-waiting), 동작 줄이기면 처음부터 보인다', () => {
+    const s = awaiting()
+    const moving = render(<Stage scene={s} {...props} fitScenes={[s]} />)
+    expect(markOf(moving.container, 'call').classList.contains('mark-after-fill')).toBe(true)
+    expect(markOf(moving.container, 'call').classList.contains('is-waiting')).toBe(true)
+    const still = render(<Stage scene={s} {...props} fitScenes={[s]} reducedMotion />)
+    expect(markOf(still.container, 'call').classList.contains('is-waiting')).toBe(false)
+  })
+
+  it('markAfter만 있고 그 흐름의 선이 그려지지 않으면 처음부터 보인다', () => {
+    const s = awaiting('tall')
+    const segs = (s.entities.window as Extract<Scene['entities'][string], { kind: 'strip' }>).segments
+    segs[1] = { ...segs[1], markAfterFill: undefined, fill: undefined }
+    const { container } = render(<Stage scene={s} {...props} fitScenes={[s]} />)
+    expect(markOf(container, 'call').classList.contains('is-waiting')).toBe(false)
+  })
+
   it('눈 가림 아이콘(가린 항목 칩)이 그려진다', () => {
     const { container } = render(
       <svg>

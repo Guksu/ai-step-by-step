@@ -338,20 +338,64 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('Next: What not to put in').length).toBeGreaterThan(0)
   })
 
-  it('17강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 첫 화면으로 가는 "첫 화면"', async () => {
+  it('17강의 마지막 단계: 완료로 적고, 마지막 버튼은 18강으로 가는 "다음: 어디까지 맡길까"', async () => {
     await open('#/what-not-to-share/10')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['what-not-to-share'])
     expect(saved.last).toEqual({ id: 'what-not-to-share', step: 10 })
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
+    expect(screen.getAllByText('다음: 어디까지 맡길까').length).toBeGreaterThan(0)
+    for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/how-much-to-trust/1')
+  })
+
+  it('17강의 마지막 버튼은 영어에서 "Next: How much to hand over"', async () => {
+    await open('#/what-not-to-share/10', 'en')
+    expect(screen.getAllByText('Next: How much to hand over').length).toBeGreaterThan(0)
+  })
+
+  it('18강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 첫 화면으로 가는 "첫 화면"', async () => {
+    await open('#/how-much-to-trust/10')
+    const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+    expect(saved.completed).toEqual(['how-much-to-trust'])
+    expect(saved.last).toEqual({ id: 'how-much-to-trust', step: 10 })
+    const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
+    expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
     expect(screen.getAllByText('첫 화면').length).toBeGreaterThan(0)
     for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/')
   })
 
-  it('17강의 마지막 버튼은 영어에서 "Home"', async () => {
-    await open('#/what-not-to-share/10', 'en')
+  it('18강의 마지막 버튼은 영어에서 "Home"', async () => {
+    await open('#/how-much-to-trust/10', 'en')
     expect(screen.getAllByText('Home').length).toBeGreaterThan(0)
+  })
+
+  it('18강 9단계: 확인 문 위치를 고르면 칩 · 띠 · 표가 바뀌고, 수를 조용히(polite) 알린다', async () => {
+    const user = userEvent.setup()
+    await open('#/how-much-to-trust/9')
+    const segmentsOf = () => [...document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')].map((g) => g.getAttribute('data-segment'))
+    const panelText = () => document.querySelector('[data-entity="panel"]')!.textContent
+    const live = () => document.querySelector('[data-live="control"]')!.textContent
+    expect(segmentsOf()).not.toContain('answer')
+    expect(metric('사람 확인')).toBe('20개')
+    expect(panelText()).toContain('환불 처리')
+    expect(panelText()).toContain('멈춤')
+    await user.click(screen.getByRole('radio', { name: '없음' }))
+    expect(segmentsOf()).toEqual(expect.arrayContaining(['call', 'result', 'answer']))
+    expect(metric('사람 확인')).toBe('0개')
+    expect(metric('잘못된 환불')).toBe('1번')
+    expect(panelText()).toContain('나감')
+    expect(live()).toBe('확인 문: 없음. 한 주에 사람이 본 요청서 0개, 상담원이 쓰는 시간 0시간, 잘못 나간 환불 1번.')
+    // 모든 도구 앞: 상담원이 살피지 못한 채 누르기 쉬워 잘못된 환불은 —, 표는 "멈춤(살핀다면)"
+    await user.click(screen.getByRole('radio', { name: '모든 도구 앞' }))
+    expect(segmentsOf()).not.toContain('answer')
+    expect(metric('사람 확인')).toBe('220개')
+    expect(metric('상담원 시간')).toBe('44시간')
+    expect(metric('잘못된 환불')).toBe('—')
+    expect(panelText()).toContain('다섯 모두')
+    expect(panelText()).toContain('12분쯤')
+    expect(panelText()).toContain('멈춤(살핀다면)')
+    expect(live()).toBe('확인 문: 모든 도구 앞. 한 주에 사람이 본 요청서 220개, 상담원이 쓰는 시간 44시간, 잘못 나간 환불은 상담원이 살피는지에 달려요.')
   })
 
   it('17강 9단계: 가리기를 끄면 칩 · 띠 표시 · 표가 바뀌고, 조용히(polite) 알린다', async () => {
@@ -797,7 +841,7 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(23)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(22)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
@@ -813,6 +857,7 @@ describe('첫 화면', () => {
     expect(within(map).getByRole('link', { name: '긴 자료 다루기' })).toHaveAttribute('href', '#/long-material/1')
     expect(within(map).getByRole('link', { name: '답 확인하기' })).toHaveAttribute('href', '#/checking-answers/1')
     expect(within(map).getByRole('link', { name: '도구 쓰기' })).toHaveAttribute('href', '#/tool-use/1')
+    expect(within(map).getByRole('link', { name: '어디까지 맡길까' })).toHaveAttribute('href', '#/how-much-to-trust/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {
