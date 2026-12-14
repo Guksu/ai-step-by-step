@@ -21,6 +21,7 @@ import { chunkMotions, FloorShadow, ThingShape, type ChunkMotion } from './entit
 import { Tokens } from './entities/Tokens'
 import type { Fit } from './iso'
 import { fitScenes, isHiddenAt, layoutScene, pointAlong, type CardLayout, type LinkLayout, type SceneLayout, type ThingLayout } from './layout'
+import { markWaits } from './markTiming'
 import { bubbleLineWords, bubbleWords, FONT, liveShown, liveShownLines } from './measure'
 import { emptyPacketState, prefillFlows, stepPackets, syncFlows } from './packets'
 import type { BubbleEntity, Flow, Lang, Link, Packet, PacketKind, Scene } from './types'
@@ -632,6 +633,8 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
     ...fillSegs.map((f) => f.fill.flow),
     // 17강: 가린 구간이 기다리는 흐름(그 묶음이 다 닿으면 빗금이 나타난다)
     ...Object.values(scene.entities).flatMap((e) => (e.kind === 'strip' ? e.segments.flatMap((s) => (s.masked && s.maskAfter ? [s.maskAfter] : [])) : [])),
+    // 18강: 표시가 기다리는 흐름
+    ...Object.values(scene.entities).flatMap((e) => (e.kind === 'strip' ? e.segments.flatMap((s) => (s.mark && s.markAfter ? [s.markAfter] : [])) : [])),
   ])
   const onArrive = (flow: string) => {
     if (!liveFlows.has(flow)) return
@@ -673,6 +676,15 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
     e.kind === 'strip' ? e.segments.filter((s) => s.masked && s.maskAfter).map((s) => ({ id, seg: s.id ?? '', flow: scene.flows.find((f) => f.id === s.maskAfter) })) : [],
   )
   for (const m of maskSegs) if (m.flow) markAfter.add(`${m.id}:${m.seg}`)
+  // markAfter(18강): 표시는 그 흐름의 묶음이 다 닿은 뒤에(markAfterFill이 있으면 채우기도). 기다리는지는 배치를 잰 뒤에 정한다(아래)
+  const afterFlowSegs = Object.entries(scene.entities).flatMap(([id, e]) =>
+    e.kind === 'strip'
+      ? e.segments
+          .filter((s) => s.mark && s.markAfter)
+          .map((s) => ({ key: `${id}:${s.id ?? ''}`, fill: s.markAfterFill ? s.fill : undefined, flow: scene.flows.find((f) => f.id === s.markAfter) }))
+      : [],
+  )
+  for (const m of afterFlowSegs) if (m.flow) markAfter.add(m.key)
   // 동작 줄이기면 빈 칸은 처음부터 꽉 찬다(말풍선이 글 전부를 보이는 것과 같다)
   const fills: Record<string, Record<string, number>> = {}
   for (const f of fillSegs) fills[f.id] = { ...fills[f.id], [f.seg]: reducedMotion ? f.fill.pieces : (counts[f.fill.flow] ?? 0) }
@@ -687,6 +699,12 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
     if (reducedMotion || !f || !drawn || (counts[f.id] ?? 0) >= (f.count ?? 1)) continue
     masking[m.id] = [...(masking[m.id] ?? []), m.seg]
     markWaiting.add(`${m.id}:${m.seg}`)
+  }
+  for (const m of afterFlowSegs) {
+    const f = m.flow
+    if (!f) continue
+    const drawn = f.route.every((r) => !!layout?.links[r])
+    if (markWaits({ counts, fill: m.fill, after: { flow: f.id, count: f.count ?? 1, drawn }, reducedMotion })) markWaiting.add(m.key)
   }
   const buildTotal = plan?.total ?? null
   useEffect(

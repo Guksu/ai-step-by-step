@@ -758,8 +758,8 @@ const steps: Step[] = [
     callout: {
       kind: 'next',
       text: T(
-        `다음 레슨 "${NEXT.title.ko}"에서는 모델에게 맡길 일의 경계를 봐요(준비 중).`,
-        `The next lesson, "${NEXT.title.en}," looks at where to draw the line on what the model is trusted to do (coming soon).`,
+        `다음 레슨 "${NEXT.title.ko}"에서는 모델에게 맡길 일의 경계를 봐요.`,
+        `The next lesson, "${NEXT.title.en}," looks at where to draw the line on what the model is trusted to do.`,
       ),
     },
     forBuilders: T(
