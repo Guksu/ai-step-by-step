@@ -205,9 +205,13 @@ describe('모듈 목록', () => {
   })
 
   it('마지막 버튼의 다음 레슨은 목록 순서로 다음 "준비된" 레슨이고, 없으면 null(첫 화면). 레슨 글의 다음 레슨은 준비와 상관없이 바로 다음', () => {
-    // 14강 다음은 04의 만드는 사람 레슨(준비 중)을 건너 05의 도구 쓰기
+    // 14강 다음은 만드는 사람 길이면 04의 문서 쪼개기, 누구나 길이면 그것을 건너 05의 도구 쓰기
     expect(nextLessonMeta('checking-answers')!.id).toBe('chunking')
-    expect(nextReadyLessonMeta({ id: 'checking-answers', track: 'builder' })!.id).toBe('tool-use')
+    expect(nextReadyLessonMeta({ id: 'checking-answers', track: 'builder' })!.id).toBe('chunking')
+    expect(nextReadyLessonMeta({ id: 'checking-answers', track: 'everyone' })!.id).toBe('tool-use')
+    expect(nextReadyLessonMeta({ id: 'checking-answers', track: null })!.id).toBe('tool-use')
+    // 문서 쪼개기 다음의 04 레슨들은 준비 중이라 05의 도구 쓰기
+    expect(nextReadyLessonMeta({ id: 'chunking', track: 'builder' })!.id).toBe('tool-use')
     expect(nextReadyLessonMeta({ id: 'room-to-think', track: 'builder' })!.id).toBe('long-material')
     // 준비된 레슨만 고른다
     for (const l of ALL_LESSONS.filter((x) => x.ready)) {
@@ -1216,7 +1220,7 @@ describe('표 카드의 줄', () => {
                 // 내린 줄은 이름과 값이 저마다 한 줄로 카드 안에 든다(6강 영어 "This question · 7 words"가 294 무대의 카드 밖으로 나갔다).
                 // 6강부터 본다 — 4강 294 무대의 내린 줄 셋은 어림으로는 넘지만 브라우저에서는 카드 안이고, 4강의 그림은 바꾸지 않는다
                 if (body.rows[j].stacked) {
-                  if (['looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
+                  if (['looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
                   return void stacked.push(where)
                 }
                 // 1~3강의 표는 그림을 바꾸지 않는다(내리지 않는다) — 이 시험은 4강의 표에만
@@ -1233,8 +1237,8 @@ describe('표 카드의 줄', () => {
     // 카드를 좁게 써서 낱말 줄 옆에 두는 6강(값이 늘 이름 아래), 낱말 값이 긴 7강의 표(한 층이 하는 일 · 모델 카드 · 복습 표),
     // 8강의 표(남은 것 · 배운 시점 · 복습 표 — 값이 낱말이고 이름 아래에 둔다), 9강 · 10강 · 11강의 표(대화 예시 · 복습 표 — 값이 낱말),
     // 12강의 표(배송 규칙 · 복습 표 — 값이 낱말), 14강의 표(틀린 답 · 확인에 드는 시간 · 복습 표 — 값이 낱말),
-    // 15강의 표(모델이 받는 글에 든 것 · 도구 설명 — 값이 설명 글이라 이름 아래)에만
-    expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust'].some((id) => w.startsWith(id)))).toEqual([])
+    // 15강의 표(모델이 받는 글에 든 것 · 도구 설명 — 값이 설명 글이라 이름 아래), 19강의 복습 표(값이 낱말)에만
+    expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking'].some((id) => w.startsWith(id)))).toEqual([])
   }, SLOW)
 })
 

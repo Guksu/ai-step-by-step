@@ -197,7 +197,20 @@ export type StripSegment = {
    * 동작 줄이기면 처음부터 보이고, 그 흐름의 선이 이 배치에 없으면(휴대폰이 넓은 배치에만) 다 지나간 것으로 본다. masked일 때만 뜻이 있다
    */
   maskAfter?: string
+  /**
+   * 만드는 사람 길(N1)의 덮개: 'cache'(캐시에 든 앞부분 — 점), 'poison'(숨은 지시가 든 구간 — 빨간 굵은 빗금),
+   * 'summary'(요약으로 바뀐 구간 — 가로줄). masked(17강)와 같은 길로 그린다. 범례 칸도 같은 무늬. 띠가 tagged일 때만 쓴다
+   */
+  overlay?: 'cache' | 'poison' | 'summary'
+  /** 덮개를 이 흐름(id)이 다 닿은 뒤에 나타낸다(maskAfter와 같은 뜻). overlay일 때만 뜻이 있다 */
+  overlayAfter?: string
 }
+
+/**
+ * 띠 위의 청크 괄호(N1): from 구간의 시작(fromAt: 그 구간 안 자리 0 ~ 1)부터 to 구간의 끝(toAt)까지를 띠 위에 뜬 가로 막대로 묶는다.
+ * row 1은 한 줄 위(겹친 청크). tone 'bad'는 잘린 자리 — 빨간 끝 눈금. label은 넓은 배치에서만, 괄호가 읽힐 때만 보인다
+ */
+export type StripSpan = { id: string; from: string; to: string; fromAt?: number; toAt?: number; label?: Text; tone?: 'bad'; row?: 0 | 1 }
 
 export type StripEntity = EntityBase & {
   kind: 'strip'
@@ -224,7 +237,7 @@ export type StripEntity = EntityBase & {
    * 9강 꼴: 이름표 구간·빈 칸을 쓸 수 있고, 작은 구간의 최소 길이가 짧으며(TAGGED.min), 범례는 이름·역할·면이 같은 구간을
    * 한 줄로 묶는다("규칙 30×2"). 없으면 1~8강의 띠와 한 픽셀도 다르지 않다.
    * 13강: capacity와 함께 쓸 수 있다 — 창 길이의 띠에 이름표 · 머리글(고정 길이) · 채움 · 표시 줄이 실리고, 남은 자리가 띠 끝까지
-   * 빈 칸이다(strip.ts taggedCapacityLayout). 범례는 이름표 띠의 묶음 + 머리글 · 이름표 줄 + 남은 자리(또는 넘침). 밀려난 구간은 다루지 않는다
+   * 빈 칸이다(strip.ts taggedCapacityLayout). 범례는 이름표 띠의 묶음 + 머리글 · 이름표 줄 + 남은 자리(또는 넘침) + 밀려남(N1)
    */
   tagged?: true
   /**
@@ -234,9 +247,14 @@ export type StripEntity = EntityBase & {
   anchor?: { id: string; length: PerMode<number> }
   /**
    * 16강: 이름표 · 작은 구간의 최소 길이를 줄인다(strip.ts DENSE) — 왕복이 여럿 붙어 이름표 · 작은 구간이 많은 띠.
-   * tagged이고 capacity가 없는 띠만. 없으면 9 ~ 15강의 띠와 한 픽셀도 다르지 않다
+   * tagged인 띠만(N1부터 capacity와 함께 써도 된다 — 창 띠의 이름표 · 작은 구간도 줄인다). 없으면 9 ~ 15강의 띠와 한 픽셀도 다르지 않다
    */
   dense?: true
+  /**
+   * N1: 청크 괄호(많아야 10개). 화면에서 12px보다 짧은 괄호가 하나라도 있으면 모두를 띠 위의 옅은 막대 하나로 접고 'bad' 눈금만 남긴다.
+   * 괄호가 있으면 표시 알약은 괄호 높이만큼 더 뜬다
+   */
+  spans?: StripSpan[]
 }
 
 /** 낱말 지도의 점 하나(5강). x·y는 데이터 좌표(0~10) — 판 윗면에 같은 비율로 펼친다 */
@@ -376,7 +394,15 @@ export type SheetEntity = EntityBase & {
 export type BubbleEntity = EntityBase & {
   kind: 'bubble'
   text: Text
-  from: 'user' | 'ai'
+  /** 누구의 말인가(면 색). look이 있으면 누구의 말이 아니라 없어도 된다 — 그때 from은 쓰지 않는다 */
+  from?: 'user' | 'ai'
+  /**
+   * 'doc'(N2): 말풍선이 아니라 문서 조각 카드 — 흰 종이 면 + 접힌 모서리, 이름 줄 앞에 문서 아이콘(이름은 파일 · 문서 이름).
+   * 잘린 청크의 글, 숨은 지시가 든 후기 같은 "모델이 읽는 글"을 보인다
+   */
+  look?: 'doc'
+  /** 본문을 고정폭 글꼴로(문서 카드의 원문 — 줄바꿈 셈도 고정폭) */
+  mono?: true
   /** 말풍선 위의 작은 이름(고객·챗봇) */
   name?: Text
   /** 지난 말(대화 앞쪽에서 한 말). 역할 색 면 대신 옅은 흰 면에 역할 색 테두리 — 글자는 그대로 읽힌다 */
@@ -409,9 +435,10 @@ export type BubbleEntity = EntityBase & {
   source?: { text: Text; tone?: 'bad' | 'unknown' }
   /**
    * 글 안의 표시(10강): 같은 글이 글 안에 있으면 그 부분만 다른 색 + 밑줄로 그린다(굵기는 같아 줄바꿈이 바뀌지 않는다).
-   * 'bad'는 틀린 값(빨강 — 보라 면 위에서는 4.5:1에 못 미쳐 tone 'bad'의 흰 면과 함께 쓴다), 'extra'는 부탁과 상관없이 끼어든 문장(데이터 색)
+   * 'bad'는 틀린 값(빨강 — 보라 면 위에서는 4.5:1에 못 미쳐 tone 'bad'의 흰 면과 함께 쓴다), 'extra'는 부탁과 상관없이 끼어든 문장(데이터 색),
+   * 'poison'(N2)은 글 속에 숨은 지시(빨강 + 물결 밑줄 — 'bad'의 곧은 밑줄과 갈린다)
    */
-  marks?: { text: Text; tone: 'bad' | 'extra' }[]
+  marks?: { text: Text; tone: 'bad' | 'extra' | 'poison' }[]
 }
 
 export type TokensEntity = EntityBase & {

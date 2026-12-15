@@ -226,6 +226,73 @@
 .is-masked .iso-side {
   fill: url(#iso-mask);
 }
+/* N1 덮개 셋: 17강 빗금과 같은 겹, 무늬만 다르다(Defs.tsx — 쓰는 장면에만 정의가 든다) */
+.iso-cache-dot {
+  fill: var(--iso-cache-dot);
+}
+.iso-poison-line {
+  stroke: var(--iso-poison-line);
+  stroke-width: 3;
+}
+.iso-summary-line {
+  stroke: var(--iso-summary-line);
+  stroke-width: 1.4;
+}
+.is-ov-cache .iso-top,
+.is-ov-cache .iso-front,
+.is-ov-cache .iso-side {
+  fill: url(#iso-cache);
+}
+.is-ov-poison .iso-top,
+.is-ov-poison .iso-front,
+.is-ov-poison .iso-side {
+  fill: url(#iso-poison);
+}
+.is-ov-summary .iso-top,
+.is-ov-summary .iso-front,
+.is-ov-summary .iso-side {
+  fill: url(#iso-summary);
+}
+/* N1 청크 괄호: 지붕 위로 띄운 판과 두 끝의 금. 끊긴 자리는 빨강 금 + 지붕의 톱니. 접힌 판(12px 셈)은 옅게 */
+.strip-span-bar {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.strip-spans.is-collapsed .strip-span-bar {
+  stroke: var(--iso-slab-5);
+  opacity: 0.6;
+}
+/* 좁은 배치의 겹친 몫: 판 위에 청크 색으로(끝은 각지게 — 겹친 범위 그대로) */
+.strip-span-overlap {
+  fill: none;
+  stroke: var(--pk-chunk);
+  stroke-width: 4;
+  stroke-linecap: butt;
+}
+.strip-span-tick {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.strip-span-tick.is-bad {
+  stroke: var(--pk-bad);
+  stroke-width: 2;
+}
+.strip-span-cut {
+  fill: none;
+  stroke: var(--pk-bad);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.strip-span-label {
+  fill: var(--iso-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
 .strip-mask {
   transition: opacity var(--motion-base) linear;
 }
@@ -545,6 +612,37 @@
 }
 .stage-svg .bubble-mark.is-extra {
   fill: var(--iso-data-ink);
+}
+/* 숨은 지시(N2): 빨강 + 물결 밑줄 — 틀린 값(is-bad)의 곧은 밑줄과 갈린다 */
+.stage-svg .bubble-mark.is-poison {
+  fill: var(--pk-bad);
+  text-decoration-style: wavy;
+  text-decoration-color: var(--pk-bad);
+}
+/* 문서 카드(N2): 흰 종이 면 + 외곽선, 오른쪽 위 접힌 모서리. 누구의 말이 아니라 역할 색이 없다 */
+.card-bubble.is-doc .doc-face {
+  fill: var(--iso-card);
+  stroke: var(--iso-line);
+}
+.card-bubble.is-doc .doc-fold {
+  fill: var(--iso-slab-3);
+  stroke: var(--iso-line);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.stage-svg .card-bubble.is-doc .card-name {
+  fill: var(--iso-ink);
+}
+.card-bubble.is-doc .stage-icon path {
+  fill: none;
+  stroke: var(--iso-ink-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stage-svg .card-bubble.is-mono .card-text {
+  font-family: var(--font-mono);
+  font-weight: 500;
 }
 .stage-svg .card-name {
   fill: var(--ci);
@@ -1224,6 +1322,15 @@
 }
 .legend-swatch.swatch-masked {
   fill: url(#iso-mask);
+}
+.legend-swatch.swatch-cache {
+  fill: url(#iso-cache);
+}
+.legend-swatch.swatch-poison {
+  fill: url(#iso-poison);
+}
+.legend-swatch.swatch-summary {
+  fill: url(#iso-summary);
 }
 .legend-swatch.swatch-room {
   fill: none;

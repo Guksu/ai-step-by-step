@@ -1,7 +1,7 @@
 // 레슨 시험이 함께 쓰는 도우미. 만드는 사람 레슨이 붙으면 시험 파일을 길별로 나누는데, 나뉜 파일이 같은 무대 크기·
 // 배치 점검·글 모으기를 써야 기준이 하나로 남는다(lessons.test.ts에서 그대로 옮겼다 — 동작은 바꾸지 않았다)
 import { boxesOverlap, polygonHitsBox, polygonsOverlap, segmentHitsBox, type Box, type Point } from '../engine/iso'
-import { isHiddenAt, outlineBulge, pointAlong, type SceneLayout } from '../engine/layout'
+import { isHiddenAt, outlineBulge, pointAlong, spanLabelBox, type SceneLayout } from '../engine/layout'
 import { boxToPoint, labelInk, mapFlats } from '../engine/mapLayout'
 import { rowFlats } from '../engine/rowLayout'
 import { stackFlats } from '../engine/stackLayout'
@@ -86,6 +86,8 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
     ...things.flatMap((t) => (t.marks ?? []).map((m) => [`mark:${t.id}:${m.seg}`, m.box] as [string, Box])),
     // 밀려난 더미의 양 알약(2강 9단계)
     ...things.filter((t) => t.dropTag).map((t) => [`droptag:${t.id}`, t.dropTag!.box] as [string, Box]),
+    // 청크 괄호의 이름(N1 — 넓은 배치만). 괄호 판 · 금은 아래에서 무대 안인지만 본다
+    ...things.flatMap((t) => (t.spans?.bars ?? []).flatMap((b) => (b.label ? [[`span:${t.id}:${b.id}`, spanLabelBox(b)!] as [string, Box]] : []))),
     // 낱말 지도(5강)의 이름(거리를 단 이름 포함) — 다른 카드·알약과 겹치지 않는다
     ...things.filter((t) => t.map).flatMap((t) => mapFlats(t.map!).map((f) => [f.id, f.box] as [string, Box])),
     // 낱말 줄(6강)의 이름(세기 글자 포함)
@@ -101,6 +103,7 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
   }
   for (const t of things) {
     for (const o of t.outlines) for (const p of o) if (p.x < 0 || p.y < 0 || p.x > width || p.y > height) problems.push(`${where}: ${t.id} 무대 밖`)
+    for (const b of t.spans?.bars ?? []) for (const p of [b.a, b.b]) if (p.x < 0 || p.y - 2 < 0 || p.x > width || p.y > height) problems.push(`${where}: ${t.id} 괄호 ${b.id} 무대 밖`)
     // 지도의 이름은 지도 판 윗면 위에 놓이는 것이라 그 판과의 겹침은 세지 않는다(다른 물건과는 센다)
     // 낱말 줄의 이름은 제 칸 바로 왼쪽에 붙는다(제 줄의 칸 윤곽과 닿는 것은 세지 않는다)
     const own = (id: string) => (t.entity.kind === 'map' && /^maplabel:/.test(id)) || (t.entity.kind === 'row' && id.startsWith(`${t.id}:rowlabel:`))

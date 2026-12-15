@@ -78,6 +78,16 @@ describe('설명 칸의 긴 표', () => {
     expect(screen.getByRole('region', { name: 'Failure kinds' })).toBe(wrap)
   })
 
+  it('captionHidden이면 표 이름은 화면에서 감추고(첫 열 머리와 겹칠 때) 낭독 이름으로만 남긴다', () => {
+    const { container } = panel({ ...base, table: { ...table, captionHidden: true } })
+    const cap = container.querySelector('.step-table caption')!
+    expect(cap.classList.contains('sr-only')).toBe(true)
+    expect(screen.getByRole('table', { name: '실패 유형' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: '실패 유형' })).toBeTruthy()
+    const { container: c2 } = panel({ ...base, table })
+    expect(c2.querySelector('.step-table caption')!.classList.contains('sr-only')).toBe(false)
+  })
+
   it('코드 조각과 표가 함께면 본문 → 코드 → 표 → 콜아웃', () => {
     const { container } = panel({ ...base, table, snippet: { text: t('x') }, callout: { kind: 'tip', text: t('팁') } })
     const order = [...container.querySelectorAll('.step-body, .snippet, .step-table, .callout')].map((e) => e.className.split(' ')[0])

@@ -40,8 +40,8 @@ export const textWidth = ({ text, size, mono = false, bold = false }: { text: st
  * 띄어쓰기에서 줄을 바꾼다(한글 keep-all과 같은 규칙). 한 낱말이 폭보다 길면 글자 단위로 자른다.
  * 줄바꿈하지 않는 띄어쓰기(U+00A0)에서는 바꾸지 않는다 — 수와 단위("초당 150토큰")를 한 줄에 두려고 글이 고른 자리
  */
-export const wrapText = ({ text, size, maxWidth, bold = false }: { text: string; size: number; maxWidth: number; bold?: boolean }) => {
-  const fits = (s: string) => textWidth({ text: s, size, bold }) <= maxWidth
+export const wrapText = ({ text, size, maxWidth, bold = false, mono = false }: { text: string; size: number; maxWidth: number; bold?: boolean; mono?: boolean }) => {
+  const fits = (s: string) => textWidth({ text: s, size, bold, mono }) <= maxWidth
   const lines: string[] = []
   let line = ''
   for (const word of text.split(/[^\S\u00a0]+/).filter(Boolean)) {
@@ -71,11 +71,11 @@ export const wrapText = ({ text, size, maxWidth, bold = false }: { text: string;
 }
 
 /** maxLines를 넘으면 마지막 줄을 줄임표로 끝낸다(문장 끝 부호 바로 뒤에는 붙이지 않는다) */
-export const clampLines = ({ lines, maxLines, size, maxWidth }: { lines: string[]; maxLines: number; size: number; maxWidth: number }) => {
+export const clampLines = ({ lines, maxLines, size, maxWidth, mono = false }: { lines: string[]; maxLines: number; size: number; maxWidth: number; mono?: boolean }) => {
   if (lines.length <= maxLines) return { lines, clipped: false }
   const kept = lines.slice(0, maxLines)
   let last = kept[maxLines - 1]
-  while (last.length > 0 && textWidth({ text: `${last}…`, size }) > maxWidth) last = last.slice(0, -1)
+  while (last.length > 0 && textWidth({ text: `${last}…`, size, mono }) > maxWidth) last = last.slice(0, -1)
   // 문장이 끝난 자리에 줄임표를 바로 붙이면 "있어요.…"처럼 부호가 겹친다. 끝 부호를 떼고 줄임표가 대신 끝을 맡는다
   kept[maxLines - 1] = `${last.trimEnd().replace(/[.!?。！？]+$/u, '')}…`
   return { lines: kept, clipped: true }
@@ -87,6 +87,11 @@ export const clampLines = ({ lines, maxLines, size, maxWidth }: { lines: string[
 export const CARD_R = 18
 export const TAG = { h: 20, padX: 8, gap: 6, top: 6 }
 export const BUBBLE = { padX: 16, padY: 12, nameH: 18, nameLineH: 16, barH: 8, barGap: 8, moreH: 18 }
+/**
+ * 문서 카드(N2, look 'doc'): 접힌 모서리의 크기(좁은 배치는 작게), 이름 앞 문서 아이콘의 크기와 이름까지의 틈.
+ * 이름 줄은 아이콘과 접힌 모서리 자리를 비운다
+ */
+export const DOC = { fold: { wide: 12, tall: 8 }, icon: 14, iconGap: 6 } as const
 /** 근거 줄 알약의 높이(줄이 둘이면 한 줄만큼 높다) */
 export const sourceHeight = (lines: number) => SOURCE.h + (lines - 1) * SOURCE.lineH
 /** 말풍선의 근거 줄(4강): 말풍선 안 아래쪽 흰 알약 안에 아이콘 14 + 글자 12. 좁으면 "근거 ·" 다음에서 줄을 바꾼다 */
@@ -144,15 +149,18 @@ export type BubbleLayout = {
   source?: { text: string; lines: string[]; bad: boolean; unknown: boolean }
   /** 글 안의 표시가 있으면(10강) 줄마다 표시로 나눈 조각. 조각을 이으면 그 줄의 글과 같다 */
   spans?: BubbleSpan[][]
+  /** 문서 카드(N2)만: 접힌 모서리 크기와 고정폭 글인지 */
+  doc?: { fold: number; mono: boolean }
 }
-export type BubbleSpan = { text: string; mark?: 'bad' | 'extra' }
+export type BubbleMark = 'bad' | 'extra' | 'poison'
+export type BubbleSpan = { text: string; mark?: BubbleMark }
 
 /**
  * 줄마다 표시 조각으로 나눈다. 표시는 글 전체에서 찾고(쓰는 중이면 앞부분만 보여도 그만큼 표시한다), 줄의 글자를 앞에서부터
  * 글 전체의 글자와 맞춰 간다 — 줄 사이의 띄어쓰기는 건너뛰고, 맞지 않는 글자(줄임표 · 쓰는 중의 "…")는 표시하지 않는다
  */
-export const markSpans = ({ full, lines, marks }: { full: string; lines: string[]; marks: { text: string; mark: 'bad' | 'extra' }[] }): BubbleSpan[][] => {
-  const mask: ('bad' | 'extra' | undefined)[] = Array.from({ length: full.length }, () => undefined)
+export const markSpans = ({ full, lines, marks }: { full: string; lines: string[]; marks: { text: string; mark: BubbleMark }[] }): BubbleSpan[][] => {
+  const mask: (BubbleMark | undefined)[] = Array.from({ length: full.length }, () => undefined)
   for (const m of marks) {
     if (!m.text) continue
     for (let at = full.indexOf(m.text); at >= 0; at = full.indexOf(m.text, at + m.text.length)) {
@@ -370,8 +378,10 @@ export const measureBubble = ({
     left -= p.length
   }
   const visible = shownParas.map((p, i) => p.join(' ') + (pending && i === shownParas.length - 1 ? ' …' : ''))
-  const wrapped = visible.length ? visible.flatMap((t) => wrapText({ text: t.trim() || '…', size: font, maxWidth: inner })) : wrapText({ text: '…', size: font, maxWidth: inner })
-  const { lines, clipped } = clampLines({ lines: wrapped, maxLines: pickMode(entity.maxLines, mode) ?? 99, size: font, maxWidth: inner })
+  // 문서 카드(N2)의 고정폭 글은 고정폭으로 잰다. 말풍선은 mono가 없어 1 ~ 18강 그대로다
+  const mono = entity.look === 'doc' && !!entity.mono
+  const wrapped = visible.length ? visible.flatMap((t) => wrapText({ text: t.trim() || '…', size: font, maxWidth: inner, mono })) : wrapText({ text: '…', size: font, maxWidth: inner, mono })
+  const { lines, clipped } = clampLines({ lines: wrapped, maxLines: pickMode(entity.maxLines, mode) ?? 99, size: font, maxWidth: inner, mono })
   let more: string | undefined
   if (entity.pieces && !pending) {
     // 보인 글자만큼의 조각을 빼고 남은 조각 수. 글이 앞부분뿐이면 글자 수 ÷ 조각당 글자로 어림한다
@@ -386,9 +396,12 @@ export const measureBubble = ({
     if (left > 0) more = MORE[lang](left)
   }
   const name = entity.name ? pick({ text: entity.name, lang }) : undefined
+  // 문서 카드의 이름 줄은 앞에 문서 아이콘, 오른쪽 끝에 접힌 모서리가 있다 — 그 자리만큼 좁게 감싸고 넓게 잰다
+  const fold = entity.look === 'doc' ? (mode === 'tall' ? DOC.fold.tall : DOC.fold.wide) : 0
+  const nameExtra = entity.look === 'doc' ? DOC.icon + DOC.iconGap + fold : 0
   const nameFull = name ? textWidth({ text: name, size: FONT_SMALL, bold: true }) : 0
-  const nameLines = !name ? [] : nameFull > inner ? wrapText({ text: name, size: FONT_SMALL, maxWidth: inner, bold: true }) : [name]
-  const nameW = Math.max(0, ...nameLines.map((l) => textWidth({ text: l, size: FONT_SMALL, bold: true })))
+  const nameLines = !name ? [] : nameFull > inner - nameExtra ? wrapText({ text: name, size: FONT_SMALL, maxWidth: inner - nameExtra, bold: true }) : [name]
+  const nameW = Math.max(0, ...nameLines.map((l) => textWidth({ text: l, size: FONT_SMALL, bold: true }) + nameExtra))
   const moreW = more ? textWidth({ text: more, size: FONT_SMALL, bold: true }) : 0
   // 근거 줄: 한 줄에 들어가지 않으면(320 화면의 좁은 말풍선) "근거 ·" 다음에서 줄을 바꾼다 — 말풍선을 넓히면 옆 카드와 겹쳐 그림이 줄어든다
   const sourceText = entity.source ? pick({ text: entity.source.text, lang }) : ''
@@ -400,7 +413,7 @@ export const measureBubble = ({
       : [`${sourceText.slice(0, sourceText.indexOf(' · '))} ·`, sourceText.slice(sourceText.indexOf(' · ') + 3)]
   const source = entity.source ? { text: sourceText, lines: sourceLines, bad: entity.source.tone === 'bad', unknown: entity.source.tone === 'unknown' } : undefined
   const sourceW = source ? SOURCE.icon + SOURCE.iconGap + Math.max(...sourceLines.map((l) => textWidth({ text: l, size: FONT_SMALL, bold: true }))) : 0
-  const textW = Math.max(nameW, moreW, sourceW, ...lines.map((l) => textWidth({ text: l, size: font })))
+  const textW = Math.max(nameW, moreW, sourceW, ...lines.map((l) => textWidth({ text: l, size: font, mono })))
   // 조각 수 막대가 있으면 폭을 값과 상관없이 고정한다(막대의 길이로 값을 견줄 수 있게)
   // 근거 줄은 위에서 "근거 ·" 다음에서 줄을 바꿨다. 그래도 가장 긴 줄이 폭 한도보다 길면 말풍선이 그만큼 넓어진다(근거 줄이 없으면 1~3강과 같다).
   // 알약은 말풍선 가장자리 가까이(inset)까지 써서 좁은 말풍선에도 짧은 근거 줄이 들어간다
@@ -417,7 +430,22 @@ export const measureBubble = ({
   const spans = entity.marks?.length
     ? markSpans({ full: words.join(' '), lines, marks: entity.marks.map((m) => ({ text: pick({ text: m.text, lang }), mark: m.tone })) })
     : undefined
-  return { kind: 'bubble', w, h, name, nameLines, lines, pending, more, bar, font, lineH, ...(source ? { source } : {}), ...(spans ? { spans } : {}) }
+  return {
+    kind: 'bubble',
+    w,
+    h,
+    name,
+    nameLines,
+    lines,
+    pending,
+    more,
+    bar,
+    font,
+    lineH,
+    ...(source ? { source } : {}),
+    ...(spans ? { spans } : {}),
+    ...(entity.look === 'doc' ? { doc: { fold, mono } } : {}),
+  }
 }
 
 const measureTokens = ({ entity, lang, mode, maxWidth }: { entity: TokensEntity; lang: Lang; mode: Mode; maxWidth: number }): TokensLayout => {

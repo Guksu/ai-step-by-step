@@ -25,7 +25,8 @@ export const koLatinLeft = ({ text, track }: { text: string; track: Track }): st
 
 const KO_DOLLAR = /(\d[\d,]*(?:\.\d+)?)\s*달러/g
 const EN_DOLLAR = /\$\s?(\d[\d,]*(?:\.\d+)?)/g
-const OTHER_MONEY = /센트|cents?\b|¢|₩|\d\s*원(?![가-힣])|€|£|¥|\d\s*엔(?![가-힣])|\b(?:won|euros?|yen)\b/i
+// won't(줄임말)의 won은 화폐가 아니다 — 영어는 줄임말을 쓴다(글쓰기 안내 8절)
+const OTHER_MONEY = /센트|cents?\b|¢|₩|\d\s*원(?![가-힣])|€|£|¥|\d\s*엔(?![가-힣])|\b(?:won(?![’']t)|euros?|yen)\b/i
 
 const amounts = (text: string, re: RegExp) => [...text.matchAll(re)].map((m) => m[1])
 

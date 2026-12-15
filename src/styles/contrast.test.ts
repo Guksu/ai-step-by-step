@@ -66,6 +66,14 @@ const pairs = () => {
   graphic.push(['iso-hatch-line', 'iso-hatch-bg'])
   // 17강 가린 구간: 빗금 무늬는 제 면(불투명)을 깔고 구간을 덮으므로 빗금은 그 면과만 만난다. 구간 테두리(고객 색 외곽선)는 그 면 위에 그려진다
   graphic.push(['iso-mask-line', 'iso-mask-bg'], ['iso-user-5', 'iso-mask-bg'])
+  // N1 덮개 셋: 무늬는 같은 무채색 면 위(불투명)라 그 면과만 만난다. 구간 테두리(역할 외곽선)도 그 면 위
+  graphic.push(['iso-cache-dot', 'iso-mask-bg'], ['iso-poison-line', 'iso-mask-bg'], ['iso-summary-line', 'iso-mask-bg'])
+  for (const r of ['system', 'data', 'model']) graphic.push([`iso-${r}-5`, 'iso-mask-bg'])
+  // N1 청크 괄호: 판 · 금은 바탕(무대) 위, 이름 글자는 바탕 위
+  for (const c of canvas) {
+    graphic.push(['iso-line', c], ['pk-bad', c])
+    text.push(['iso-ink-2', c])
+  }
   for (const c of canvas) {
     graphic.push(['iso-line', c]) // 남은 자리 점선(불투명)
     graphic.push(['iso-data-5', c], ['iso-model-5', c]) // 밀려난 덩어리 외곽선(면만 반투명)

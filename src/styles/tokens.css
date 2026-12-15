@@ -117,6 +117,10 @@
   --iso-hatch-line: #8f79dc;
   --iso-mask-bg: #eef0f4;
   --iso-mask-line: #707a8f;
+  /* N1 덮개 셋(17강 빗금과 같은 무채색 면 위): 캐시 점 · 숨은 지시 굵은 사선 · 요약 가로줄 — 무늬와 면이 3:1 이상 */
+  --iso-cache-dot: #6a52c6;
+  --iso-poison-line: #c0321d;
+  --iso-summary-line: #5d6684;
   --iso-system-1: #fff6dc;
   --iso-system-2: #ffe6ac;
   --iso-system-3: #f6cf7c;
@@ -239,6 +243,9 @@
     --iso-hatch-line: #ad9bf2;
     --iso-mask-bg: #3b4152;
     --iso-mask-line: #aab2c6;
+    --iso-cache-dot: #b7a6ff;
+    --iso-poison-line: #ff8b76;
+    --iso-summary-line: #c3cadb;
     --iso-system-1: #6e5524;
     --iso-system-2: #604a1f;
     --iso-system-3: #523f1a;
@@ -356,6 +363,9 @@
   --iso-hatch-line: #ad9bf2;
   --iso-mask-bg: #3b4152;
   --iso-mask-line: #aab2c6;
+  --iso-cache-dot: #b7a6ff;
+  --iso-poison-line: #ff8b76;
+  --iso-summary-line: #c3cadb;
   --iso-system-1: #6e5524;
   --iso-system-2: #604a1f;
   --iso-system-3: #523f1a;

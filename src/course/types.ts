@@ -47,7 +47,8 @@ export type Step = {
   /** 본문 아래 고정폭 상자 하나(만드는 사람 레슨). 글은 글자 그대로 그린다 — 꾸밈 태그를 해석하지 않는다 */
   snippet?: { title?: Text; text: Text }
   /** 무대의 표 카드(넷째 줄까지)보다 긴 표. 설명 칸에 HTML 표로 두고, 첫 칸이 행 머리다. 칸 글은 본문처럼 꾸밈을 해석한다 */
-  table?: { caption: Text; head: Text[]; rows: Text[][] }
+  /** captionHidden: 표 이름이 첫 열 머리와 같아 화면에서는 감추고 낭독 이름으로만 둔다(19강) */
+  table?: { caption: Text; captionHidden?: true; head: Text[]; rows: Text[][] }
   /** 접힌 상자 "만드는 사람에게" */
   forBuilders?: Text
   /** '+ …', '~ …', '- …' */

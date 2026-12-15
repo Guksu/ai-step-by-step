@@ -70,7 +70,7 @@ export const MODULES: CourseModule[] = [
       en: "Finding what the model doesn't know and handing it over",
     },
     lessons: [
-      L('chunking', '문서 쪼개기', 'Splitting documents', builder),
+      L('chunking', '문서 쪼개기', 'Splitting documents', { ...builder, ready: true, steps: 10 }),
       L('vector-search', '벡터 검색', 'Vector search', builder),
       L('hybrid-rerank', '섞어 찾고 다시 줄 세우기', 'Hybrid search and reranking', builder),
       L('rag-end-to-end', 'RAG 한 바퀴', 'RAG end to end', builder),

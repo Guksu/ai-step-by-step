@@ -3,7 +3,7 @@
 // - 구간 합이 창보다 크면 넘친 만큼이 띠 끝 너머로 삐져나온다(작은 수도 보이게 최소 길이)
 // - 밀려난 구간은 띠에서 빠져 시작점 앞(−x) 바닥에 놓인다. 떠난 자리(home)를 알아야 빠져나오는 움직임을 그린다
 // 창이 없는 띠(1강)는 layout.ts의 stripParts가 그대로 맡는다 — 이 파일은 그 꼴을 바꾸지 않는다.
-import type { Lang, PerLang, PerMode, Role, StripEntity, StripSegment, Text } from './types'
+import type { Lang, Mode, PerLang, PerMode, Role, StripEntity, StripSegment, StripSpan, Text } from './types'
 
 export const sizeOf = (v: PerLang<number>, lang: Lang) => (typeof v === 'number' ? v : v[lang])
 
@@ -46,14 +46,67 @@ export type StripPart = {
 }
 
 /**
- * 구간 위의 덮개. 지금은 17강의 빗금(mask) 하나다. 만드는 사람 길의 덮개(N1 — 겹친 자리 · 버린 청크)가 같은 길로 그려지도록
- * 띠 안에서는 이 한 꼴만 읽는다. after: 이 흐름(id)이 다 닿은 뒤에 덮개가 나타난다
+ * 구간 위의 덮개. 17강의 빗금(mask)과 만드는 사람 길(N1)의 캐시(cache) · 숨은 지시(poison) · 요약(summary).
+ * 그리기 · 범례 · 기다리기가 모두 이 한 꼴만 읽는다 — 무늬만 다르고 같은 겹이다. after: 이 흐름(id)이 다 닿은 뒤에 덮개가 나타난다
  */
-export type StripOverlay = { pattern: 'mask'; after?: string }
+export type OverlayPattern = 'mask' | 'cache' | 'poison' | 'summary'
+export type StripOverlay = { pattern: OverlayPattern; after?: string }
 
-/** 데이터의 masked · maskAfter(17강이 쓰는 이름)를 덮개로 읽는다. maskAfter는 masked일 때만 뜻이 있다 */
-export const segOverlay = (s: Pick<StripSegment, 'masked' | 'maskAfter'>): StripOverlay | null =>
-  s.masked ? { pattern: 'mask', ...(s.maskAfter ? { after: s.maskAfter } : {}) } : null
+/**
+ * 데이터의 덮개를 읽는다. masked · maskAfter는 17강이 쓰는 이름(빗금)이고, overlay · overlayAfter가 N1의 이름이다.
+ * 둘이 함께 있으면 masked가 먼저다(17강 데이터는 overlay를 쓰지 않는다). after는 덮개가 있을 때만 뜻이 있다
+ */
+export const segOverlay = (s: Pick<StripSegment, 'masked' | 'maskAfter' | 'overlay' | 'overlayAfter'>): StripOverlay | null => {
+  if (s.masked) return { pattern: 'mask', ...(s.maskAfter ? { after: s.maskAfter } : {}) }
+  if (s.overlay) return { pattern: s.overlay, ...(s.overlayAfter ? { after: s.overlayAfter } : {}) }
+  return null
+}
+
+// ── 청크 괄호(N1) ─────────────────────────────────────────
+
+/**
+ * max: 괄호의 수 상한 — 문서 2,000토큰을 200토큰씩 자르면 10이다. 그보다 많으면 좁은 무대에서 괄호 하나가 몇 px이 된다
+ * minPx: 화면 위 괄호 길이의 하한. 이보다 짧은 괄호가 하나라도 있으면 모두를 옅은 판 하나로 접는다(끊긴 자리의 빨간 눈금만 남긴다)
+ * rise: 띠 지붕에서 0줄 괄호까지(px), row: 한 줄 더 위(px), stroke: 괄호 판의 굵기(px).
+ *   괄호 묶음의 높이는 rise + stroke(한 줄 18) 또는 rise + row + stroke(두 줄 32) — 표시 알약이 그만큼 더 뜬다
+ * label: 괄호 이름 글자 크기(넓은 배치만), labelGap: 괄호 판과 이름 사이, inset: 이웃 괄호와 떼는 양 끝의 화면 거리(px)
+ */
+export const SPANS = { max: 10, minPx: 12, rise: 14, row: 14, stroke: 4, label: 12, labelGap: 4, inset: 4 } as const
+
+export type SpanRange = { id: string; x0: number; x1: number; row: 0 | 1; tone?: 'bad'; label?: Text }
+
+/**
+ * 괄호의 바닥 범위: from 구간의 시작 + fromAt × 그 구간 길이부터 to 구간의 시작 + toAt × 그 길이까지(기본 0과 1 — 구간 경계).
+ * 좁은 배치(mode 'tall')는 두 줄로 번갈지 않고 한 줄에 잇닿게 놓는다 — 좁은 무대는 위로 쌓을 자리가 없다
+ */
+export const spanRanges = ({ spans, parts, mode = 'wide' }: { spans: readonly StripSpan[]; parts: readonly StripPart[]; mode?: Mode }): SpanRange[] => {
+  if (spans.length > SPANS.max) throw new Error(`청크 괄호는 많아야 ${SPANS.max}개다 — ${spans.length}개`)
+  const find = (id: string) => {
+    const p = parts.find((x) => x.id === id)
+    if (!p) throw new Error(`청크 괄호가 없는 구간을 가리킨다 — ${id}`)
+    return p
+  }
+  return spans.map((sp) => {
+    const a = find(sp.from)
+    const b = find(sp.to)
+    return {
+      id: sp.id,
+      x0: a.x0 + (a.x1 - a.x0) * (sp.fromAt ?? 0),
+      x1: b.x0 + (b.x1 - b.x0) * (sp.toAt ?? 1),
+      row: mode === 'tall' ? 0 : (sp.row ?? 0),
+      ...(sp.tone ? { tone: sp.tone } : {}),
+      ...(sp.label ? { label: sp.label } : {}),
+    }
+  })
+}
+
+/** 괄호가 모두 화면에서 SPANS.minPx 이상인가. 바닥 x 1은 화면에서 길이 k다(iso.ts) */
+export const spansReadable = ({ ranges, k }: { ranges: readonly Pick<SpanRange, 'x0' | 'x1'>[]; k: number }) =>
+  ranges.every((r) => (r.x1 - r.x0) * k >= SPANS.minPx - 1e-9)
+
+/** 괄호 묶음의 높이(px): 띠 지붕에서 가장 위 괄호 판의 윗변까지. 괄호가 없으면 0 — 표시 알약이 이만큼 더 뜬다 */
+export const spansHeight = (ranges: readonly Pick<SpanRange, 'row'>[]) =>
+  ranges.length === 0 ? 0 : SPANS.rise + SPANS.stroke + (ranges.some((r) => r.row === 1) ? SPANS.row : 0)
 
 export type DroppedPart = StripPart & {
   /** 띠 안에 있었을 때의 시작 x(띠 시작에서 잰 바닥 길이) — 빠져나오는 움직임의 출발점 */
@@ -154,16 +207,37 @@ export const capacityLayout = ({ entity, lang, length }: { entity: StripEntity; 
   const overLen = Math.min(length * CAP.overMax, Math.max(CAP.over, (length * over) / cap))
   const overSpan = over > 0 ? { x0: length, x1: length + overLen, size: over } : undefined
 
-  // 밀려난 구간: 빼기 전의 띠(모든 구간이 들어 있던 띠)에서 재 길이와 자리를 쓴다 — 빠져나오는 움직임이 옮기기만 하게.
-  // 더미의 합이 상한을 넘으면 큰 것부터 줄이고, 그래도 넘으면 모두 같은 비율로 줄인다(상한은 넘지 않는다)
+  // 밀려난 구간: 빼기 전의 띠(모든 구간이 들어 있던 띠)에서 잰 길이와 자리를 쓴다 — 빠져나오는 움직임이 옮기기만 하게
   const all = entity.segments.map((s) => sizeOf(s.size, lang))
   const whole = used + droppedSum
   const wholeRoom = Math.max(0, cap - whole)
   const wAll = allocate({ sizes: [...all, ...(wholeRoom > 0 ? [wholeRoom] : [])], total: Math.max(cap, whole), length, min })
-  const goneIdx = entity.segments.map((s, i) => (s.dropped ? i : -1)).filter((i) => i >= 0)
   const homeOf = (i: number) => wAll.slice(0, i).reduce((a, b) => a + b, 0)
-  const natural = goneIdx.map((i) => wAll[i])
-  let gw = [...natural]
+  const { dropped, dropCapped } = dropPile({ entity, length, min, natural: (i) => ({ home: homeOf(i), len: wAll[i] }), toPart: (s, x0, x1) => toPart(s, x0, x1) })
+  return { parts, room: roomSpan, over: overSpan, dropped, dropCapped, contentEnd }
+}
+
+/**
+ * 밀려난 구간 더미: 시작점 앞(−dropGap − 합)부터 차례로 놓는다. natural(i)는 구간 i가 빼기 전 띠에서 있던 자리와 길이다.
+ * 더미의 합이 상한(length × dropMax)을 넘으면 큰 것부터 줄이고, 그래도 넘으면 모두 같은 비율로 줄인다(상한은 넘지 않는다).
+ * 2강(이름표 없는 창 띠)과 N1(이름표 창 띠)이 같은 규칙을 쓴다
+ */
+const dropPile = ({
+  entity,
+  length,
+  min,
+  natural,
+  toPart,
+}: {
+  entity: StripEntity
+  length: number
+  min: number
+  natural: (i: number) => { home: number; len: number }
+  toPart: (s: StripSegment, x0: number, x1: number) => StripPart
+}): { dropped: DroppedPart[]; dropCapped: boolean } => {
+  const goneIdx = entity.segments.map((s, i) => (s.dropped ? i : -1)).filter((i) => i >= 0)
+  const nat = goneIdx.map((i) => natural(i).len)
+  let gw = [...nat]
   const limit = length * CAP.dropMax
   const sum = gw.reduce((a, b) => a + b, 0)
   const dropCapped = sum > limit + 1e-6
@@ -180,11 +254,11 @@ export const capacityLayout = ({ entity, lang, length }: { entity: StripEntity; 
   let dx = -CAP.dropGap - goneTotal
   const dropped = goneIdx.map((i, j) => {
     const s = entity.segments[i]
-    const p: DroppedPart = { ...toPart(s, dx, dx + gw[j]), home: homeOf(i), ...(Math.abs(gw[j] - natural[j]) > 0.5 ? { shrunk: true } : {}) }
+    const p: DroppedPart = { ...toPart(s, dx, dx + gw[j]), home: natural(i).home, ...(Math.abs(gw[j] - nat[j]) > 0.5 ? { shrunk: true } : {}) }
     dx += gw[j]
     return p
   })
-  return { parts, room: roomSpan, over: overSpan, dropped, dropCapped, contentEnd }
+  return { dropped, dropCapped }
 }
 
 // ── 이름표가 붙은 띠(9강, tagged) ───────────────────────────
@@ -249,17 +323,20 @@ export const taggedLayout = ({ entity, lang, length }: { entity: StripEntity; la
 /**
  * 13강: 창이 있는 이름표 띠. 띠 전체 길이가 창이고, 이름표 · 머리글은 고정 길이, 나머지 구간과 남은 자리가 그 밖의 길이를
  * allocate로 나눈다(머리글의 길이는 나눈 뒤 제 자료의 몫에서 — 아래)(작은 것 = 최소 길이 + 몫/3, 최소 길이는 2강의 minLength — baseCapacity로 줄일 수 있다). 넘치면 2강처럼
- * 띠 끝 너머로 넘친 조각. 밀려난 구간은 다루지 않는다(이 꼴을 쓰는 레슨에 없다)
+ * 띠 끝 너머로 넘친 조각. 밀려난 구간(N1)은 2강과 같은 더미 규칙(dropPile)으로 시작점 앞에 놓는다
  */
 const taggedCapacityLayout = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): CapacityLayout => {
   const cap = entity.capacity ?? 1
   const { room, over } = stripTotals({ entity, lang })
   const keep = kept(entity)
+  // dense(N1): 16강처럼 이름표와 작은 구간의 최소 길이를 줄인다. 없으면 13강 그대로(최소 길이는 minLength)
+  const dense = !!entity.dense
+  const fixed = (s: StripSegment) => fixedLength(s, dense)
   // 머리글은 나눔에 넣지 않는다 — 머리글이 붙어도(7 → 8단계) 다른 구간의 길이가 그대로이게, 길이는 아래에서 제 자료의 몫에서 가져간다
-  const fixedSum = keep.reduce((a, s) => a + (s.header ? 0 : fixedLength(s)), 0)
-  const free = [...keep.map((s) => (fixedLength(s) ? 0 : sizeOf(s.size, lang))), ...(room > 0 ? [room] : [])]
+  const fixedSum = keep.reduce((a, s) => a + (s.header ? 0 : fixed(s)), 0)
+  const free = [...keep.map((s) => (fixed(s) ? 0 : sizeOf(s.size, lang))), ...(room > 0 ? [room] : [])]
   const total = free.reduce((a, b) => a + b, 0)
-  const min = minLength({ entity, length })
+  const min = dense ? Math.min(minLength({ entity, length }), DENSE.min) : minLength({ entity, length })
   const w = allocate({ sizes: free, total, length: Math.max(0, length - fixedSum), min })
   // 머리글 하나에 TAGGED.header: 뒤의 자료가 머리글을 빼고도 최소 길이 이상이면 그 자료에서, 아니면(최소 길이 언저리의 작은 자료)
   // 남은 자리에서 가져간다. 남은 자리도 모자라면 머리글 아닌 구간 모두에서 비율대로(띠가 창 길이를 꼭 채우게)
@@ -267,7 +344,7 @@ const taggedCapacityLayout = ({ entity, lang, length }: { entity: StripEntity; l
   let short = 0
   keep.forEach((s, i) => {
     if (!s.header) return
-    const j = keep.findIndex((t, k) => k > i && !fixedLength(t))
+    const j = keep.findIndex((t, k) => k > i && !fixed(t))
     if (j >= 0 && w[j] - TAGGED.header >= min) w[j] -= TAGGED.header
     else if (roomIdx >= 0 && w[roomIdx] - TAGGED.header >= min) w[roomIdx] -= TAGGED.header
     else short += TAGGED.header
@@ -278,7 +355,7 @@ const taggedCapacityLayout = ({ entity, lang, length }: { entity: StripEntity; l
   }
   let x = 0
   const parts = keep.map((s, i) => {
-    const len = fixedLength(s) || w[i]
+    const len = fixed(s) || w[i]
     const part = taggedPart({ s, lang, x0: x, x1: x + len })
     x += len
     return part
@@ -287,12 +364,26 @@ const taggedCapacityLayout = ({ entity, lang, length }: { entity: StripEntity; l
   const roomSpan = room > 0 && !entity.hideRoom ? { x0: x, x1: x + w[w.length - 1], size: room } : undefined
   const overLen = Math.min(length * CAP.overMax, Math.max(CAP.over, (length * over) / cap))
   const overSpan = over > 0 ? { x0: length, x1: length + overLen, size: over } : undefined
-  return { parts, room: roomSpan, over: overSpan, dropped: [], dropCapped: false, contentEnd }
+  if (!entity.segments.some((s) => s.dropped)) return { parts, room: roomSpan, over: overSpan, dropped: [], dropCapped: false, contentEnd }
+  // 밀려난 구간(N1 — 기억과 압축의 "오래된 것부터 뺌"): 빼기 전의 띠(밀려남을 지운 같은 띠)를 같은 셈으로 재서 자리와 길이를 얻는다.
+  // 그 띠의 구간 i가 곧 segments의 i다(빼기 전에는 모두 들어 있다)
+  const before = taggedCapacityLayout({ entity: { ...entity, segments: entity.segments.map((s) => (s.dropped ? { ...s, dropped: undefined } : s)) }, lang, length }).parts
+  const { dropped, dropCapped } = dropPile({
+    entity,
+    length,
+    min,
+    natural: (i) => ({ home: before[i].x0, len: before[i].x1 - before[i].x0 }),
+    toPart: (s, x0, x1) => taggedPart({ s, lang, x0, x1 }),
+  })
+  return { parts, room: roomSpan, over: overSpan, dropped, dropCapped, contentEnd }
 }
 
 // ── 범례 ──────────────────────────────────────────────────
 
-export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dropped' | 'tag' | 'gap' | 'header' | 'masked'
+export type LegendSwatch = 'role' | 'light' | 'reserved' | 'room' | 'over' | 'dropped' | 'tag' | 'gap' | 'header' | 'masked' | 'cache' | 'poison' | 'summary'
+
+/** 덮개의 범례 견본. 17강의 빗금은 예전 이름 'masked' 그대로 */
+const overlaySwatch = (o: StripOverlay): LegendSwatch => (o.pattern === 'mask' ? 'masked' : o.pattern)
 /**
  * id: 띠 구간의 id(구간 칸만). 스타일이 한 구간의 색 조각만 고를 수 있게(4강 규칙).
  * word: 값이 수가 아니라 낱말이다(10강 "빈자리 · 받지 못함") — 고정폭이면 띄어쓰기가 벌어지니 본문 글꼴로 재고 그린다
@@ -349,8 +440,8 @@ const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Le
   for (const s of kept(entity)) {
     if (s.tag || s.header || s.empty || s.legend === false) continue
     // 번갈아 옅은 구간(11강)은 면이 갈려도 같은 줄 — 면은 띠에서 이웃을 가르려는 것일 뿐 다른 것이 아니다
-    // 가린 구간(17강)은 같은 이름이어도 가리지 않은 구간과 다른 줄이다(견본이 빗금)
-    const key = `${s.label[lang]}|${s.role}|${s.alternate ? 'alternate' : (s.tone ?? '')}|${segOverlay(s)?.pattern === 'mask' ? 'masked' : ''}`
+    // 덮인 구간(17강 가림 · N1 캐시 · 숨은 지시 · 요약)은 같은 이름이어도 덮이지 않은 구간과 다른 줄이다(견본이 그 무늬)
+    const key = `${s.label[lang]}|${s.role}|${s.alternate ? 'alternate' : (s.tone ?? '')}|${segOverlay(s)?.pattern ?? ''}`
     const g = groups.find((x) => x.key === key)
     if (g) g.sizes.push(sizeOf(s.size, lang))
     else groups.push({ key, seg: s, sizes: [sizeOf(s.size, lang)] })
@@ -360,7 +451,7 @@ const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Le
     label: seg.label[lang],
     value: value(sizes),
     role: seg.role,
-    swatch: segOverlay(seg)?.pattern === 'mask' ? 'masked' : seg.tone === 'light' ? 'light' : 'role',
+    swatch: segOverlay(seg) ? overlaySwatch(segOverlay(seg)!) : seg.tone === 'light' ? 'light' : 'role',
     ...(seg.id ? { id: seg.id } : {}),
   }))
   // 머리글(13강): 이름표 앞 한 줄. 이름표와 같은 꼴("20×5")
@@ -383,6 +474,14 @@ const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Le
   return out
 }
 
+/** 밀려난 구간의 합 한 줄(2강 · N1의 창 띠) */
+const droppedEntries = ({ entity, lang }: { entity: StripEntity; lang: Lang }): LegendEntry[] => {
+  const t = stripTotals({ entity, lang })
+  if (t.dropped <= 0) return []
+  const first = entity.segments.find((s) => s.dropped)!
+  return [{ label: LEGEND_TEXT.dropped[lang], value: num(t.dropped), role: first.role, swatch: 'dropped' }]
+}
+
 /** 창의 남은 자리 또는 넘침 한 줄(2강 · 13강) */
 const roomEntries = ({ entity, lang }: { entity: StripEntity; lang: Lang }): LegendEntry[] => {
   const t = stripTotals({ entity, lang })
@@ -395,7 +494,7 @@ const roomEntries = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Leg
 export const legendEntries = ({ entity, lang }: { entity: StripEntity; lang: Lang }): LegendEntry[] => {
   if (entity.tagged && !entity.capacity) return taggedLegend({ entity, lang })
   // 13강: 창이 있는 이름표 띠 — 이름표 띠의 묶음 뒤에 남은 자리(또는 넘침) 한 줄
-  if (entity.tagged) return [...taggedLegend({ entity, lang }), ...roomEntries({ entity, lang })]
+  if (entity.tagged) return [...taggedLegend({ entity, lang }), ...roomEntries({ entity, lang }), ...droppedEntries({ entity, lang })]
   // legend: false인 구간은 띠에만 그리고 범례 칸은 두지 않는다(3강 4단계의 뽑은 토큰 — 범례가 한 줄 늘면 좁은 배치의 그림이 줄어든다)
   const out: LegendEntry[] = kept(entity).filter((s) => s.legend !== false).map((s) => ({
     label: s.label[lang],
@@ -405,11 +504,5 @@ export const legendEntries = ({ entity, lang }: { entity: StripEntity; lang: Lan
     ...(s.id ? { id: s.id } : {}),
   }))
   if (!entity.capacity) return out
-  const t = stripTotals({ entity, lang })
-  out.push(...roomEntries({ entity, lang }))
-  if (t.dropped > 0) {
-    const first = entity.segments.find((s) => s.dropped)!
-    out.push({ label: LEGEND_TEXT.dropped[lang], value: num(t.dropped), role: first.role, swatch: 'dropped' })
-  }
-  return out
+  return [...out, ...roomEntries({ entity, lang }), ...droppedEntries({ entity, lang })]
 }

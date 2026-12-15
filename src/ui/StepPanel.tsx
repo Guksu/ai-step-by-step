@@ -48,7 +48,9 @@ export const StepPanel = ({
       {step.table && (
         <div className="step-table" role="region" tabIndex={0} aria-labelledby={`${idPrefix}-table`}>
           <table>
-            <caption id={`${idPrefix}-table`}>{step.table.caption[lang]}</caption>
+            <caption id={`${idPrefix}-table`} className={step.table.captionHidden ? 'sr-only' : undefined}>
+              {step.table.caption[lang]}
+            </caption>
             <thead>
               <tr>
                 {step.table.head.map((h, i) => (

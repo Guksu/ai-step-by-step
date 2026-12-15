@@ -7,8 +7,8 @@ import { SETTINGS_KEY } from '../state/settings'
 import { loadLesson } from '../course/lessons'
 import { App } from './App'
 
-const open = async (hash: string, lang: 'ko' | 'en' = 'ko') => {
-  window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ lang, theme: 'light', track: null }))
+const open = async (hash: string, lang: 'ko' | 'en' = 'ko', track: 'everyone' | 'builder' | null = null) => {
+  window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ lang, theme: 'light', track }))
   window.history.replaceState(null, '', hash)
   const r = render(<App />)
   // 레슨 데이터는 따로 불러온다 — 무대가 그려질 때까지 기다린다
@@ -297,8 +297,37 @@ describe('레슨 화면', () => {
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
     expect(screen.getAllByText('다음: 도구 쓰기').length).toBeGreaterThan(0)
-    // 04 모듈 사이의 준비 중 레슨을 건너뛰고 05의 15강으로 간다
+    // 길을 고르지 않았으면 누구나 길 — 04의 만드는 사람 레슨을 건너뛰고 05의 15강으로 간다
     for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/tool-use/1')
+  })
+
+  it('14강의 마지막 버튼: 누구나 길은 도구 쓰기, 만드는 사람 길은 04의 문서 쪼개기', async () => {
+    const { unmount } = await open('#/checking-answers/10', 'ko', 'everyone')
+    for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/tool-use/1')
+    unmount()
+    await open('#/checking-answers/10', 'ko', 'builder')
+    expect(screen.getAllByText('다음: 문서 쪼개기').length).toBeGreaterThan(0)
+    for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/chunking/1')
+  })
+
+  it('14강의 마지막 버튼은 만드는 사람 길의 영어에서 "Next: Splitting documents"', async () => {
+    await open('#/checking-answers/10', 'en', 'builder')
+    expect(screen.getAllByText('Next: Splitting documents').length).toBeGreaterThan(0)
+  })
+
+  it('문서 쪼개기의 마지막 단계: 완료로 적고, 04의 다른 레슨이 준비 중이라 마지막 버튼은 어느 길에서나 05의 도구 쓰기', async () => {
+    for (const track of ['builder', 'everyone', null] as const) {
+      window.localStorage.clear()
+      const { unmount } = await open('#/chunking/10', 'ko', track)
+      const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+      expect(saved.completed).toEqual(['chunking'])
+      expect(saved.last).toEqual({ id: 'chunking', step: 10 })
+      const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
+      expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
+      expect(screen.getAllByText('다음: 도구 쓰기').length).toBeGreaterThan(0)
+      for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/tool-use/1')
+      unmount()
+    }
   })
 
   it('14강의 마지막 버튼은 영어에서 "Next: Using tools"', async () => {
@@ -841,7 +870,7 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(22)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(21)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
@@ -856,6 +885,7 @@ describe('첫 화면', () => {
     expect(within(map).getByRole('link', { name: '생각할 자리 주기' })).toHaveAttribute('href', '#/room-to-think/1')
     expect(within(map).getByRole('link', { name: '긴 자료 다루기' })).toHaveAttribute('href', '#/long-material/1')
     expect(within(map).getByRole('link', { name: '답 확인하기' })).toHaveAttribute('href', '#/checking-answers/1')
+    expect(within(map).getByRole('link', { name: '문서 쪼개기' })).toHaveAttribute('href', '#/chunking/1')
     expect(within(map).getByRole('link', { name: '도구 쓰기' })).toHaveAttribute('href', '#/tool-use/1')
     expect(within(map).getByRole('link', { name: '어디까지 맡길까' })).toHaveAttribute('href', '#/how-much-to-trust/1')
   })

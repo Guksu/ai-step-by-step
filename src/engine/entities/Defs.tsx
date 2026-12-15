@@ -10,7 +10,10 @@ const v = (name: string) => ({ stopColor: `var(--${name})` })
 /** 격자 마름모: 바닥 x축·y축 40 단위를 k배 한 크기 */
 export const gridSize = (k: number) => ({ w: 2 * 40 * 0.866 * k, h: 2 * 40 * 0.5 * k })
 
-export const StageDefs = ({ k }: { k: number }) => {
+/** 만드는 사람 길(N1)의 덮개 무늬. 쓰는 장면에만 정의를 넣는다 — 늘 넣으면 1 ~ 18강의 SVG가 바뀐다 */
+export type ExtraOverlay = 'cache' | 'poison' | 'summary'
+
+export const StageDefs = ({ k, overlays = [] }: { k: number; overlays?: readonly ExtraOverlay[] }) => {
   const g = gridSize(k)
   return (
     <defs>
@@ -52,6 +55,28 @@ export const StageDefs = ({ k }: { k: number }) => {
         <rect width={6} height={6} className="iso-mask-bg" />
         <path d="M0 0V6" className="iso-mask-line" />
       </pattern>
+      {/* N1 덮개 셋: 바탕은 17강 빗금과 같은 무채색 면, 무늬가 셋 다 달라 색만으로 말하지 않는다 */}
+      {overlays.includes('cache') && (
+        // 캐시: 촘촘한 점(모델 색) — 저장해 둔 앞부분
+        <pattern id="iso-cache" width={6} height={6} patternUnits="userSpaceOnUse">
+          <rect width={6} height={6} className="iso-mask-bg" />
+          <circle cx={3} cy={3} r={1.3} className="iso-cache-dot" />
+        </pattern>
+      )}
+      {overlays.includes('poison') && (
+        // 숨은 지시: 빨간 굵은 사선 — 17강 빗금(가는 무채색, −45°)과 굵기 · 색 · 결이 다르다
+        <pattern id="iso-poison" width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width={8} height={8} className="iso-mask-bg" />
+          <path d="M2 0V8" className="iso-poison-line" />
+        </pattern>
+      )}
+      {overlays.includes('summary') && (
+        // 요약: 가는 가로줄 — 접은 종이의 줄
+        <pattern id="iso-summary" width={6} height={5} patternUnits="userSpaceOnUse">
+          <rect width={6} height={5} className="iso-mask-bg" />
+          <path d="M0 2.5H6" className="iso-summary-line" />
+        </pattern>
+      )}
       <filter id="iso-soft" x="-20%" y="-30%" width="140%" height="180%">
         <feDropShadow dx="0" dy="8" stdDeviation="10" className="iso-soft-shadow" />
       </filter>

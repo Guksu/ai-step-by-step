@@ -509,7 +509,6 @@
 .step-table thead th {
   color: var(--color-text-2);
   font-weight: 600;
-  white-space: nowrap;
 }
 
 .step-table tbody th {
