@@ -11,7 +11,7 @@ import { Blank } from './entities/Blank'
 import { Board } from './entities/Board'
 import { Curve } from './entities/Curve'
 import { Bubble } from './entities/Bubble'
-import { StageDefs } from './entities/Defs'
+import { StageDefs, type ExtraOverlay } from './entities/Defs'
 import { Legend } from './entities/Legend'
 import { DropTag, Mark } from './entities/Mark'
 import { Panel } from './entities/Panel'
@@ -68,6 +68,18 @@ const useSize = () => {
 // ── 레슨 단위 맞춤(무대 크기마다 한 번) ───────────────────
 
 const fitCache = new WeakMap<Scene[], Map<string, Fit>>()
+
+const overlayCache = new WeakMap<Scene, ExtraOverlay[]>()
+const sceneOverlays = (sc: Scene): ExtraOverlay[] => {
+  let got = overlayCache.get(sc)
+  if (!got) {
+    const all = Object.values(sc.entities).flatMap((e) => (e.kind === 'strip' ? e.segments.map((s) => segOverlay(s)?.pattern) : []))
+    got = (['cache', 'poison', 'summary'] as const).filter((p) => all.includes(p))
+    overlayCache.set(sc, got)
+  }
+  return got
+}
+const usedOverlays = (list: Scene[]): ExtraOverlay[] => (['cache', 'poison', 'summary'] as const).filter((p) => list.some((sc) => sceneOverlays(sc).includes(p)))
 
 export const lessonFit = ({ scenes, width, height }: { scenes: Scene[]; width: number; height: number }): Fit => {
   let bySize = fitCache.get(scenes)
@@ -691,6 +703,8 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   for (const f of fillSegs) fills[f.id] = { ...fills[f.id], [f.seg]: reducedMotion ? f.fill.pieces : (counts[f.fill.flow] ?? 0) }
 
   const fit = size ? lessonFit({ scenes: scenes.length ? scenes : [scene], width: size.w, height: size.h }) : null
+  // N1 덮개 무늬: 레슨의 장면(맞춤 장면 + 지금 장면) 가운데 쓰는 것만 defs에 넣는다 — 1 ~ 18강의 SVG는 그대로
+  const overlays = usedOverlays([...scenes, scene])
   const layout: SceneLayout | null = size && fit ? layoutScene({ scene, lang, width: size.w, height: size.h, fit, shown }) : null
   const plan: BuildPlan | null = building && layout && fit ? planBuild({ layout, scene, k: fit.k }) : null
   const masking: Record<string, string[]> = {}
@@ -817,7 +831,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
             data-fit={`${fit.ox},${fit.oy},${fit.k}`}
             data-build={plan ? '' : undefined}
           >
-            <StageDefs k={fit.k} />
+            <StageDefs k={fit.k} overlays={overlays} />
             <rect className="iso-canvas" width={w} height={h} fill="url(#iso-bg)" />
             <rect width={w} height={h} fill="url(#iso-grid)" transform={`translate(${fit.ox % 1} ${fit.oy % 1})`} />
             <rect width={w} height={h} fill="url(#iso-fade)" />

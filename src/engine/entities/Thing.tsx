@@ -333,12 +333,13 @@ const StripThing = ({
           }
           const copies = (p.movedFrom ?? []).slice(1).map((from) => ({ from, m: motions?.copies?.[`${p.id}<${from}`] ?? null })).filter((c) => c.m)
           const key = chunkKey({ id: p.id ?? String(i), x0: p.x0 }, m)
-          const one = p.overlay?.pattern === 'mask' ? (
-            // 가린 구간(17강): 그 역할의 옅은 면 위에 무채색 빗금을 한 겹 더 그린다. 빗금 겹만 기다렸다가(maskAfter) 불투명도로 나타난다
+          const one = p.overlay ? (
+            // 덮인 구간(17강 가림 · N1 캐시 · 숨은 지시 · 요약): 그 역할의 옅은 면 위에 무늬를 한 겹 더 그린다.
+            // 무늬 겹만 기다렸다가(maskAfter · overlayAfter) 불투명도로 나타난다. 17강의 빗금은 예전 이름(is-masked) 그대로
             <g key={key} data-segment={p.id ?? i} className={`strip-part${motionClass(m)}`} style={motionStyle(m)}>
               <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className="is-light" />
               <g className={`strip-mask${masking.includes(p.id ?? '') ? ' is-waiting' : ''}`} data-mask={`${t.id}:${p.id ?? ''}`}>
-                <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className="is-masked" />
+                <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className={p.overlay.pattern === 'mask' ? 'is-masked' : `is-ov-${p.overlay.pattern}`} />
               </g>
             </g>
           ) : (
@@ -390,6 +391,50 @@ const StripThing = ({
           </g>
         </g>
       )}
+      {t.spans && <SpanBars t={t} fit={fit} />}
+    </g>
+  )
+}
+
+const pt = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`
+
+/**
+ * 청크 괄호(N1): 띠 지붕 위로 띄운 판(바닥 x축과 나란한 굵은 선)과 두 끝에서 지붕으로 내려오는 금. 겹친 괄호는 판이 포개져 짙다.
+ * 끊긴 자리(tone 'bad')는 금이 빨강이고, 괄호 끝의 지붕에 짧은 톱니. 12px 셈으로 접히면 옅은 판 하나와 톱니만 남는다.
+ * 표시 알약의 세로 선은 위 층(알약 층)에 그려져 판 앞을 지나간다
+ */
+const SpanBars = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
+  const sp = t.spans!
+  const cy = (t.geom.foot.y0 + t.geom.foot.y1) / 2
+  const half = (t.geom.foot.y1 - t.geom.foot.y0) / 2 - 8
+  // 톱니: 지붕 위 바닥 y축(띠의 폭 방향)을 따라 x로 ±3 꺾는다 — 띠를 가로질러 끊은 금
+  const zig = (x: number) => {
+    const n = 6
+    const out: Point[] = []
+    for (let i = 0; i <= n; i += 1) out.push(project({ x: x + (i % 2 ? 3 : -3), y: cy - half + (2 * half * i) / n, z: t.geom.h }, fit))
+    return `M${out.map(pt).join('L')}`
+  }
+  return (
+    <g className={`strip-spans${sp.collapsed ? ' is-collapsed' : ''}`} data-spans={t.id}>
+      {sp.bars.map((b) => (
+        <g key={b.id} data-span={b.id}>
+          {!sp.collapsed && (
+            <>
+              <path className={`strip-span-tick${b.tone === 'bad' ? ' is-bad' : ''}`} d={`M${pt(b.roofA)}L${pt(b.a)}`} />
+              <path className={`strip-span-tick${b.tone === 'bad' ? ' is-bad' : ''}`} d={`M${pt(b.roofB)}L${pt(b.b)}`} />
+            </>
+          )}
+          <path className="strip-span-bar" d={`M${pt(b.a)}L${pt(b.b)}`} />
+          {b.label && (
+            <text className="strip-span-label" x={b.label.x.toFixed(1)} y={b.label.y.toFixed(1)} textAnchor="middle">
+              {b.label.text}
+            </text>
+          )}
+        </g>
+      ))}
+      {sp.cuts.map((c) => (
+        <path key={c.x.toFixed(2)} className="strip-span-cut" d={zig(c.x)} />
+      ))}
     </g>
   )
 }

@@ -1,14 +1,36 @@
 // 개발 빌드에만 있는 견본 무대(#/_parts). 부품을 레슨보다 먼저 만들므로, 레슨 없이 브라우저로 볼 곳이 있어야 한다 —
 // 맞춤 예산 장면 · 아이콘 · 설명 칸의 코드 조각과 긴 표. 앱(App)을 띄우지 않으므로 진도 · 설정을 쓰지 않는다(main.tsx가 갈라 연다).
 // 주소: #/_parts/budget/{스케치}/{장면 번호}?lang=en&theme=dark · #/_parts/icons · #/_parts/explain
+//       #/_parts/sample/{견본}/{단계(1부터)} — 새 부품 견본(partSamples.ts). 언어 · 테마가 주소에 없으면 앱 설정을 읽기만 한다
 import type { Step } from '../course/types'
 import { STAGE_ICON_PATHS, StageIcon } from '../engine/entities/StageIcon'
 import { Stage } from '../engine/Stage'
 import type { IconName, Lang } from '../engine/types'
 import { StepPanel } from '../ui/StepPanel'
 import { BUDGET_SKETCHES } from './budgetScenes'
+import { PART_SAMPLES } from './partSamples'
 
-export type PartsRoute = { page: 'budget'; sketch: number; scene: number } | { page: 'icons' } | { page: 'explain' }
+export type PartsRoute = { page: 'budget'; sketch: number; scene: number } | { page: 'sample'; sample: number; step: number } | { page: 'icons' } | { page: 'explain' }
+
+/** 견본 목록: 브라우저 확인 도구(check.cjs --dev)가 레슨처럼 주소 · 단계 수로 돈다 */
+export const partsManifest = () => PART_SAMPLES.map((s) => ({ id: `_parts/sample/${s.id}`, steps: s.steps.length }))
+
+/**
+ * 언어 · 테마: 주소가 정하면 그것, 없으면 앱 설정(aisbs.settings)을 읽기만 한다 — 확인 도구는 앱처럼 설정을 넣어 두고 연다.
+ * 견본 무대는 저장소에 쓰지 않는다(parts.test.tsx)
+ */
+export const partsPrefs = (hash: string): { lang: Lang; theme: 'light' | 'dark' | null } => {
+  const params = new URLSearchParams(hash.split('?')[1] ?? '')
+  let stored: { lang?: unknown; theme?: unknown } = {}
+  try {
+    stored = JSON.parse(window.localStorage.getItem('aisbs.settings') ?? '{}') ?? {}
+  } catch {
+    stored = {}
+  }
+  const lang = params.get('lang') ?? stored.lang
+  const theme = params.get('theme') ?? stored.theme
+  return { lang: lang === 'en' ? 'en' : 'ko', theme: theme === 'dark' || theme === 'light' ? theme : null }
+}
 
 /** 주소를 읽는다. 모르는 것은 첫 예산 장면으로 */
 export const parsePartsHash = (hash: string): { route: PartsRoute; lang: Lang; theme: 'light' | 'dark' | null } => {
@@ -20,6 +42,11 @@ export const parsePartsHash = (hash: string): { route: PartsRoute; lang: Lang; t
   const [page, a, b] = path.split('/')
   if (page === 'icons') return { route: { page: 'icons' }, lang, theme }
   if (page === 'explain') return { route: { page: 'explain' }, lang, theme }
+  if (page === 'sample') {
+    const n = Math.max(0, PART_SAMPLES.findIndex((s) => s.id === a))
+    const step = Math.min(Math.max(0, (Number(b) || 1) - 1), PART_SAMPLES[n].steps.length - 1)
+    return { route: { page: 'sample', sample: n, step }, lang, theme }
+  }
   const i = Math.max(0, BUDGET_SKETCHES.findIndex((s, n) => `${s.id}${s.version === 'revised' ? '~' : ''}` === a || String(n) === a))
   const scene = Math.min(Math.max(0, Number(b) || 0), BUDGET_SKETCHES[i].scenes.length - 1)
   return { route: { page: 'budget', sketch: i, scene }, lang, theme }
@@ -61,6 +88,15 @@ const Nav = ({ route, lang }: { route: PartsRoute; lang: Lang }) => (
       <a href={`#/_parts/icons?lang=${lang}`}>icons</a> · <a href={`#/_parts/explain?lang=${lang}`}>explain</a> · <a href={`#/_parts/budget/0?lang=${lang === 'ko' ? 'en' : 'ko'}`}>{lang === 'ko' ? 'en' : 'ko'}</a>
     </p>
     <ol>
+      {PART_SAMPLES.map((s, i) => (
+        <li key={s.id}>
+          <a href={`#/_parts/sample/${s.id}/1?lang=${lang}`} aria-current={route.page === 'sample' && route.sample === i ? 'page' : undefined}>
+            {s.title}
+          </a>
+        </li>
+      ))}
+    </ol>
+    <ol>
       {BUDGET_SKETCHES.map((s, i) => (
         <li key={i}>
           <a href={`#/_parts/budget/${key(i)}/0?lang=${lang}`} aria-current={route.page === 'budget' && route.sketch === i ? 'page' : undefined}>
@@ -74,7 +110,8 @@ const Nav = ({ route, lang }: { route: PartsRoute; lang: Lang }) => (
 )
 
 export const PartsGallery = ({ hash, reducedMotion }: { hash: string; reducedMotion: boolean }) => {
-  const { route, lang } = parsePartsHash(hash)
+  const { route } = parsePartsHash(hash)
+  const { lang } = partsPrefs(hash)
   return (
     <div className="lesson-layout" data-parts="">
       <div className="sidebar">
@@ -110,6 +147,7 @@ export const PartsGallery = ({ hash, reducedMotion }: { hash: string; reducedMot
             </div>
           </>
         )}
+        {route.page === 'sample' && <SampleView sample={PART_SAMPLES[route.sample]} step={route.step} lang={lang} reducedMotion={reducedMotion} />}
         {route.page === 'icons' && (
           <ul className="parts-icons">
             {(Object.keys(STAGE_ICON_PATHS) as IconName[]).map((name) => (
@@ -130,3 +168,25 @@ export const PartsGallery = ({ hash, reducedMotion }: { hash: string; reducedMot
     </div>
   )
 }
+
+/** 새 부품 견본 한 단계. 맞춤은 견본의 모든 단계로(레슨처럼 단계를 넘겨도 그림이 흔들리지 않게) */
+const SampleView = ({ sample, step, lang, reducedMotion }: { sample: (typeof PART_SAMPLES)[number]; step: number; lang: Lang; reducedMotion: boolean }) => (
+  <>
+    <h1 className="lesson-title">
+      {sample.title} — {step + 1}/{sample.steps.length}
+    </h1>
+    <p>{sample.note}</p>
+    <p>
+      {sample.steps.map((_, n) => (
+        <a key={n} href={`#/_parts/sample/${sample.id}/${n + 1}`} aria-current={n === step ? 'page' : undefined}>
+          [{n + 1}]{' '}
+        </a>
+      ))}
+    </p>
+    <div className="stage">
+      <div className="stage-box">
+        <Stage key={`${sample.id}:${step}`} scene={sample.steps[step]} fitScenes={sample.steps} lang={lang} label={sample.title} paused={false} replayKey={0} reducedMotion={reducedMotion} />
+      </div>
+    </div>
+  </>
+)

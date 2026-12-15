@@ -1,7 +1,7 @@
 // 견본 무대의 입구. main.tsx가 개발 빌드에서 #/_parts 주소일 때만 불러온다(배포 빌드에는 이 파일이 들어가지 않는다)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { parsePartsHash, PartsGallery } from './PartsGallery'
+import { partsManifest, partsPrefs, PartsGallery } from './PartsGallery'
 import './parts.css'
 
 export const mountParts = (el: HTMLElement) => {
@@ -12,7 +12,7 @@ export const mountParts = (el: HTMLElement) => {
       window.location.reload()
       return
     }
-    const { theme } = parsePartsHash(window.location.hash)
+    const { theme } = partsPrefs(window.location.hash)
     if (theme) document.documentElement.dataset.theme = theme
     else delete document.documentElement.dataset.theme
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -22,6 +22,8 @@ export const mountParts = (el: HTMLElement) => {
       </StrictMode>,
     )
   }
+  // 브라우저 확인 도구(check.cjs --dev)가 견본을 레슨처럼 도는 목록
+  ;(window as Window & { __partsManifest?: ReturnType<typeof partsManifest> }).__partsManifest = partsManifest()
   window.addEventListener('hashchange', render)
   render()
 }

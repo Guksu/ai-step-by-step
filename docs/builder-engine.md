@@ -830,3 +830,30 @@ S1은 전후 캡처(390 · 360 · 320, 두 테마)를 사용자에게 보이고 
 견줄 값(배치 해시 파일): 지금 18레슨 중 다섯이 어느 크기에서 0.50에 닿는다(2 · 3 · 8 · 9 · 15강), 여덟은 0.52 ~ 0.54가 가장 낮다. 실제 레슨이 이미 바닥에 붙어 있으니, 흉내 장면이 0.50이면 실제 레슨은 더 빠듯하다고 읽는다.
 
 **흉내의 한계**: 목록 · 시간 줄은 표 카드, 문서 카드는 말풍선, 영역은 지도 판으로 흉내 냈다. 괄호 높이 · 배지 · 영역의 실제 높이는 빠졌고, 장면이 2 ~ 4개라 단계 10개 안팎의 합집합보다 높게 나온다. 그래서 이 표는 "이 스케치로는 안 된다"를 거르는 데 쓰고, "된다"는 레슨 설계에서 단계 전부로 다시 잰다.
+
+## 9. 묶음 1a 결과(2026-12-15) — N1 · N2 · 견본 무대
+
+### 9.1 구현에서 정한 것
+
+| 무엇 | 정한 값 · 꼴 | 어디 |
+|---|---|---|
+| 괄호 타입 | `StripEntity.spans?: StripSpan[]`(`id · from · to · fromAt? · toAt? · label? · tone?: 'bad' · row?: 0 \| 1`), 많아야 10(넘으면 오류), 없는 구간 id도 오류 | `types.ts` · `strip.ts spanRanges` |
+| 괄호 자리 | 판은 띠 지붕의 **뒤 모서리**(y0) 위 14px(1줄은 +14), 굵기 4, 양 끝을 화면에서 4px씩 안으로(이웃 괄호와 떼려고). 가운데 줄에서 띄우면 지붕 뒤쪽이 판에 닿았다 | `layout.ts layoutSpans` |
+| 괄호 높이와 표시 | 묶음 높이 18(한 줄) · 32(두 줄)를 표시 알약의 올림에 더한다. 접혀도 같은 높이(맞춤 k에 따라 표시가 흔들리지 않게) | `spansHeight` · `markSources` |
+| 12px 셈 | 괄호 하나라도 화면 길이 < 12px이면 모두를 옅은 판 하나(괄호 전체 범위)로 접고, `bad` 괄호 끝의 톱니만 남긴다. 좁은 배치는 두 줄을 한 줄로, 이름은 넓은 배치이고 접히지 않았을 때만 — 이름은 괄호 묶음 맨 위보다 위 | `spansReadable` · `layoutSpans` |
+| 끊긴 자리 | `tone: 'bad'` → 끝 금 빨강 + 괄호 끝(x1) 지붕에 띠를 가로지르는 톱니 | `Thing.tsx SpanBars` |
+| 맞춤 · 라벨 피하기 | 괄호 두 끝의 판 ~ 지붕 칸, 이름 칸(두 언어 중 넓은 쪽)이 맞춤에 든다. 이름 칸은 다른 라벨이 피한다. 괄호는 몸(solids)이 아니다 | `spanFitShapes` · `spanLabelBox` |
+| 덮개 | `StripSegment.overlay?: 'cache' \| 'poison' \| 'summary'` + `overlayAfter`. `masked`가 먼저. 무늬 정의 `#iso-cache`(점) · `#iso-poison`(굵은 빨강 사선) · `#iso-summary`(가로줄)는 레슨 장면이 쓸 때만 defs에 든다. 바탕은 17강과 같은 `--iso-mask-bg`. 토큰 `--iso-cache-dot` · `--iso-poison-line` · `--iso-summary-line`(밝음 · 어두움), 대비 테스트에 짝 추가 | `strip.ts segOverlay` · `Defs.tsx` · `Stage.tsx usedOverlays` · `tokens.css` |
+| 범례 | 덮개마다 다른 줄 · 견본(`cache` · `poison` · `summary`), 창 띠의 밀려남 한 줄 | `legendEntries` |
+| 창 띠 | `dense + capacity`: 이름표 6, 최소 길이 min(minLength, 16). `dropped`(tagged + capacity): 밀려남을 지운 같은 띠로 자리 · 길이를 재고 2강과 같은 더미 규칙(`dropPile`로 묶음 — 2강 값 그대로). `movedFrom`은 창 띠 구간에도 실린다 | `taggedCapacityLayout` |
+| 문서 카드 | `BubbleEntity.look?: 'doc'`, `mono?: true`, `from`은 선택. 종이 면(반경 8) + 접힌 모서리 12(좁은 배치 8) + `file` 아이콘 14 + 이름, 역할 색 없음. 고정폭은 줄바꿈 셈도 고정폭(`wrapText({ mono })`). `marks` tone `'poison'` → 빨강 + 물결 밑줄 | `measure.ts DOC` · `Bubble.tsx` |
+
+### 9.2 견본 무대
+
+`#/_parts/sample/{견본}/{단계}`(단계는 1부터): `chunks`(괄호 3 · 5 · 10, 끊긴 청크 + 문서 카드), `collapse`(12px 접기), `overlap`(두 줄 + 이름), `overlays`(덮개 셋, 2단계는 `overlayAfter`), `window`(촘촘 창 → 요약 movedFrom → 밀려남), `doc`(문서 카드 둘 + 말풍선). 언어 · 테마는 주소에 없으면 앱 설정을 읽기만 한다. `window.__partsManifest`로 확인 도구가 레슨처럼 돈다. 배치 시험 `src/dev/partSamples.test.ts`가 무대 크기 10곳 × 두 언어에서 겹침 · 무대 밖 0, 맞춤 성립을 본다.
+
+### 9.3 남긴 것
+
+- 괄호의 이름이 0줄 · 1줄 괄호 판과 겹치는지는 배치 시험이 판 끝만 본다 — 이름 칸 × 판 가운데는 레슨 설계 때 사진으로 본다.
+- 문서 카드의 물결 밑줄은 브라우저(크로미움)의 `text-decoration-style: wavy`에 기댄다.
+- 견본 `overlays`의 문서 카드와 `doc`의 말풍선은 좁은 무대에서 뺐다(`only: 'wide'`) — 좁은 무대의 문서 카드는 `doc` 견본이 보인다.

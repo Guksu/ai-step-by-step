@@ -26,7 +26,7 @@ import { layoutMap, MAP, mapFlats, mapSize, type MapLayout } from './mapLayout'
 import { layoutRow, ROW, rowFitShapes, rowFlats, rowSide, rowTiles, type RowLayout } from './rowLayout'
 import { layoutStack, STACK, stackDims, stackFitShapes, stackFlats, stackSolids, stackTop, type StackLayout } from './stackLayout'
 import { COMPACT_BELOW, FONT, FONT_SMALL, measureCard, measureLegend, pickMode, textWidth, type CardBody } from './measure'
-import { anchoredLength, capacityLayout, LEGEND_TEXT, taggedLayout, sizeOf, type DroppedPart, type Span, type StripPart } from './strip'
+import { anchoredLength, capacityLayout, LEGEND_TEXT, SPANS, spanRanges, spansHeight, spansReadable, taggedLayout, sizeOf, type DroppedPart, type Span, type SpanRange, type StripPart } from './strip'
 import {
   isThing,
   type Anchor,
@@ -99,11 +99,17 @@ export type ThingGeom = {
   parts?: StripPart[]
   /** 창이 있는 띠만: 남은 자리·넘친 조각·밀려난 구간 */
   strip?: StripExtras
+  /** 청크 괄호의 바닥 범위(N1, 띠 자리만큼 옮긴 x). 괄호가 있는 띠만 */
+  spans?: SpanRange[]
   /** 가장 높은 곳 */
   h: number
 }
 
 export { sizeOf }
+
+/** 띠의 청크 괄호(N1): 몸(solids)이 아니다 — 선의 가림은 그대로이고, 맞춤과 라벨 피하기만 괄호를 본다 */
+const stripSpans = ({ entity, parts, mode }: { entity: StripEntity; parts: StripPart[]; mode: Mode }) =>
+  entity.spans?.length && !entity.ghost ? { spans: spanRanges({ spans: entity.spans, parts, mode }) } : {}
 
 /** 띠 구간의 길이: 비율대로 나누되 아주 작은 구간은 최소 길이를 더 준다(질문 9조각도 보이게) */
 export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): StripPart[] => {
@@ -164,7 +170,7 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       if (!entity.capacity) {
         const foot = { x0: x, y0: y, x1: x + length, y1: y + d }
         const parts = stripParts({ entity, lang, length }).map((p) => ({ ...p, x0: p.x0 + x, x1: p.x1 + x }))
-        return { foot, solids: ghost ? [] : [solid(foot, 0, h)], parts, h }
+        return { foot, solids: ghost ? [] : [solid(foot, 0, h)], parts, ...stripSpans({ entity, parts, mode }), h }
       }
       const c = capacityLayout({ entity, lang, length })
       const shift = <P extends { x0: number; x1: number }>(p: P): P => ({ ...p, x0: p.x0 + x, x1: p.x1 + x })
@@ -180,7 +186,7 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       const foot = { x0: x, y0: y, x1: x + (entity.hideRoom ? c.contentEnd : length), y1: y + d }
       const band = (span: { x0: number; x1: number }) => solid({ x0: span.x0, y0: y, x1: span.x1, y1: y + d }, 0, h)
       const solids = ghost ? [] : [solid(foot, 0, h), ...(extras.over ? [band(extras.over)] : []), ...extras.dropped.map(band)]
-      return { foot, solids, parts, strip: extras, h }
+      return { foot, solids, parts, strip: extras, ...stripSpans({ entity, parts, mode }), h }
     }
     case 'map': {
       const size = mapSize(entity, mode)
@@ -275,6 +281,9 @@ type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; d
 const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
   const cy = (g.foot.y0 + g.foot.y1) / 2
   const roof = (p: StripPart) => ({ x: (p.x0 + p.x1) / 2, y: cy, z: g.h })
+  // 청크 괄호(N1)가 있으면 표시의 0줄이 괄호 묶음 위에서 시작한다 — 괄호가 접혀도(12px 셈) 같은 높이라 표시가 맞춤 k에 따라 흔들리지 않는다
+  const over = spansHeight(g.spans ?? [])
+  const liftOf = (p: StripPart) => (pickMode(p.markRow, mode) ?? 0) * MARK.row + over
   const kept = (g.parts ?? [])
     .filter((p) => p.mark)
     .map((p) => ({
@@ -286,7 +295,7 @@ const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
       x0: p.x0,
       ...(p.markAccent ? { accent: true as const } : {}),
       ...(pickMode(p.markSide, mode) === 'left' ? { left: true as const } : {}),
-      ...((pickMode(p.markRow, mode) ?? 0) > 0 ? { lift: (pickMode(p.markRow, mode) ?? 0) * MARK.row } : {}),
+      ...(liftOf(p) > 0 ? { lift: liftOf(p) } : {}),
     }))
   const gone = (g.strip?.dropped ?? []).filter((p) => p.mark).map((p) => ({ seg: p.id ?? '', text: p.mark!, role: p.role, roof: roof(p), dropped: true, home: p.home, x0: p.x0 }))
   return [...kept, ...gone]
@@ -488,6 +497,8 @@ export type ThingLayout = {
   marks?: MarkLayout[]
   /** 밀려난 더미의 양 알약(더미가 상한에 걸렸을 때) */
   dropTag?: { box: Box; text: string }
+  /** 띠의 청크 괄호(N1) */
+  spans?: SpanLayout
   /** 낱말 지도의 점·거리 선·이름(5강) */
   map?: MapLayout
   /** 낱말 줄의 칸·이름·연결(6강) */
@@ -691,6 +702,7 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
           }
           const tag = dropTagSource({ g: gl, lang })
           if (tag) mine.add(add(`droptag:${id}:${lang}`, { kind: 'rect', at: unitProject(tag.at), dx: tag.dx, dy: tag.dy, w: tag.w, h: MARK.h }))
+          for (const sp of spanFitShapes({ id, e, g: gl, mode })) mine.add(add(sp.name, sp.shape))
         }
       }
     }
@@ -846,6 +858,104 @@ const layoutMarks = ({ geom, fit, width, mode }: { geom: ThingGeom; fit: Fit; wi
     }
   })
 
+// ── 청크 괄호(N1) ─────────────────────────────────────────
+
+/**
+ * 괄호 하나의 화면 꼴. roofA · roofB: 두 끝의 띠 지붕(가운데 줄), a · b: 그 위로 띄운 판의 두 끝(판은 바닥 x축과 나란하다).
+ * label: 판 위 가운데의 이름(넓은 배치이고 괄호가 읽힐 때만)
+ */
+export type SpanBar = {
+  id: string
+  x0: number
+  x1: number
+  row: 0 | 1
+  tone?: 'bad'
+  roofA: Point
+  roofB: Point
+  a: Point
+  b: Point
+  label?: { text: string; x: number; y: number }
+}
+/**
+ * collapsed: 12px보다 짧은 괄호가 있어 모두를 옅은 판 하나(괄호 전체 범위)로 접었다.
+ * cuts: 끊긴 자리(tone 'bad' 괄호의 끝) — 접혀도 남는 빨간 톱니
+ */
+export type SpanLayout = { collapsed: boolean; bars: SpanBar[]; cuts: { x: number; at: Point }[] }
+
+/** 괄호 판이 지붕에서 뜬 높이(px): 0줄 rise, 1줄 rise + row */
+const spanRise = (row: 0 | 1) => SPANS.rise + row * SPANS.row
+/** 괄호 이름의 글자 높이를 포함한 칸(px) */
+const SPAN_LABEL_H = 16
+
+/**
+ * 괄호가 서는 지붕 점: 띠 지붕의 뒤 모서리(y0). 가운데 줄에서 띄우면 지붕 뒤쪽(화면에서 위)이 괄호 판에 닿는다 —
+ * 표시 알약의 세로 선은 지붕 가운데에서 오르므로 괄호 판 앞을 지나간다
+ */
+const spanRoof = (g: ThingGeom, x: number) => ({ x, y: g.foot.y0, z: g.h })
+
+const layoutSpans = ({ geom, fit, mode, lang, entity }: { geom: ThingGeom; fit: Fit; mode: Mode; lang: Lang; entity: StripEntity }): SpanLayout | undefined => {
+  const ranges = geom.spans
+  if (!ranges?.length) return undefined
+  const collapsed = !spansReadable({ ranges, k: fit.k })
+  // 괄호 묶음의 맨 위(지붕에서 px) — 이름의 밑줄 자리
+  const top = spansHeight(ranges)
+  // 이웃한 괄호의 둥근 끝이 맞붙어 한 줄로 읽히지 않게 양 끝을 화면에서 SPANS.inset px씩 안으로(바닥 x 1은 화면 k px)
+  const inset = (r: Pick<SpanRange, 'x0' | 'x1'>) => Math.min(SPANS.inset / fit.k, (r.x1 - r.x0) / 4)
+  const bar = (r: Pick<SpanRange, 'x0' | 'x1' | 'row' | 'tone'> & { id: string }, withLabel: boolean): SpanBar => {
+    const roofA = project(spanRoof(geom, r.x0 + inset(r)), fit)
+    const roofB = project(spanRoof(geom, r.x1 - inset(r)), fit)
+    const up = spanRise(r.row)
+    const a = { x: roofA.x, y: roofA.y - up }
+    const b = { x: roofB.x, y: roofB.y - up }
+    const src = withLabel ? entity.spans?.find((s) => s.id === r.id)?.label : undefined
+    // 이름은 괄호 묶음의 맨 위 줄보다 위 — 0줄 괄호의 이름이 1줄 괄호 판에 걸리지 않게
+    const mid = project(spanRoof(geom, (r.x0 + r.x1) / 2), fit)
+    return {
+      id: r.id,
+      x0: r.x0,
+      x1: r.x1,
+      row: r.row,
+      ...(r.tone ? { tone: r.tone } : {}),
+      roofA,
+      roofB,
+      a,
+      b,
+      ...(src ? { label: { text: src[lang], x: mid.x, y: mid.y - top - SPANS.labelGap } } : {}),
+    }
+  }
+  const cuts = ranges.filter((r) => r.tone === 'bad').map((r) => ({ x: r.x1, at: project(spanRoof(geom, r.x1), fit) }))
+  if (collapsed) {
+    const x0 = Math.min(...ranges.map((r) => r.x0))
+    const x1 = Math.max(...ranges.map((r) => r.x1))
+    return { collapsed, bars: [bar({ id: 'all', x0, x1, row: 0 }, false)], cuts }
+  }
+  return { collapsed, bars: ranges.map((r) => bar(r, mode === 'wide')), cuts }
+}
+
+/** 맞춤에 넣는 괄호 조각: 괄호 두 끝의 판 ~ 지붕 칸, 넓은 배치의 이름 칸(두 언어 중 넓은 쪽) */
+const spanFitShapes = ({ id, e, g, mode }: { id: string; e: StripEntity; g: ThingGeom; mode: Mode }) => {
+  const out: { name: string; shape: FitShape }[] = []
+  for (const r of g.spans ?? []) {
+    const up = spanRise(r.row) + SPANS.stroke / 2
+    for (const [end, x] of [['a', r.x0], ['b', r.x1]] as const)
+      out.push({ name: `span:${id}:${r.id}:${end}`, shape: { kind: 'rect', at: unitProject(spanRoof(g, x)), dx: -SPANS.stroke / 2, dy: -up, w: SPANS.stroke, h: up } })
+    const label = e.spans?.find((s) => s.id === r.id)?.label
+    if (mode === 'wide' && label) {
+      const w = Math.max(...LANGS.map((l) => textWidth({ text: label[l], size: SPANS.label })))
+      const top = spansHeight(g.spans ?? [])
+      out.push({ name: `spanlabel:${id}:${r.id}`, shape: { kind: 'rect', at: unitProject(spanRoof(g, (r.x0 + r.x1) / 2)), dx: -w / 2, dy: -(top + SPANS.labelGap + SPAN_LABEL_H), w, h: SPAN_LABEL_H } })
+    }
+  }
+  return out
+}
+
+/** 괄호 이름의 화면 칸(다른 라벨이 피한다) */
+export const spanLabelBox = (b: SpanBar): Box | null => {
+  if (!b.label) return null
+  const w = textWidth({ text: b.label.text, size: SPANS.label })
+  return { x: b.label.x - w / 2, y: b.label.y - SPAN_LABEL_H + 4, w, h: SPAN_LABEL_H }
+}
+
 const dropTagLayout = ({ g, lang, fit }: { g: ThingGeom; lang: Lang; fit: Fit }) => {
   const tag = dropTagSource({ g, lang })
   if (!tag) return {}
@@ -888,6 +998,7 @@ export const layoutScene = ({
       pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + place.dy, w: pw, h: PILL.h }, text } : undefined,
       ...(e.kind === 'strip' && !e.ghost && (geom.strip || geom.parts?.some((p) => p.mark)) ? { marks: layoutMarks({ geom, fit, width, mode }) } : {}),
       ...(e.kind === 'strip' && !e.ghost ? dropTagLayout({ g: geom, lang, fit }) : {}),
+      ...(e.kind === 'strip' && geom.spans ? { spans: layoutSpans({ geom, fit, mode, lang, entity: e }) } : {}),
     }
   }
   const order = Object.keys(things).sort((a, b) => things[a].depth - things[b].depth)
@@ -934,6 +1045,7 @@ export const layoutScene = ({
     ...Object.values(things).flatMap((t) => (t.pill ? [t.pill.box] : [])),
     ...Object.values(things).flatMap((t) => (t.marks ?? []).map((m) => m.box)),
     ...Object.values(things).flatMap((t) => (t.dropTag ? [t.dropTag.box] : [])),
+    ...Object.values(things).flatMap((t) => (t.spans?.bars ?? []).flatMap((b) => spanLabelBox(b) ?? [])),
   ]
   // 낱말 줄(6강): 칸·이름·연결은 정해진 자리다(옮기지 않는다). 다른 라벨과 지도의 이름이 그 이름을 피한다
   const rowLines: Point[][] = []
