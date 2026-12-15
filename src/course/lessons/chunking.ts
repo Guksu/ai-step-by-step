@@ -26,7 +26,7 @@ import {
   STORY_19,
 } from '../lib/chunks'
 import { MATERIALS } from '../lib/material'
-import { lessonMeta, MODULES, nextLessonMeta, nextReadyLessonMeta } from '../modules'
+import { lessonMeta, nextLessonMeta, nextReadyLessonMeta } from '../modules'
 import type { ControlValue, Lesson, Metrics, Step } from '../types'
 
 // ── 숫자(견본, 설계 3절) ──────────────────────────────────
@@ -53,9 +53,8 @@ const TABLE_FETCH = Number(fetchedOf({ method: 'fixed400', q: 'q2' }).faq[0].id.
 
 /** 만드는 사람 길에서 가리키는 레슨 */
 const EVALS = lessonMeta('building-evals')!
-/** 마지막 버튼의 다음 레슨(만드는 사람 길 — 04의 다른 레슨은 준비 중이라 05의 도구 쓰기) */
+/** 마지막 버튼의 다음 레슨(만드는 사람 길 — 같은 04의 벡터 검색). 2 · 9 · 10단계가 이 제목으로 다음 레슨을 부른다 */
 const NEXT_READY = nextReadyLessonMeta({ id: 'chunking', track: 'builder' })!
-const NEXT_MODULE = MODULES.find((m) => m.lessons.some((l) => l.id === NEXT_READY.id))!
 /** 목록의 바로 다음 레슨(준비 여부와 상관없이) — 본문에서는 이름을 쓰지 않는다 */
 export const NEXT = nextLessonMeta('chunking')!
 
@@ -355,8 +354,8 @@ const steps: Step[] = [
         `The ${NOTES.long.en} (${fmt(NOTES.tokens)} tokens), ${PRODUCTS.long.en} (${fmt(PRODUCTS.tokens)} tokens) and ${NOTICES.long.en} (${fmt(NOTICES.tokens)} tokens) are split the same way and go into the same store. The product descriptions and past notices are too long to put in whole for every question, so they have to be split. The picture shows the FAQ as the example.`,
       ),
       T(
-        `질문이 오면 챗봇은 저장소 전체에서 질문과 가장 가까운 청크 ${FETCH}개를 꺼내요. 자주 묻는 질문 하나만 통째로 넣어도 ${fmt(FAQ_TOKENS)}토큰이고, 청크 ${FETCH}개는 ${fmt(F.fixed400)}토큰이에요. 챗봇이 가까움을 어떻게 재는지는 04의 뒤 레슨에서 다뤄요(준비 중).`,
-        `When a question comes in, the chatbot takes the ${FETCH} chunks closest to it from the whole store. Putting the FAQ in whole, by itself, would be ${fmt(FAQ_TOKENS)} tokens, while ${FETCH} chunks come to ${fmt(F.fixed400)} tokens. How the chatbot measures closeness is covered in a later lesson in 04 (coming soon).`,
+        `질문이 오면 챗봇은 저장소 전체에서 질문과 가장 가까운 청크 ${FETCH}개를 꺼내요. 자주 묻는 질문 하나만 통째로 넣어도 ${fmt(FAQ_TOKENS)}토큰이고, 청크 ${FETCH}개는 ${fmt(F.fixed400)}토큰이에요. 챗봇이 가까움을 어떻게 재는지는 만드는 사람 길의 다음 레슨 "${NEXT_READY.title.ko}"에서 다뤄요.`,
+        `When a question comes in, the chatbot takes the ${FETCH} chunks closest to it from the whole store. Putting the FAQ in whole, by itself, would be ${fmt(FAQ_TOKENS)} tokens, while ${FETCH} chunks come to ${fmt(F.fixed400)} tokens. How the chatbot measures closeness is covered in the next lesson on the Builders path, "${NEXT_READY.title.en}."`,
       ),
     ],
     callout: { kind: 'tip', text: T('청크는 저장소에 한 번 넣어 두고, 질문마다 몇 개만 꺼내 써요.', 'Chunks go into the store once, and each question uses only a few of them.') },
@@ -599,7 +598,13 @@ const steps: Step[] = [
       head: [T('나누는 법', 'Split'), T('가져온 토큰(이 질문)', 'Tokens fetched (this question)'), T('맞힌 질문', 'Right')],
       rows: CHUNK_METHODS.map((m) => [METHOD_NAME[m], T(fmt(F[m]), fmt(F[m])), T(`${S[m]}${OF}${N}`, `${S[m]}${OF}${N}`)]),
     },
-    callout: { kind: 'tip', text: T('챗봇이 저장소에서 가까운 청크를 어떻게 고르는지는 04의 뒤 레슨에서 다뤄요(준비 중).', 'How the chatbot picks the close chunks from the store is covered in a later lesson in 04 (coming soon).') },
+    callout: {
+      kind: 'tip',
+      text: T(
+        `챗봇이 저장소에서 가까운 청크를 어떻게 고르는지는 만드는 사람 길의 다음 레슨 "${NEXT_READY.title.ko}"에서 다뤄요.`,
+        `How the chatbot picks the close chunks from the store is covered in the next lesson on the Builders path, "${NEXT_READY.title.en}."`,
+      ),
+    },
     forBuilders: T(
       `나누는 법을 바꾸면 저장소 전체를 다시 만들어야 해요. 평가 세트를 만들고 자동으로 돌리는 법은 06의 "${EVALS.title.ko}"에서 다뤄요.`,
       `Changing how you split means rebuilding the whole store. Building an eval set and running it automatically is covered in "${EVALS.title.en}" in 06.`,
@@ -631,8 +636,8 @@ const steps: Step[] = [
     callout: {
       kind: 'next',
       text: T(
-        `04의 다른 레슨은 아직 준비 중이에요. 다음 레슨은 ${NEXT_MODULE.number} ${NEXT_MODULE.title.ko}의 "${NEXT_READY.title.ko}"예요.`,
-        `The other lessons in 04 are still being written. The next lesson is "${NEXT_READY.title.en}" in ${NEXT_MODULE.number}, ${NEXT_MODULE.title.en}.`,
+        `만드는 사람 길의 다음 레슨은 같은 04의 "${NEXT_READY.title.ko}" 레슨이에요.`,
+        `On the Builders path, the next lesson is "${NEXT_READY.title.en}" in 04.`,
       ),
     },
     forBuilders: T(
