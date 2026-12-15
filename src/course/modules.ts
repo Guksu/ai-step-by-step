@@ -171,14 +171,21 @@ export const findModuleOf = (lessonId: string) => {
 }
 
 /**
- * 전체 순서에서 다음 "준비된" 레슨 — 레슨 마지막 단계의 다음 버튼이 쓴다. 준비 중인 레슨(만드는 사람 길 등)은 건너뛴다.
- * 없으면 null(버튼은 첫 화면으로). 레슨 글이 "이어지는 레슨"을 부를 때는 nextLessonMeta(준비와 상관없이 바로 다음)를 쓴다
+ * 목록에서 다음 "준비된" 레슨 — 레슨 마지막 단계의 다음 버튼이 쓴다. 준비 중인 레슨은 건너뛴다.
+ * 고른 길이 "누구나"면 만드는 사람 레슨도 건너뛴다. 길을 고르지 않은 사람은 누구나로 본다 — 첫 화면이 그 길부터 권하고,
+ * 고르지 않은 사람을 개발자 글로 데려가면 안 된다. 없으면 null(버튼은 첫 화면으로)
  */
-export const nextReadyLessonMeta = (lessonId: string) => {
-  const i = ALL_LESSONS.findIndex((l) => l.id === lessonId)
+export const nextReadyIn = ({ list, id, track }: { list: LessonMeta[]; id: string; track: Track | null }) => {
+  const i = list.findIndex((l) => l.id === id)
   if (i < 0) return null
-  return ALL_LESSONS.slice(i + 1).find((l) => l.ready) ?? null
+  const everyoneOnly = track !== 'builder'
+  return list.slice(i + 1).find((l) => l.ready && (!everyoneOnly || l.track === 'everyone')) ?? null
 }
+
+/**
+ * 전체 순서에서 고른 길의 다음 준비된 레슨. 레슨 글이 "이어지는 레슨"을 부를 때는 nextLessonMeta(준비·길과 상관없이 바로 다음)를 쓴다
+ */
+export const nextReadyLessonMeta = ({ id, track }: { id: string; track: Track | null }) => nextReadyIn({ list: ALL_LESSONS, id, track })
 
 /** 전체 순서에서 다음 레슨(준비 여부와 상관없이) */
 export const nextLessonMeta = (lessonId: string) => {
