@@ -17,6 +17,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'room-to-think': () => import('./room-to-think').then((m) => m.roomToThink),
   'long-material': () => import('./long-material').then((m) => m.longMaterial),
   'checking-answers': () => import('./checking-answers').then((m) => m.checkingAnswers),
+  chunking: () => import('./chunking').then((m) => m.chunking),
   'tool-use': () => import('./tool-use').then((m) => m.toolUse),
   'what-is-an-agent': () => import('./what-is-an-agent').then((m) => m.whatIsAnAgent),
   'what-not-to-share': () => import('./what-not-to-share').then((m) => m.whatNotToShare),

@@ -61,7 +61,7 @@ describe('덮개와 괄호를 무대에 그린다', () => {
     expect(ovOf(still, 'review')!.classList.contains('is-waiting')).toBe(false)
   })
 
-  it('청크 괄호: 괄호마다 판 하나와 끝 금 둘, 끊긴 자리(bad)는 빨간 금과 톱니', () => {
+  it('청크 괄호: 괄호마다 판 하나와 끝 금 둘, 끊긴 자리(bad의 끝)만 빨간 금과 톱니', () => {
     const s = scene({
       spans: [
         { id: 'c1', from: 'question', to: 'notes', toAt: 0.5 },
@@ -72,7 +72,8 @@ describe('덮개와 괄호를 무대에 그린다', () => {
     const spans = container.querySelector('[data-spans="window"]')!
     expect(spans.querySelectorAll('.strip-span-bar')).toHaveLength(2)
     expect(spans.querySelectorAll('.strip-span-tick')).toHaveLength(4)
-    expect(spans.querySelectorAll('.strip-span-tick.is-bad')).toHaveLength(2)
+    // 빨간 금은 끊긴 자리(c2의 끝)에만 — c2의 시작 금은 c1의 끝과 같은 자리이고 끊긴 자리가 아니라 보통 금이다
+    expect(spans.querySelectorAll('.strip-span-tick.is-bad')).toHaveLength(1)
     expect(spans.querySelectorAll('.strip-span-cut')).toHaveLength(1)
     // 괄호가 없는 띠는 그리지 않는다
     const plain = scene()

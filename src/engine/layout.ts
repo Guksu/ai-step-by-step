@@ -870,6 +870,9 @@ export type SpanBar = {
   x1: number
   row: 0 | 1
   tone?: 'bad'
+  /** 시작 · 끝 금이 끊긴 자리(cuts)에 선다 — 빨간 금은 이 끝에만(괄호의 tone이 아니라 금의 자리로 정한다) */
+  cutA?: true
+  cutB?: true
   roofA: Point
   roofB: Point
   a: Point
@@ -878,12 +881,16 @@ export type SpanBar = {
 }
 /**
  * collapsed: 12px보다 짧은 괄호가 있어 모두를 옅은 판 하나(괄호 전체 범위)로 접었다.
- * cuts: 끊긴 자리(tone 'bad' 괄호의 끝) — 접혀도 남는 빨간 톱니
+ * cuts: 끊긴 자리(tone 'bad' 괄호의 끝) — 접혀도 남는 빨간 톱니.
+ * overlaps: 좁은 배치(한 줄)에서 두 괄호가 겹친 바닥 범위와 그 판 위의 두 점 — 판이 포개지면 한 선으로 읽혀 겹친 몫을 따로 칠한다.
+ *   화면에서 OVERLAP_MIN_PX보다 짧으면 겹친 범위의 가운데를 중심으로 늘린다(50토큰 겹침이 좁은 무대에서 2~4px이라 보이지 않았다). key: 괄호 짝의 차례
  */
-export type SpanLayout = { collapsed: boolean; bars: SpanBar[]; cuts: { x: number; at: Point }[] }
+export type SpanLayout = { collapsed: boolean; bars: SpanBar[]; cuts: { x: number; at: Point }[]; overlaps: { key: string; x0: number; x1: number; a: Point; b: Point }[] }
 
 /** 괄호 판이 지붕에서 뜬 높이(px): 0줄 rise, 1줄 rise + row */
 const spanRise = (row: 0 | 1) => SPANS.rise + row * SPANS.row
+/** 좁은 배치의 겹친 몫을 칠하는 가장 짧은 화면 길이(px) */
+const OVERLAP_MIN_PX = 8
 /** 괄호 이름의 글자 높이를 포함한 칸(px) */
 const SPAN_LABEL_H = 16
 
@@ -899,11 +906,17 @@ const layoutSpans = ({ geom, fit, mode, lang, entity }: { geom: ThingGeom; fit: 
   const collapsed = !spansReadable({ ranges, k: fit.k })
   // 괄호 묶음의 맨 위(지붕에서 px) — 이름의 밑줄 자리
   const top = spansHeight(ranges)
-  // 이웃한 괄호의 둥근 끝이 맞붙어 한 줄로 읽히지 않게 양 끝을 화면에서 SPANS.inset px씩 안으로(바닥 x 1은 화면 k px)
+  // 이웃한 괄호의 둥근 끝이 맞붙어 한 줄로 읽히지 않게 양 끝을 화면에서 SPANS.inset px씩 안으로(바닥 x 1은 화면 k px).
+  // 다른 괄호 안에 떨어진 끝(겹친 청크)은 들이지 않는다 — 들이면 겹친 몫(50토큰이면 몇 px)이 지워져 맞붙은 괄호처럼 보인다
+  const inside = (x: number, self: string) => ranges.some((o) => o.id !== self && o.x0 < x - 1e-9 && x + 1e-9 < o.x1)
   const inset = (r: Pick<SpanRange, 'x0' | 'x1'>) => Math.min(SPANS.inset / fit.k, (r.x1 - r.x0) / 4)
+  // 끊긴 자리: tone 'bad' 괄호의 끝. 금 하나하나는 제 x가 이 자리일 때만 빨강 — 끊긴 괄호의 시작(문서 처음 · 겹친 앞자리)은 보통 금이고,
+  // 끊긴 자리에서 시작하는 다음 괄호의 시작 금은 빨강이다
+  const cutXs = ranges.filter((r) => r.tone === 'bad').map((r) => r.x1)
+  const isCut = (x: number) => cutXs.some((c) => Math.abs(c - x) < 1e-6)
   const bar = (r: Pick<SpanRange, 'x0' | 'x1' | 'row' | 'tone'> & { id: string }, withLabel: boolean): SpanBar => {
-    const roofA = project(spanRoof(geom, r.x0 + inset(r)), fit)
-    const roofB = project(spanRoof(geom, r.x1 - inset(r)), fit)
+    const roofA = project(spanRoof(geom, r.x0 + (inside(r.x0, r.id) ? 0 : inset(r))), fit)
+    const roofB = project(spanRoof(geom, r.x1 - (inside(r.x1, r.id) ? 0 : inset(r))), fit)
     const up = spanRise(r.row)
     const a = { x: roofA.x, y: roofA.y - up }
     const b = { x: roofB.x, y: roofB.y - up }
@@ -916,6 +929,8 @@ const layoutSpans = ({ geom, fit, mode, lang, entity }: { geom: ThingGeom; fit: 
       x1: r.x1,
       row: r.row,
       ...(r.tone ? { tone: r.tone } : {}),
+      ...(isCut(r.x0) ? { cutA: true as const } : {}),
+      ...(isCut(r.x1) ? { cutB: true as const } : {}),
       roofA,
       roofB,
       a,
@@ -923,13 +938,32 @@ const layoutSpans = ({ geom, fit, mode, lang, entity }: { geom: ThingGeom; fit: 
       ...(src ? { label: { text: src[lang], x: mid.x, y: mid.y - top - SPANS.labelGap } } : {}),
     }
   }
-  const cuts = ranges.filter((r) => r.tone === 'bad').map((r) => ({ x: r.x1, at: project(spanRoof(geom, r.x1), fit) }))
+  const cuts = cutXs.map((x) => ({ x, at: project(spanRoof(geom, x), fit) }))
   if (collapsed) {
     const x0 = Math.min(...ranges.map((r) => r.x0))
     const x1 = Math.max(...ranges.map((r) => r.x1))
-    return { collapsed, bars: [bar({ id: 'all', x0, x1, row: 0 }, false)], cuts }
+    return { collapsed, bars: [bar({ id: 'all', x0, x1, row: 0 }, false)], cuts, overlaps: [] }
   }
-  return { collapsed, bars: ranges.map((r) => bar(r, mode === 'wide')), cuts }
+  // 좁은 배치는 괄호가 한 줄이라 겹친 판이 포개져 한 선이 된다 — 겹친 바닥 범위를 따로 칠한다(넓은 배치는 두 줄로 번갈아 보인다)
+  const overlaps =
+    mode === 'tall'
+      ? ranges.flatMap((r, i) =>
+          ranges.slice(i + 1).flatMap((o, j) => {
+            const lo = Math.max(r.x0, o.x0)
+            const hi = Math.min(r.x1, o.x1)
+            if (hi - lo <= 1e-9) return []
+            // 바닥 x 1은 화면 k px — 짧으면 가운데를 중심으로 OVERLAP_MIN_PX까지
+            const half = Math.max(hi - lo, OVERLAP_MIN_PX / fit.k) / 2
+            const mid = (lo + hi) / 2
+            const [x0, x1] = hi - lo >= OVERLAP_MIN_PX / fit.k ? [lo, hi] : [mid - half, mid + half]
+            const up = spanRise(0)
+            const a = project(spanRoof(geom, x0), fit)
+            const b = project(spanRoof(geom, x1), fit)
+            return [{ key: `${i}-${i + 1 + j}`, x0, x1, a: { x: a.x, y: a.y - up }, b: { x: b.x, y: b.y - up } }]
+          }),
+        )
+      : []
+  return { collapsed, bars: ranges.map((r) => bar(r, mode === 'wide')), cuts, overlaps }
 }
 
 /** 맞춤에 넣는 괄호 조각: 괄호 두 끝의 판 ~ 지붕 칸, 넓은 배치의 이름 칸(두 언어 중 넓은 쪽) */

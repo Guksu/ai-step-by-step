@@ -35,6 +35,9 @@ describe('만드는 사람 레슨의 견본 달러', () => {
     expect(moneyProblems(t('100만 토큰당 10달러', '$10 per million tokens'))).toEqual([])
     expect(moneyProblems(t('하루 1,200달러 · 한 달 36,000달러', '$1,200 a day, $36,000 a month'))).toEqual([])
     expect(moneyProblems(t('돈 이야기가 없는 글', 'No money here'))).toEqual([])
+    // 영어 줄임말 won't의 won은 화폐가 아니다(글쓰기 안내 8절이 줄임말을 쓰게 한다)
+    expect(moneyProblems(t('고쳐서는 잡히지 않아요', "prompt changes won't fix it"))).toEqual([])
+    expect(moneyProblems(t('고쳐서는 잡히지 않아요', 'prompt changes won’t fix it'))).toEqual([])
   })
 
   it('소수 · 센트 · 다른 화폐를 막는다', () => {
@@ -42,6 +45,7 @@ describe('만드는 사람 레슨의 견본 달러', () => {
     expect(moneyProblems(t('30센트', '30 cents'))).not.toEqual([])
     expect(moneyProblems(t('400원', '$400'))).not.toEqual([])
     expect(moneyProblems(t('10달러', '€10'))).not.toEqual([])
+    expect(moneyProblems(t('10달러', 'about 400 won'))).not.toEqual([])
   })
 
   it('두 언어의 달러 수가 다르면 막는다', () => {

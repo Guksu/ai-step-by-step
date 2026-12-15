@@ -264,6 +264,13 @@
   stroke: var(--iso-slab-5);
   opacity: 0.6;
 }
+/* 좁은 배치의 겹친 몫: 판 위에 청크 색으로(끝은 각지게 — 겹친 범위 그대로) */
+.strip-span-overlap {
+  fill: none;
+  stroke: var(--pk-chunk);
+  stroke-width: 4;
+  stroke-linecap: butt;
+}
 .strip-span-tick {
   fill: none;
   stroke: var(--iso-line);

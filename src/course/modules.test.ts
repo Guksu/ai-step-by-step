@@ -31,9 +31,12 @@ describe('마지막 단계의 다음 레슨 — 고른 길에 따라', () => {
     expect(nextReadyIn({ list: LIST, id: '없는 레슨', track: 'builder' })).toBeNull()
   })
 
-  it('지금 목록(만드는 사람 레슨이 하나도 준비되지 않음)에서는 길과 상관없이 같은 답 — 1 ~ 18강 화면이 그대로다', () => {
+  it('지금 목록(04는 문서 쪼개기만 준비됨): 14강 뒤 만드는 사람 길은 문서 쪼개기, 누구나 길과 고르지 않은 길은 도구 쓰기', () => {
+    expect(nextReadyLessonMeta({ id: 'checking-answers', track: 'builder' })?.id).toBe('chunking')
+    for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'checking-answers', track })?.id).toBe('tool-use')
+    // 문서 쪼개기를 끝내면 길과 상관없이 도구 쓰기(04의 다른 레슨은 준비 중)
     for (const track of ['everyone', 'builder', null] as const) {
-      expect(nextReadyLessonMeta({ id: 'checking-answers', track })?.id).toBe('tool-use')
+      expect(nextReadyLessonMeta({ id: 'chunking', track })?.id).toBe('tool-use')
       expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track })).toBeNull()
     }
   })

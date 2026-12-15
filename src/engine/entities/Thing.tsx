@@ -400,7 +400,8 @@ const pt = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`
 
 /**
  * 청크 괄호(N1): 띠 지붕 위로 띄운 판(바닥 x축과 나란한 굵은 선)과 두 끝에서 지붕으로 내려오는 금. 겹친 괄호는 판이 포개져 짙다.
- * 끊긴 자리(tone 'bad')는 금이 빨강이고, 괄호 끝의 지붕에 짧은 톱니. 12px 셈으로 접히면 옅은 판 하나와 톱니만 남는다.
+ * 끊긴 자리(tone 'bad' 괄호의 끝)에 선 금만 빨강이고(괄호의 다른 끝은 보통 금), 괄호 끝의 지붕에 짧은 톱니. 12px 셈으로 접히면 옅은 판 하나와 톱니만 남는다.
+ * 좁은 배치(한 줄)의 겹친 몫은 청크 색으로 칠한다 — 포개진 판은 한 선으로 읽힌다.
  * 표시 알약의 세로 선은 위 층(알약 층)에 그려져 판 앞을 지나간다
  */
 const SpanBars = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
@@ -420,8 +421,8 @@ const SpanBars = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
         <g key={b.id} data-span={b.id}>
           {!sp.collapsed && (
             <>
-              <path className={`strip-span-tick${b.tone === 'bad' ? ' is-bad' : ''}`} d={`M${pt(b.roofA)}L${pt(b.a)}`} />
-              <path className={`strip-span-tick${b.tone === 'bad' ? ' is-bad' : ''}`} d={`M${pt(b.roofB)}L${pt(b.b)}`} />
+              <path className={`strip-span-tick${b.cutA ? ' is-bad' : ''}`} d={`M${pt(b.roofA)}L${pt(b.a)}`} />
+              <path className={`strip-span-tick${b.cutB ? ' is-bad' : ''}`} d={`M${pt(b.roofB)}L${pt(b.b)}`} />
             </>
           )}
           <path className="strip-span-bar" d={`M${pt(b.a)}L${pt(b.b)}`} />
@@ -431,6 +432,9 @@ const SpanBars = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
             </text>
           )}
         </g>
+      ))}
+      {sp.overlaps.map((o) => (
+        <path key={o.key} className="strip-span-overlap" d={`M${pt(o.a)}L${pt(o.b)}`} />
       ))}
       {sp.cuts.map((c) => (
         <path key={c.x.toFixed(2)} className="strip-span-cut" d={zig(c.x)} />
