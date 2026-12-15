@@ -1,7 +1,8 @@
 // 부품의 크기를 글자 수로 어림한다. 그리기 전에 크기를 알아야 배치·선·라벨 자리를 정할 수 있고,
 // 같은 함수를 테스트에서도 돌려 겹침을 미리 잡을 수 있다. 어림은 실제보다 조금 넓게 잡는다(겹침보다 여백이 낫다).
+import { checkRankBars, CUT_LABEL, MORE_TEXT, RANK, rankDeltaText, rankedBars, rankShown } from './rankBars'
 import { legendEntries, type LegendSwatch } from './strip'
-import type { BarsEntity, BlankEntity, BoardEntity, BoardResult, BubbleEntity, CurveEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerLang, PerMode, StripEntity, Tag, TokensEntity } from './types'
+import type { BarItem, BarsEntity, Role, BlankEntity, BoardEntity, BoardResult, BubbleEntity, CurveEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerLang, PerMode, StripEntity, Tag, TokensEntity } from './types'
 
 export const FONT = 13
 export const FONT_SMALL = 12
@@ -225,6 +226,50 @@ export type BarsLayout = {
     titleH: number
     pctFont: number
   }
+  /** N3 순위 막대(번호 · 꼬리표 · 잘라 내는 금 · "외 n"). 있으면 RankBars가 그린다 */
+  rank?: RankLayout
+}
+
+/** 순위 막대 줄 하나(카드 안 좌표). y는 줄 맨 위(제목 아래 첫 줄에서부터), i는 items의 차례 */
+export type RankRow = {
+  i: number
+  id: string
+  y: number
+  rank: number
+  delta: string
+  mark?: BarItem['mark']
+  label: string
+  value: string
+  /** 값 글자의 폭(값을 내린 줄에서 꼬리표를 그 뒤에 놓는다) */
+  valueW: number
+  /** 막대 길이(0~1, scaleX) */
+  fill: number
+  tone?: BarItem['tone']
+  /** 꼬리표: x는 꼬리표 칸의 왼쪽에서부터(값을 내린 줄은 값 뒤에서부터) */
+  tags: { text: string; w: number; x: number; role?: Role }[]
+}
+
+export type RankLayout = {
+  rowH: number
+  /** 첫 줄 위(카드 위에서부터) */
+  top: number
+  numX: number
+  deltaX: number
+  markX: number
+  labelX: number
+  barX: number
+  /** 막대 폭(0이면 막대 없음 — 좁은 배치 · bars: false) */
+  barW: number
+  /** 값 칸의 오른쪽 끝(값을 내린 줄은 쓰지 않는다) */
+  valueX: number
+  tagsX: number
+  tagsW: number
+  colGap: number
+  /** 이름과 값이 한 줄에 서지 못해 모든 줄의 값 · 꼬리표를 이름 아래로 내렸다(좁은 배치) */
+  stacked: boolean
+  rows: RankRow[]
+  cut?: { y: number; text: string; textW: number }
+  more?: { y: number; text: string }
 }
 export type PanelLayout = {
   kind: 'panel'
@@ -562,6 +607,90 @@ const measureRichBars = ({ entity, lang, compact, tight, tall }: { entity: BarsE
   const titleH = large ? 18 : BARS.titleH
   const h = pad * 2 + (title ? titleH + BARS.titleGap : 0) + entity.items.length * rowH - 4
   return { kind: 'bars', w: Math.max(w, titleW), h, title, labelW, pad, barW, colGap, rowH, rich: { pctW, noteW, mid: (rowH - 4) / 2, titleFont, titleH, pctFont } }
+}
+
+/**
+ * N3 순위 막대: [번호][순위 차이][맞음 · 없음][이름] … [막대][값][꼬리표]. 좁은 배치는 막대 없이 무대 폭 가득(무대 − 24),
+ * 줄은 많아야 5 + "외 n", 꼬리표는 한 글자. 이름과 값이 한 줄에 서지 못하면 모든 줄의 값 · 꼬리표를 이름 아래로 내린다
+ */
+const measureRankBars = ({ entity, lang, mode, compact, tight, stageWidth }: { entity: BarsEntity; lang: Lang; mode: Mode; compact: boolean; tight: boolean; stageWidth?: number }): BarsLayout => {
+  checkRankBars(entity)
+  const tall = mode === 'tall'
+  const pad = tight ? 9 : tall ? 12 : compact ? 14 : BARS.pad
+  const colGap = tight ? 5 : tall ? 8 : compact ? 10 : BARS.colGap
+  const title = entity.title ? pick({ text: entity.title, lang }) : undefined
+  const shown = rankShown({ entity, mode })
+  const items = entity.items.slice(0, shown)
+  const tagText = (t: NonNullable<BarItem['tags']>[number]) => (tall ? (t.short ? pick({ text: t.short, lang }) : [...pick({ text: t.text, lang })][0]) : pick({ text: t.text, lang }))
+  const tagsOf = (it: BarItem) => {
+    let x = 0
+    return (it.tags ?? []).map((t) => {
+      const text = tagText(t)
+      const w = textWidth({ text, size: FONT_SMALL, bold: true }) + RANK.tagPadX * 2
+      const out = { text, w, x, ...(t.role ? { role: t.role } : {}) }
+      x += w + RANK.tagGap
+      return out
+    })
+  }
+  const tagRows = items.map(tagsOf)
+  const tagsW = Math.max(0, ...tagRows.map((r) => (r.length ? r[r.length - 1].x + r[r.length - 1].w : 0)))
+  const deltas = items.map((it, i) => rankDeltaText({ was: it.was, rank: i + 1 }))
+  // 순위 차이 칸은 앞 순위를 적은 줄이 하나라도 있으면 비워 둔다 — 단계 사이에 이름 자리가 흔들리지 않게
+  const deltaW = entity.items.some((it) => it.was !== undefined) ? Math.max(textWidth({ text: '↑9', size: FONT_SMALL, mono: true, bold: true }), ...deltas.map((d) => textWidth({ text: d, size: FONT_SMALL, mono: true, bold: true }))) + RANK.deltaGap : 0
+  const markW = entity.items.some((it) => it.mark) ? RANK.mark + RANK.markGap : 0
+  const numW = entity.numbered ? RANK.numW : 0
+  const labelX = pad + numW + deltaW + markW
+  const labels = items.map((it) => pick({ text: it.label, lang }))
+  const values = items.map((it) => barValueText({ item: it, lang }))
+  const labelW = Math.max(0, ...labels.map((t) => textWidth({ text: t, size: FONT_BODY, bold: true })))
+  const valueW = Math.max(0, ...values.map((t) => textWidth({ text: t, size: FONT_SMALL, mono: true, bold: true })))
+  const barW = tall || entity.bars === false ? 0 : compact ? 40 : BARS.barW
+  const natural = labelX + labelW + (barW ? colGap + barW : 0) + colGap + valueW + (tagsW ? colGap + tagsW : 0) + pad
+  const titleW = title ? textWidth({ text: title, size: FONT_SMALL, bold: true }) + pad * 2 : 0
+  const avail = (stageWidth ?? 356) - 24
+  const stacked = tall && natural > avail
+  const w = tall ? avail : Math.max(natural, titleW)
+  const rowH = RANK.rowH + (stacked ? RANK.stackH : 0)
+  const tagsX = w - pad - tagsW
+  const valueX = stacked ? labelX : w - pad - (tagsW ? tagsW + colGap : 0)
+  const barX = valueX - valueW - colGap - barW
+  const cutAfter = entity.cutAfter
+  // 막대 길이: 3강과 같은 기준(가장 큰 값이 꽉 참, whole이면 100%) — 아주 작은 값도 막대 높이만큼은 보인다
+  const max = entity.scale === 'whole' ? 1 : Math.max(...entity.items.map((it) => it.p), 1e-9)
+  const fillOf = (p: number) => (p <= 0 || !barW ? 0 : Math.max(BARS.barH / barW, p / max))
+  const top = pad + (title ? BARS.titleH + BARS.titleGap : 0)
+  const rows: RankRow[] = items.map((it, i) => ({
+    i,
+    id: it.id ?? String(i),
+    y: i * rowH + (cutAfter !== undefined && i >= cutAfter ? RANK.cutH : 0),
+    rank: i + 1,
+    delta: deltas[i],
+    ...(it.mark ? { mark: it.mark } : {}),
+    label: labels[i],
+    value: values[i],
+    valueW: textWidth({ text: values[i], size: FONT_SMALL, mono: true, bold: true }),
+    fill: fillOf(it.p),
+    ...(it.tone ? { tone: it.tone } : {}),
+    tags: tagRows[i],
+  }))
+  const cutText = cutAfter !== undefined ? pick({ text: entity.cutLabel ?? CUT_LABEL, lang }) : ''
+  const cut = cutAfter !== undefined ? { y: cutAfter * rowH, text: cutText, textW: textWidth({ text: cutText, size: FONT_SMALL, bold: true }) } : undefined
+  const hidden = entity.items.length - shown
+  const listH = shown * rowH + (cut ? RANK.cutH : 0)
+  const more = hidden > 0 ? { y: listH, text: MORE_TEXT[lang](hidden) } : undefined
+  const h = top + listH + (more ? RANK.moreH : 0) + pad - 4
+  return {
+    kind: 'bars',
+    w,
+    h,
+    title,
+    labelW,
+    pad,
+    barW,
+    colGap,
+    rowH,
+    rank: { rowH, top, numX: pad, deltaX: pad + numW, markX: pad + numW + deltaW, labelX, barX, barW, valueX, tagsX, tagsW, colGap, stacked, rows, ...(cut ? { cut } : {}), ...(more ? { more } : {}) },
+  }
 }
 
 /** 좁은 배치에서는 오른쪽 반 칸에 들어가게 막대와 여백을 줄인다 */
@@ -902,6 +1031,8 @@ export const measureCard = ({
     case 'tokens':
       return measureTokens({ entity, lang, mode, maxWidth: Math.min(maxWidth, limit) })
     case 'bars':
+      // 순위 막대(N3)는 따로 잰다 — 새 속성이 없는 막대는 1 ~ 18강과 같은 길
+      if (rankedBars(entity)) return measureRankBars({ entity, lang, mode, compact, tight, stageWidth })
       return measureBars({ entity, lang, compact, tight, vertical: mode === 'tall' })
     case 'panel':
       return measurePanel({ entity, lang, mode, maxWidth: narrowWide ? Math.min(maxWidth, 270) : Math.min(maxWidth, limit), compact, stretchTo: stageWidth ? stageWidth - 24 : undefined })

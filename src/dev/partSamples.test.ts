@@ -35,4 +35,37 @@ describe('견본 무대 배치', () => {
     // 접혀도 끊긴 자리의 톱니는 남는다
     expect(at([294, 640]).cuts).toHaveLength(1)
   })
+
+  it('벡터 검색(N5 + N3): 10개 목록은 넓은 무대 10줄, 좁은 무대 5줄 + "외 5" · 막대 없음. 고리 · 칸이 그려진다', () => {
+    const sample = PART_SAMPLES.find((s) => s.id === 'vector')!
+    const at = ([width, height]: [number, number], step: number) => {
+      const fit = fitScenes({ scenes: sample.steps, width, height })
+      return layoutScene({ scene: sample.steps[step], lang: 'ko', width, height, fit })
+    }
+    const wide = at([950, 560], 2).cards.list.body
+    const tall = at([356, 600], 2).cards.list.body
+    if (wide.kind !== 'bars' || tall.kind !== 'bars') throw new Error('bars')
+    expect(wide.rank!.rows).toHaveLength(10)
+    expect(tall.rank!.rows).toHaveLength(5)
+    expect(tall.rank!.more!.text).toBe('외 5')
+    expect(tall.rank!.barW).toBe(0)
+    expect(at([950, 560], 2).things.map.map!.ring).toBeDefined()
+    expect(at([294, 640], 3).things.map.map!.regions!.lit).toHaveLength(1)
+    // 좁은 무대의 지도는 질문과 가까운 점만 이름을 단다
+    const named = at([294, 640], 1).things.map.map!.dots.filter((d) => !d.bare).map((d) => d.id)
+    expect(named.sort()).toEqual(['k1', 'k2', 'k3', 'q'])
+  })
+
+  it('순위 막대 견본: 가장 좁은 무대는 긴 이름 때문에 값을 이름 아래로 내린다, 넓은 무대는 한 줄', () => {
+    const sample = PART_SAMPLES.find((s) => s.id === 'rerank')!
+    const body = ([width, height]: [number, number]) => {
+      const fit = fitScenes({ scenes: sample.steps, width, height })
+      const b = layoutScene({ scene: sample.steps[1], lang: 'ko', width, height, fit }).cards.list.body
+      if (b.kind !== 'bars') throw new Error('bars')
+      return b.rank!
+    }
+    expect(body([294, 640]).stacked).toBe(true)
+    expect(body([950, 560]).stacked).toBe(false)
+    expect(body([950, 560]).rows.find((r) => r.id === 'order')!.delta).toBe('↑5')
+  })
 })

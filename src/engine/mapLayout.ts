@@ -17,7 +17,7 @@ import type { Lang, MapEntity, Mode } from './types'
  * far: 이름을 점에서 더 떼어 보는 거리(px). 8을 넘기면 이웃 점의 이름처럼 읽힌다,
  * nearer: 다른 점이 제 점보다 이만큼 더 멀어야 한다(이름 칸에서 점 가운데까지, px)
  */
-export const MAP = { h: 10, margin: 0.05, dot: 5.5, focus: 7.5, ratio: 0.577, labelH: 16, gap: 3, distGap: 4, inPlate: 2, far: [0, 2, 4, 6, 8], farther: [12, 16, 20], nearer: 2 } as const
+export const MAP = { h: 10, margin: 0.05, dot: 5.5, focus: 7.5, query: 8.5, ratio: 0.577, labelH: 16, gap: 3, distGap: 4, inPlate: 2, far: [0, 2, 4, 6, 8], farther: [12, 16, 20], nearer: 2 } as const
 
 /** 당기는 선의 굵기(px): 세기에 따라. 낱말 줄의 연결보다 가늘게 — 지도 위 이름을 가리지 않게 */
 export const pullWidth = (pct: number) => Math.round((0.8 + pct * 0.06) * 10) / 10
@@ -25,7 +25,13 @@ export const pullWidth = (pct: number) => Math.round((0.8 + pct * 0.06) * 10) / 
 /** 지킬 것을 어긴 자리의 흠(찾기에서 쓰지 않는 자리 — 서로 겹칠 때의 흠 100보다 크다) */
 const HARD = 150
 
-export type MapDotState = 'focus' | 'near' | 'plain' | 'dim'
+/** query(N5): 질문 점 — 원판 대신 바닥에 누운 마름모, 질문 색 */
+export type MapDotState = 'query' | 'focus' | 'near' | 'plain' | 'dim'
+
+/** N5 점 수의 상한(이름 없는 점은 자리 찾기를 늘리지 않지만, 그리는 요소가 는다) */
+export const MAP_MAX_DOTS = 60
+/** N5 칸 나눔의 상한(한 변) */
+export const MAP_MAX_REGIONS = 8
 
 export type MapDotLayout = {
   id: string
@@ -52,12 +58,23 @@ export type MapLineLayout = { from: string; to: string; a: Point; b: Point; text
 /** 당기는 선(6강): 옮겨 간 점에서 섞인 낱말로. strong은 세기가 가장 큰 것 하나 */
 export type MapPullLayout = { to: string; a: Point; b: Point; width: number; pct: number; strong: boolean }
 
+/**
+ * 닿는 거리 고리(N5): 판 위에 누운 원. c는 가운데(from 점), r은 바닥 반지름, rx · ry는 화면 타원의 반지름.
+ * clip은 판 윗면 — 판 밖으로 나간 부분을 자른다(맞춤은 판의 꼴만 본다)
+ */
+export type MapRingLayout = { from: string; to: string; c: Point; r: number; rx: number; ry: number; clip: Point[] }
+
+/** 칸(N5): 판 안쪽 금(화면 선분)과 켠 칸의 꼴(판 윗면 높이) */
+export type MapRegionsLayout = { lines: [Point, Point][]; lit: Point[][] }
+
 export type MapLayout = {
   dots: MapDotLayout[]
   lines: MapLineLayout[]
   pulls: MapPullLayout[]
   /** 판 윗면의 화면 꼴(이름이 이 안에 든다) */
   top: Point[]
+  ring?: MapRingLayout
+  regions?: MapRegionsLayout
 }
 
 type Foot = { x0: number; y0: number; x1: number; y1: number }
@@ -76,17 +93,40 @@ export const mapFloor = ({ entity, foot, x, y }: { entity: MapEntity; foot: Foot
 
 export const mapSize = (entity: MapEntity, mode: Mode) => pickMode(entity.size, mode) ?? 300
 
+/** 데이터 거리 → 바닥 거리(mapFloor와 같은 비율 — 고리의 반지름) */
+export const mapRingRadius = ({ entity, size, dist }: { entity: MapEntity; size: number; dist: number }) => {
+  const m = size * MAP.margin
+  const [dx0, dx1] = entity.domain.x
+  const [dy0, dy1] = entity.domain.y
+  return (dist * (size - m * 2)) / Math.max(dx1 - dx0, dy1 - dy0)
+}
+
+/** N5 속성의 잘못(없는 점 · 상한 넘음)을 그리기 전에 막는다 — 레슨 글의 실수를 조용히 넘기지 않는다 */
+const checkMap = (entity: MapEntity) => {
+  const ids = new Set(entity.dots.map((d) => d.id))
+  if (entity.dots.length > MAP_MAX_DOTS) throw new Error(`지도 점은 많아야 ${MAP_MAX_DOTS}개다(${entity.dots.length})`)
+  if (entity.query !== undefined && !ids.has(entity.query)) throw new Error(`지도 query: 없는 점 ${entity.query}`)
+  if (entity.reach && (!ids.has(entity.reach.from) || !ids.has(entity.reach.to))) throw new Error(`지도 reach: 없는 점 ${entity.reach.from} · ${entity.reach.to}`)
+  const g = entity.regions
+  if (g) {
+    const ok = (n: number) => Number.isInteger(n) && n >= 1 && n <= MAP_MAX_REGIONS
+    if (!ok(g.cols) || !ok(g.rows)) throw new Error(`지도 regions: 칸은 1 ~ ${MAP_MAX_REGIONS}(${g.cols} × ${g.rows})`)
+    for (const [c, r] of g.lit ?? []) if (!(c >= 0 && c < g.cols && r >= 0 && r < g.rows)) throw new Error(`지도 regions: 판 밖의 켠 칸 [${c}, ${r}]`)
+  }
+}
+
 const stateOf = (entity: MapEntity, id: string): MapDotState => {
+  if (entity.query === id) return 'query'
   if (entity.faint?.includes(id)) return 'dim'
   if (entity.focus === id) return 'focus'
   if (entity.near?.includes(id)) return 'near'
   return entity.dim ? 'dim' : 'plain'
 }
 
-const RANK: Record<MapDotState, number> = { focus: 0, near: 1, plain: 2, dim: 3 }
+const RANK: Record<MapDotState, number> = { query: 0, focus: 0, near: 1, plain: 2, dim: 3 }
 
 /** 이름 글자의 폭(이름 칸은 양옆 2px씩 더 넓다). 거리 수는 고정폭 숫자로 조금 작게 */
-export const mapWordWidth = (text: string, state: MapDotState) => textWidth({ text, size: FONT, bold: state === 'focus' || state === 'near' })
+export const mapWordWidth = (text: string, state: MapDotState) => textWidth({ text, size: FONT, bold: state === 'focus' || state === 'near' || state === 'query' })
 export const mapDistWidth = (dist: string) => textWidth({ text: dist, size: FONT_SMALL, mono: true, bold: true })
 const labelWidth = ({ text, state, dist }: { text: string; state: MapDotState; dist?: string }) =>
   mapWordWidth(text, state) + (dist ? MAP.distGap + mapDistWidth(dist) : 0) + 4
@@ -402,6 +442,8 @@ type MapInput = {
   width: number
   height: number
   avoid: { polys: Point[][]; boxes: Box[]; lines: Point[][] }
+  /** 배치(N5: 좁은 배치에 질문 점이 있으면 질문 · focus · near만 이름을 단다). 없으면 넓은 배치처럼 */
+  mode?: Mode
 }
 
 /**
@@ -433,7 +475,9 @@ const hashAvoid = (avoid: MapInput['avoid']) => {
 
 export const layoutMap = (input: MapInput): MapLayout => {
   const { entity, foot, fit, lang, width, height, avoid } = input
-  const key = [JSON.stringify(entity), foot.x0, foot.y0, foot.x1, foot.y1, fit.ox, fit.oy, fit.k, lang, width, height, hashAvoid(avoid)].join('|')
+  checkMap(entity)
+  // 배치는 질문 점이 있는 지도에서만 그림을 바꾼다 — 5 · 6강의 열쇠는 그대로 둔다
+  const key = [JSON.stringify(entity), foot.x0, foot.y0, foot.x1, foot.y1, fit.ox, fit.oy, fit.k, lang, width, height, hashAvoid(avoid), entity.query ? (input.mode ?? 'wide') : ''].join('|')
   const hit = MEMO.get(key)
   if (hit) return hit
   const out = placeMap(input)
@@ -451,20 +495,46 @@ const fromOffset = ({ entity, foot, fit, d, lang }: { entity: MapEntity; foot: F
   return { x: pa.x - pb.x, y: pa.y - pb.y }
 }
 
-const placeMap = ({ entity, foot, fit, lang, width, height, avoid }: MapInput): MapLayout => {
+/** 칸(N5): 바닥 범위를 cols × rows로 나눈 안쪽 금과 켠 칸의 꼴(판 윗면 높이) */
+const regionsOf = ({ entity, foot, P }: { entity: MapEntity; foot: Foot; P: (x: number, y: number) => Point }): MapRegionsLayout | undefined => {
+  const g = entity.regions
+  if (!g) return undefined
+  const cw = (foot.x1 - foot.x0) / g.cols
+  const ch = (foot.y1 - foot.y0) / g.rows
+  const lines: [Point, Point][] = []
+  for (let c = 1; c < g.cols; c += 1) lines.push([P(foot.x0 + c * cw, foot.y0), P(foot.x0 + c * cw, foot.y1)])
+  for (let r = 1; r < g.rows; r += 1) lines.push([P(foot.x0, foot.y0 + r * ch), P(foot.x1, foot.y0 + r * ch)])
+  const lit = (g.lit ?? []).map(([c, r]) => {
+    const x0 = foot.x0 + c * cw
+    const y0 = foot.y0 + r * ch
+    return [P(x0, y0), P(x0 + cw, y0), P(x0 + cw, y0 + ch), P(x0, y0 + ch)]
+  })
+  return { lines, lit }
+}
+
+/** 고리를 이름 피하기에 쓰는 꺾은선(타원 둘레 48점) */
+const ringPolyline = (r: MapRingLayout): Point[] =>
+  Array.from({ length: 49 }, (_, i) => {
+    const t = (i / 48) * Math.PI * 2
+    return { x: r.c.x + Math.cos(t) * r.rx, y: r.c.y + Math.sin(t) * r.ry }
+  })
+
+const placeMap = ({ entity, foot, fit, lang, width, height, avoid, mode }: MapInput): MapLayout => {
   const z = MAP.h
   const P = (x: number, y: number) => project({ x, y, z }, fit)
   const top = [P(foot.x0, foot.y0), P(foot.x1, foot.y0), P(foot.x1, foot.y1), P(foot.x0, foot.y1)]
   const shown = entity.shown ? entity.dots.filter((d) => entity.shown!.includes(d.id)) : entity.dots
   const appear = entity.appear ?? []
+  // 좁은 배치의 질문 지도(N5): 질문 · focus · near 점만 이름을 단다
+  const unnamed = (state: MapDotState) => !!entity.query && mode === 'tall' && (state === 'plain' || state === 'dim')
   const dots: MapDotLayout[] = shown.map((d) => {
     const state = stateOf(entity, d.id)
     const f = mapFloor({ entity, foot, x: pickLang(d.x, lang)!, y: pickLang(d.y, lang)! })
-    const rx = state === 'focus' ? MAP.focus : MAP.dot
+    const rx = state === 'query' ? MAP.query : state === 'focus' ? MAP.focus : MAP.dot
     const enter = appear.indexOf(d.id)
     return {
       id: d.id,
-      text: d.label[lang],
+      text: d.label ? d.label[lang] : '',
       state,
       c: P(f.x, f.y),
       rx,
@@ -472,7 +542,7 @@ const placeMap = ({ entity, foot, fit, lang, width, height, avoid }: MapInput): 
       label: { x: 0, y: 0, w: 0, h: 0 },
       ...(enter >= 0 ? { enter: appear.filter((id) => shown.some((s) => s.id === id)).indexOf(d.id) } : {}),
       ...(d.from ? { from: fromOffset({ entity, foot, fit, d, lang }) } : {}),
-      ...(entity.faint?.includes(d.id) ? { bare: true as const } : {}),
+      ...(entity.faint?.includes(d.id) || !d.label || unnamed(state) ? { bare: true as const } : {}),
     }
   })
   const byId = new Map(dots.map((d) => [d.id, d]))
@@ -508,6 +578,19 @@ const placeMap = ({ entity, foot, fit, lang, width, height, avoid }: MapInput): 
   })
   const segLines = segs.map((s) => [s.a, s.b])
   const pullLines = pulls.map((s) => [s.a, s.b])
+  // 닿는 거리 고리(N5): 가운데는 from 점, 바닥 반지름은 두 점의 바닥 거리
+  let ring: MapRingLayout | undefined
+  if (entity.reach) {
+    const pt = (id: string) => {
+      const d = entity.dots.find((x) => x.id === id)!
+      return mapFloor({ entity, foot, x: pickLang(d.x, lang)!, y: pickLang(d.y, lang)! })
+    }
+    const a = pt(entity.reach.from)
+    const b = pt(entity.reach.to)
+    const r = Math.hypot(b.x - a.x, b.y - a.y)
+    ring = { from: entity.reach.from, to: entity.reach.to, c: P(a.x, a.y), r, rx: r * fit.k * Math.SQRT2 * 0.866, ry: r * fit.k * Math.SQRT2 * 0.5, clip: top }
+  }
+  const ringPts = ring ? ringPolyline(ring) : []
 
   const inStage = (b: Box) => b.x >= 2 && b.y >= 2 && b.x + b.w <= width - 2 && b.y + b.h <= height - 2
   const clearOutside = (b: Box) =>
@@ -534,6 +617,8 @@ const placeMap = ({ entity, foot, fit, lang, width, height, avoid }: MapInput): 
     // 당기는 선은 판 밖으로 나가는 것(20)보다 가벼운 흠 — 이름의 바탕 테두리가 가는 선 위에 그려져 읽히고,
     // 판 가장자리의 이름("운동화")이 판 밖에 매달리지 않게
     for (const [a, c] of pullLines) if (segmentHitsBox({ a, b: c, box: b, inset: -1 })) n += 8
+    // 고리 선(N5): 이름의 바탕 테두리가 선 위에 그려져 읽히므로 가벼운 흠
+    if (ringPts.slice(1).some((q, i) => segmentHitsBox({ a: ringPts[i], b: q, box: b, inset: -1 }))) n += 6
     return n
   }
   const optionsAt = (fars: readonly number[]) =>
@@ -571,7 +656,8 @@ const placeMap = ({ entity, foot, fit, lang, width, height, avoid }: MapInput): 
   order.forEach((d, i) => {
     d.label = options[i][pick[i]].box
   })
-  return { dots, lines, pulls, top }
+  const regions = regionsOf({ entity, foot, P })
+  return { dots, lines, pulls, top, ...(ring ? { ring } : {}), ...(regions ? { regions } : {}) }
 }
 
 /** 판 위의 이름 칸(배치 점검과 다른 라벨이 피할 칸) */

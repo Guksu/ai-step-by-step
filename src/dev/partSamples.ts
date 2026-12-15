@@ -1,7 +1,7 @@
-// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드).
+// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대).
 // 레슨보다 부품을 먼저 만들므로 부품마다 단계 몇 개로 꼴을 보인다. 견본 무대 · 시험(partSamples.test.ts) · 브라우저 확인(check.cjs --dev)이 함께 쓴다.
 // 레슨 데이터가 아니다 — 글은 꼴을 보이는 견본이다
-import type { BubbleEntity, Entity, Flow, Link, Role, Scene, StripEntity, StripSegment, StripSpan, Text } from '../engine/types'
+import type { BarItem, BarsEntity, BubbleEntity, CardEntity, Entity, Flow, Link, MapDot, MapEntity, Role, Scene, StripEntity, StripSegment, StripSpan, Text } from '../engine/types'
 
 const T = (ko: string, en: string): Text => ({ ko, en })
 type At = { wide: [number, number]; tall: [number, number] }
@@ -257,4 +257,182 @@ const docs: PartSample = {
   ],
 }
 
-export const PART_SAMPLES: PartSample[] = [chunks, collapse, overlap, overlays, windowSample, docs]
+// ── N5 지도 확장 + N3 순위 막대: 벡터 검색 ───────────────────
+
+/** 질문 점(데이터 좌표) — 근사 색인 4 × 4의 칸 [2, 2] 안이다 */
+const Q = { x: 5.6, y: 4.4 }
+/** 가까운 청크 열 개(가까운 차례). 앞 다섯만 지도에 이름이 있다 — 뒤 다섯은 목록이 이름을 말한다 */
+const NEAR: { id: string; n: number; x: number; y: number }[] = [
+  { id: 'k1', n: 7, x: 6.2, y: 4.9 },
+  { id: 'k2', n: 3, x: 4.8, y: 4.0 },
+  { id: 'k3', n: 12, x: 6.4, y: 3.6 },
+  { id: 'k4', n: 5, x: 5.3, y: 3.1 },
+  { id: 'k5', n: 9, x: 4.3, y: 5.2 },
+  { id: 'k6', n: 21, x: 7.1, y: 4.9 },
+  { id: 'k7', n: 14, x: 5.9, y: 6.0 },
+  { id: 'k8', n: 30, x: 3.9, y: 3.6 },
+  { id: 'k9', n: 2, x: 7.0, y: 3.0 },
+  { id: 'k10', n: 18, x: 3.8, y: 5.6 },
+]
+const distOf = (d: { x: number; y: number }) => Math.hypot(d.x - Q.x, d.y - Q.y)
+
+/** 이름 없는 청크 점(정해진 수열 — 늘 같은 그림). 질문에서 2.4보다 먼 곳만 */
+const FAINT: MapDot[] = (() => {
+  let seed = 23
+  const r = () => {
+    seed = (seed * 16807) % 2147483647
+    return seed / 2147483647
+  }
+  const out: MapDot[] = []
+  while (out.length < 38) {
+    const x = 0.4 + r() * 9.2
+    const y = 0.4 + r() * 9.2
+    if (Math.hypot(x - Q.x, y - Q.y) > 2.4) out.push({ id: `f${out.length}`, x, y })
+  }
+  return out
+})()
+
+const chunkName = (n: number) => T(`청크 ${n}`, `Chunk ${n}`)
+const MAP_DOTS: MapDot[] = [
+  { id: 'q', label: T('질문', 'Question'), ...Q },
+  ...NEAR.map((d, i) => ({ id: d.id, x: d.x, y: d.y, ...(i < 5 ? { label: chunkName(d.n) } : {}) })),
+  ...FAINT,
+]
+
+const chunkMap = (over: Partial<MapEntity>): MapEntity => ({
+  kind: 'map',
+  label: T('청크 지도', 'Chunk map'),
+  dots: MAP_DOTS,
+  domain: { x: [0, 10], y: [0, 10] },
+  size: { wide: 290, tall: 250 },
+  at: { wide: [60, -250], tall: [0, -40] },
+  query: 'q',
+  faint: FAINT.map((d) => d.id),
+  ...over,
+})
+
+/** 가까운 차례 목록: 값은 거리, 막대는 가까울수록 길다 */
+const nearList = ({ k, over = {}, items }: { k: number; over?: Partial<BarsEntity>; items?: BarItem[] }): BarsEntity => ({
+  kind: 'bars',
+  title: T(`가까운 청크 ${k}개`, `${k} nearest chunks`),
+  numbered: true,
+  items:
+    items ??
+    NEAR.slice(0, k).map((d) => {
+      const dist = distOf(d)
+      return { id: d.id, label: chunkName(d.n), p: 1 - dist / 2.5, text: T(dist.toFixed(2), dist.toFixed(2)) }
+    }),
+  maxRows: { wide: 10, tall: 5 },
+  at: { wide: [7.3, 0.3], tall: [0.1, 9.9] },
+  ...over,
+})
+
+const vector: PartSample = {
+  id: 'vector',
+  title: '벡터 검색: 질문 점 · 고리 · 칸(N5) + 순위 목록(N3)',
+  note: '1: 이름 없는 청크 점 수십 개 + 질문 마름모. 2: 가까운 3개 + 닿는 거리 고리 + 목록. 3: 10개(좁은 무대는 5줄 + 외 5). 4: 4 × 4 칸, 질문 칸만 잼 — 칸 경계 바로 밖의 청크 3을 놓침(목록의 표시)',
+  steps: [
+    { entities: { map: chunkMap({}) }, links: {}, flows: [] },
+    { entities: { map: chunkMap({ near: ['k1', 'k2', 'k3'], dim: true, reach: { from: 'q', to: 'k3' } }), list: nearList({ k: 3 }) }, links: {}, flows: [] },
+    { entities: { map: chunkMap({ near: NEAR.map((d) => d.id), dim: true, reach: { from: 'q', to: 'k10' } }), list: nearList({ k: 10 }) }, links: {}, flows: [] },
+    {
+      entities: {
+        map: chunkMap({ near: ['k1', 'k3', 'k4'], dim: true, regions: { cols: 4, rows: 4, lit: [[2, 2]] } }),
+        list: nearList({
+          k: 3,
+          over: { title: T('질문 칸에서 찾은 청크', 'Chunks from the query cell') },
+          items: [NEAR[0], NEAR[1], NEAR[2]].map((d, i) => {
+            const dist = distOf(d)
+            return i === 1
+              ? { id: d.id, label: chunkName(d.n), p: 1 - dist / 2.5, text: T('놓침', 'missed'), mark: 'miss' as const }
+              : { id: d.id, label: chunkName(d.n), p: 1 - dist / 2.5, text: T(dist.toFixed(2), dist.toFixed(2)), mark: 'hit' as const }
+          }),
+        }),
+      },
+      links: {},
+      flows: [],
+    },
+  ],
+}
+
+// ── N3 순위 막대: 섞어 찾고 다시 줄 세우기 ───────────────────
+
+const MEANING = { text: T('뜻', 'Meaning'), short: T('뜻', 'M'), role: 'model' as Role }
+const KEYWORD = { text: T('글자', 'Keyword'), short: T('글', 'K'), role: 'data' as Role }
+type Doc = { id: string; label: Text; tags: (typeof MEANING)[] }
+const DOCS: Record<string, Doc> = {
+  refund: { id: 'refund', label: T('환불 규정', 'Refund policy'), tags: [MEANING] },
+  sale: { id: 'sale', label: T('세일 상품 환불', 'Sale item refunds'), tags: [MEANING, KEYWORD] },
+  swap: { id: 'swap', label: T('교환 안내', 'Exchanges'), tags: [MEANING] },
+  order: { id: 'order', label: T('주문 20241130-118 안내', 'Order 20241130-118 notice'), tags: [KEYWORD] },
+  ship: { id: 'ship', label: T('배송 조회', 'Tracking'), tags: [MEANING] },
+  size: { id: 'size', label: T('사이즈 표', 'Size chart'), tags: [KEYWORD] },
+  notice: { id: 'notice', label: T('지난 공지 10번', 'Old notice no. 10'), tags: [KEYWORD] },
+  faq: { id: 'faq', label: T('자주 묻는 질문 4', 'FAQ 4'), tags: [MEANING] },
+}
+const rows = (order: [string, number, number?][], marks: Record<string, 'hit'> = {}): BarItem[] =>
+  order.map(([id, score, was]) => ({
+    id,
+    label: DOCS[id].label,
+    tags: DOCS[id].tags,
+    p: score,
+    text: T(score.toFixed(2), score.toFixed(2)),
+    ...(was !== undefined ? { was } : {}),
+    ...(marks[id] ? { mark: marks[id] } : {}),
+  }))
+
+const searcher: CardEntity = { kind: 'card', icon: 'search', label: T('검색기', 'Search'), sub: T('뜻 · 글자', 'Meaning · keyword'), role: 'data', at: { wide: [-30, 150], tall: [-80, 60] } }
+const reranker: CardEntity = { kind: 'card', icon: 'sort', label: T('재순위기', 'Reranker'), role: 'data', at: { wide: [170, -30], tall: [80, -100] } }
+const rankList = (over: Partial<BarsEntity> & { items: BarItem[] }): BarsEntity => ({
+  kind: 'bars',
+  title: T('합친 목록', 'Merged list'),
+  numbered: true,
+  cutAfter: 5,
+  cutLabel: T('상위 5개만 다시 줄 세움', 'Rerank the top 5 only'),
+  at: { wide: [6.6, 0.3], tall: [0.1, 9.9] },
+  ...over,
+})
+const rerankLinks: Record<string, Link> = { pass: { from: 'searcher', to: 'reranker' } }
+
+const rerank: PartSample = {
+  id: 'rerank',
+  title: '순위 막대(N3): 꼬리표 · 잘라 내는 금 · 옮겨 감',
+  note: '1: 합친 목록 8줄(꼬리표 뜻 · 글자, 상위 5 금). 2: 다시 줄 세움 — 주문 문서가 ↑5, 맞은 줄 표시. 3: 뒤 둘이 나가고 하나가 들어온다. 좁은 무대는 막대 없이 5줄 + 외 n, 긴 이름이면 값을 이름 아래로',
+  steps: [
+    {
+      entities: {
+        searcher,
+        reranker,
+        list: rankList({ items: rows([['refund', 0.82], ['sale', 0.79], ['swap', 0.74], ['ship', 0.66], ['faq', 0.61], ['order', 0.58], ['size', 0.52], ['notice', 0.47]]) }),
+      },
+      links: rerankLinks,
+      flows: [],
+    },
+    {
+      entities: {
+        searcher,
+        reranker,
+        list: rankList({
+          title: T('다시 줄 세운 목록', 'Reranked list'),
+          items: rows([['order', 0.94, 6], ['sale', 0.81], ['refund', 0.63, 1], ['swap', 0.57], ['ship', 0.41, 4], ['faq', 0.33], ['size', 0.3], ['notice', 0.25]], { order: 'hit' }),
+        }),
+      },
+      links: rerankLinks,
+      flows: [],
+    },
+    {
+      entities: {
+        searcher,
+        reranker,
+        list: rankList({
+          title: T('다시 줄 세운 목록', 'Reranked list'),
+          items: rows([['order', 0.94], ['sale', 0.81], ['refund', 0.63], ['swap', 0.57], ['ship', 0.41], ['faq', 0.33]], { order: 'hit' }),
+        }),
+      },
+      links: rerankLinks,
+      flows: [],
+    },
+  ],
+}
+
+export const PART_SAMPLES: PartSample[] = [chunks, collapse, overlap, overlays, windowSample, docs, vector, rerank]

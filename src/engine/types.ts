@@ -260,7 +260,8 @@ export type StripEntity = EntityBase & {
 /** 낱말 지도의 점 하나(5강). x·y는 데이터 좌표(0~10) — 판 윗면에 같은 비율로 펼친다 */
 export type MapDot = {
   id: string
-  label: Text
+  /** 이름. N5부터 없어도 된다 — 이름 없는 점은 점만 그린다(벡터 검색의 옅은 청크 점 수십 개) */
+  label?: Text
   /** 언어마다 다를 수 있다(6강의 섞은 자리는 두 언어의 세기가 달라 조금 다른 곳이다) */
   x: PerLang<number>
   y: PerLang<number>
@@ -301,6 +302,15 @@ export type MapEntity = EntityBase & {
    * 세기는 언어마다 다를 수 있고, 0이면 그 언어에서는 긋지 않는다. 같은 두 점 사이의 거리 선은 글자만 남는다
    */
   pulls?: { from: string; to: { id: string; pct: PerLang<number> }[] }
+  /**
+   * N5: 질문 점의 id — 그 점은 원판 대신 바닥에 누운 마름모(질문 색)로 그린다. 좁은 배치에서는 질문 · focus · near 점만 이름을 단다
+   * (이름 없는 점 수십 개 가운데 가까운 k개만 읽히게)
+   */
+  query?: string
+  /** N5: from 점을 중심으로 to 점까지 닿는 고리 — 판 위에 누운 점선 원(화면에서는 타원), 판 밖으로 나간 부분은 판 가장자리에서 자른다 */
+  reach?: { from: string; to: string }
+  /** N5: 판을 cols × rows 칸으로 나눈 금(근사 색인). lit은 켠 칸 [열, 행](0부터, 열은 바닥 +x · 행은 바닥 +y) — 옅은 면. 많아야 8 × 8 */
+  regions?: { cols: number; rows: number; lit?: [number, number][] }
 }
 
 /**
@@ -479,7 +489,18 @@ export type BarItem = {
    * 'answer': 정답(8강 연습 문제) — 이름·값·막대를 강조 색으로, 맨 오른쪽 칸에 "정답"(색만으로 말하지 않는다)
    */
   tone?: 'bad' | 'answer'
+  /** N3: 같은 id면 단계 사이에 같은 줄 — 자리가 바뀌면 옮겨 간다(translateY 420ms). 하나라도 있으면 모든 줄에 있어야 한다 */
+  id?: string
+  /** N3: 줄 끝 작은 꼬리표(어느 검색기에서 왔는지). 줄마다 둘까지. 좁은 배치는 첫 글자 한 자(short가 있으면 그것) */
+  tags?: BarTag[]
+  /** N3: 맞은 줄(체크 원) · 찾아야 했는데 없는 줄(점선 빈 원) — ResultIcon grounded · unknown 그대로 */
+  mark?: 'hit' | 'miss'
+  /** N3: 앞 단계의 순위(1부터). 지금 순위와 다르면 이름 앞에 "↑2" · "↓1" 글자가 정지 글자로 남는다(움직임을 놓쳐도, 동작 줄이기에서도) */
+  was?: number
 }
+
+/** 순위 막대 줄의 꼬리표(N3): 역할 색의 옅은 면 + 짙은 글자. role이 없으면 무채색 */
+export type BarTag = { text: Text; short?: Text; role?: Role }
 
 /**
  * 뽑기(3강): 강조 띠가 그 줄에 놓인다. spin이면 후보들 위를 오가다가 그 줄에 멈춘다(pick.ts — 멈추는 자리는 데이터다).
@@ -501,6 +522,17 @@ export type BarsEntity = EntityBase & {
   size?: 'large'
   /** 셈판: 막대 칸을 이 수로 나눠 금을 긋는다(100번을 10칸으로) */
   ticks?: number
+  // ── N3 순위 막대: 아래 하나라도 있거나 줄에 id · tags · mark · was가 있으면 순위 막대로 재고 그린다(없으면 1 ~ 18강 그대로) ──
+  /** 줄 앞 순위 번호(1부터, 보이는 차례) */
+  numbered?: true
+  /** 이 줄(1부터 센 순위) 뒤에 "여기까지 가져옴" 점선 금 + 12px 글자. 1 ~ 줄 수 − 1 */
+  cutAfter?: number
+  /** 잘라 내는 금의 글자(없으면 "여기까지 가져옴") */
+  cutLabel?: Text
+  /** false: 막대 없이 이름 · 값만. 좁은 배치는 늘 막대 없음 */
+  bars?: false
+  /** 넘는 줄은 "외 n" 한 줄로. 좁은 배치는 기본 5(넘게 적으면 오류), 넓은 배치는 많아야 10 */
+  maxRows?: PerMode<number>
 }
 
 /** split이 있으면 줄 아래에 두 부분으로 나뉜 막대를 그린다(예: 읽기 · 쓰기 초). detail은 그 아래의 글자 줄 */

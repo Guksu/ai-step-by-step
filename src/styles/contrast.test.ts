@@ -69,6 +69,15 @@ const pairs = () => {
   // N1 덮개 셋: 무늬는 같은 무채색 면 위(불투명)라 그 면과만 만난다. 구간 테두리(역할 외곽선)도 그 면 위
   graphic.push(['iso-cache-dot', 'iso-mask-bg'], ['iso-poison-line', 'iso-mask-bg'], ['iso-summary-line', 'iso-mask-bg'])
   for (const r of ['system', 'data', 'model']) graphic.push([`iso-${r}-5`, 'iso-mask-bg'])
+  // N5 지도 확장: 고리 · 질문 점(질문 색)과 칸 금(선 색)은 판 윗면 위와 켠 칸 위, 이름 글자도 켠 칸 위
+  for (const face of ['iso-slab-1', 'iso-map-lit']) {
+    graphic.push(['iso-user-5', face], ['iso-line', face])
+    text.push(['iso-ink', face], ['iso-user-ink', face])
+  }
+  // N3 순위 막대: 무채색 꼬리표(옅은 면 위 글자), 순위 차이 글자(질문 잉크) · 잘라 내는 금(선 색)은 카드 면 위.
+  // 역할 색 꼬리표(iso-{역할}-1 위 iso-{역할}-ink)는 위의 말풍선 짝이 이미 본다
+  text.push(['iso-ink', 'iso-track'], ['iso-user-ink', 'iso-card'])
+  graphic.push(['iso-line', 'iso-card'])
   // N1 청크 괄호: 판 · 금은 바탕(무대) 위, 이름 글자는 바탕 위
   for (const c of canvas) {
     graphic.push(['iso-line', c], ['pk-bad', c])

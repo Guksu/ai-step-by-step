@@ -2,10 +2,12 @@
 // 3강의 꼴(rich)은 따로 그린다: 큰 카드, 100%가 꽉 차는 막대, 반올림 규칙을 거친 글자 값, 잘린 후보, 뽑기의 강조 띠, 셈판의 칸 금.
 // 1·2강의 카드는 rich가 아니므로 예전과 똑같은 요소를 같은 순서로 그린다.
 import type React from 'react'
-import { useLayoutEffect, useRef } from 'react'
-import { ANSWER_TEXT, BARS, barValueText, CARD_R, CUT_TEXT, FONT_BODY, FONT_SMALL, PICK_BADGE, type BarsLayout } from '../measure'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ANSWER_TEXT, BARS, barValueText, CARD_R, CUT_TEXT, FONT_BODY, FONT_SMALL, PICK_BADGE, type BarsLayout, type RankLayout, type RankRow } from '../measure'
 import { PICK, pickFrames } from '../pick'
+import { barsMoves, RANK } from '../rankBars'
 import type { BarPick, BarsEntity, Lang } from '../types'
+import { ResultIcon } from './ResultIcon'
 
 const PlainBars = ({ entity, body, lang }: { entity: BarsEntity; body: BarsLayout; lang: Lang }) => {
   const top = body.pad + (body.title ? BARS.titleH + BARS.titleGap : 0)
@@ -267,6 +269,140 @@ const RichBars = ({ entity, body, lang, reducedMotion, paused }: { entity: BarsE
   )
 }
 
+// ── N3 순위 막대 ──────────────────────────────────────────
+
+/** 나가는 줄이 앞 자리에서 사라지는 시간(Stage의 나감과 같다). 동작 줄이기면 짧게 */
+const RANK_EXIT_MS = 250
+const RANK_EXIT_MS_REDUCED = 150
+
+/** 줄 하나: 번호 · 순위 차이 · 맞음/없음 · 이름 · 막대 · 값 · 꼬리표. 줄 안 좌표(위가 0) */
+const RankRowView = ({ row, rank, numbered, className, data }: { row: RankRow; rank: RankLayout; numbered: boolean; className: string; data: Record<string, string> }) => {
+  const mid = (RANK.rowH - 4) / 2
+  const base = mid + 5
+  const valueY = rank.stacked ? base + RANK.stackH : base
+  const tagMid = rank.stacked ? mid + RANK.stackH : mid
+  const tagX0 = rank.stacked ? rank.labelX + row.valueW + rank.colGap : rank.tagsX
+  const cls = ['bar', 'rank-row', className, row.tone === 'bad' ? 'is-bad' : '', row.tone === 'answer' ? 'is-answer' : ''].filter(Boolean).join(' ')
+  return (
+    <g className={cls} style={{ transform: `translateY(${row.y}px)` }} {...data}>
+      {numbered && (
+        <text className="rank-num mono" x={rank.numX} y={base} fontSize={FONT_SMALL}>
+          {row.rank}
+        </text>
+      )}
+      {row.delta && (
+        <text className="rank-delta mono" x={rank.deltaX} y={base} fontSize={FONT_SMALL}>
+          {row.delta}
+        </text>
+      )}
+      {row.mark && (
+        <g transform={`translate(${rank.markX + RANK.mark / 2} ${mid})`}>
+          <ResultIcon kind={row.mark === 'hit' ? 'grounded' : 'unknown'} />
+        </g>
+      )}
+      <text className="bar-label" x={rank.labelX} y={base} fontSize={FONT_BODY}>
+        {row.label}
+      </text>
+      {rank.barW > 0 && (
+        <>
+          <rect className="bar-track" x={rank.barX} y={mid - BARS.barH / 2} width={rank.barW} height={BARS.barH} rx={BARS.barH / 2} />
+          <rect
+            className="bar-fill"
+            x={0}
+            y={mid - BARS.barH / 2}
+            width={rank.barW}
+            height={BARS.barH}
+            rx={BARS.barH / 2}
+            style={{ transform: `translate(${rank.barX}px, 0) scaleX(${row.fill})` }}
+          />
+        </>
+      )}
+      <text className="bar-pct mono" x={rank.stacked ? rank.labelX : rank.valueX} y={valueY} fontSize={FONT_SMALL} textAnchor={rank.stacked ? 'start' : 'end'}>
+        {row.value}
+      </text>
+      {row.tags.map((t, i) => (
+        <g key={i} className={`rank-tag${t.role ? ` ramp-${t.role}` : ''}`} transform={`translate(${tagX0 + t.x} ${tagMid - RANK.tagH / 2})`}>
+          <rect width={t.w} height={RANK.tagH} rx={RANK.tagH / 2} />
+          <text x={t.w / 2} y={13} fontSize={FONT_SMALL} textAnchor="middle">
+            {t.text}
+          </text>
+        </g>
+      ))}
+    </g>
+  )
+}
+
+/**
+ * 순위 막대(N3): 줄은 id로 이어진다. 단계 사이에 자리가 바뀐 줄은 같은 요소의 translateY만 바뀌어 CSS 전이(420ms)로 옮겨 가고,
+ * 들어온 줄은 불투명도로 나타나고, 나간 줄은 앞 자리에서 250ms 동안 사라진다. 요소의 차례는 id 차례로 늘 같게 둔다 —
+ * 차례를 순위대로 두면 React가 요소를 옮겨 끼우고, 옮겨 끼운 요소는 전이가 끊긴다. 동작 줄이기면 CSS가 전이를 끈다(새 자리에 바로).
+ * "↑2" 같은 순위 차이 글자는 데이터(was)라 움직임과 상관없이 단계 내내 남는다
+ */
+const RankBars = ({ entity, body, reducedMotion }: { entity: BarsEntity; body: BarsLayout; reducedMotion: boolean }) => {
+  const rank = body.rank!
+  const ids = rank.rows.map((r) => r.id)
+  const sig = ids.join('\u0000')
+  const last = useRef<{ sig: string; ids: string[]; rows: RankRow[]; rank: RankLayout }>({ sig, ids, rows: rank.rows, rank })
+  // 들어온 줄은 줄 묶음이 바뀐 그 순간의 앞 묶음과 견주어 한 번만 정한다(같은 묶음으로 다시 그려도 바뀌지 않게)
+  const entered = useRef<{ sig: string; ids: Set<string> }>({ sig: '', ids: new Set() })
+  if (entered.current.sig !== sig) {
+    const before = new Set(last.current.ids)
+    entered.current = { sig, ids: new Set(last.current.sig === sig ? [] : ids.filter((id) => !before.has(id))) }
+  }
+  const [leaving, setLeaving] = useState<{ rows: RankRow[]; rank: RankLayout } | null>(null)
+  useEffect(
+    function keepLeavingRows() {
+      const prev = last.current
+      last.current = { sig, ids, rows: rank.rows, rank }
+      if (prev.sig === sig) return
+      const gone = new Set(barsMoves({ prev: prev.ids, next: ids }).exited.map((e) => e.id))
+      if (!gone.size) {
+        setLeaving(null)
+        return
+      }
+      setLeaving({ rows: prev.rows.filter((r) => gone.has(r.id)), rank: prev.rank })
+      const t = window.setTimeout(() => setLeaving(null), reducedMotion ? RANK_EXIT_MS_REDUCED : RANK_EXIT_MS)
+      return () => window.clearTimeout(t)
+    },
+    // 줄 묶음이 바뀔 때만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sig],
+  )
+  const ordered = [...rank.rows].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const cutMid = RANK.cutH / 2 - 2
+  return (
+    <g className="card-bars is-ranked">
+      <rect className="card-face" width={body.w} height={body.h} rx={CARD_R} />
+      {body.title && (
+        <text className="card-title" x={body.pad} y={body.pad + 12} fontSize={FONT_SMALL}>
+          {body.title}
+        </text>
+      )}
+      <g transform={`translate(0 ${rank.top})`}>
+        {rank.cut && (
+          <g className="rank-cut" style={{ transform: `translateY(${rank.cut.y}px)` }} data-rank-cut={entity.cutAfter}>
+            <path className="rank-cut-line" d={`M${body.pad} ${cutMid}H${body.w - body.pad - rank.cut.textW - 8}`} />
+            <text className="rank-cut-text" x={body.w - body.pad} y={cutMid + 4} fontSize={FONT_SMALL} textAnchor="end">
+              {rank.cut.text}
+            </text>
+          </g>
+        )}
+        {leaving?.rows.map((r) => (
+          <RankRowView key={`leaving-${r.id}`} row={r} rank={leaving.rank} numbered={!!entity.numbered} className="is-exiting" data={{ 'data-rank-leaving': r.id, 'aria-hidden': 'true' }} />
+        ))}
+        {ordered.map((r) => (
+          <RankRowView key={r.id} row={r} rank={rank} numbered={!!entity.numbered} className={entered.current.ids.has(r.id) ? 'is-entering' : ''} data={{ 'data-rank-row': r.id, 'data-rank': String(r.rank) }} />
+        ))}
+        {rank.more && (
+          <text className="rank-more" x={rank.labelX} y={rank.more.y + 14} fontSize={FONT_SMALL}>
+            {rank.more.text}
+          </text>
+        )}
+      </g>
+    </g>
+  )
+}
+
 export const Bars = ({
   entity,
   body,
@@ -279,4 +415,11 @@ export const Bars = ({
   lang: Lang
   reducedMotion?: boolean
   paused?: boolean
-}) => (body.rich ? <RichBars entity={entity} body={body} lang={lang} reducedMotion={reducedMotion} paused={paused} /> : <PlainBars entity={entity} body={body} lang={lang} />)
+}) =>
+  body.rank ? (
+    <RankBars entity={entity} body={body} reducedMotion={reducedMotion} />
+  ) : body.rich ? (
+    <RichBars entity={entity} body={body} lang={lang} reducedMotion={reducedMotion} paused={paused} />
+  ) : (
+    <PlainBars entity={entity} body={body} lang={lang} />
+  )
