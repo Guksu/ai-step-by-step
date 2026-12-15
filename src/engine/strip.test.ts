@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allocate, anchoredLength, CAP, capacityLayout, DENSE, legendEntries, minLength, stripTotals, TAGGED, taggedLayout } from './strip'
+import { allocate, anchoredLength, CAP, capacityLayout, DENSE, legendEntries, minLength, segOverlay, stripTotals, TAGGED, taggedLayout } from './strip'
 import type { StripEntity, StripSegment } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
@@ -518,14 +518,21 @@ describe('가린 구간(17강, masked · maskAfter)', () => {
     seg('answer', 40, { role: 'model' }),
   ]
 
-  it('가린 꼴 · 나타나는 흐름이 그리는 구간에 실린다. 가리지 않은 구간에는 없다', () => {
+  it('가린 꼴 · 나타나는 흐름이 그리는 구간에 덮개(overlay)로 실린다. 가리지 않은 구간에는 없다', () => {
     const parts = taggedLayout({ entity: tagged(segs), lang: 'ko', length: 300 })
-    expect(parts.map((p) => [p.id, p.masked ?? false, p.maskAfter ?? null])).toEqual([
-      ['question', false, null],
-      ['phone', true, 'ask'],
-      ['card', true, null],
-      ['answer', false, null],
+    expect(parts.map((p) => [p.id, p.overlay ?? null])).toEqual([
+      ['question', null],
+      ['phone', { pattern: 'mask', after: 'ask' }],
+      ['card', { pattern: 'mask' }],
+      ['answer', null],
     ])
+  })
+
+  it('데이터의 masked · maskAfter는 덮개의 다른 이름이다 — maskAfter만 있으면(masked 없이) 덮개가 없다', () => {
+    expect(segOverlay(seg('a', 3, { role: 'user', masked: true }))).toEqual({ pattern: 'mask' })
+    expect(segOverlay(seg('a', 3, { role: 'user', masked: true, maskAfter: 'ask' }))).toEqual({ pattern: 'mask', after: 'ask' })
+    expect(segOverlay(seg('a', 3, { role: 'user', maskAfter: 'ask' }))).toBeNull()
+    expect(segOverlay(seg('a', 3, { role: 'user' }))).toBeNull()
   })
 
   it('범례: 가린 구간은 가린 꼴의 견본(masked)이고, 이름 · 역할이 같으면 한 줄 "3×2"로 묶는다', () => {

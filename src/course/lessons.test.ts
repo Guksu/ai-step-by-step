@@ -1,13 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { diff } from '../engine/diff'
-import { boxesOverlap, polygonHitsBox, polygonsOverlap, segmentHitsBox, type Box, type Point } from '../engine/iso'
-import { fitScenes, isHiddenAt, layoutScene, modeFor, outlineBulge, pointAlong, thingGeom, type SceneLayout } from '../engine/layout'
+import { boxesOverlap, type Box } from '../engine/iso'
+import { fitScenes, layoutScene, modeFor, thingGeom, type SceneLayout } from '../engine/layout'
 import { legendEntries, stripTotals } from '../engine/strip'
 import { DT_MAX, emptyPacketState, MAX_PACKETS, prefillFlows, stepPackets } from '../engine/packets'
 import { FONT, measureBubble, panelDims, textWidth } from '../engine/measure'
-import { boxToPoint, labelInk, mapFlats } from '../engine/mapLayout'
-import { rowFlats } from '../engine/rowLayout'
-import { stackFlats } from '../engine/stackLayout'
+import { boxToPoint, labelInk } from '../engine/mapLayout'
 import type { Lang, Scene, Text } from '../engine/types'
 import { controlValues, dropOldest, fmt, lessonScenes } from './lib'
 import { ANSWER_ROOM, TURNS, WINDOW_SIZES } from './lessons/tokens-and-memory'
@@ -178,37 +176,8 @@ import { ANSWER_A, ANSWER_B, CHECK_MINUTES, gateCounts, PRESET_18, QUESTION_B, T
 import { REFUND_ANSWER } from './lib/shop'
 import { ANSWER_TEXT as ANSWER_16, LIMIT as LIMIT_16, LIMITS as LIMITS_16, PRESET as PRESET_16, runOf as runOf16, STUCK_WAIT } from './lib/agent'
 
-const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힣]/
-/** 모든 레슨·무대·언어를 한꺼번에 놓아 보는 시험의 시간 한도(5강의 낱말 지도는 좁은 배치에서 이름 자리 찾기에 수십 ms가 든다) */
-const SLOW = 30000
-
-type Found = { path: string; ko: string; en: string }
-
-/** 객체를 돌며 { ko, en } 꼴의 글을 모두 모은다 */
-const collectTexts = (value: unknown, path = ''): Found[] => {
-  if (!value || typeof value !== 'object') return []
-  const obj = value as Record<string, unknown>
-  const keys = Object.keys(obj)
-  if (keys.length === 2 && keys.includes('ko') && keys.includes('en')) {
-    return [{ path, ko: String(obj.ko), en: String(obj.en) }]
-  }
-  return keys.flatMap((k) => collectTexts(obj[k], `${path}.${k}`))
-}
-
-/** 조작이 있는 단계는 모든 값의 장면을 펼친다 */
-const stepScenes = (step: Step): { label: string; scene: Scene; extra: unknown }[] => {
-  const base = [{ label: 'scene', scene: step.scene, extra: step.metrics }]
-  const c = step.control
-  if (!c || !step.view) return base
-  return [
-    ...base,
-    ...controlValues(step).map((v) => {
-      const view = step.view!(v)
-      const extra = c.type === 'slider' ? [view.metrics, c.format(v as number)] : view.metrics
-      return { label: `view(${String(v)})`, scene: view.scene, extra }
-    }),
-  ]
-}
+import { koLatinLeft, moneyProblems, realNames } from '../test/copyRules'
+import { collectTexts, HANGUL, LANGS, problemsOf, SIZES, SLOW, stepScenes } from '../test/lessonHelpers'
 
 const lessons: Lesson[] = []
 beforeAll(async () => {
@@ -238,18 +207,18 @@ describe('모듈 목록', () => {
   it('마지막 버튼의 다음 레슨은 목록 순서로 다음 "준비된" 레슨이고, 없으면 null(첫 화면). 레슨 글의 다음 레슨은 준비와 상관없이 바로 다음', () => {
     // 14강 다음은 04의 만드는 사람 레슨(준비 중)을 건너 05의 도구 쓰기
     expect(nextLessonMeta('checking-answers')!.id).toBe('chunking')
-    expect(nextReadyLessonMeta('checking-answers')!.id).toBe('tool-use')
-    expect(nextReadyLessonMeta('room-to-think')!.id).toBe('long-material')
+    expect(nextReadyLessonMeta({ id: 'checking-answers', track: 'builder' })!.id).toBe('tool-use')
+    expect(nextReadyLessonMeta({ id: 'room-to-think', track: 'builder' })!.id).toBe('long-material')
     // 준비된 레슨만 고른다
     for (const l of ALL_LESSONS.filter((x) => x.ready)) {
-      const n = nextReadyLessonMeta(l.id)
+      const n = nextReadyLessonMeta({ id: l.id, track: 'builder' })
       if (n) expect(n.ready, l.id).toBe(true)
     }
-    expect(nextReadyLessonMeta('tool-use')!.id).toBe('what-is-an-agent')
-    expect(nextReadyLessonMeta('what-is-an-agent')!.id).toBe('what-not-to-share')
-    expect(nextReadyLessonMeta('what-not-to-share')!.id).toBe('how-much-to-trust')
-    expect(nextReadyLessonMeta('how-much-to-trust')).toBeNull()
-    expect(nextReadyLessonMeta('없는 레슨')).toBeNull()
+    expect(nextReadyLessonMeta({ id: 'tool-use', track: 'builder' })!.id).toBe('what-is-an-agent')
+    expect(nextReadyLessonMeta({ id: 'what-is-an-agent', track: 'builder' })!.id).toBe('what-not-to-share')
+    expect(nextReadyLessonMeta({ id: 'what-not-to-share', track: 'builder' })!.id).toBe('how-much-to-trust')
+    expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track: 'builder' })).toBeNull()
+    expect(nextReadyLessonMeta({ id: '없는 레슨', track: 'builder' })).toBeNull()
   })
 
   it('목록의 글도 두 벌이고 영어 칸에 한글이 없다', () => {
@@ -277,20 +246,16 @@ describe('레슨 글', () => {
       expect(t.en.trim(), t.path).not.toBe('')
       expect(HANGUL.test(t.en), `${t.path}: ${t.en}`).toBe(false)
       expect(OLD_EXAMPLE.test(t.ko) || OLD_EXAMPLE.test(t.en), `${t.path}: ${t.ko} / ${t.en}`).toBe(false)
+      // 실제 회사 · 모델 이름은 어느 길에서도 쓰지 않는다(AGENTS 규칙 4)
+      expect([...realNames(t.ko), ...realNames(t.en)], `${t.path}`).toEqual([])
     }
-    // "모두" 레슨의 한국어 본문에는 영어(코드·약어)가 없다 — 용어 뒤 괄호 한 번만 허용.
-    // 이름표로 쓰는 로마자 한 글자(3강의 고객 A·B)는 영어 낱말이 아니다
-    if (lesson.track === 'everyone') {
-      const strip = (s: string) =>
-        s
-          .replace(/<[^>]+>/g, '')
-          .replace(/\(([a-z ]+)\)/g, '')
-          .replace(/(?<![A-Za-z])[A-Z](?![A-Za-z])/g, '')
-      const forBuilders = new Set(lesson.steps.map((s) => s.forBuilders?.ko))
-      for (const t of everyText) {
-        if (forBuilders.has(t.ko)) continue
-        expect(/[A-Za-z]/.test(strip(t.ko)), `${t.path}: ${t.ko}`).toBe(false)
-      }
+    // 한국어 본문의 로마자는 길에 따라 — "모두" 레슨은 영어(코드·약어)가 없고 용어 뒤 괄호 한 번만,
+    // 만드는 사람 레슨은 <code> 안 식별자와 정해 둔 약어까지(규칙은 src/test/copyRules.ts 한 곳).
+    // 이름표로 쓰는 로마자 한 글자(3강의 고객 A·B)는 영어 낱말이 아니다. 돈 낱말 검사(글쓰기 점검)는 누구나 레슨에 그대로, 만드는 사람 레슨은 견본 달러 시험
+    const forBuilders = new Set(lesson.steps.map((s) => s.forBuilders?.ko))
+    for (const t of everyText) {
+      if (forBuilders.has(t.ko)) continue
+      expect(koLatinLeft({ text: t.ko, track: lesson.track }), `${t.path}: ${t.ko}`).toBe('')
     }
   })
 })
@@ -5813,7 +5778,8 @@ describe('글쓰기 점검', () => {
     const prose = lesson.steps.flatMap((s) => [...s.body, ...(s.callout ? [s.callout.text] : []), ...(s.changes ?? [])].map((t) => t.ko))
     const neunde = prose.join(' ').match(/(는데|인데|은데)[ ,.]/g) ?? []
     expect(neunde.length).toBeLessThanOrEqual(3)
-    for (const p of prose) expect(/요금|비용|단가|비싸|돈/.test(p), p).toBe(false)
+    // 돈 낱말: 누구나 레슨은 그대로 막는다. 만드는 사람 레슨은 정수 견본 달러를 쓴다(아래 "견본 달러" 시험)
+    if (lesson.track === 'everyone') for (const p of prose) expect(/요금|비용|단가|비싸|돈/.test(p), p).toBe(false)
   })
 
   it.each(READY_LESSON_IDS)('%s: 영어판도 돈 낱말은 만드는 사람에게 상자에만, simply·빈 just를 쓰지 않는다', (id) => {
@@ -5821,237 +5787,22 @@ describe('글쓰기 점검', () => {
     const prose = lesson.steps.flatMap((s) => [...s.body, ...(s.callout ? [s.callout.text] : []), ...(s.changes ?? [])].map((t) => t.en))
     for (const p of prose) {
       // 따옴표 안의 낱말은 인용한 낱말이다(5강 지도의 "paid") — 돈 이야기가 아니라서 빼고 본다
-      expect(/\b(cost|costs|price|prices|pricing|bill|billed|billing|cheap|cheaper|expensive|money|fee|fees|pay|paid)\b/i.test(p.replace(/"[^"]*"/g, '""')), p).toBe(false)
+      if (lesson.track === 'everyone') expect(/\b(cost|costs|price|prices|pricing|bill|billed|billing|cheap|cheaper|expensive|money|fee|fees|pay|paid)\b/i.test(p.replace(/"[^"]*"/g, '""')), p).toBe(false)
       expect(/\bsimply\b/i.test(p), p).toBe(false)
       // "just as in lesson 1", "just off the start", "had just started"(막 시작한)처럼 뜻이 있는 just는 괜찮다
       expect(/\bjust\b(?! (as|off|like|before|after|started)\b)/i.test(p), p).toBe(false)
     }
   })
+  // 만드는 사람 레슨: 돈은 정수 견본 달러만(소수 · 센트 · 다른 화폐 없음), 두 언어의 수가 같다 — 본문 · 칩 · 무대 글 · 표 모두.
+  // 지금은 준비된 만드는 사람 레슨이 없어 도는 글이 없다(첫 레슨이 들어오면 걸린다)
+  it('만드는 사람 레슨의 견본 달러: 정수만, 두 언어의 수가 같다', () => {
+    for (const lesson of lessons.filter((l) => l.track === 'builder')) {
+      const texts = [...collectTexts(lesson), ...lesson.steps.flatMap((s, i) => stepScenes(s).flatMap((v) => collectTexts([v.scene, v.extra], `steps[${i}].${v.label}`)))]
+      for (const t of texts) expect(moneyProblems(t), `${lesson.id} ${t.path}`).toEqual([])
+    }
+  })
 })
 
-// ── 배치: 모든 단계·언어·조작 값·무대 크기에서 ─────────────
-// 무대 크기는 실제 화면의 그림 칸이다: 1920·1440(넓음), 1280·1024(좁은 넓음), 1200 언저리(세로 배치의 가장 넓은 것),
-// 768·390·360·320(세로 배치)
-
-const SIZES: [number, number][] = [
-  [950, 560],
-  [822, 522],
-  [662, 520],
-  [654, 520],
-  [600, 520],
-  [584, 600],
-  [398, 600],
-  [356, 600],
-  [326, 640],
-  [294, 640],
-]
-const LANGS: Lang[] = ['ko', 'en']
-
-const ARROW = 12
-
-/** 꺾은선의 한 점에서 가장 가까운 거리 */
-const distToPolyline = (p: Point, pts: Point[]) => {
-  let best = Infinity
-  for (let i = 1; i < pts.length; i += 1) {
-    const a = pts[i - 1]
-    const b = pts[i]
-    const dx = b.x - a.x
-    const dy = b.y - a.y
-    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
-    best = Math.min(best, Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t))
-  }
-  return best
-}
-
-const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scene: Scene; where: string; lessonId: string }) => {
-  const problems: string[] = []
-  const { width, height } = l
-  const things = Object.values(l.things)
-  const flats: [string, Box][] = [
-    ...Object.values(l.cards).map((c) => [c.id, c.box] as [string, Box]),
-    ...things.filter((t) => t.pill).map((t) => [`pill:${t.id}`, t.pill!.box] as [string, Box]),
-    // 띠 구간의 표시 알약(2강)
-    ...things.flatMap((t) => (t.marks ?? []).map((m) => [`mark:${t.id}:${m.seg}`, m.box] as [string, Box])),
-    // 밀려난 더미의 양 알약(2강 9단계)
-    ...things.filter((t) => t.dropTag).map((t) => [`droptag:${t.id}`, t.dropTag!.box] as [string, Box]),
-    // 낱말 지도(5강)의 이름(거리를 단 이름 포함) — 다른 카드·알약과 겹치지 않는다
-    ...things.filter((t) => t.map).flatMap((t) => mapFlats(t.map!).map((f) => [f.id, f.box] as [string, Box])),
-    // 낱말 줄(6강)의 이름(세기 글자 포함)
-    ...things.filter((t) => t.row).flatMap((t) => rowFlats(t.row!).map((f) => [`${t.id}:${f.id}`, f.box] as [string, Box])),
-    // 층 더미(7강)의 판 번호·괄호 이름
-    ...things.filter((t) => t.stack).flatMap((t) => stackFlats(t.stack!).map((f) => [`${t.id}:${f.id}`, f.box] as [string, Box])),
-    ...Object.values(l.links)
-      .filter((g) => g.label)
-      .map((g) => [`label:${g.id}`, g.label!.box] as [string, Box]),
-  ]
-  for (const [id, b] of flats) {
-    if (b.x < 0 || b.y < 0 || b.x + b.w > width + 0.5 || b.y + b.h > height + 0.5) problems.push(`${where}: ${id} 무대 밖`)
-  }
-  for (const t of things) {
-    for (const o of t.outlines) for (const p of o) if (p.x < 0 || p.y < 0 || p.x > width || p.y > height) problems.push(`${where}: ${t.id} 무대 밖`)
-    // 지도의 이름은 지도 판 윗면 위에 놓이는 것이라 그 판과의 겹침은 세지 않는다(다른 물건과는 센다)
-    // 낱말 줄의 이름은 제 칸 바로 왼쪽에 붙는다(제 줄의 칸 윤곽과 닿는 것은 세지 않는다)
-    const own = (id: string) => (t.entity.kind === 'map' && /^maplabel:/.test(id)) || (t.entity.kind === 'row' && id.startsWith(`${t.id}:rowlabel:`))
-    for (const [id, b] of flats) if (!own(id) && t.outlines.some((o) => polygonHitsBox(o, b))) problems.push(`${where}: ${id} × 물건 ${t.id}`)
-    if (t.row) {
-      // 연결 곡선을 카드·알약·이름이 덮지 않는다(제 줄의 이름은 곡선과 반대쪽이라 함께 보아도 닿지 않는다)
-      for (const a of t.row.arcs)
-        for (const [id, box] of flats)
-          for (let i = 1; i < a.pts.length; i += 1)
-            if (segmentHitsBox({ a: a.pts[i - 1], b: a.pts[i], box, inset: 1 })) {
-              problems.push(`${where}: ${id}가 ${t.id} 연결 ${a.from}-${a.to}를 덮는다`)
-              break
-            }
-      // 다른 물건이 연결 곡선에 닿지 않는다
-      for (const o of things)
-        if (o !== t)
-          for (const a of t.row.arcs)
-            if (a.pts.some((p) => o.outlines.some((poly) => polygonHitsBox(poly, { x: p.x - 1, y: p.y - 1, w: 2, h: 2 })))) {
-              problems.push(`${where}: 물건 ${o.id}가 ${t.id} 연결 ${a.from}-${a.to}에 닿는다`)
-              break
-            }
-      // 이름은 늘 제 칸에 가장 가깝다(다른 칸은 2px 넘게 더 멀다)
-      for (const c of t.row.cells) {
-        const ink = labelInk(c.label)
-        const near = boxToPoint(ink, c.c)
-        for (const o of t.row.cells) if (o !== c && boxToPoint(ink, o.c) <= near + 2) problems.push(`${where}: ${t.id} 이름 ${c.i}가 칸 ${o.i}에 가깝다`)
-      }
-    }
-  }
-  // 물건끼리 화면에서 겹치지 않는다(둥근 모서리로 양쪽이 6px씩 부푸므로 12px 띄운다)
-  for (let i = 0; i < things.length; i += 1)
-    for (let j = i + 1; j < things.length; j += 1) {
-      const a = things[i]
-      const b = things[j]
-      if (a.outlines.some((pa) => b.outlines.some((pb) => polygonsOverlap(pa, pb, 12)))) problems.push(`${where}: 물건 ${a.id} × ${b.id}`)
-    }
-  for (let i = 0; i < flats.length; i += 1)
-    for (let j = i + 1; j < flats.length; j += 1) if (boxesOverlap(flats[i][1], flats[j][1])) problems.push(`${where}: ${flats[i][0]} × ${flats[j][0]}`)
-
-  const links = Object.values(l.links)
-  for (const g of links) {
-    const link = scene.links[g.id]
-    // 선은 자기 양 끝이 아닌 물건의 바닥을 지나지 않는다(바닥 좌표에서)
-    for (const t of things) {
-      if (t.id === link.from || t.id === link.to || t.entity.ghost) continue
-      const f = t.geom.foot
-      const box = { x: f.x0, y: f.y0, w: f.x1 - f.x0, h: f.y1 - f.y0 }
-      for (let i = 1; i < g.floor.length; i += 1) if (segmentHitsBox({ a: g.floor[i - 1], b: g.floor[i], box, inset: 0.5 })) problems.push(`${where}: 선 ${g.id}가 ${t.id}의 바닥을 지난다`)
-    }
-    if (g.visible < 0.6) problems.push(`${where}: 선 ${g.id}가 ${Math.round(g.visible * 100)}%만 보인다`)
-    if (!g.over && !['bottom', 'right'].includes(g.toSide)) problems.push(`${where}: 선 ${g.id}의 화살촉이 보이지 않는 변(${g.toSide})에 닿는다`)
-    // 화살촉(끝 12px)은 물건에도, 카드·알약에도 가리지 않는다
-    for (let d = g.length - ARROW; d <= g.length; d += 2) {
-      if (isHiddenAt(g, d)) {
-        problems.push(`${where}: 선 ${g.id}의 화살촉이 물건에 가린다`)
-        break
-      }
-    }
-    const a = pointAlong({ link: g, dist: g.length - ARROW })
-    const b = g.pts[g.pts.length - 1]
-    for (const [id, box] of flats) if (segmentHitsBox({ a, b, box, inset: -2 })) problems.push(`${where}: 선 ${g.id}의 화살촉을 ${id}가 가린다`)
-    // 선은 양 끝이 아닌 물건 위로 그어지거나 그 물건을 스치지 않는다 — 물건은 둥근 모서리로 외곽선을 부풀려 그리므로(outlineBulge), 숨지 않은
-    // 선의 점이 윤곽에서 (부푼 너비 + 2)px 안에 들면 화면에서 선이 그 물건의 지붕 · 앞면 위나 모서리에 붙어 보인다(14강 좁은 배치 8단계: 자료 →
-    // 맞춰 보기 바닥 선이 모델 윤곽에서 6.8px 밖을 지나, 화면에서는 모델 지붕 모서리를 가로질렀다). 바닥 검사는 바닥 좌표만 보고, 옆면 검사는
-    // 양 끝 물건만 보므로 셋째 물건은 여기서 본다
-    for (const t of things) {
-      if (t.id === link.from || t.id === link.to || t.entity.ghost || NEAR_OK.has(`${lessonId}:${g.id}:${t.id}`)) continue
-      for (let d = 0; d <= g.length; d += 2) {
-        // 물건 뒤로 숨는 구간의 어귀는 윤곽에 닿는 것이 맞다(선이 물건 뒤로 들어간다) — 어귀 앞뒤 BEHIND_EDGE px는 보지 않는다
-        if (g.hidden.some(([a, b]) => d > a - BEHIND_EDGE && d < b + BEHIND_EDGE)) continue
-        const p = pointAlong({ link: g, dist: d })
-        if (t.outlines.some((o) => gapToOutline(o, p) < outlineBulge({ entity: t.entity, k: l.fit.k }) + 2)) {
-          problems.push(`${where}: 선 ${g.id}가 물건 ${t.id} 위를 지나거나 스친다`)
-          break
-        }
-      }
-    }
-    // 선은 제 양 끝 물건의 옆면을 가로지르지 않는다 — 지붕에서 나온 선이 앞쪽 아래의 물건으로 내려가면 제 물건의 지붕 그림과 앞면 위로
-    // 그어진다(14강 6 · 8단계 자료 → 맞춰 보기). 바닥 검사는 양 끝 물건을 빼므로 화면에서 따로 본다. 끝에서 8px 안, 변에서 2px 안,
-    // 물건 뒤로 숨는 구간은 세지 않는다. 띠는 지붕이 길게 이어져 제 구간에서 오르는 선이 다른 구간 위를 지나는 것이 정상이라 뺀다
-    for (const end of ['from', 'to'] as const) {
-      const t = l.things[link[end]]
-      if (!t || t.entity.kind === 'strip' || SIDE_CROSS_OK.has(`${lessonId}:${g.id}:${end}`)) continue
-      for (let d = 8; d <= g.length - 8; d += 2) {
-        const p = pointAlong({ link: g, dist: end === 'from' ? d : g.length - d })
-        if (isHiddenAt(g, end === 'from' ? d : g.length - d)) continue
-        if (t.outlines.some((o) => o.length === 6 && deepInside(o, p, 2) && !deepInside(roofOf(o), p, -2))) {
-          problems.push(`${where}: 선 ${g.id}가 제 ${end === 'from' ? '시작' : '끝'} 물건 ${t.id}의 옆면을 가로지른다`)
-          break
-        }
-      }
-    }
-    // 카드·알약이 선을 덮지 않는다(자기 라벨은 선 옆에 붙는다)
-    for (const [id, box] of flats) {
-      if (id === `label:${g.id}`) continue
-      for (let i = 1; i < g.pts.length; i += 1) if (segmentHitsBox({ a: g.pts[i - 1], b: g.pts[i], box, inset: 1 })) problems.push(`${where}: ${id}가 선 ${g.id}를 덮는다`)
-    }
-    // 라벨은 자기 선에 가장 가깝다(어느 선의 이름인지 헷갈리지 않게)
-    if (g.label) {
-      const c = { x: g.label.box.x + g.label.box.w / 2, y: g.label.box.y + g.label.box.h / 2 }
-      const own = distToPolyline(c, g.pts)
-      for (const o of links) if (o.id !== g.id && distToPolyline(c, o.pts) < own - 0.5) problems.push(`${where}: 라벨 ${g.id}가 선 ${o.id}에 더 가깝다`)
-    }
-  }
-  // 두 선이 끝점을 함께 쓰지 않는다(화면에서 14px 이상 떨어진다)
-  const ends = links.flatMap((g) => [
-    { id: `${g.id}:from`, p: g.pts[0] },
-    { id: `${g.id}:to`, p: g.pts[g.pts.length - 1] },
-  ])
-  for (let i = 0; i < ends.length; i += 1)
-    for (let j = i + 1; j < ends.length; j += 1) {
-      if (ends[i].id.split(':')[0] === ends[j].id.split(':')[0]) continue
-      if (Math.hypot(ends[i].p.x - ends[j].p.x, ends[i].p.y - ends[j].p.y) < 14) problems.push(`${where}: ${ends[i].id}와 ${ends[j].id}가 붙어 있다`)
-    }
-  return problems
-}
-
-/**
- * 옆면 가로지르기 검사에서 빼는 선(레슨:선:끝). 5강 좁은 배치의 번호로 꺼내기는 모델 지붕 끝(0.95)에서 앞쪽 판으로 건너가며 모델의 앞 모서리를
- * 30px 남짓 지난다 — 이 검사가 생기기 전에 확정한 그림이라 그대로 두고 리드에게 알린다
- */
-const SIDE_CROSS_OK = new Set(['words-as-numbers:lookup:from'])
-
-/** 셋째 물건 가까이 지나도 되는 선(레슨:선:물건) — 1강 좁은 배치 6단계의 질문 선은 모델의 왼쪽 아래 변을 따라 나란히 지난다
- * (선이 변과 나란해 가로지르지 않고, 승인된 그림이라 그대로 둔다) */
-const NEAR_OK = new Set(['question-journey:ask:model'])
-
-/** 선이 물건 뒤로 숨는 구간의 어귀에서 윤곽 검사를 쉬는 길이(px) — 어귀에서는 선이 윤곽에 닿아야 숨는다 */
-const BEHIND_EDGE = 16
-
-/** 점에서 볼록 다각형까지의 화면 거리(안이면 0) — 변을 밀어낸 다각형은 꼭짓점에서 거리를 부풀리므로 모서리 가까이는 실제 거리로 잰다 */
-const gapToOutline = (poly: Point[], p: Point) => {
-  if (deepInside(poly, p, 0)) return 0
-  return Math.min(
-    ...poly.map((a, i) => {
-      const b = poly[(i + 1) % poly.length]
-      const dx = b.x - a.x
-      const dy = b.y - a.y
-      const len2 = dx * dx + dy * dy
-      const u = len2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
-      return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy)
-    }),
-  )
-}
-
-/** 볼록 다각형의 변들에서 안쪽으로 d 넘게 들어간 점인가(d가 음수면 바깥 |d|까지 넉넉하게 본다) */
-const deepInside = (poly: Point[], p: Point, d: number) => {
-  const area = poly.reduce((a, q, i) => {
-    const r = poly[(i + 1) % poly.length]
-    return a + q.x * r.y - r.x * q.y
-  }, 0)
-  const turn = Math.sign(area)
-  if (!turn) return false
-  return poly.every((a, i) => {
-    const b = poly[(i + 1) % poly.length]
-    const len = Math.hypot(b.x - a.x, b.y - a.y)
-    if (len < 1e-6) return true
-    return (turn * ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x))) / len > d
-  })
-}
-
-/** 상자 실루엣(뒤 위 · 오른쪽 위 · 오른쪽 아래 · 앞 아래 · 왼쪽 아래 · 왼쪽 위)에서 지붕 네 꼭짓점. 앞 위 꼭짓점은 앞 아래를 기둥 높이만큼 올린 곳 */
-const roofOf = (o: Point[]): Point[] => [o[0], o[1], { x: o[3].x + o[1].x - o[2].x, y: o[3].y + o[1].y - o[2].y }, o[5]]
 
 const LAYOUT_CASES = READY_LESSON_IDS.flatMap((id) => SIZES.map(([w, h]) => [id, w, h] as [string, number, number]))
 

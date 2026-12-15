@@ -1,5 +1,5 @@
-// 설명 칸: 단계 번호와 종류, 제목, 본문, 콜아웃, 만드는 사람에게(접힘), 바뀐 것, 이전·다음, 키 안내
-import type { ReactNode } from 'react'
+// 설명 칸: 단계 번호와 종류, 제목, 본문, 코드 조각·긴 표(만드는 사람 레슨), 콜아웃, 만드는 사람에게(접힘), 바뀐 것, 이전·다음, 키 안내
+import { useId, type ReactNode } from 'react'
 import type { Step } from '../course/types'
 import type { Lang } from '../engine/types'
 import { COPY } from '../i18n/ui'
@@ -21,6 +21,7 @@ export const StepPanel = ({
   nav: ReactNode
 }) => {
   const copy = COPY[lang]
+  const idPrefix = useId()
   return (
     <article className="step-panel">
       <div className="step-meta">
@@ -35,6 +36,48 @@ export const StepPanel = ({
           </p>
         ))}
       </div>
+      {step.snippet && (
+        <figure className="snippet">
+          {step.snippet.title && <figcaption id={`${idPrefix}-snippet`}>{step.snippet.title[lang]}</figcaption>}
+          {/* 긴 줄은 상자 안에서 넘긴다 — 키보드로도 넘길 수 있게 포커스를 받는다 */}
+          <pre className="mono" tabIndex={0} aria-labelledby={step.snippet.title ? `${idPrefix}-snippet` : undefined}>
+            {step.snippet.text[lang]}
+          </pre>
+        </figure>
+      )}
+      {step.table && (
+        <div className="step-table" role="region" tabIndex={0} aria-labelledby={`${idPrefix}-table`}>
+          <table>
+            <caption id={`${idPrefix}-table`}>{step.table.caption[lang]}</caption>
+            <thead>
+              <tr>
+                {step.table.head.map((h, i) => (
+                  <th key={i} scope="col">
+                    <RichText text={h[lang]} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {step.table.rows.map((row, r) => (
+                <tr key={r}>
+                  {row.map((c, i) =>
+                    i === 0 ? (
+                      <th key={i} scope="row">
+                        <RichText text={c[lang]} />
+                      </th>
+                    ) : (
+                      <td key={i}>
+                        <RichText text={c[lang]} />
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {step.callout && (
         <aside className={`callout callout-${step.callout.kind}`}>
           <p className="callout-kind">{copy.callout[step.callout.kind]}</p>

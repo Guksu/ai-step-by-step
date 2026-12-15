@@ -333,7 +333,7 @@ const StripThing = ({
           }
           const copies = (p.movedFrom ?? []).slice(1).map((from) => ({ from, m: motions?.copies?.[`${p.id}<${from}`] ?? null })).filter((c) => c.m)
           const key = chunkKey({ id: p.id ?? String(i), x0: p.x0 }, m)
-          const one = p.masked ? (
+          const one = p.overlay?.pattern === 'mask' ? (
             // 가린 구간(17강): 그 역할의 옅은 면 위에 무채색 빗금을 한 겹 더 그린다. 빗금 겹만 기다렸다가(maskAfter) 불투명도로 나타난다
             <g key={key} data-segment={p.id ?? i} className={`strip-part${motionClass(m)}`} style={motionStyle(m)}>
               <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className="is-light" />

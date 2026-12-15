@@ -22,10 +22,16 @@ const firstLesson =
     ? Promise.race([loadLesson(first.id).catch(() => null), new Promise((resolve) => window.setTimeout(resolve, SLOW_MS))])
     : Promise.resolve()
 
-firstLesson.then(() =>
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  ),
-)
+// 견본 무대(#/_parts)는 개발 빌드에서만 — 배포 빌드는 이 갈래와 불러오는 파일을 통째로 버린다(import.meta.env.DEV가 false로 바뀐다).
+// 앱을 그리지 않으므로 진도 · 설정을 쓰지 않는다
+if (import.meta.env.DEV && window.location.hash.startsWith('#/_parts')) {
+  void import('./dev/partsEntry').then((m) => m.mountParts(document.getElementById('root')!))
+} else {
+  firstLesson.then(() =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    ),
+  )
+}

@@ -83,6 +83,23 @@ export type IconName =
   | 'flag'
   // 17강의 칩: 가린 항목(눈에 사선)
   | 'hide'
+  // 만드는 사람 길(docs/builder-engine.md N10): 쪼개기(가위) · 합치기 · 다시 줄 세움 · 연결(플러그) · 줄이기 · 묶음(이어진 점 셋) ·
+  // 한도(계기판) · 빠르기(번개) · 길 고르기(갈림 표지) · 승인(차단기) · 다시 시도 · 기록(이어진 막대) · 보호(방패) · 권한(열쇠) · 비용(동전)
+  | 'scissors'
+  | 'merge'
+  | 'sort'
+  | 'plug'
+  | 'shrink'
+  | 'network'
+  | 'gauge'
+  | 'zap'
+  | 'signpost'
+  | 'gate'
+  | 'retry'
+  | 'trace'
+  | 'shield'
+  | 'key'
+  | 'coins'
 
 // ── 물건(바닥에 선다) ─────────────────────────────────────
 

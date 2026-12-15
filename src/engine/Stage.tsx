@@ -25,6 +25,7 @@ import { markWaits } from './markTiming'
 import { bubbleLineWords, bubbleWords, FONT, liveShown, liveShownLines } from './measure'
 import { emptyPacketState, prefillFlows, stepPackets, syncFlows } from './packets'
 import type { BubbleEntity, Flow, Lang, Link, Packet, PacketKind, Scene } from './types'
+import { segOverlay } from './strip'
 
 const EXIT_MS = 250
 const EXIT_MS_REDUCED = 150
@@ -632,7 +633,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
       .flatMap((e) => liveFlowsOf(e.live!)),
     ...fillSegs.map((f) => f.fill.flow),
     // 17강: 가린 구간이 기다리는 흐름(그 묶음이 다 닿으면 빗금이 나타난다)
-    ...Object.values(scene.entities).flatMap((e) => (e.kind === 'strip' ? e.segments.flatMap((s) => (s.masked && s.maskAfter ? [s.maskAfter] : [])) : [])),
+    ...Object.values(scene.entities).flatMap((e) => (e.kind === 'strip' ? e.segments.flatMap((s) => (segOverlay(s)?.after ? [segOverlay(s)!.after!] : [])) : [])),
     // 18강: 표시가 기다리는 흐름
     ...Object.values(scene.entities).flatMap((e) => (e.kind === 'strip' ? e.segments.flatMap((s) => (s.mark && s.markAfter ? [s.markAfter] : [])) : [])),
   ])
@@ -673,7 +674,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   // maskAfter(17강): 가린 구간의 빗금과 표시는 그 흐름의 묶음이 다 닿은 뒤에 나타난다. 기다리는지는 배치를 잰 뒤에 정한다(아래 masking) —
   // 그 흐름의 선이 이 배치에 없으면 다 지나간 것으로 본다
   const maskSegs = Object.entries(scene.entities).flatMap(([id, e]) =>
-    e.kind === 'strip' ? e.segments.filter((s) => s.masked && s.maskAfter).map((s) => ({ id, seg: s.id ?? '', flow: scene.flows.find((f) => f.id === s.maskAfter) })) : [],
+    e.kind === 'strip' ? e.segments.filter((s) => segOverlay(s)?.after).map((s) => ({ id, seg: s.id ?? '', flow: scene.flows.find((f) => f.id === segOverlay(s)!.after) })) : [],
   )
   for (const m of maskSegs) if (m.flow) markAfter.add(`${m.id}:${m.seg}`)
   // markAfter(18강): 표시는 그 흐름의 묶음이 다 닿은 뒤에(markAfterFill이 있으면 채우기도). 기다리는지는 배치를 잰 뒤에 정한다(아래)

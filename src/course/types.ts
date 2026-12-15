@@ -44,6 +44,10 @@ export type Step = {
   /** 문단. <code>·<b>·<em>·<span class="term">만 허용 */
   body: Text[]
   callout?: Callout
+  /** 본문 아래 고정폭 상자 하나(만드는 사람 레슨). 글은 글자 그대로 그린다 — 꾸밈 태그를 해석하지 않는다 */
+  snippet?: { title?: Text; text: Text }
+  /** 무대의 표 카드(넷째 줄까지)보다 긴 표. 설명 칸에 HTML 표로 두고, 첫 칸이 행 머리다. 칸 글은 본문처럼 꾸밈을 해석한다 */
+  table?: { caption: Text; head: Text[]; rows: Text[][] }
   /** 접힌 상자 "만드는 사람에게" */
   forBuilders?: Text
   /** '+ …', '~ …', '- …' */

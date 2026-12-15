@@ -41,10 +41,19 @@ export type StripPart = {
   fadeIn?: true
   /** 13강: 머리글 구간(StripSegment와 같은 뜻) */
   header?: true
-  /** 17강: 가린 구간 · 빗금이 나타나기를 기다리는 흐름(StripSegment와 같은 뜻) */
-  masked?: true
-  maskAfter?: string
+  /** 구간 위에 한 겹 더 칠하는 덮개(17강의 가린 구간 — segOverlay) */
+  overlay?: StripOverlay
 }
+
+/**
+ * 구간 위의 덮개. 지금은 17강의 빗금(mask) 하나다. 만드는 사람 길의 덮개(N1 — 겹친 자리 · 버린 청크)가 같은 길로 그려지도록
+ * 띠 안에서는 이 한 꼴만 읽는다. after: 이 흐름(id)이 다 닿은 뒤에 덮개가 나타난다
+ */
+export type StripOverlay = { pattern: 'mask'; after?: string }
+
+/** 데이터의 masked · maskAfter(17강이 쓰는 이름)를 덮개로 읽는다. maskAfter는 masked일 때만 뜻이 있다 */
+export const segOverlay = (s: Pick<StripSegment, 'masked' | 'maskAfter'>): StripOverlay | null =>
+  s.masked ? { pattern: 'mask', ...(s.maskAfter ? { after: s.maskAfter } : {}) } : null
 
 export type DroppedPart = StripPart & {
   /** 띠 안에 있었을 때의 시작 x(띠 시작에서 잰 바닥 길이) — 빠져나오는 움직임의 출발점 */
@@ -215,8 +224,7 @@ const taggedPart = ({ s, lang, x0, x1 }: { s: StripSegment; lang: Lang; x0: numb
   ...(s.fill ? { fill: s.fill } : {}),
   ...(s.movedFrom ? { movedFrom: s.movedFrom } : {}),
   ...(s.fadeIn ? { fadeIn: true as const } : {}),
-  ...(s.masked ? { masked: true as const } : {}),
-  ...(s.masked && s.maskAfter ? { maskAfter: s.maskAfter } : {}),
+  ...(segOverlay(s) ? { overlay: segOverlay(s)! } : {}),
 })
 
 /**
@@ -342,7 +350,7 @@ const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Le
     if (s.tag || s.header || s.empty || s.legend === false) continue
     // 번갈아 옅은 구간(11강)은 면이 갈려도 같은 줄 — 면은 띠에서 이웃을 가르려는 것일 뿐 다른 것이 아니다
     // 가린 구간(17강)은 같은 이름이어도 가리지 않은 구간과 다른 줄이다(견본이 빗금)
-    const key = `${s.label[lang]}|${s.role}|${s.alternate ? 'alternate' : (s.tone ?? '')}|${s.masked ? 'masked' : ''}`
+    const key = `${s.label[lang]}|${s.role}|${s.alternate ? 'alternate' : (s.tone ?? '')}|${segOverlay(s)?.pattern === 'mask' ? 'masked' : ''}`
     const g = groups.find((x) => x.key === key)
     if (g) g.sizes.push(sizeOf(s.size, lang))
     else groups.push({ key, seg: s, sizes: [sizeOf(s.size, lang)] })
@@ -352,7 +360,7 @@ const taggedLegend = ({ entity, lang }: { entity: StripEntity; lang: Lang }): Le
     label: seg.label[lang],
     value: value(sizes),
     role: seg.role,
-    swatch: seg.masked ? 'masked' : seg.tone === 'light' ? 'light' : 'role',
+    swatch: segOverlay(seg)?.pattern === 'mask' ? 'masked' : seg.tone === 'light' ? 'light' : 'role',
     ...(seg.id ? { id: seg.id } : {}),
   }))
   // 머리글(13강): 이름표 앞 한 줄. 이름표와 같은 꼴("20×5")

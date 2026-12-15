@@ -148,8 +148,8 @@ export const LessonPage = ({
     [step],
   )
 
-  // 목록 순서로 다음 준비된 레슨(준비 중인 레슨은 건너뛴다). 없으면 첫 화면
-  const nextMeta = nextReadyLessonMeta(lesson.id)
+  // 목록 순서로 고른 길의 다음 준비된 레슨(준비 중인 레슨, 누구나 길이면 만드는 사람 레슨도 건너뛴다). 없으면 첫 화면
+  const nextMeta = nextReadyLessonMeta({ id: lesson.id, track })
   const isLast = step === total
   const nextHref = isLast ? (nextMeta?.ready ? `#/${nextMeta.id}/1` : '#/') : `#/${lesson.id}/${step + 1}`
   const nextText = isLast ? (nextMeta?.ready ? copy.nextLesson(nextMeta.title[lang]) : copy.toList) : copy.next
