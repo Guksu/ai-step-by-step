@@ -1338,6 +1338,70 @@
 .curve-value {
   transition: transform var(--motion-base) var(--ease-out);
 }
+/* N4 시간 줄: 줄 이름(막대 없는 줄은 옅게), 역할 색 막대(--c3 면 + --c5 테두리), 막대 값 글자(고정폭), 가로축과 눈금, 세로 점선 표시.
+   새 막대는 왼쪽에서 scaleX로 차오르고(420ms, 카드 쌓기 뒤 · 차례마다 60ms), 바뀐 막대는 Timeline.tsx의 FLIP 변환을 250ms 동안 푼다 */
+.stage-svg .card-timeline .tl-title {
+  fill: var(--iso-ink);
+}
+.stage-svg .tl-label {
+  fill: var(--iso-ink);
+  font-weight: 700;
+}
+.stage-svg .tl-label.is-muted {
+  fill: var(--iso-ink-2);
+  font-weight: 600;
+}
+.tl-bar {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.tl-bar-fill {
+  fill: var(--c3, var(--iso-track));
+  stroke: var(--c5, var(--iso-line));
+  stroke-width: 1;
+}
+.tl-bar.is-entering {
+  animation: tl-grow var(--motion-enter) var(--ease-out) both;
+}
+@keyframes tl-grow {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+.stage-svg .tl-value {
+  fill: var(--iso-ink);
+  font-weight: 700;
+  animation: fade-in var(--motion-base) var(--ease-out) both;
+}
+.tl-axis,
+.tl-tick-line {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-width: 1;
+}
+.stage-svg .tl-tick-text {
+  fill: var(--iso-ink-2);
+  font-weight: 600;
+}
+.tl-mark {
+  animation: fade-in var(--motion-base) var(--ease-out) both;
+}
+.tl-mark-line {
+  fill: none;
+  stroke: var(--iso-ink-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.stage-svg .tl-mark-text {
+  fill: var(--iso-ink);
+  font-weight: 700;
+}
 /* 정산표의 작은 막대 그림(3강 9단계) */
 .spark-bar {
   fill: var(--iso-bar-soft);
@@ -1767,6 +1831,7 @@
 
 /* 크기·언어가 바뀐 그 순간에는 아무것도 미끄러지지 않는다 — 모두 함께 새 자리로 */
 .stage-svg.is-snapping .card,
+.stage-svg.is-snapping .tl-bar,
 .stage-svg.is-snapping .rank-row,
 .stage-svg.is-snapping .rank-cut,
 .stage-svg.is-snapping .bar-fill,
@@ -1891,6 +1956,14 @@
   .move-settle,
   .strip-fill-piece {
     animation: none;
+  }
+  /* N4 시간 줄: 다 찬 막대 그대로 — 차오르지도 옮겨 가지도 않는다(멈춘 그림이 같은 길이 · 글자 · 표시를 말한다) */
+  .tl-bar,
+  .tl-bar.is-entering,
+  .stage-svg .tl-value,
+  .tl-mark {
+    animation: none;
+    transition: none;
   }
   /* N3 순위 막대: 옮겨 가지 않고 새 자리에 바로. 들어오고 나가는 줄은 짧게. 순위 차이 글자(↑2)는 그대로 남는다 */
   .rank-row,

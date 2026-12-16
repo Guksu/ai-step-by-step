@@ -68,4 +68,22 @@ describe('견본 무대 배치', () => {
     expect(body([950, 560]).stacked).toBe(false)
     expect(body([950, 560]).rows.find((r) => r.id === 'order')!.delta).toBe('↑5')
   })
+
+  it('시간 줄(N4): 막대 글자 · 표시 글자가 10 크기 × 두 언어에서 빠지지 않고, 좁은 무대는 무대 폭 − 24 · 눈금 둘', () => {
+    const sample = PART_SAMPLES.find((s) => s.id === 'timeline')!
+    for (const [width, height] of SIZES) {
+      const fit = fitScenes({ scenes: sample.steps, width, height })
+      sample.steps.forEach((scene, i) => {
+        for (const lang of LANGS) {
+          const body = layoutScene({ scene, lang, width, height, fit }).cards.time.body
+          if (body.kind !== 'timeline') throw new Error('timeline')
+          expect(body.dropped, `${width} ${lang} ${i + 1}`).toEqual([])
+          if (width < 600) {
+            expect(body.w).toBe(width - 24)
+            expect(body.ticks).toHaveLength(2)
+          }
+        }
+      })
+    }
+  })
 })

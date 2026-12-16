@@ -68,7 +68,7 @@ const D_DIST = distText(distanceOf(dot('D'), QUESTIONS.number))
 const KW_RANK = { A: keywordRanking({ q: 'wide' }).indexOf('A') + 1, D: keywordRanking({ q: 'wide' }).indexOf('D') + 1 }
 const mergedRank = (run: Run, id: string) => run.merged.findIndex((m) => m.id === id) + 1
 
-/** 마지막 버튼의 다음 레슨(04의 RAG 한 바퀴는 준비 중이라 05의 도구 쓰기) */
+/** 만드는 사람 길의 다음 레슨(같은 04의 RAG 한 바퀴) */
 const NEXT_READY = nextReadyLessonMeta({ id: 'hybrid-rerank', track: 'builder' })!
 const NEXT_MODULE = MODULES.find((m) => m.lessons.some((l) => l.id === NEXT_READY.id))!
 /** 목록의 바로 다음 레슨(준비 여부와 상관없이) */
@@ -903,8 +903,8 @@ const steps: Step[] = [
     callout: {
       kind: 'next',
       text: T(
-        `04의 다른 레슨은 아직 준비 중이에요. 다음 레슨은 ${NEXT_MODULE.number} ${NEXT_MODULE.title.ko}의 "${NEXT_READY.title.ko}"예요.`,
-        `The other lessons in 04 are still being written. The next lesson is "${NEXT_READY.title.en}" in ${NEXT_MODULE.number}, ${NEXT_MODULE.title.en}.`,
+        `만드는 사람 길의 다음 레슨은 같은 ${NEXT_MODULE.number}의 "${NEXT_READY.title.ko}" 레슨이에요.`,
+        `On the Builders path, the next lesson is "${NEXT_READY.title.en}" in ${NEXT_MODULE.number}.`,
       ),
     },
     forBuilders: T(
