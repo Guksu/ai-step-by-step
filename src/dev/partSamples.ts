@@ -1,7 +1,7 @@
-// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대).
+// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대), 2a(N4 시간 줄).
 // 레슨보다 부품을 먼저 만들므로 부품마다 단계 몇 개로 꼴을 보인다. 견본 무대 · 시험(partSamples.test.ts) · 브라우저 확인(check.cjs --dev)이 함께 쓴다.
 // 레슨 데이터가 아니다 — 글은 꼴을 보이는 견본이다
-import type { BarItem, BarsEntity, BubbleEntity, CardEntity, Entity, Flow, Link, MapDot, MapEntity, Role, Scene, StripEntity, StripSegment, StripSpan, Text } from '../engine/types'
+import type { BarItem, BarsEntity, BubbleEntity, CardEntity, Entity, Flow, Link, MapDot, MapEntity, Role, Scene, StripEntity, StripSegment, StripSpan, Text, TimelineEntity, TimelineRow } from '../engine/types'
 
 const T = (ko: string, en: string): Text => ({ ko, en })
 type At = { wide: [number, number]; tall: [number, number] }
@@ -435,4 +435,51 @@ const rerank: PartSample = {
   ],
 }
 
-export const PART_SAMPLES: PartSample[] = [chunks, collapse, overlap, overlays, windowSample, docs, vector, rerank]
+// ── N4 시간 줄 ────────────────────────────────────────────
+
+const ms = (n: number) => T(n.toLocaleString('en-US'), n.toLocaleString('en-US'))
+/** 부품 넷이 차례로 돈다: 앞 막대의 끝이 다음 막대의 시작. upTo까지만 막대가 있고 나머지 줄은 이름만 */
+const timeRows = ({ times, upTo = 4, mark }: { times: [number, number, number, number]; upTo?: number; mark?: true }): TimelineRow[] => {
+  const names = [T('다듬기', 'Rewrite'), T('검색', 'Search'), T('읽기', 'Read'), T('쓰기', 'Write')]
+  const roles: Role[] = ['user', 'data', 'model', 'model']
+  const ids = ['rewrite', 'search', 'read', 'write']
+  let from = 0
+  return ids.map((id, i) => {
+    const to = from + times[i]
+    const row: TimelineRow = {
+      id,
+      label: names[i],
+      bars: i < upTo ? [{ id, from, to, role: roles[i], label: ms(times[i]) }] : [],
+      ...(mark && id === 'write' ? { mark: { at: from, text: T('첫 글자', 'First token') } } : {}),
+    }
+    from = to
+    return row
+  })
+}
+const timeline = (rows: TimelineRow[]): TimelineEntity => ({
+  kind: 'timeline',
+  title: T('질문 하나의 시간 · 밀리초', 'One question · ms'),
+  rows,
+  span: 2500,
+  ticks: [0, 1000, 2000].map((n) => ({ at: n, text: ms(n) })),
+  at: { wide: [6.6, 0.3], tall: [0.1, 9.9] },
+})
+const timeFloor = {
+  search: { kind: 'card', icon: 'search', label: T('검색', 'Search'), role: 'data', at: { wide: [-200, 60], tall: [-80, 60] } } as CardEntity,
+  model: { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: { wide: [40, 60], tall: [80, -100] } } as CardEntity,
+}
+// 시간 줄 견본은 카드 둘만 둔다. 선은 다른 견본(재순위)이 이미 확인한다
+const timeLinks: Record<string, Link> = {}
+
+const timelineSample: PartSample = {
+  id: 'timeline',
+  title: '시간 줄(N4): 줄 · 막대 · 표시 · 옮겨 감',
+  note: '1: 줄 넷의 이름, 막대는 첫 줄만(나머지 줄은 이름만 옅게). 2: 막대 넷이 차례로 + 쓰기 줄의 "첫 글자" 표시. 3: 검색 · 쓰기가 짧아져 뒤 막대들이 왼쪽으로 옮겨 가고 줄어든다. 좁은 무대는 무대 폭 가득, 눈금은 처음 · 끝만',
+  steps: [
+    { entities: { ...timeFloor, time: timeline(timeRows({ times: [300, 350, 400, 1200], upTo: 1 })) }, links: timeLinks, flows: [] },
+    { entities: { ...timeFloor, time: timeline(timeRows({ times: [300, 350, 400, 1200], mark: true })) }, links: timeLinks, flows: [] },
+    { entities: { ...timeFloor, time: timeline(timeRows({ times: [300, 250, 400, 600] })) }, links: timeLinks, flows: [] },
+  ],
+}
+
+export const PART_SAMPLES: PartSample[] = [chunks, collapse, overlap, overlays, windowSample, docs, vector, rerank, timelineSample]

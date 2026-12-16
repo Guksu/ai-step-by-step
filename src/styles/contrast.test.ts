@@ -119,6 +119,14 @@ const pairs = () => {
   graphic.push(['iso-user-5', 'iso-card'], ['iso-line', 'iso-card'], ['iso-user-5', 'iso-paper-2'])
   // 21강: 꺼 둔 부품(state: dead)의 납작한 아이콘 선은 회색 윗면 위에서, 이름 알약은 보통 알약(iso-ink on iso-pill — 위에서 본다)
   for (const face of ['1', '2']) graphic.push(['iso-dead-5', `iso-dead-${face}`])
+  // N4 시간 줄: 막대 테두리(역할 --c5)는 카드 면 위, 막대 안 값 글자(잉크)는 역할 --c3 면 위, 줄 이름 · 눈금 · 표시 글자는 카드 면 위,
+  // 가로축 · 표시 점선은 카드 면 위
+  for (const r of ['user', 'data', 'model']) {
+    graphic.push([`iso-${r}-5`, 'iso-card'])
+    text.push(['iso-ink', `iso-${r}-3`])
+  }
+  text.push(['iso-ink', 'iso-card'], ['iso-ink-2', 'iso-card'])
+  graphic.push(['iso-line', 'iso-card'], ['iso-ink-2', 'iso-card'])
   return { text, graphic }
 }
 

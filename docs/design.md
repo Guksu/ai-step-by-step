@@ -112,7 +112,7 @@ type Scene = {
 }
 
 type Entity = {
-  kind: 'card' | 'device' | 'store' | 'strip' | 'map' | 'tokens' | 'bars' | 'panel' | 'bubble' | 'board' | 'blank'
+  kind: 'card' | 'device' | 'store' | 'strip' | 'map' | 'tokens' | 'bars' | 'panel' | 'bubble' | 'board' | 'blank' | 'timeline'
   at: { wide: [col: number, row: number]; tall: [col: number, row: number] }
   // 부품별 속성 (아래 표)
   tags?: { text: Text; tone: 'neutral' | 'good' | 'bad' | 'warn' }[]
@@ -234,6 +234,7 @@ project({ x, y, z = 0 }) => [ ox + (x - y) * 0.866 * k,  oy + (x + y) * 0.5 * k 
 | sheet | 떨어진 낱장(8강 9단계). 얇고(x 8) 넓고(y 72) 높게(92) 선 종이 한 장. 옅은 종이 면 + 점선 윤곽(`--iso-paper-5`, `4 3`) + 앞면 글줄 셋. 이름 알약은 다른 물건처럼 발치. 물건 높이 92(`THING.sheet`), 레슨에 들어올 때의 출발 높이 40(`liftOf`) | `label` |
 | blank | 빈칸 문장 카드(5강 7·10단계). 제목, 문장 한 줄(`___`은 밑줄 칸), 아래에 들어갈 수 있는 낱말 알약(굵은 모델 잉크 글자) | `title?`, `text`, `options: Text[]`, `maxWidth?` |
 | curve | 곡선 카드(8강 6·7단계). 제목, 두 축, 점을 잇는 꺾은선(옅은 점), 지금 자리의 강조 점 + 값 글자, 가로축 눈금 글자. 점은 가로로 같은 간격(앞쪽이 넓은 눈금 — 0 · 1 · 2 · 5 · 10 · 20 · 50 · 100%), 세로는 0~max에 비례. 값 글자는 첫 점이면 오른쪽 옆, 마지막 점이면 왼쪽 위, 나머지는 오른쪽 위. 지금 자리가 바뀌어도 카드 크기가 같다. 선은 불투명도로만 나타나고 점은 `transform`으로 옮겨 간다. 좁은 배치는 축 이름 줄 둘을 빼고(그림 칸 48) 가로축 이름을 제목 줄 오른쪽 끝에 둔다 — 세로축은 제목("틀린 정도 곡선")이 이름을 겸한다(카드 높이 193 → 117) | `title`, `points: number[]`, `max`, `current`, `value`, `axes: { x, y }`, `ticks: { at, text }[]`, `maxWidth?` |
+| timeline | 시간 줄 카드(만드는 사람 길, 묶음 2a · N4). 제목, 줄마다 이름(12 굵게) + 가로축이 시간인 막대(높이 10, 반경 3, 역할 램프 `--c3` 면 · `--c5` 테두리), 줄 위 점선 세로 표시("첫 글자"), 맨 아래 가로축과 눈금 글자(12 고정폭). 줄 높이 22, 4줄이면 카드 높이 158. 넓은 배치 폭 300(`maxWidth`), 좁은 배치는 무대 폭 − 24. 줄은 넓은 배치 7 · 좁은 배치 4까지(넘으면 오류). 막대 글자는 막대 안 → 뒤 → 앞 순서로 자리를 찾는다. 좁은 배치에서도 막대 글자를 지우지 않는다(자리가 없을 때만 빼고 `dropped`에 적는다 — 레슨 시험이 비었는지 본다). 새 막대는 왼쪽부터 `scaleX`로 차오르며 60ms씩 차례로 들어오고, 길이가 바뀐 막대는 FLIP(`translateX` + `scaleX`)으로 옮겨 간다. 동작 줄이기에서는 다 찬 막대 | `title`, `rows: { id, label, bars: { id, from, to, role?, label? }[], mark?: { at, text } }[]`, `span`(가로축 끝 — 레슨 안에서 같게 두면 단계 사이 길이를 견줄 수 있다), `ticks: { at, text }[]`, `maxWidth?`. 자세히는 `builder-engine.md` 11절 |
 
 **후보 막대의 3강 꼴(rich)** — 치수는 `measure.ts`(`richBars`), 그리기는 `entities/Bars.tsx`, 뽑기의 순서·키프레임은 `pick.ts`(순수 함수, 테스트 먼저).
 

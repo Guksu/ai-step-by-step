@@ -10,6 +10,7 @@ import { Bars } from './entities/Bars'
 import { Blank } from './entities/Blank'
 import { Board } from './entities/Board'
 import { Curve } from './entities/Curve'
+import { Timeline } from './entities/Timeline'
 import { Bubble } from './entities/Bubble'
 import { StageDefs, type ExtraOverlay } from './entities/Defs'
 import { Legend } from './entities/Legend'
@@ -247,6 +248,7 @@ const CardBodyView = ({ card, lang, reducedMotion, paused, waiting = false }: { 
   if (e.kind === 'board' && b.kind === 'board') return <Board entity={e} body={b} lang={lang} />
   if (e.kind === 'blank' && b.kind === 'blank') return <Blank body={b} />
   if (e.kind === 'curve' && b.kind === 'curve') return <Curve body={b} />
+  if (e.kind === 'timeline' && b.kind === 'timeline') return <Timeline body={b} reducedMotion={reducedMotion} />
   return null
 }
 

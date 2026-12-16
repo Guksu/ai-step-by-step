@@ -634,6 +634,43 @@ export type CurveEntity = EntityBase & {
   maxWidth?: PerMode<number>
 }
 
+/**
+ * N4 시간 줄 카드(만드는 사람 길): 가로축이 시간인 막대 줄. 줄마다 이름 열 + 막대 칸, 맨 아래 가로축 눈금 글자.
+ * 막대는 그 줄에서 from ~ to(가로축 0 ~ span의 값 — 레슨이 단위를 정한다)를 차지하고, 같은 id면 단계 사이에 자리 · 길이가 옮겨 간다.
+ * 막대 글자는 막대 안 → 막대 뒤 → 막대 앞 차례로 들어가는 자리에 두고, 어디에도 없으면 그리지 않고 배치 결과의 dropped에 적는다(레슨 시험이 본다).
+ * 좁은 배치는 많아야 4줄(넓은 배치 7줄) — 넘으면 오류. 눈금 글자는 좁은 배치에서 처음 · 끝만
+ */
+export type TimelineBar = {
+  id: string
+  from: number
+  to: number
+  /** 막대 색(역할 램프의 --c3 면 + --c5 테두리). 없으면 무채색 */
+  role?: Role
+  /** 막대 글자(값). 자리가 없으면 빠진다 */
+  label?: Text
+}
+
+export type TimelineRow = {
+  id: string
+  label: Text
+  /** 비면 이름만 옅게 — 아직 오지 않은 부품의 줄 */
+  bars: TimelineBar[]
+  /** 그 줄을 가로지르는 세로 점선 + 글자(오른쪽, 자리가 없으면 왼쪽) */
+  mark?: { at: number; text: Text }
+}
+
+export type TimelineEntity = EntityBase & {
+  kind: 'timeline'
+  title: Text
+  rows: TimelineRow[]
+  /** 가로축의 끝 값. 레슨 안에서 같게 두면 단계 사이 막대 길이를 견줄 수 있다 */
+  span: number
+  /** 가로축 눈금(값과 글자) */
+  ticks: { at: number; text: Text }[]
+  /** 넓은 배치의 카드 폭(기본 300). 좁은 배치는 무대 폭 − 24 */
+  maxWidth?: PerMode<number>
+}
+
 export type Entity =
   | CardEntity
   | DeviceEntity
@@ -650,11 +687,12 @@ export type Entity =
   | BlankEntity
   | SheetEntity
   | CurveEntity
+  | TimelineEntity
 
 export type EntityKind = Entity['kind']
 
 export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity | MapEntity | RowEntity | StackEntity | SheetEntity
-export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity | BlankEntity | CurveEntity
+export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity | BlankEntity | CurveEntity | TimelineEntity
 
 export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip', 'map', 'row', 'stack', 'sheet'])
 export const isThing = (e: Entity): e is ThingEntity => THING_KINDS.has(e.kind)

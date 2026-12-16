@@ -2,6 +2,7 @@
 // 같은 함수를 테스트에서도 돌려 겹침을 미리 잡을 수 있다. 어림은 실제보다 조금 넓게 잡는다(겹침보다 여백이 낫다).
 import { checkRankBars, CUT_LABEL, MORE_TEXT, RANK, rankDeltaText, rankedBars, rankShown } from './rankBars'
 import { legendEntries, type LegendSwatch } from './strip'
+import { timelineLayout, TL_WIDTH, type TimelineLayout } from './timeline'
 import type { BarItem, BarsEntity, Role, BlankEntity, BoardEntity, BoardResult, BubbleEntity, CurveEntity, FloatEntity, Lang, Mode, PanelEntity, PanelLine, PerLang, PerMode, StripEntity, Tag, TokensEntity } from './types'
 
 export const FONT = 13
@@ -349,7 +350,7 @@ export type CurveLayout = {
   value: { x: number; y: number; text: string; anchor: 'start' | 'end' }
 }
 
-export type CardBody = BubbleLayout | TokensLayout | LegendLayout | BarsLayout | PanelLayout | BoardLayout | BlankLayout | CurveLayout
+export type CardBody = BubbleLayout | TokensLayout | LegendLayout | BarsLayout | PanelLayout | BoardLayout | BlankLayout | CurveLayout | TimelineLayout
 
 const MORE = { ko: (n: number) => `… +${n.toLocaleString('en-US')}조각`, en: (n: number) => `… +${n.toLocaleString('en-US')} more tokens` }
 
@@ -1042,5 +1043,11 @@ export const measureCard = ({
       return measureBlank({ entity, lang, compact, maxWidth: Math.min(maxWidth, limit) })
     case 'curve':
       return measureCurve({ entity, lang, compact, maxWidth: Math.min(maxWidth, limit), tall: mode === 'tall' })
+    case 'timeline': {
+      // N4 시간 줄: 좁은 배치는 무대 폭 − 24(순위 막대와 같다), 넓은 배치는 maxWidth(기본 300, 좁은 넓은 배치는 85%)
+      if (mode === 'tall') return timelineLayout({ entity, lang, mode, width: (stageWidth ?? 356) - 24 })
+      const wantW = pickMode(entity.maxWidth, mode) ?? TL_WIDTH
+      return timelineLayout({ entity, lang, mode, width: Math.min(maxWidth, narrowWide ? Math.round(wantW * 0.85) : wantW) })
+    }
   }
 }

@@ -1242,7 +1242,9 @@ describe('표 카드의 줄', () => {
     // 12강의 표(배송 규칙 · 복습 표 — 값이 낱말), 14강의 표(틀린 답 · 확인에 드는 시간 · 복습 표 — 값이 낱말),
     // 15강의 표(모델이 받는 글에 든 것 · 도구 설명 — 값이 설명 글이라 이름 아래), 19강 · 21강의 복습 표(값이 낱말)에만
     expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'hybrid-rerank'].some((id) => w.startsWith(id)))).toEqual([])
-  }, SLOW)
+  // 모든 레슨 × 모든 배치 × 두 언어를 도는 시험이라 레슨이 늘수록 길어진다.
+  // 21강까지 전체 실행에서 SLOW 한도 근처까지 갔다 — 한 번 늘려 두고, 다시 닿으면 레슨별로 나눈다
+  }, SLOW * 2)
 })
 
 describe('5강 — 단계별로 지킬 것', () => {
