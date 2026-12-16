@@ -26,7 +26,7 @@ import {
   VECTOR_EVAL,
 } from '../lib/vectors'
 import { HEADER_TOKENS, INSTRUCTION_TOKENS } from '../lib/chunks'
-import { lessonMeta, MODULES, nextLessonMeta, nextReadyLessonMeta } from '../modules'
+import { MODULES, nextLessonMeta, nextReadyLessonMeta } from '../modules'
 import type { ControlValue, Lesson, Metrics, Step } from '../types'
 
 // ── 숫자(견본, 설계 3절) ──────────────────────────────────
@@ -78,11 +78,9 @@ const atK = (k: K) => {
   return { got, tokens: fetchedTokens(got), recall: recallOf({ fetched: got, needed: NEED }), right: NEED.every((id) => got.some((d) => d.id === id)) }
 }
 
-/** 마지막 버튼의 다음 레슨(04의 다른 레슨은 준비 중이라 05의 도구 쓰기) */
+/** 마지막 버튼의 다음 레슨(만드는 사람 길은 같은 04의 섞어 찾고 다시 줄 세우기 — 9단계 팁도 이 레슨을 가리킨다) */
 const NEXT_READY = nextReadyLessonMeta({ id: 'vector-search', track: 'builder' })!
 const NEXT_MODULE = MODULES.find((m) => m.lessons.some((l) => l.id === NEXT_READY.id))!
-/** 9단계가 가리키는 04의 뒤 레슨 */
-const HYBRID = lessonMeta('hybrid-rerank')!
 /** 목록의 바로 다음 레슨(준비 여부와 상관없이) */
 export const NEXT = nextLessonMeta('vector-search')!
 
@@ -403,8 +401,8 @@ const steps: Step[] = [
       text: T('청크를 고르는 일은 모델이 읽기 전에 끝나야 해서, 고르는 시간이 그대로 기다리는 시간에 더해져요.', 'Picking the chunks has to finish before the model starts reading, so the time it takes adds straight onto the wait.'),
     },
     forBuilders: T(
-      '이 레슨의 시간은 청크 하나를 재는 데 1마이크로초(청크 1,000개에 1밀리초)가 걸린다고 두고, 하나씩 단순하게 잴 때를 셈한 견본이에요. 실제 시간은 기계 · 임베딩의 숫자 개수 · 라이브러리에 따라 크게 달라져요. 청크를 고르는 시간과 모델의 첫 토큰까지의 시간을 따로 기록하고, p50 · p95로 나눠 봐요.',
-      "The times in this lesson assume 1 microsecond to measure one chunk (1 ms per 1,000 chunks), done one by one in the simplest way. Real times vary a lot with the hardware, the size of the embeddings and the library. Log the time to pick chunks separately from the time to the model's first token, and look at p50 and p95.",
+      '이 레슨의 시간은 청크 하나를 재는 데 1마이크로초(청크 1,000개에 1밀리초)가 걸린다고 두고, 하나씩 단순하게 잴 때를 셈한 견본이에요. 실제 시간은 기계 · 임베딩의 숫자 개수 · 라이브러리에 따라 크게 달라져요. 청크를 고르는 시간과 모델의 첫 토큰까지의 시간을 따로 기록하고, p50 · p95(100번 가운데 50번 · 95번이 이 안에 끝나는 시간)로 나눠 봐요.',
+      "The times in this lesson assume 1 microsecond to measure one chunk (1 ms per 1,000 chunks), done one by one in the simplest way. Real times vary a lot with the hardware, the size of the embeddings and the library. Log the time to pick chunks separately from the time to the model's first token, and look at p50 and p95 (the times that 50 and 95 out of 100 runs finish within).",
     ),
     changes: [
       T("+ 고객의 휴대폰 · 청크 저장소 · 모델", "+ The customer's phone · chunk store · model"),
@@ -702,8 +700,8 @@ const steps: Step[] = [
     callout: {
       kind: 'tip',
       text: T(
-        `열네 번째 레슨의 글자 그대로 맞대기와 섞어 찾는 방법은 04의 "${HYBRID.title.ko}" 레슨에서 다뤄요(준비 중).`,
-        `Mixing in the exact-text match from the fourteenth lesson is covered in "${HYBRID.title.en}" in 04 (coming soon).`,
+        `열네 번째 레슨의 글자 그대로 맞대기와 섞어 찾는 방법은 만드는 사람 길의 다음 레슨 "${NEXT_READY.title.ko}"에서 다뤄요.`,
+        `Mixing in the exact-text match from the fourteenth lesson is covered in the next lesson on the Builders path, "${NEXT_READY.title.en}."`,
       ),
     },
     forBuilders: T(
@@ -738,8 +736,8 @@ const steps: Step[] = [
     callout: {
       kind: 'next',
       text: T(
-        `04의 다른 레슨은 아직 준비 중이에요. 다음 레슨은 ${NEXT_MODULE.number} ${NEXT_MODULE.title.ko}의 "${NEXT_READY.title.ko}"예요.`,
-        `The other lessons in 04 are still being written. The next lesson is "${NEXT_READY.title.en}" in ${NEXT_MODULE.number}, ${NEXT_MODULE.title.en}.`,
+        `만드는 사람 길의 다음 레슨은 같은 ${NEXT_MODULE.number}의 "${NEXT_READY.title.ko}" 레슨이에요.`,
+        `On the Builders path, the next lesson is "${NEXT_READY.title.en}" in ${NEXT_MODULE.number}.`,
       ),
     },
     forBuilders: T(
@@ -788,4 +786,4 @@ export const vectorSearch: Lesson = {
 }
 
 /** 테스트가 쓰는 값 */
-export const LESSON_20 = { MS, RECALL, TOKENS, FETCH, PROBES, KS, D_RANK, D_RANK2, TIMES, LATE_S, NEXT_READY, HYBRID, atK, EXACT3, ONE3, TWO3, NUM3, AT }
+export const LESSON_20 = { MS, RECALL, TOKENS, FETCH, PROBES, KS, D_RANK, D_RANK2, TIMES, LATE_S, NEXT_READY, atK, EXACT3, ONE3, TWO3, NUM3, AT }

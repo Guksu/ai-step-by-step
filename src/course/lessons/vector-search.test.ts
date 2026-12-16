@@ -43,7 +43,7 @@ const tonesOf = (m: unknown) => IDS.map((id) => (m as Record<string, Chip>)[id]?
 const mapOf = (n: number) => step(n).scene.entities.map as MapEntity
 const listOf = (n: number) => step(n).scene.entities.list as BarsEntity | undefined
 const labelled = (m: MapEntity) => m.dots.filter((d) => d.label && d.id !== 'q' && d.id !== 'q2').map((d) => d.id)
-const { MS, RECALL, TOKENS, FETCH, PROBES, KS, D_RANK, D_RANK2, TIMES, LATE_S, NEXT_READY, HYBRID, atK } = LESSON_20
+const { MS, RECALL, TOKENS, FETCH, PROBES, KS, D_RANK, D_RANK2, TIMES, LATE_S, NEXT_READY, atK } = LESSON_20
 const ALL = CHUNK_DOTS.map((d) => d.id)
 
 describe('벡터 검색 — 숫자와 장면', () => {
@@ -277,15 +277,18 @@ describe('벡터 검색 — 글', () => {
     expect(bodyOf(9, 'en')).toContain('1.7 away from the question point')
     expect(bodyOf(9)).toContain('어느 청크에도 30412는 없어요')
     expect(step(9).forBuilders!.ko).toContain('흔히 놓쳐요')
-    expect(step(9).callout!.text.ko).toBe(`열네 번째 레슨의 글자 그대로 맞대기와 섞어 찾는 방법은 04의 "${HYBRID.title.ko}" 레슨에서 다뤄요(준비 중).`)
+    expect(step(9).callout!.text.ko).toBe(`열네 번째 레슨의 글자 그대로 맞대기와 섞어 찾는 방법은 만드는 사람 길의 다음 레슨 "${NEXT_READY.title.ko}"에서 다뤄요.`)
+    expect(step(9).callout!.text.en).toBe(`Mixing in the exact-text match from the fourteenth lesson is covered in the next lesson on the Builders path, "${NEXT_READY.title.en}."`)
   })
 
-  it('10단계: 다음은 05의 "도구 쓰기"(마지막 버튼과 같은 이름 · 목록에서 나온다)', () => {
+  it('10단계: 만드는 사람 길의 다음은 같은 04의 "섞어 찾고 다시 줄 세우기"(마지막 버튼과 같은 이름 · 목록에서 나온다)', () => {
     expect(NEXT_READY).toEqual(nextReadyLessonMeta({ id: 'vector-search', track: 'builder' }))
-    expect(NEXT_READY.id).toBe('tool-use')
+    expect(NEXT_READY.id).toBe('hybrid-rerank')
+    // 누구나 길과 길을 고르지 않은 사람은 만드는 사람 레슨을 건너뛰어 05의 도구 쓰기로
     for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'vector-search', track })!.id).toBe('tool-use')
     expect(step(10).callout!.kind).toBe('next')
-    expect(step(10).callout!.text.ko).toContain(`"${NEXT_READY.title.ko}"예요`)
+    expect(step(10).callout!.text.ko).toBe(`만드는 사람 길의 다음 레슨은 같은 04의 "${NEXT_READY.title.ko}" 레슨이에요.`)
+    expect(step(10).callout!.text.en).toBe(`On the Builders path, the next lesson is "${NEXT_READY.title.en}" in 04.`)
     // 정산표의 값은 앞 단계의 수와 같다
     const recap = step(10).scene.entities.panel as { lines: { value: Text }[] }
     expect(recap.lines.map((l) => l.value.ko)).toEqual(['청크와 질문을 같은 모델로', '거리가 짧을수록 가까워요', '모두 재요, 2,000밀리초', '구역 2개만 재요, 250밀리초', '3개, 380토큰'])
