@@ -624,6 +624,37 @@
 
 영어: "just"를 쓰지 않는다(7.20 점검). "Fetch one, and only the snow boots come back"처럼 조건을 앞에 둔다.
 
+다음 레슨 안내(21강이 들어온 뒤): 9단계 콜아웃은 "열네 번째 레슨의 글자 그대로 맞대기와 섞어 찾는 방법은 만드는 사람 길의 다음 레슨 "섞어 찾고 다시 줄 세우기"에서 다뤄요." / "… covered in the next lesson on the Builders path, "Hybrid search and reranking."", 10단계 `next`는 "만드는 사람 길의 다음 레슨은 같은 04의 "섞어 찾고 다시 줄 세우기" 레슨이에요." / "On the Builders path, the next lesson is "Hybrid search and reranking" in 04." — 19강과 같은 꼴이고 제목은 `nextReadyLessonMeta({ id: 'vector-search', track: 'builder' })`에서 온다. 8단계 forBuilders의 "많이 가져온 뒤 다시 줄 세워 …"는 그대로 둔다(1 ~ 8단계에 "다음 레슨" 없음, 7.21).
+
+### 7.23 21강에서 정한 것
+
+| 한국어 | 영어 | 쓰는 법 |
+|---|---|---|
+| 키워드 검색 | keyword search | 2단계에서 들인다. "열네 번째 레슨의 글자 그대로 맞대기처럼 글자를 맞대요"로 한 번 잇는다. "글자 검색" · "어휘 검색"을 쓰지 않는다. BM25는 forBuilders에만 |
+| 검색기 | searcher | 벡터 검색 · 키워드 검색을 함께 부를 때. "검색 엔진" · "리트리버"를 쓰지 않는다 |
+| 후보 · 앞 n개 | candidates · top n | 검색기마다 내놓는 앞의 청크 4개. "상위 n개"를 쓰지 않는다 |
+| 섞어 찾기 | hybrid search | 4단계에서 들인다. "하이브리드"는 본문에 쓰지 않는다 |
+| 합치기 · 합친 목록 | merging · merged list(카드 Merge) | 순위로 몫을 더하는 일. RRF · "융합"은 forBuilders에만 |
+| 몫 | share(정산표 "Adds shares by rank") | **합치기가 주는 값은 "점수"라 부르지 않는다.** "순위가 높을수록 많이 받고, 두 목록에서 받은 몫을 더해요". "합친 점수"를 쓰지 않는다(테스트) |
+| 점수 | score | 키워드 점수(소수 한 자리) · 재순위 점수(0 ~ 1, 소수 두 자리)에만. 벡터 검색은 늘 "거리"(7.22) |
+| 다시 줄 세우다 · 다시 줄 세운 목록 | rerank · reranked list | 하는 일의 이름. "재정렬" · "재순위하다"를 쓰지 않는다 |
+| 재순위 모델 | reranker | 하는 쪽(카드)의 이름. "재순위"는 이 이름에만. 답을 쓰는 모델 · 임베딩 모델과 늘 구별한다 |
+| 켜 둔 부품 · 꺼 둔 부품 | Parts on · parts that are off | 9단계 만져 보기 이름은 "켜 둔 부품" / "Parts on". 조작 값은 "벡터" · "키워드" · "벡터 + 키워드" · "셋 다" / Vector · Keyword · Vector + keyword · All three. 꺼 둔 카드는 회색(`state:'dead'`)이라고 본문이 한 번 말한다 |
+| 번호 질문 · 겨울 신발 질문 | number question · winter question | 1단계 · 3단계에서 "…이라고 부를게요" / "We'll call it …"로 들인다. 9단계 패널 줄(The number question · The winter question) · 목록 제목 앞("번호 질문 · 벡터 검색" / "Number question · vector search")도 같은 이름 |
+| 두 질문 평균 | average over the two questions in the eval set | 8 · 9단계의 칩. 나올 때마다 평균이라고 밝힌다 |
+| 역색인 · 불용어 · 크로스 인코더 | inverted index · stop words · cross-encoder | forBuilders에만. 7.22의 "색인"(근사 검색의 구조)과 다른 것이라 "역색인"으로 온전히 쓴다 |
+| 열네 번째 레슨 · 지난 레슨 | the fourteenth lesson · the last lesson | 7.21과 같다 |
+
+**"벡터"**: 본문 · 콜아웃 · forBuilders에서 홀로 쓰지 않는다 — "벡터 검색 1위", "벡터 검색만 켜면"(7.22를 이어 받는다). 홀로 쓰는 "벡터"는 따옴표 안, 꼬리표("벡터 1"), 조작 값, 표 머리("벡터" · "벡터 + 키워드")에만(테스트).
+
+**p95**: 처음 쓰는 곳(forBuilders)에 "p95(100번 가운데 95번이 이 안에 끝나는 시간)" / "p95 (the time that 95 out of 100 searches finish within)"로 한 번 푼다. 20강 1단계의 "p50 · p95"도 같은 꼴로 풀었다.
+
+**칩 정의의 예외**: 7.21의 가져온 양은 "질문 하나에 가져온 청크 3개의 실제 합"이다. 이 레슨 8 · 9단계의 가져온 양 · 찾은 비율은 평가 세트 두 질문의 평균이라 405처럼 실제로 가져올 수 없는 값이 나온다. 본문과 8단계 표 머리("찾은 비율(두 질문 평균)")가 평균이라고 밝히고, 칩 이름은 그대로 둔다.
+
+영어: 처리의 한 부분을 "step"이라 부르지 않는다(레슨의 단계와 헷갈린다) — "at the merge card", "through the same searchers and merge", "merging that's off"(테스트). 명령문과 결과를 한 문장에 섞지 않는다("Averaged over the two questions in the eval set, reranking only the top 3 gives 75% recall.", 8절).
+
+조사 · 대조 · 줄임말: 7.21 · 7.22와 같다. 고정된 글자("30412는")는 조사 검사에서 뺀다.
+
 ## 8. 영어판
 
 - 한국어를 옮기지 말고 같은 내용을 영어로 새로 쓴다. 문장 순서·나눔은 바꿔도 된다. 숫자와 사실만 같으면 된다.

@@ -334,17 +334,39 @@ describe('레슨 화면', () => {
     }
   })
 
-  it('벡터 검색의 마지막 단계: 완료로 적고, 04의 남은 레슨이 준비 중이라 마지막 버튼은 어느 길에서나 05의 도구 쓰기', async () => {
-    for (const track of ['builder', 'everyone', null] as const) {
+  it('벡터 검색의 마지막 단계: 완료로 적고, 만드는 사람 길은 04의 섞어 찾고 다시 줄 세우기, 다른 길은 05의 도구 쓰기', async () => {
+    for (const [track, title, href] of [
+      ['builder', '다음: 섞어 찾고 다시 줄 세우기', '#/hybrid-rerank/1'],
+      ['everyone', '다음: 도구 쓰기', '#/tool-use/1'],
+      [null, '다음: 도구 쓰기', '#/tool-use/1'],
+    ] as const) {
       window.localStorage.clear()
       const { unmount } = await open('#/vector-search/10', 'ko', track)
       const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
       expect(saved.completed).toEqual(['vector-search'])
       expect(saved.last).toEqual({ id: 'vector-search', step: 10 })
+      expect(screen.getAllByText(title).length).toBeGreaterThan(0)
+      for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', href)
+      unmount()
+    }
+  })
+
+  it('섞어 찾고 다시 줄 세우기의 마지막 단계: 완료로 적고, 04의 남은 레슨이 준비 중이라 마지막 버튼은 어느 길에서나 05의 도구 쓰기', async () => {
+    for (const track of ['builder', 'everyone', null] as const) {
+      window.localStorage.clear()
+      const { unmount } = await open('#/hybrid-rerank/10', 'ko', track)
+      const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
+      expect(saved.completed).toEqual(['hybrid-rerank'])
+      expect(saved.last).toEqual({ id: 'hybrid-rerank', step: 10 })
       expect(screen.getAllByText('다음: 도구 쓰기').length).toBeGreaterThan(0)
       for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/tool-use/1')
       unmount()
     }
+  })
+
+  it('20강의 마지막 버튼은 만드는 사람 길의 영어에서 "Next: Hybrid search and reranking"', async () => {
+    await open('#/vector-search/10', 'en', 'builder')
+    expect(screen.getAllByText('Next: Hybrid search and reranking').length).toBeGreaterThan(0)
   })
 
   it('14강의 마지막 버튼은 영어에서 "Next: Using tools"', async () => {
@@ -887,7 +909,7 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(20)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(19)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
@@ -904,6 +926,7 @@ describe('첫 화면', () => {
     expect(within(map).getByRole('link', { name: '답 확인하기' })).toHaveAttribute('href', '#/checking-answers/1')
     expect(within(map).getByRole('link', { name: '문서 쪼개기' })).toHaveAttribute('href', '#/chunking/1')
     expect(within(map).getByRole('link', { name: '벡터 검색' })).toHaveAttribute('href', '#/vector-search/1')
+    expect(within(map).getByRole('link', { name: '섞어 찾고 다시 줄 세우기' })).toHaveAttribute('href', '#/hybrid-rerank/1')
     expect(within(map).getByRole('link', { name: '도구 쓰기' })).toHaveAttribute('href', '#/tool-use/1')
     expect(within(map).getByRole('link', { name: '어디까지 맡길까' })).toHaveAttribute('href', '#/how-much-to-trust/1')
   })

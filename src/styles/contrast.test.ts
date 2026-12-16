@@ -117,6 +117,8 @@ const pairs = () => {
   for (const face of ['1', '2']) text.push(['iso-paper-ink', `iso-paper-${face}`])
   text.push(['iso-row-ink', 'iso-card'], ['iso-ink-2', 'iso-card'])
   graphic.push(['iso-user-5', 'iso-card'], ['iso-line', 'iso-card'], ['iso-user-5', 'iso-paper-2'])
+  // 21강: 꺼 둔 부품(state: dead)의 납작한 아이콘 선은 회색 윗면 위에서, 이름 알약은 보통 알약(iso-ink on iso-pill — 위에서 본다)
+  for (const face of ['1', '2']) graphic.push(['iso-dead-5', `iso-dead-${face}`])
   return { text, graphic }
 }
 
