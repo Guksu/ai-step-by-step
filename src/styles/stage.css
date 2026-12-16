@@ -825,6 +825,46 @@
   stroke: none;
 }
 
+/* N5 벡터 검색: 질문 점(마름모, 질문 색) · 닿는 거리 고리(질문 색 점선) · 칸 금과 켠 칸(근사 색인) */
+.map-dot.is-query .map-dot-face {
+  fill: var(--iso-user-5);
+}
+.map-dot.is-query .map-dot-side {
+  fill: var(--iso-user-ink);
+}
+.stage-svg .map-dot.is-query .map-label {
+  fill: var(--iso-user-ink);
+  font-weight: 800;
+}
+.map-region-lit {
+  fill: var(--iso-map-lit);
+}
+.map-region-line {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.map-ring {
+  fill: none;
+  stroke: var(--iso-user-5);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 4;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ring-in var(--motion-enter) var(--ease-out) calc(var(--build-delay, 0ms)) both;
+}
+@keyframes ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* 6강: 낱말 줄 — 칸은 무채색 받침, 보는 낱말은 질문 색 받침(IsoBox). 뒤의 낱말은 점선 윤곽과 옅은 이름 */
 .row-cell-later {
   fill: none;
@@ -1206,6 +1246,54 @@
 }
 .card-bars.is-rich .bar.is-answer .bar-fill {
   fill: var(--iso-user-5);
+}
+/* N3 순위 막대: 줄은 id로 이어지고 자리가 바뀌면 translateY로 옮겨 간다(420ms). 들어온 줄은 불투명도, 나간 줄은 250ms에 사라진다.
+   순위 차이 글자(↑2)는 질문 잉크의 정지 글자, 잘라 내는 금은 점선 + 작은 글자, 꼬리표는 역할 색의 옅은 면 + 짙은 글자 */
+.rank-row,
+.rank-cut {
+  transition: transform var(--motion-enter) var(--ease-out);
+}
+.rank-row.is-entering {
+  animation: fade-in var(--motion-enter) var(--ease-out) both;
+}
+.rank-row.is-exiting {
+  animation: part-out var(--motion-base) linear forwards;
+}
+.stage-svg .rank-num {
+  fill: var(--iso-ink-2);
+  font-weight: 700;
+}
+.stage-svg .rank-delta {
+  fill: var(--iso-user-ink);
+  font-weight: 800;
+}
+.stage-svg .card-bars.is-ranked .bar-pct {
+  font-weight: 700;
+}
+.stage-svg .card-bars.is-ranked .bar.is-bad .bar-label,
+.stage-svg .card-bars.is-ranked .bar.is-bad .bar-pct {
+  fill: var(--pk-bad);
+}
+.card-bars.is-ranked .bar.is-bad .bar-fill {
+  fill: var(--pk-bad);
+}
+.rank-tag rect {
+  fill: var(--c1, var(--iso-track));
+}
+.stage-svg .rank-tag text {
+  fill: var(--ci, var(--iso-ink));
+  font-weight: 700;
+}
+.rank-cut-line {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.stage-svg .rank-cut-text,
+.stage-svg .rank-more {
+  fill: var(--iso-ink-2);
+  font-weight: 700;
 }
 /* 곡선 카드(8강): 두 축, 옅은 점을 잇는 꺾은선, 지금 자리의 강조 점과 값 */
 .curve-axis,
@@ -1679,6 +1767,8 @@
 
 /* 크기·언어가 바뀐 그 순간에는 아무것도 미끄러지지 않는다 — 모두 함께 새 자리로 */
 .stage-svg.is-snapping .card,
+.stage-svg.is-snapping .rank-row,
+.stage-svg.is-snapping .rank-cut,
 .stage-svg.is-snapping .bar-fill,
 .stage-svg.is-snapping .bubble-bar {
   transition: none;
@@ -1739,8 +1829,9 @@
   .link {
     animation: fade-in 150ms linear both;
   }
-  /* 5강: 지도의 점은 차례 없이 바로, 거리 선은 짧게 */
-  .map-dot.is-entering {
+  /* 5강: 지도의 점은 차례 없이 바로, 거리 선은 짧게. N5 고리는 자라지 않고 바로 */
+  .map-dot.is-entering,
+  .map-ring {
     animation: none;
   }
   .map-line {
@@ -1800,6 +1891,17 @@
   .move-settle,
   .strip-fill-piece {
     animation: none;
+  }
+  /* N3 순위 막대: 옮겨 가지 않고 새 자리에 바로. 들어오고 나가는 줄은 짧게. 순위 차이 글자(↑2)는 그대로 남는다 */
+  .rank-row,
+  .rank-cut {
+    transition: none;
+  }
+  .rank-row.is-entering {
+    animation: fade-in 150ms linear both;
+  }
+  .rank-row.is-exiting {
+    animation: part-out 150ms linear forwards;
   }
   /* 뽑기: 멈춘 그림(띠는 고른 줄에, 그 줄은 처음부터 짙게) — Bars.tsx가 움직임을 걸지 않는다 */
   .card-bars.is-rich .bar.is-landing .bar-text-plain,

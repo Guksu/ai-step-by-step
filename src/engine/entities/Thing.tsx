@@ -459,6 +459,26 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
       <IsoBox box={{ ...f, z0: 0, z1: THING.map.h }} ramp="slab" r={8} fit={fit} />
       {m && (
         <g className={`map-top${moving ? ' is-after-move' : ''}`}>
+          {m.regions && (
+            // 칸(N5 근사 색인): 켠 칸의 옅은 면 → 칸 금. 점 · 선보다 먼저(아래에) 그린다
+            <g className="map-regions" data-map-regions={m.regions.lines.length}>
+              {m.regions.lit.map((c, i) => (
+                <polygon key={i} className="map-region-lit" points={pts(c)} data-map-lit={i} />
+              ))}
+              {m.regions.lines.map(([a, b], i) => (
+                <path key={i} className="map-region-line" d={`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`} />
+              ))}
+            </g>
+          )}
+          {m.ring && (
+            // 닿는 거리 고리(N5): 판 위에 누운 점선 원. 판 밖으로 나간 부분은 판 윗면으로 자른다
+            <g className="map-ring-clip" clipPath={`url(#map-clip-${t.id})`}>
+              <clipPath id={`map-clip-${t.id}`}>
+                <polygon points={pts(m.ring.clip)} />
+              </clipPath>
+              <ellipse className="map-ring" data-map-ring={`${m.ring.from}-${m.ring.to}`} cx={m.ring.c.x} cy={m.ring.c.y} rx={m.ring.rx} ry={m.ring.ry} />
+            </g>
+          )}
           {m.pulls.map((p) => (
             <path
               key={p.to}
@@ -479,8 +499,14 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
               data-state={d.state}
               style={d.enter !== undefined ? { animationDelay: `calc(var(--build-delay, 0ms) + ${d.enter * 70}ms)` } : undefined}
             >
-              {/* 작은 원판: 아래 한 겹(두께)과 윗면. 옮겨 가는 점(6강)은 원판만 출발 자리에서 미끄러져 오고 이름은 닿은 뒤에 나타난다 */}
-              {d.from ? (
+              {/* 작은 원판: 아래 한 겹(두께)과 윗면. 옮겨 가는 점(6강)은 원판만 출발 자리에서 미끄러져 오고 이름은 닿은 뒤에 나타난다.
+                  질문 점(N5)은 바닥에 누운 마름모 — 모양으로도 보통 점과 갈린다 */}
+              {d.state === 'query' ? (
+                <>
+                  <polygon className="map-dot-side" points={pts(diamond(d, 1.6))} />
+                  <polygon className="map-dot-face" points={pts(diamond(d, 0))} />
+                </>
+              ) : d.from ? (
                 <g className="map-dot-body" style={{ '--dx': `${d.from.x.toFixed(1)}px`, '--dy': `${d.from.y.toFixed(1)}px` } as React.CSSProperties}>
                   <ellipse className="map-dot-side" cx={d.c.x} cy={d.c.y + 1.6} rx={d.rx} ry={d.ry} />
                   <ellipse className="map-dot-face" cx={d.c.x} cy={d.c.y} rx={d.rx} ry={d.ry} />
@@ -780,6 +806,14 @@ const SheetThing = ({ t, fit }: { entity: SheetEntity; t: ThingLayout; fit: Fit 
     </g>
   )
 }
+
+/** 질문 점(N5)의 마름모: 바닥의 네모가 아이소 화면에서 눕은 꼴(가로 rx · 세로 ry), dy만큼 아래(두께 한 겹) */
+const diamond = (d: MapDotLayout, dy: number): Point[] => [
+  { x: d.c.x, y: d.c.y - d.ry + dy },
+  { x: d.c.x + d.rx, y: d.c.y + dy },
+  { x: d.c.x, y: d.c.y + d.ry + dy },
+  { x: d.c.x - d.rx, y: d.c.y + dy },
+]
 
 /** 이름 글자의 x와 붙는 끝 — 제 점에 가까운 쪽(mapLayout의 labelTextAnchor) */
 const mapLabelAt = (d: MapDotLayout) => {

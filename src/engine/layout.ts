@@ -1108,6 +1108,7 @@ export const layoutScene = ({
       width,
       height,
       avoid: { polys: front.flatMap((o) => o.outlines), boxes: [...boxes], lines: [...Object.values(links).map((l) => l.pts), ...rowLines] },
+      mode,
     })
     boxes.push(...mapFlats(t.map).map((f) => f.box))
     boxes.push(...t.map.dots.map((d) => ({ x: d.c.x - d.rx, y: d.c.y - d.ry, w: d.rx * 2, h: d.ry * 2 })))

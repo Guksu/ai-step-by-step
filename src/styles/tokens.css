@@ -145,6 +145,8 @@
   --iso-tool-ink: #93401c;
   --iso-slab-1: #ffffff;
   --iso-slab-2: #f1f4fb;
+  /* N5 지도의 켠 칸(근사 색인) — 판 윗면 위의 옅은 질문 색 면. 고리 · 칸 금 · 이름이 이 위에서 대비를 지킨다 */
+  --iso-map-lit: #eaf2ff;
   --iso-slab-3: #dde3f0;
   --iso-slab-4: #ccd4e5;
   --iso-slab-5: #77829d;
@@ -269,6 +271,7 @@
     --iso-tool-ink: #ffd2bf;
     --iso-slab-1: #2f364c;
     --iso-slab-2: #2a3044;
+    --iso-map-lit: #33405f;
     --iso-slab-3: #232939;
     --iso-slab-4: #1e2333;
     --iso-slab-5: #737d9b;
@@ -389,6 +392,7 @@
   --iso-tool-ink: #ffd2bf;
   --iso-slab-1: #2f364c;
   --iso-slab-2: #2a3044;
+  --iso-map-lit: #33405f;
   --iso-slab-3: #232939;
   --iso-slab-4: #1e2333;
   --iso-slab-5: #737d9b;

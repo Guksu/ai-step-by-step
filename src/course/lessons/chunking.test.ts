@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { BubbleEntity, StripEntity, Text } from '../../engine/types'
 import { CHUNK_METHODS, chunksOf, badEnds, EVAL_SET, fetchedTokens, FAQ_TOKENS, INSTRUCTION_TOKENS, HEADER_TOKENS, scoreOf, STORY_19 } from '../lib/chunks'
 import { MATERIALS } from '../lib/material'
-import { lessonMeta, MODULES, nextReadyLessonMeta } from '../modules'
+import { lessonMeta, nextReadyLessonMeta } from '../modules'
 import { layoutScene } from '../../engine/layout'
 import { chunking, LESSON_19, sizeView } from './chunking'
 
@@ -213,19 +213,20 @@ describe('문서 쪼개기 — 글', () => {
     expect(step(8).callout!.text.en).toContain('filter chunks by their metadata fields')
   })
 
-  it('9단계: 평가 세트의 한계(이 견본 · 적은 문항 · 여러 번), 가까움을 재는 법은 04의 뒤 레슨(준비 중), 평가 세트 만들기는 06', () => {
+  it('9단계: 평가 세트의 한계(이 견본 · 적은 문항 · 여러 번), 가까움을 재는 법은 다음 레슨 "벡터 검색", 평가 세트 만들기는 06', () => {
     expect(bodyOf(9)).toContain('이 견본의 수예요')
     expect(bodyOf(9)).toContain('여러 번 돌려 보고')
     expect(step(9).callout!.kind).toBe('tip')
-    expect(step(9).callout!.text.ko).toContain('04의 뒤 레슨에서 다뤄요(준비 중)')
-    expect(step(9).callout!.text.en).toContain('a later lesson in 04 (coming soon)')
-    // "다음 레슨"은 10단계(마지막 버튼과 같은 이름)만 — 2 · 9단계가 말하는 가까움은 04의 뒤 레슨이다
-    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+    expect(step(9).callout!.text.ko).toContain(`만드는 사람 길의 다음 레슨 "${NEXT_READY.title.ko}"에서 다뤄요`)
+    expect(step(9).callout!.text.en).toContain(`the next lesson on the Builders path, "${NEXT_READY.title.en}."`)
+    // "다음 레슨"은 2 · 9 · 10단계만 — 셋 다 마지막 버튼과 같은 레슨(만드는 사람 길의 벡터 검색)을 가리킨다
+    for (const n of [1, 3, 4, 5, 6, 7, 8]) {
       const st = step(n)
       const all = [...st.body, ...(st.callout ? [st.callout.text] : []), ...(st.forBuilders ? [st.forBuilders] : [])]
       expect(all.some((t) => t.ko.includes('다음 레슨') || /next lesson/i.test(t.en)), `${n}단계`).toBe(false)
     }
-    expect(bodyOf(2)).toContain('04의 뒤 레슨에서 다뤄요(준비 중)')
+    expect(bodyOf(2)).toContain(`만드는 사람 길의 다음 레슨 "${NEXT_READY.title.ko}"에서 다뤄요`)
+    expect(plain(step(2).body[2].en)).toContain(`the next lesson on the Builders path, "${NEXT_READY.title.en}."`)
     // 표: 이름은 첫 열 머리와 같아 감추고, 가져온 토큰 열은 머리에 단위, 칸은 수만
     const tb = step(9).table!
     expect(tb.captionHidden).toBe(true)
@@ -238,13 +239,13 @@ describe('문서 쪼개기 — 글', () => {
     expect(step(9).table!.rows).toHaveLength(CHUNK_METHODS.length)
   })
 
-  it('10단계: 04의 다른 레슨이 준비 중이라 다음은 05의 "도구 쓰기"(마지막 버튼과 같은 이름 · 목록에서 나온다)', () => {
+  it('10단계: 만드는 사람 길의 다음은 같은 04의 "벡터 검색"(마지막 버튼과 같은 이름 · 목록에서 나온다)', () => {
     expect(NEXT_READY).toEqual(nextReadyLessonMeta({ id: 'chunking', track: 'builder' }))
-    expect(NEXT_READY.id).toBe('tool-use')
-    const mod = MODULES.find((m) => m.lessons.some((l) => l.id === NEXT_READY.id))!
+    expect(NEXT_READY.id).toBe('vector-search')
+    expect(NEXT_READY.title).toEqual({ ko: '벡터 검색', en: 'Vector search' })
     expect(step(10).callout!.kind).toBe('next')
-    expect(step(10).callout!.text.ko).toBe(`04의 다른 레슨은 아직 준비 중이에요. 다음 레슨은 ${mod.number} ${mod.title.ko}의 "${NEXT_READY.title.ko}"예요.`)
-    expect(step(10).callout!.text.en).toContain(`"${NEXT_READY.title.en}" in ${mod.number}`)
+    expect(step(10).callout!.text.ko).toBe(`만드는 사람 길의 다음 레슨은 같은 04의 "${NEXT_READY.title.ko}" 레슨이에요.`)
+    expect(step(10).callout!.text.en).toBe(`On the Builders path, the next lesson is "${NEXT_READY.title.en}" in 04.`)
   })
 
   it('레슨 이름: 화면 글에 "N강" · "lesson N"이 없고, 앞 레슨은 서수(네 번째 · 열세 번째)와 "지난 레슨"으로 부른다', () => {
@@ -283,8 +284,10 @@ describe('문서 쪼개기 — 글', () => {
   })
 
   it('한 개념에 한 이름: 청크(조각 · 덩어리 · 자르기 없음), 평가 세트(테스트 세트 · 벤치마크 없음), 저장소(벡터 DB · 색인 없음). "검색"은 1단계 풀이 "검색 증강 생성(RAG)" 한 번만', () => {
-    const ko = screenText('ko')
-    const en = screenText('en')
+    // 다음 레슨의 제목("벡터 검색")은 이름이라 빼고 본다
+    const title = (lang: 'ko' | 'en') => `"${NEXT_READY.title[lang]}`
+    const ko = screenText('ko').map((t) => t.split(title('ko')).join('"'))
+    const en = screenText('en').map((t) => t.split(title('en')).join('"'))
     for (const t of ko) expect(t, t).not.toMatch(/조각|덩어리|자르|잘라|잘린|테스트 세트|벤치마크|벡터 ?DB|색인/)
     for (const t of en) expect(t, t).not.toMatch(/\bpieces?\b|\bslices?\b|\btest set|\bbenchmark|vector (DB|database)|\bindex/i)
     // RAG 풀이는 이름 그대로 옮긴 말이라 하나만 둔다 — 나머지에서 챗봇이 하는 일은 늘 "가져오기"다
