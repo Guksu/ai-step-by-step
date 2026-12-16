@@ -46,6 +46,9 @@ describe('만드는 사람 레슨의 견본 달러', () => {
     expect(moneyProblems(t('400원', '$400'))).not.toEqual([])
     expect(moneyProblems(t('10달러', '€10'))).not.toEqual([])
     expect(moneyProblems(t('10달러', 'about 400 won'))).not.toEqual([])
+    expect(moneyProblems(t('10달러', '50 cents'))).not.toEqual([])
+    // 낱말 안의 cent(recent)는 돈이 아니다
+    expect(moneyProblems(t('최근 대화', 'the recent chat'))).toEqual([])
   })
 
   it('두 언어의 달러 수가 다르면 막는다', () => {

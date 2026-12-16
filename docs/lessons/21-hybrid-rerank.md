@@ -454,7 +454,7 @@
 - en 1: `With vector search alone, the padded slip-ons were number 5 on the number question and didn't make the cut. Keyword search found that chunk first through 30412, and merging the two lists by rank put it in the top 3.`
 - en 2: `On the winter question, merged order pushed the padded slip-ons out. The reranker reordered the top 5, both questions reached 100%, and search time went from 250 ms to 350 ms.`
 - en 3: `Choose the candidates per searcher, the number to rerank and the chunks to fetch by trying them on the eval set.`
-- 콜아웃 `next`: 20강 10단계와 같은 꼴 — `04의 다른 레슨은 아직 준비 중이에요. 다음 레슨은 05 도구와 에이전트의 "도구 쓰기"예요.` / `The other lessons in 04 are still being written. The next lesson is "Using tools" in 05, Tools and agents.` — 제목은 `nextReadyLessonMeta({ id: 'hybrid-rerank', track: 'builder' })`(04의 RAG 한 바퀴가 준비 중이라 모든 길에서 tool-use).
+- 콜아웃 `next`: 20강 10단계와 같은 꼴 — `04의 다른 레슨은 아직 준비 중이에요. 다음 레슨은 05 도구와 에이전트의 "도구 쓰기"예요.` / `The other lessons in 04 are still being written. The next lesson is "Using tools" in 05, Tools and agents.` — 제목은 `nextReadyLessonMeta({ id: 'hybrid-rerank', track: 'builder' })`(04의 RAG 한 바퀴가 준비 중이라 모든 길에서 tool-use). 22강이 들어온 뒤로는 만드는 사람 길에서 `rag-end-to-end`가 되어, 콜아웃은 `만드는 사람 길의 다음 레슨은 같은 04의 "RAG 한 바퀴" 레슨이에요.` / `On the Builders path, the next lesson is "RAG end to end" in 04.`이고 다음 버튼은 만드는 사람 길만 "다음: RAG 한 바퀴"다(설계 7-21).
 - forBuilders: `실제 서비스는 검색기의 후보 수 · 합치는 무게 · 다시 줄 세울 후보 수 · 가져올 개수를 함께 정해요. 평가 세트의 찾은 비율과 p95 검색 시간을 나란히 놓고 골라요.` / en 같은 뜻.
 - 바뀐 것: `- 휴대폰 · 말풍선 · 목록 · 모델 · 패널, 휴대폰과 모델의 선`, `+ 표: 섞어 찾고 다시 줄 세우기`, `~ 지표 칩: 모두 —`.
 

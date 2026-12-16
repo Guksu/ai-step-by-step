@@ -31,7 +31,7 @@ describe('마지막 단계의 다음 레슨 — 고른 길에 따라', () => {
     expect(nextReadyIn({ list: LIST, id: '없는 레슨', track: 'builder' })).toBeNull()
   })
 
-  it('지금 목록(04는 문서 쪼개기 · 벡터 검색이 준비됨): 14강 뒤 만드는 사람 길은 문서 쪼개기 → 벡터 검색, 누구나 길과 고르지 않은 길은 도구 쓰기', () => {
+  it('지금 목록(04의 만드는 사람 레슨 넷이 준비됨): 14강 뒤 만드는 사람 길은 문서 쪼개기 → 벡터 검색, 누구나 길과 고르지 않은 길은 도구 쓰기', () => {
     expect(nextReadyLessonMeta({ id: 'checking-answers', track: 'builder' })?.id).toBe('chunking')
     for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'checking-answers', track })?.id).toBe('tool-use')
     expect(nextReadyLessonMeta({ id: 'chunking', track: 'builder' })?.id).toBe('vector-search')
@@ -40,9 +40,11 @@ describe('마지막 단계의 다음 레슨 — 고른 길에 따라', () => {
     // 만드는 사람 길: 벡터 검색 → 섞어 찾고 다시 줄 세우기. 다른 길은 만드는 사람 레슨을 건너 도구 쓰기
     expect(nextReadyLessonMeta({ id: 'vector-search', track: 'builder' })?.id).toBe('hybrid-rerank')
     for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'vector-search', track })?.id).toBe('tool-use')
-    // 섞어 찾고 다시 줄 세우기를 끝내면 길과 상관없이 도구 쓰기(04의 다른 레슨은 준비 중)
+    // 섞어 찾고 다시 줄 세우기 다음은 만드는 사람 길이면 RAG 한 바퀴, 다른 길은 도구 쓰기. RAG 한 바퀴로 04가 끝나 길과 상관없이 도구 쓰기
+    expect(nextReadyLessonMeta({ id: 'hybrid-rerank', track: 'builder' })?.id).toBe('rag-end-to-end')
     for (const track of ['everyone', 'builder', null] as const) {
-      expect(nextReadyLessonMeta({ id: 'hybrid-rerank', track })?.id).toBe('tool-use')
+      if (track !== 'builder') expect(nextReadyLessonMeta({ id: 'hybrid-rerank', track })?.id).toBe('tool-use')
+      expect(nextReadyLessonMeta({ id: 'rag-end-to-end', track })?.id).toBe('tool-use')
       expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track })).toBeNull()
     }
   })

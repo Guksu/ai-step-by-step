@@ -73,7 +73,7 @@ export const MODULES: CourseModule[] = [
       L('chunking', '문서 쪼개기', 'Splitting documents', { ...builder, ready: true, steps: 10 }),
       L('vector-search', '벡터 검색', 'Vector search', { ...builder, ready: true, steps: 10 }),
       L('hybrid-rerank', '섞어 찾고 다시 줄 세우기', 'Hybrid search and reranking', { ...builder, ready: true, steps: 10 }),
-      L('rag-end-to-end', 'RAG 한 바퀴', 'RAG end to end', builder),
+      L('rag-end-to-end', 'RAG 한 바퀴', 'RAG end to end', { ...builder, ready: true, steps: 10 }),
     ],
   },
   {

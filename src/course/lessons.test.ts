@@ -210,11 +210,13 @@ describe('모듈 목록', () => {
     expect(nextReadyLessonMeta({ id: 'checking-answers', track: 'builder' })!.id).toBe('chunking')
     expect(nextReadyLessonMeta({ id: 'checking-answers', track: 'everyone' })!.id).toBe('tool-use')
     expect(nextReadyLessonMeta({ id: 'checking-answers', track: null })!.id).toBe('tool-use')
-    // 만드는 사람 길: 문서 쪼개기 → 벡터 검색 → 섞어 찾고 다시 줄 세우기. 그 뒤의 04 레슨들은 준비 중이라 어느 길에서나 05의 도구 쓰기
+    // 만드는 사람 길: 문서 쪼개기 → 벡터 검색 → 섞어 찾고 다시 줄 세우기 → RAG 한 바퀴. 04가 끝나면 어느 길에서나 05의 도구 쓰기
     expect(nextReadyLessonMeta({ id: 'chunking', track: 'builder' })!.id).toBe('vector-search')
     expect(nextReadyLessonMeta({ id: 'vector-search', track: 'builder' })!.id).toBe('hybrid-rerank')
     for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'vector-search', track })!.id, String(track)).toBe('tool-use')
-    for (const track of ['builder', 'everyone', null] as const) expect(nextReadyLessonMeta({ id: 'hybrid-rerank', track })!.id, String(track)).toBe('tool-use')
+    expect(nextReadyLessonMeta({ id: 'hybrid-rerank', track: 'builder' })!.id).toBe('rag-end-to-end')
+    for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'hybrid-rerank', track })!.id, String(track)).toBe('tool-use')
+    for (const track of ['builder', 'everyone', null] as const) expect(nextReadyLessonMeta({ id: 'rag-end-to-end', track })!.id, String(track)).toBe('tool-use')
     expect(nextReadyLessonMeta({ id: 'room-to-think', track: 'builder' })!.id).toBe('long-material')
     // 준비된 레슨만 고른다
     for (const l of ALL_LESSONS.filter((x) => x.ready)) {
@@ -1223,7 +1225,7 @@ describe('표 카드의 줄', () => {
                 // 내린 줄은 이름과 값이 저마다 한 줄로 카드 안에 든다(6강 영어 "This question · 7 words"가 294 무대의 카드 밖으로 나갔다).
                 // 6강부터 본다 — 4강 294 무대의 내린 줄 셋은 어림으로는 넘지만 브라우저에서는 카드 안이고, 4강의 그림은 바꾸지 않는다
                 if (body.rows[j].stacked) {
-                  if (['looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
+                  if (['looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'rag-end-to-end'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
                   return void stacked.push(where)
                 }
                 // 1~3강의 표는 그림을 바꾸지 않는다(내리지 않는다) — 이 시험은 4강의 표에만
@@ -1241,7 +1243,7 @@ describe('표 카드의 줄', () => {
     // 8강의 표(남은 것 · 배운 시점 · 복습 표 — 값이 낱말이고 이름 아래에 둔다), 9강 · 10강 · 11강의 표(대화 예시 · 복습 표 — 값이 낱말),
     // 12강의 표(배송 규칙 · 복습 표 — 값이 낱말), 14강의 표(틀린 답 · 확인에 드는 시간 · 복습 표 — 값이 낱말),
     // 15강의 표(모델이 받는 글에 든 것 · 도구 설명 — 값이 설명 글이라 이름 아래), 19강 · 21강의 복습 표(값이 낱말)에만
-    expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'hybrid-rerank'].some((id) => w.startsWith(id)))).toEqual([])
+    expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'hybrid-rerank', 'rag-end-to-end'].some((id) => w.startsWith(id)))).toEqual([])
   // 모든 레슨 × 모든 배치 × 두 언어를 도는 시험이라 레슨이 늘수록 길어진다.
   // 21강까지 전체 실행에서 SLOW 한도 근처까지 갔다 — 한 번 늘려 두고, 다시 닿으면 레슨별로 나눈다
   }, SLOW * 2)

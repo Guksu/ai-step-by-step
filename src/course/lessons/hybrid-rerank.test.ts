@@ -173,9 +173,9 @@ describe('섞어 찾고 다시 줄 세우기 — 숫자와 장면', () => {
     expect(Q_NAME.number.ko).toBe('번호 질문')
   })
 
-  it('다음 레슨: 04의 다른 레슨은 준비 중이라 05의 "도구 쓰기"', () => {
-    expect(NEXT_READY.id).toBe('tool-use')
-    expect(step(10).callout!.text.ko).toBe(`04의 다른 레슨은 아직 준비 중이에요. 다음 레슨은 05 도구와 에이전트의 "${NEXT_READY.title.ko}"예요.`)
+  it('다음 레슨: 만드는 사람 길은 같은 04의 "RAG 한 바퀴"', () => {
+    expect(NEXT_READY.id).toBe('rag-end-to-end')
+    expect(step(10).callout!.text.ko).toBe(`만드는 사람 길의 다음 레슨은 같은 04의 "${NEXT_READY.title.ko}" 레슨이에요.`)
     expect(step(10).callout!.text.en).toContain(`"${NEXT_READY.title.en}"`)
   })
 })
