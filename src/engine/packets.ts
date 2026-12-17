@@ -64,6 +64,7 @@ const burstPackets = ({ flow, nextId, head }: { flow: Flow; nextId: number; head
       hold: 0,
       last: i === count - 1,
       burst: true,
+      seq: i,
     }),
   )
 }
@@ -111,16 +112,21 @@ export const prefillFlows = ({
         kind: flow.kind,
         wait: 0,
         hold: 0,
+        seq: k,
       }))
     }
     next = {
       packets: [...next.packets, ...added].slice(0, MAX_PACKETS),
-      flows: { ...next.flows, [flow.id]: { acc: 0, started: true, sent: true } },
+      flows: { ...next.flows, [flow.id]: { acc: 0, started: true, sent: true, ...(flow.mode === 'stream' ? { count: added.length } : {}) } },
       nextId: next.nextId + added.length,
     }
   }
   return next
 }
+
+/** 경로 끝에서 실패하는가. failAt(정해진 차례)이 있으면 그것만 보고 random을 부르지 않는다 */
+const failsHere = ({ flow, p, random }: { flow: Flow; p: Packet; random: () => number }) =>
+  flow.failAt !== undefined ? p.seq !== undefined && flow.failAt.includes(p.seq) : flow.fail !== undefined && random() < flow.fail
 
 export const stepPackets = ({
   state,
@@ -172,8 +178,15 @@ export const stepPackets = ({
     const nextLeg = p.back ? p.leg - 1 : p.leg + 1
     const routeEnd = !p.back && nextLeg >= flow.route.length
 
-    if (routeEnd && flow.fail !== undefined && random() < flow.fail) {
+    if (routeEnd && failsHere({ flow, p, random })) {
       events.push({ type: 'fail', link: linkId, back: false, ring, flow: flow.id, end: true })
+      // N12: 튕겨 돌아온다 — 끝에서 bad로 바뀌어 경로를 거꾸로 간다(돌아와 닿으면 사라진다)
+      if (flow.failBounce) {
+        p.back = true
+        p.kind = 'bad'
+        p.dist = 0
+        packets.push(p)
+      }
       continue
     }
     if (nextLeg >= 0 && nextLeg < flow.route.length) {
@@ -192,7 +205,9 @@ export const stepPackets = ({
       packets.push(p)
       continue
     }
-    events.push({ type: 'arrive', link: linkId, back: p.back, ring, flow: flow.id, end: true })
+    // N12: 튕겨 돌아온 실패 패킷은 출발점에 도착 고리를 그리지 않는다 — 실패 고리 뒤에 "닿았다" 고리가 또 뜨면 성공처럼 보인다
+    const bounced = flow.failBounce && p.back && p.kind === 'bad'
+    events.push({ type: 'arrive', link: linkId, back: p.back, ring: bounced ? false : ring, flow: flow.id, end: true })
   }
 
   // 새 패킷은 이동이 끝난 뒤에 만든다 — 만들어진 프레임에는 출발점에 있다.
@@ -228,9 +243,11 @@ export const stepPackets = ({
       flowStates[flow.id] = { ...fs, acc: 0, started: true, wait: wait - step, emitted: 0 }
       continue
     }
+    let count = fs.count ?? 0
     const emit = () => {
-      packets.push({ id: nextId, flow: flow.id, leg: 0, dist: 0, back: false, kind: flow.kind, wait: 0, hold: 0 })
+      packets.push({ id: nextId, flow: flow.id, leg: 0, dist: 0, back: false, kind: flow.kind, wait: 0, hold: 0, seq: count })
       nextId += 1
+      count += 1
     }
     if (flow.mode === 'burst') {
       let emitted = 0
@@ -246,7 +263,7 @@ export const stepPackets = ({
     if (flow.follow !== undefined) {
       const n = flowStates[flow.follow]?.emitted ?? 0
       for (let i = 0; i < n && packets.length < MAX_PACKETS; i += 1) emit()
-      flowStates[flow.id] = { acc: 0, started: true, wait: 0, emitted: n }
+      flowStates[flow.id] = { acc: 0, started: true, wait: 0, emitted: n, count }
       continue
     }
     let acc = fs.acc + step * (flow.rate ?? 0)
@@ -262,7 +279,7 @@ export const stepPackets = ({
       emit()
       emitted += 1
     }
-    flowStates[flow.id] = { acc, started: true, wait: 0, emitted }
+    flowStates[flow.id] = { acc, started: true, wait: 0, emitted, count }
   }
 
   return { state: { packets, flows: flowStates, nextId }, events }

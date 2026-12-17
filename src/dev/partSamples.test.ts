@@ -86,4 +86,26 @@ describe('견본 무대 배치', () => {
       })
     }
   })
+  it('필드 카드 · 계산 줄(N8): 입력칸 폭이 값 글자보다 넓고 카드 폭 안이며, 줄이 10 크기 × 두 언어에서 다 그려진다', () => {
+    const sample = PART_SAMPLES.find((s) => s.id === 'field')!
+    for (const [width, height] of SIZES) {
+      const fit = fitScenes({ scenes: sample.steps, width, height })
+      sample.steps.forEach((scene, i) => {
+        const id = i === 3 ? 'calc' : 'form'
+        for (const lang of LANGS) {
+          const body = layoutScene({ scene, lang, width, height, fit }).cards[id].body
+          if (body.kind !== 'panel') throw new Error('panel')
+          expect(body.rows, `${width} ${lang} ${i + 1}`).toHaveLength(4)
+          for (const v of body.valueOf) expect(v, `${width} ${lang} ${i + 1}`).toBeLessThan(body.w)
+        }
+      })
+    }
+  })
+
+  it('정해진 실패(N12): 견본의 넣기 흐름은 20개 중 정한 셋만 실패로 적는다', () => {
+    const sample = PART_SAMPLES.find((s) => s.id === 'fail')!
+    for (const scene of sample.steps) expect(scene.flows[0].failAt).toEqual([3, 8, 16])
+    expect(sample.steps[0].flows[0].failBounce).toBe(true)
+    expect(sample.steps[1].flows[0].failBounce).toBeUndefined()
+  })
 })

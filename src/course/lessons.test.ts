@@ -224,7 +224,8 @@ describe('모듈 목록', () => {
       if (n) expect(n.ready, l.id).toBe(true)
     }
     expect(nextReadyLessonMeta({ id: 'tool-use', track: 'builder' })!.id).toBe('what-is-an-agent')
-    expect(nextReadyLessonMeta({ id: 'what-is-an-agent', track: 'builder' })!.id).toBe('what-not-to-share')
+    expect(nextReadyLessonMeta({ id: 'what-is-an-agent', track: 'builder' })!.id).toBe('structured-output')
+    expect(nextReadyLessonMeta({ id: 'structured-output', track: 'builder' })!.id).toBe('what-not-to-share')
     expect(nextReadyLessonMeta({ id: 'what-not-to-share', track: 'builder' })!.id).toBe('how-much-to-trust')
     expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track: 'builder' })).toBeNull()
     expect(nextReadyLessonMeta({ id: '없는 레슨', track: 'builder' })).toBeNull()
@@ -262,8 +263,15 @@ describe('레슨 글', () => {
     // 만드는 사람 레슨은 <code> 안 식별자와 정해 둔 약어까지(규칙은 src/test/copyRules.ts 한 곳).
     // 이름표로 쓰는 로마자 한 글자(3강의 고객 A·B)는 영어 낱말이 아니다. 돈 낱말 검사(글쓰기 점검)는 누구나 레슨에 그대로, 만드는 사람 레슨은 견본 달러 시험
     const forBuilders = new Set(lesson.steps.map((s) => s.forBuilders?.ko))
+    const monoLabels = new Set(
+      lesson.steps.flatMap((s) => Object.values(s.scene.entities)).flatMap((e) => (e.kind === 'panel' ? e.lines.filter((l) => l.mono).map((l) => l.label.ko) : [])),
+    )
     for (const t of everyText) {
       if (forBuilders.has(t.ko)) continue
+      // 만드는 사람 레슨의 고정폭 상자는 글자 그대로의 코드다(23강 JSON — 칸 이름 order_id). 꾸밈 태그를 해석하지 않아 <code>로 감쌀 수 없다
+      if (lesson.track === 'builder' && t.path.endsWith('.snippet.text')) continue
+      // 고정폭 이름(N8 mono — 필드 이름 order_id)도 글자 그대로의 식별자다
+      if (lesson.track === 'builder' && monoLabels.has(t.ko)) continue
       expect(koLatinLeft({ text: t.ko, track: lesson.track }), `${t.path}: ${t.ko}`).toBe('')
     }
   })
@@ -1225,7 +1233,7 @@ describe('표 카드의 줄', () => {
                 // 내린 줄은 이름과 값이 저마다 한 줄로 카드 안에 든다(6강 영어 "This question · 7 words"가 294 무대의 카드 밖으로 나갔다).
                 // 6강부터 본다 — 4강 294 무대의 내린 줄 셋은 어림으로는 넘지만 브라우저에서는 카드 안이고, 4강의 그림은 바꾸지 않는다
                 if (body.rows[j].stacked) {
-                  if (['looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'rag-end-to-end'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
+                  if (['looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'rag-end-to-end', 'structured-output'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
                   return void stacked.push(where)
                 }
                 // 1~3강의 표는 그림을 바꾸지 않는다(내리지 않는다) — 이 시험은 4강의 표에만
@@ -1242,8 +1250,8 @@ describe('표 카드의 줄', () => {
     // 카드를 좁게 써서 낱말 줄 옆에 두는 6강(값이 늘 이름 아래), 낱말 값이 긴 7강의 표(한 층이 하는 일 · 모델 카드 · 복습 표),
     // 8강의 표(남은 것 · 배운 시점 · 복습 표 — 값이 낱말이고 이름 아래에 둔다), 9강 · 10강 · 11강의 표(대화 예시 · 복습 표 — 값이 낱말),
     // 12강의 표(배송 규칙 · 복습 표 — 값이 낱말), 14강의 표(틀린 답 · 확인에 드는 시간 · 복습 표 — 값이 낱말),
-    // 15강의 표(모델이 받는 글에 든 것 · 도구 설명 — 값이 설명 글이라 이름 아래), 19강 · 21강의 복습 표(값이 낱말)에만
-    expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'hybrid-rerank', 'rag-end-to-end'].some((id) => w.startsWith(id)))).toEqual([])
+    // 15강의 표(모델이 받는 글에 든 것 · 도구 설명 — 값이 설명 글이라 이름 아래), 19강 · 21강의 복습 표(값이 낱말), 23강의 필드 카드 · 복습 표(좁은 배치)에만
+    expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'hybrid-rerank', 'rag-end-to-end', 'structured-output'].some((id) => w.startsWith(id)))).toEqual([])
   // 모든 레슨 × 모든 배치 × 두 언어를 도는 시험이라 레슨이 늘수록 길어진다.
   // 21강까지 전체 실행에서 SLOW 한도 근처까지 갔다 — 한 번 늘려 두고, 다시 닿으면 레슨별로 나눈다
   }, SLOW * 2)
@@ -5254,14 +5262,14 @@ describe('17강 — 단계별로 지킬 것', () => {
     expect(ko).toContain('1234-5678-9012-3456')
   })
 
-  it('만드는 사람에게 상자는 2~10단계에, 목표는 2 · 4 · 5 · 6 · 8단계, 16강 마지막 콜아웃은 누구나 길에서 "준비 중"이 빠지고, 이 레슨의 다음(18강)도 준비되어 "준비 중"이 빠진다', () => {
+  it('만드는 사람에게 상자는 2~10단계에, 목표는 2 · 4 · 5 · 6 · 8단계, 16강 마지막 콜아웃은 두 길 모두 "준비 중"이 빠지고(23강 구조화 출력이 준비됨), 이 레슨의 다음(18강)도 준비되어 "준비 중"이 빠진다', () => {
     expect(lesson().steps.map((s) => !!s.forBuilders)).toEqual([false, true, true, true, true, true, true, true, true, true])
     expect(lesson().goals!.map((g) => g.step)).toEqual([2, 4, 5, 6, 8])
     const c16 = whatIsAnAgent.steps.at(-1)!.callout!.text
     expect(c16.ko).toContain(`"${lesson().title.ko}" 레슨이에요.`)
-    expect(c16.ko.match(/준비 중/g)).toHaveLength(1)
+    expect(c16.ko).not.toContain('준비 중')
     expect(c16.en).toContain(`"${lesson().title.en}" in 08, Safety.`)
-    expect(c16.en.match(/coming soon/g)).toHaveLength(1)
+    expect(c16.en).not.toContain('coming soon')
     expect(step(10).callout!.kind).toBe('next')
     expect(step(10).callout!.text.ko).toContain(`"${howMuchToTrust.title.ko}"`)
     expect(step(10).callout!.text.ko).not.toContain('준비 중')

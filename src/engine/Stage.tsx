@@ -326,15 +326,30 @@ const placePacket = ({ p, flow, links }: { p: Packet; flow: Flow | undefined; li
 }
 
 /** 동작 줄이기의 멈춘 그림: 묶음이 있는 선에는 촘촘한 점 한 줄, 하나씩 가는 흐름의 선에는 띄엄띄엄한 네모 몇 개 */
+/** 멈춘 그림에서 실패 마름모와 묶음 머리 사이(px) */
+const FAIL_GAP = 18
+
 export const staticPackets = ({ flows, links }: { flows: Flow[]; links: Record<string, LinkLayout> }) => {
   const out: (Drawn & { link: string })[] = []
   for (const flow of flows) {
+    // N12: 정해진 실패가 있는 흐름은 멈춘 그림에서도 실패 자리(경로 끝)에 빨간 마름모 하나 — 움직임 없이 같은 뜻
+    const last = flow.failAt?.length ? links[flow.route[flow.route.length - 1]] : undefined
+    const badAt = last ? last.length * 0.94 : 0
+    if (last) {
+      const d = badAt
+      if (!isHiddenAt(last, d)) {
+        const p = pointAlong({ link: last, dist: d })
+        out.push({ x: p.x, y: p.y, kind: 'bad', small: false, link: last.id })
+      }
+    }
     if (flow.mode === 'burst') {
       const g = links[flow.route[0]]
       if (!g) continue
       const gap = flow.gap ?? 10
+      // 실패 마름모와 같은 선이면 묶음의 머리를 마름모 뒤로 물린다(한 선 경로 — 23강 넣기). 그대로면 2px 옆에 겹친다
+      const head = last && last.id === g.id ? Math.min(g.length * 0.92, badAt - FAIL_GAP) : g.length * 0.92
       for (let i = 0; i < (flow.count ?? 1); i += 1) {
-        const d = g.length * 0.92 - i * gap
+        const d = head - i * gap
         if (d < g.length * 0.06) break
         if (isHiddenAt(g, d)) continue
         const p = pointAlong({ link: g, dist: d })

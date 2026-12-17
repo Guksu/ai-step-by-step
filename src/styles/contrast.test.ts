@@ -78,6 +78,9 @@ const pairs = () => {
   // 역할 색 꼬리표(iso-{역할}-1 위 iso-{역할}-ink)는 위의 말풍선 짝이 이미 본다
   text.push(['iso-ink', 'iso-track'], ['iso-user-ink', 'iso-card'])
   graphic.push(['iso-line', 'iso-card'])
+  // N8(23강): 입력칸(iso-track) 위의 값 글자(고정폭 · 굵게), 입력칸 테두리 · 합 위의 금(선 색)은 카드 면과 칸 면 위, 셈 기호(옅은 잉크)는 카드 면 위
+  text.push(['iso-ink', 'iso-track'], ['iso-ink-2', 'iso-card'])
+  graphic.push(['iso-line', 'iso-track'], ['iso-line', 'iso-card'])
   // N1 청크 괄호: 판 · 금은 바탕(무대) 위, 이름 글자는 바탕 위
   for (const c of canvas) {
     graphic.push(['iso-line', c], ['pk-bad', c])

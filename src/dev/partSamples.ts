@@ -1,7 +1,7 @@
-// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대), 2a(N4 시간 줄).
+// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대), 2a(N4 시간 줄), 3a(N8 필드 · 계산 줄, N12 정해진 실패).
 // 레슨보다 부품을 먼저 만들므로 부품마다 단계 몇 개로 꼴을 보인다. 견본 무대 · 시험(partSamples.test.ts) · 브라우저 확인(check.cjs --dev)이 함께 쓴다.
 // 레슨 데이터가 아니다 — 글은 꼴을 보이는 견본이다
-import type { BarItem, BarsEntity, BubbleEntity, CardEntity, Entity, Flow, Link, MapDot, MapEntity, Role, Scene, StripEntity, StripSegment, StripSpan, Text, TimelineEntity, TimelineRow } from '../engine/types'
+import type { BarItem, BarsEntity, BubbleEntity, CardEntity, Entity, Flow, Link, MapDot, MapEntity, PanelEntity, PanelLine, Role, Scene, StripEntity, StripSegment, StripSpan, Text, TimelineEntity, TimelineRow } from '../engine/types'
 
 const T = (ko: string, en: string): Text => ({ ko, en })
 type At = { wide: [number, number]; tall: [number, number] }
@@ -482,4 +482,98 @@ const timelineSample: PartSample = {
   ],
 }
 
-export const PART_SAMPLES: PartSample[] = [chunks, collapse, overlap, overlays, windowSample, docs, vector, rerank, timelineSample]
+// ── N8 필드 · 계산 줄, N12 정해진 실패 ─────────────────────
+
+const fieldFloor = {
+  // 재순위 견본의 두 카드 자리(선이 표 카드에 가리지 않는 것을 거기서 이미 확인했다)
+  model: { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: { wide: [-30, 150], tall: [-80, 60] } } as CardEntity,
+  store: { kind: 'card', icon: 'store', label: T('주문 시스템', 'Order system'), role: 'tool', at: { wide: [170, -30], tall: [80, -100] } } as CardEntity,
+}
+const fileLink: Record<string, Link> = { file: { from: 'model', to: 'store' } }
+const field = ({ label, value, status }: { label: string; value: Text; status?: PanelLine['status'] }): PanelLine => ({
+  label: T(label, label),
+  value,
+  mono: true,
+  word: true,
+  ...(status ? { status } : {}),
+})
+const formPanel = (lines: PanelLine[]): PanelEntity => ({
+  kind: 'panel',
+  title: T('신청서 · 견본', 'Form · sample'),
+  form: true,
+  lines,
+  at: { wide: [6.6, 0.3], tall: [0.1, 9.9] },
+})
+const sizes = ({ now, next, status }: { now: string; next: string; status?: PanelLine['status'] }) => [
+  field({ label: 'size_now', value: T(now, now), status }),
+  field({ label: 'size_new', value: T(next, next), status }),
+]
+
+// 1: 칸만(아이콘 없음). 2: 값이 바뀌고 아이콘이 켜진다. 3: 모름 칸 — 계산 줄은 4
+const fieldSample: PartSample = {
+  id: 'field',
+  title: '필드 카드 · 계산 줄(N8): 고정폭 이름 · 입력칸 · 결과 아이콘 · 셈 기호',
+  note: '1: 입력칸 넷(아이콘 없음). 2: 크기 둘이 뒤바뀌어 틀린 값 아이콘. 3: 주문 번호가 모름 아이콘 + "모름". 4: 계산 줄(+ · = 기호 열, = 줄 위 가는 금)',
+  steps: [
+    {
+      entities: { ...fieldFloor, form: formPanel([field({ label: 'order_id', value: T('51208', '51208') }), field({ label: 'item', value: T('운동화', 'Sneakers') }), ...sizes({ now: '275', next: '280' })]) },
+      links: fileLink,
+      flows: [],
+    },
+    {
+      entities: {
+        ...fieldFloor,
+        form: formPanel([
+          field({ label: 'order_id', value: T('51208', '51208'), status: 'grounded' }),
+          field({ label: 'item', value: T('운동화', 'Sneakers'), status: 'grounded' }),
+          ...sizes({ now: '280', next: '275', status: 'made-up' }),
+        ]),
+      },
+      links: fileLink,
+      flows: [],
+    },
+    {
+      entities: {
+        ...fieldFloor,
+        form: formPanel([
+          field({ label: 'order_id', value: T('모름', 'Unknown'), status: 'unknown' }),
+          field({ label: 'item', value: T('운동화', 'Sneakers'), status: 'grounded' }),
+          ...sizes({ now: '275', next: '280', status: 'grounded' }),
+        ]),
+      },
+      links: fileLink,
+      flows: [],
+    },
+    {
+      entities: {
+        ...fieldFloor,
+        calc: {
+          kind: 'panel',
+          title: T('다시 묻기 한 번 · 초', 'One retry · s'),
+          lines: [
+            { label: T('첫 왕복', 'First round'), value: T('1.0', '1.0') },
+            { label: T('검사', 'Check'), value: T('0', '0'), op: '+' },
+            { label: T('다시 묻기', 'Retry'), value: T('1.0', '1.0'), op: '+' },
+            { label: T('기다림', 'Wait'), value: T('2.0', '2.0'), op: '=', strong: true },
+          ],
+          at: { wide: [6.6, 0.3], tall: [0.1, 9.9] },
+        } as PanelEntity,
+      },
+      links: fileLink,
+      flows: [],
+    },
+  ],
+}
+
+// N12: 스무 개 중 정해진 셋(4 · 9 · 17번)이 끝에서 빨갛게 되돌아온다. 2단계는 되돌지 않고 끝에서 사라진다
+const failSample: PartSample = {
+  id: 'fail',
+  title: '정해진 실패(N12): failAt · failBounce',
+  note: '1: 넣기 20개 중 4 · 9 · 17번째가 주문 시스템 앞에서 빨간 점으로 되돌아온다(줄인 움직임: 끝에 빨간 점 하나). 2: failBounce 없이 — 끝에서 사라지고 실패 표시만',
+  steps: [
+    { entities: fieldFloor, links: fileLink, flows: [{ id: 'file', route: ['file'], kind: 'call', mode: 'burst', count: 20, gap: 6, failAt: [3, 8, 16], failBounce: true }] },
+    { entities: fieldFloor, links: fileLink, flows: [{ id: 'file', route: ['file'], kind: 'call', mode: 'burst', count: 20, gap: 6, failAt: [3, 8, 16] }] },
+  ],
+}
+
+export const PART_SAMPLES: PartSample[] = [chunks, collapse, overlap, overlays, windowSample, docs, vector, rerank, timelineSample, fieldSample, failSample]
