@@ -1,8 +1,9 @@
 // 정산표: 경우마다 이름과 합계, "읽기 x초 · 쓰기 y초" 글자 줄, 두 부분으로 나뉜 막대를 위아래로 쌓는다.
 // 막대의 길이는 가장 큰 경우에 맞춘다. 앞 부분(읽기)은 짙게 채우고 뒷 부분(쓰기)은 옅은 면 + 짙은 테두리 — 색만이 아니라 채움으로도 갈린다.
 // 좁은 무대에서는 막대를 이름과 합계 사이에 두어 한 경우가 두 줄이 된다(글자 줄이 두 부분의 이름을 말한다)
-import { CARD_R, FONT, FONT_SMALL, PANEL_DOT, panelDims, SPARK, type PanelLayout } from '../measure'
+import { CARD_R, FONT, FONT_SMALL, PANEL_DOT, PANEL_LEAD, panelDims, SPARK, type PanelLayout } from '../measure'
 import type { Lang, PanelEntity } from '../types'
+import { ResultIcon } from './ResultIcon'
 
 export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: PanelLayout; lang: Lang }) => {
   const PANEL = panelDims(body.compact)
@@ -43,13 +44,42 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
         return (
           <g key={i} className={line.strong ? 'panel-case is-strong' : 'panel-case'} transform={`translate(0 ${y})`}>
             {line.role && <circle className={`panel-dot ramp-${line.role}`} cx={PANEL.pad + PANEL_DOT.r} cy={9} r={PANEL_DOT.r} />}
-            <text className="card-text panel-label" x={PANEL.pad + (line.role ? PANEL_DOT.w : 0)} y={14} fontSize={FONT}>
+            {/* N8: '='인 계산 줄 위의 가는 금(합을 가른다) */}
+            {line.op === '=' && <path className="panel-sum-rule" d={`M${PANEL.pad} ${-PANEL.caseGap / 2}H${body.w - PANEL.pad}`} />}
+            {/* N8: 결과 아이콘 — 바뀌면 다시 그려 불투명도로 들어온다(key) */}
+            {line.status && (
+              <g key={line.status} className="panel-status" transform={`translate(${PANEL.pad + (line.role ? PANEL_DOT.w : 0) + PANEL_LEAD.icon / 2} 9)`}>
+                <ResultIcon kind={line.status} size={PANEL_LEAD.icon} on />
+              </g>
+            )}
+            {line.op && (
+              <text className="card-text panel-op mono" x={PANEL.pad + (line.role ? PANEL_DOT.w : 0) + (line.status ? PANEL_LEAD.status : 0)} y={14} fontSize={FONT}>
+                {line.op}
+              </text>
+            )}
+            <text
+              className={`card-text panel-label${line.mono ? ' mono' : ''}`}
+              x={PANEL.pad + (line.role ? PANEL_DOT.w : 0) + (line.status ? PANEL_LEAD.status : 0) + (line.op ? PANEL_LEAD.op : 0)}
+              y={14}
+              fontSize={FONT}
+            >
               {line.label[lang]}
             </text>
+            {/* N8 form: 값 뒤의 옅은 입력칸 */}
+            {entity.form && (
+              <rect
+                className="panel-field"
+                x={stacked ? PANEL.pad : body.w - PANEL.pad - body.valueOf[i]}
+                y={stacked ? PANEL.labelH : 0}
+                width={body.valueOf[i]}
+                height={PANEL_LEAD.formH}
+                rx={4}
+              />
+            )}
             {/* 내린 값은 이름 아래 줄 왼쪽에서 시작한다 — 이름과 짝인 것이 보이게 */}
             <text
               className={`card-text panel-value${line.word ? '' : ' mono'}${stacked ? ' is-below' : ''}`}
-              x={stacked ? PANEL.pad : body.w - PANEL.pad}
+              x={stacked ? PANEL.pad + (entity.form ? PANEL_LEAD.formPad : 0) : body.w - PANEL.pad - (entity.form ? PANEL_LEAD.formPad : 0)}
               y={stacked ? 14 + PANEL.labelH : 14}
               fontSize={FONT}
               textAnchor={stacked ? 'start' : 'end'}

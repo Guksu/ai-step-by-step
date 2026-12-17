@@ -1553,6 +1553,24 @@
 .stage-svg .panel-case.is-strong .panel-label {
   font-weight: 800;
 }
+/* N8(23강): 값의 입력칸 · 계산 줄의 셈 기호와 합 위의 금 · 결과 아이콘(바뀌면 불투명도로만 들어온다) */
+.panel-field {
+  fill: var(--iso-track);
+  stroke: var(--iso-line);
+  stroke-width: 1;
+}
+.stage-svg .panel-op {
+  fill: var(--iso-ink-2);
+  font-weight: 700;
+}
+.panel-sum-rule {
+  fill: none;
+  stroke: var(--iso-line);
+  stroke-width: 1.2;
+}
+.panel-status {
+  animation: fade-in var(--motion-base) linear both;
+}
 
 /* 패킷 — 색만이 아니라 모양이 다르다. 흰 테(어두운 테마는 바탕색 테)가 낱개를 갈라 준다 */
 .pk {
@@ -1893,6 +1911,9 @@
   .tile-motion,
   .link {
     animation: fade-in 150ms linear both;
+  }
+  .panel-status {
+    animation: none;
   }
   /* 5강: 지도의 점은 차례 없이 바로, 거리 선은 짧게. N5 고리는 자라지 않고 바로 */
   .map-dot.is-entering,

@@ -377,3 +377,85 @@ describe('max·follow — 한 바퀴에 한 조각', () => {
     expect(ends.every((e) => e.flow === 'w' && e.link === 'b')).toBe(true)
   })
 })
+
+describe('N12 정해진 실패 — failAt · failBounce', () => {
+  const lengths = { a: 30 }
+  const drain = (flows: Flow[], random: () => number = never) => run({ flows, lengths, steps: 400, random })
+
+  it('failAt의 차례(0부터)인 패킷만 실패한다 — 나머지는 도착한다', () => {
+    const { events } = drain([burst({ count: 5, failAt: [1, 3] })])
+    expect(events.filter((e) => e.type === 'fail')).toHaveLength(2)
+    expect(events.filter((e) => e.type === 'arrive' && e.end)).toHaveLength(3)
+  })
+
+  it('failAt이 있으면 random을 부르지 않는다(fail 확률을 함께 적어도 쓰지 않는다)', () => {
+    let calls = 0
+    const counting = () => {
+      calls += 1
+      return 0
+    }
+    const { events } = drain([burst({ count: 4, failAt: [0], fail: 1 })], counting)
+    expect(calls).toBe(0)
+    expect(events.filter((e) => e.type === 'fail')).toHaveLength(1)
+  })
+
+  it('같은 흐름을 다시 재생하면 같은 차례가 실패한다', () => {
+    const flows = [burst({ count: 6, failAt: [2, 5] })]
+    const fails = () => drain(flows).events.filter((e) => e.type === 'fail').length
+    expect(fails()).toBe(2)
+    expect(fails()).toBe(2)
+  })
+
+  it('stream도 낸 차례를 이어 센다', () => {
+    const { events } = run({ flows: [stream({ rate: 10, failAt: [0, 2] })], lengths: { a: 5 }, steps: 120 })
+    const ends = events.filter((e) => e.end)
+    expect(ends.slice(0, 4).map((e) => e.type)).toEqual(['fail', 'arrive', 'fail', 'arrive'])
+  })
+
+  it('follow 흐름도 낸 차례를 센다 — 따르는 흐름의 둘째 패킷만 실패', () => {
+    const loop = stream({ id: 'loop', route: ['a'], rate: 50, max: 1 })
+    const write = stream({ id: 'write', route: ['w'], follow: 'loop', rate: undefined, failAt: [1] })
+    const { events } = run({ flows: [loop, write], lengths: { a: 35, w: 5 }, steps: 200 })
+    const ends = events.filter((e) => e.end && e.flow === 'write')
+    expect(ends.slice(0, 3).map((e) => e.type)).toEqual(['arrive', 'fail', 'arrive'])
+  })
+
+  it('failBounce: 실패한 패킷은 사라지지 않고 bad로 바뀌어 거꾸로 돌아온다', () => {
+    const flows = [burst({ count: 3, kind: 'call', failAt: [1], failBounce: true })]
+    let s = emptyPacketState()
+    let sawBack = false
+    for (let i = 0; i < 400; i += 1) {
+      s = stepPackets({ state: s, dt: DT_MAX, flows, lengths, random: never }).state
+      if (s.packets.some((p) => p.back && p.kind === 'bad')) sawBack = true
+    }
+    expect(sawBack).toBe(true)
+    expect(s.packets).toHaveLength(0)
+  })
+
+  it('failBounce로 돌아와 닿은 실패 패킷은 출발점에 도착 고리를 그리지 않는다(실패 고리 하나만)', () => {
+    const { events } = drain([burst({ count: 1, kind: 'call', failAt: [0], failBounce: true })])
+    expect(events.filter((e) => e.type === 'fail').map((e) => e.ring)).toEqual([true])
+    const back = events.filter((e) => e.type === 'arrive' && e.back)
+    expect(back).toHaveLength(1)
+    expect(back[0].ring).toBe(false)
+  })
+
+  it('failBounce로 돌아오는 동안은 묶음이 다 지나간 것이 아니다 — after 흐름은 돌아온 뒤에 연다', () => {
+    const put = burst({ id: 'put', count: 1, kind: 'call', failAt: [0], failBounce: true })
+    const back = burst({ id: 'back', route: ['c'], count: 1, after: 'put' })
+    const flows = [put, back]
+    const ls = { a: 30, c: 1000 }
+    let s = emptyPacketState()
+    let failedAt = -1
+    let openedAt = -1
+    for (let i = 0; i < 400; i += 1) {
+      const r = stepPackets({ state: s, dt: DT_MAX, flows, lengths: ls, random: never })
+      s = r.state
+      if (failedAt < 0 && r.events.some((e) => e.type === 'fail')) failedAt = i
+      if (openedAt < 0 && s.packets.some((p) => p.flow === 'back')) openedAt = i
+    }
+    // 30px를 가고(약 0.21초) 다시 30px를 돌아온 뒤에야 열린다
+    expect(failedAt).toBeGreaterThan(0)
+    expect(openedAt).toBeGreaterThan(failedAt + 3)
+  })
+})

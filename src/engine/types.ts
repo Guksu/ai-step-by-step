@@ -546,6 +546,12 @@ export type PanelLine = {
   word?: true
   /** 이름 앞의 역할 색 점(9강 5단계 대화 예시: 설정 · 고객 · 챗봇 — 띠의 칸 색과 이어진다) */
   role?: Role
+  /** N8: 이름 앞의 결과 아이콘(4 · 11 · 14강 판과 같은 모양 — 23강 필드 카드: 맞음 · 빠짐 · 틀린 값 · 형식이 다름). 바뀌면 불투명도로만 */
+  status?: BoardResult
+  /** N8 계산 줄: 이름 앞의 셈 기호 열. '='인 줄 위에 가는 금 */
+  op?: '+' | '−' | '×' | '='
+  /** N8: 이름을 고정폭 글꼴로(필드 이름 order_id) */
+  mono?: true
 }
 
 export type PanelEntity = EntityBase & {
@@ -560,6 +566,8 @@ export type PanelEntity = EntityBase & {
   spark?: number[]
   /** 이름과 값이 붙을 만큼 좁은 줄은 값을 이름 아래로 내린다(4강). 켜지 않은 표(1~3강)는 늘 한 줄 그대로 */
   stackTight?: true
+  /** N8: 값마다 옅은 칸(입력칸처럼) — 틀 · 신청서. 칸 안 글자는 값 */
+  form?: true
 }
 
 /**
@@ -783,6 +791,13 @@ export type Flow = {
   hold?: number
   /** 0~1, 끝에서 실패할 확률 */
   fail?: number
+  /**
+   * N12 정해진 실패: 이 흐름이 낸 패킷 가운데 경로 끝에서 실패할 차례(0부터, 낸 차례 — stream은 이어 센다).
+   * 있으면 fail(확률)을 쓰지 않고 random을 부르지 않는다 — 단계마다 늘 같은 그림(23강: 20개 가운데 4 · 9 · 17번째)
+   */
+  failAt?: number[]
+  /** N12: 실패한 패킷이 사라지지 않고 bad로 바뀌어 경로를 거꾸로 돌아온다(빨간 고리는 그대로). 돌아오는 동안은 묶음이 끝나지 않았다 */
+  failBounce?: true
   /** 그 id의 burst가 다 도착한 뒤에 시작한다("먼저 읽고 그다음 쓴다"). 여럿이면 모두 다 도착한 뒤(15강: 도구 결과 둘이 다 닿은 뒤 다시 읽기) */
   after?: string | string[]
   /** 시작을 늦추는 초(after가 있으면 그 뒤로부터) */
@@ -813,6 +828,8 @@ export type Packet = {
   last?: boolean
   /** 묶음의 패킷 */
   burst?: boolean
+  /** 흐름 안에서 낸 차례(0부터) — failAt이 읽는다 */
+  seq?: number
 }
 
 /**
@@ -820,7 +837,7 @@ export type Packet = {
  * sent: burst의 묶음을 내보냈다 — 늦추는 동안은 started이지만 sent가 아니다.
  * done: burst를 내보냈고 다 도착했다. wait: 시작까지 남은 초(delay). emitted: 이번 프레임에 낸 수(follow가 읽는다)
  */
-export type FlowState = { acc: number; started: boolean; sent?: boolean; done?: boolean; wait?: number; emitted?: number }
+export type FlowState = { acc: number; started: boolean; sent?: boolean; done?: boolean; wait?: number; emitted?: number; /** stream이 지금까지 낸 수(seq) */ count?: number }
 
 export type PacketState = {
   packets: Packet[]

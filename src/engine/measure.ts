@@ -287,12 +287,18 @@ export type PanelLayout = {
   rows: { y: number; stacked: boolean }[]
   /** 줄들이 차지하는 높이(줄 사이 틈 포함) */
   linesH: number
+  /** 줄마다 값의 폭(N8 form 칸의 폭 — 여백 포함) */
+  valueOf: number[]
 }
 
 /** 표 카드에서 이름과 값 사이에 남겨야 하는 틈. 이보다 좁으면 그 줄만 값을 이름 아래로 내린다 */
 export const PANEL_ROW_GAP = 16
 /** 표 줄 이름 앞의 역할 색 점(9강): 반지름과 이름까지의 자리 */
 export const PANEL_DOT = { r: 5, w: 16 }
+/** N8: 이름 앞 결과 아이콘 열(아이콘 14 + 틈) · 셈 기호 열의 폭, 값 입력칸의 안쪽 여백과 높이 */
+export const PANEL_LEAD = { status: 20, op: 14, icon: 14, formPad: 6, formH: 20 }
+/** 줄 이름 앞에 오는 것들(역할 점 · 결과 아이콘 · 셈 기호)의 폭 */
+export const panelLeadW = (l: PanelLine) => (l.role ? PANEL_DOT.w : 0) + (l.status ? PANEL_LEAD.status : 0) + (l.op ? PANEL_LEAD.op : 0)
 
 /** 시험 질문 판(4강). 칸의 자리(카드 안), 아래 세 수 줄의 위쪽 */
 export type BoardLayout = {
@@ -742,13 +748,15 @@ export const measurePanel = ({
   const hasDetail = entity.lines.some((l) => l.detail)
   // 좁은 꼴은 막대를 이름과 합계 사이에 둔다(줄이 하나 준다)
   const caseH = d.labelH + (hasDetail ? d.detailH : 0) + (hasSplit && !compact ? d.barGap + d.barH : 0)
-  // 역할 색 점이 있는 줄은 이름이 점만큼 오른쪽에서 시작한다
-  const dotW = (l: PanelLine) => (l.role ? PANEL_DOT.w : 0)
-  const labelW = compact ? Math.max(...entity.lines.map((l) => textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }) + dotW(l))) : 0
+  // 역할 색 점 · 결과 아이콘 · 셈 기호(N8)가 있는 줄은 이름이 그만큼 오른쪽에서 시작한다
+  const nameW = (l: PanelLine) => textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: !l.mono, mono: !!l.mono }) + panelLeadW(l)
+  const labelW = compact ? Math.max(...entity.lines.map(nameW)) : 0
+  // N8 form: 값은 옅은 칸 안에 — 칸의 안쪽 여백만큼 넓다
+  const formW = entity.form ? PANEL_LEAD.formPad * 2 : 0
   const widthOf = (l: PanelLine) => ({
-    label: textWidth({ text: pick({ text: l.label, lang }), size: FONT, bold: true }) + dotW(l),
+    label: nameW(l),
     // 낱말 값은 본문 글꼴(굵게), 숫자 값은 고정폭
-    value: l.word ? textWidth({ text: pick({ text: l.value, lang }), size: FONT, bold: true }) : textWidth({ text: pick({ text: l.value, lang }), size: FONT, mono: true }),
+    value: (l.word ? textWidth({ text: pick({ text: l.value, lang }), size: FONT, bold: true }) : textWidth({ text: pick({ text: l.value, lang }), size: FONT, mono: true })) + formW,
   })
   const valueW = compact ? Math.max(...entity.lines.map((l) => widthOf(l).value)) : 0
   // 이름과 값이 한 줄에 붙을 만큼 좁은 줄이 하나라도 있으면 그 표의 값을 모두 이름 아래로 내린다(4강 10단계의 좁은 배치).
@@ -776,7 +784,7 @@ export const measurePanel = ({
     linesH +
     (noteLines.length ? d.noteGap + noteLines.length * 16 : 0) +
     (entity.spark ? SPARK.top + SPARK.h : 0)
-  return { kind: 'panel', w, h, noteLines, caseH, compact, labelW, valueW, rows, linesH }
+  return { kind: 'panel', w, h, noteLines, caseH, compact, labelW, valueW, rows, linesH, valueOf: entity.lines.map((l) => widthOf(l).value) }
 }
 
 // ── 시험 질문 판(4강) ─────────────────────────────────────
