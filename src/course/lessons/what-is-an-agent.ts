@@ -910,8 +910,8 @@ const steps: Step[] = [
     callout: {
       kind: 'next',
       text: T(
-        `누구나 길의 다음 레슨은 08 안전의 "${NEXT_EVERYONE.title.ko}" 레슨이에요. 만드는 사람 길은 05의 "${NEXT_BUILDER.title.ko}" 레슨으로 이어져요(준비 중).`,
-        `The next lesson on the Everyone path is "${NEXT_EVERYONE.title.en}" in 08, Safety. The Builders path continues with "${NEXT_BUILDER.title.en}" in 05 (coming soon).`,
+        `누구나 길의 다음 레슨은 08 안전의 "${NEXT_EVERYONE.title.ko}" 레슨이에요. 만드는 사람 길은 05의 "${NEXT_BUILDER.title.ko}" 레슨으로 이어져요.`,
+        `The next lesson on the Everyone path is "${NEXT_EVERYONE.title.en}" in 08, Safety. The Builders path continues with "${NEXT_BUILDER.title.en}" in 05.`,
       ),
     },
     forBuilders: T(
