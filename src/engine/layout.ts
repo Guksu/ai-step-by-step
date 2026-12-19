@@ -5,6 +5,7 @@
 // 무대의 viewBox는 그려지는 픽셀 크기와 같으므로 여기서 낸 숫자가 곧 화면의 px이다.
 import {
   boxesOverlap,
+  zoneFloor,
   cylinderShape,
   fitDrawing,
   hiddenIntervals,
@@ -30,6 +31,7 @@ import { anchoredLength, capacityLayout, LEGEND_TEXT, SPANS, spanRanges, spansHe
 import {
   isThing,
   type Anchor,
+  type Badge,
   type Entity,
   type FloatEntity,
   type Lang,
@@ -40,6 +42,7 @@ import {
   type Side,
   type StripEntity,
   type ThingEntity,
+  type Tone,
 } from './types'
 
 export { boxesOverlap, segmentHitsBox, polygonHitsBox, type Box, type Point, type Fit }
@@ -212,8 +215,19 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       const foot = { x0: x, y0: y, x1: x + t, y1: y + w }
       return { foot, solids: ghost ? [] : [solid(foot, 0, h)], h }
     }
+    case 'zone': {
+      // 바닥 영역(N6)은 몸이 없다 — 선을 가리지 않고, 다른 물건이 그 안에 선다
+      const [w, d] = pickMode(entity.size, mode) ?? [0, 0]
+      return { foot: { x0: x, y0: y, x1: x + w, y1: y + d }, solids: [], h: 0 }
+    }
   }
 }
+
+/** 바닥 영역의 둥근 모서리 반지름(바닥 단위) */
+export const ZONE = { r: 12 } as const
+
+/** 영역의 바닥 둥근 네모(화면) */
+export const zoneOutline = (g: ThingGeom, fit: Fit): Point[] => zoneFloor({ foot: g.foot, r: ZONE.r }).map((p) => project(p, fit))
 
 /** 몸의 화면 실루엣(단위 좌표). 맞춤과 겹침 검사에 쓴다 */
 const solidOutline = (s: Solid, fit: Fit): Point[] => {
@@ -245,8 +259,10 @@ const pillAnchor = (g: ThingGeom): Point => ({ x: g.foot.x1, y: g.foot.y1 })
  * 층 더미(7강)는 맨 위 뒤 꼭짓점(화면에서 가장 높은 곳) 위에 단다 — 기둥이 높아 발치가 띠·선·휴대폰이 모이는 자리라서,
  * 이름이 그 사이에 끼면 선을 덮는다. 더미가 둘이면 높이가 달라 두 이름이 저절로 다른 높이에 선다
  */
-const pillPlace = (e: ThingEntity, g: ThingGeom): { at: P3; dy: number } =>
-  e.kind === 'stack' ? { at: { x: g.foot.x0, y: g.foot.y0, z: g.h }, dy: -PILL.gap - PILL.h } : { at: pillAnchor(g), dy: PILL.gap }
+const pillPlace = (e: ThingEntity, g: ThingGeom): { at: P3; dy: number } => {
+  if (e.kind === 'stack') return { at: { x: g.foot.x0, y: g.foot.y0, z: g.h }, dy: -PILL.gap - PILL.h }
+  return { at: pillAnchor(g), dy: PILL.gap }
+}
 
 // ── 구간 표시(mark) ───────────────────────────────────────
 
@@ -328,12 +344,55 @@ const dropTagSource = ({ g, lang }: { g: ThingGeom; lang: Lang }) => {
  */
 const thingLabel = ({ e, lang, mode, width }: { e: ThingEntity; lang: Lang; mode: Mode; width: number }): string | undefined => {
   if (e.kind === 'strip') return undefined
-  const short = (e.kind === 'device' || e.kind === 'stack') && e.shortLabel
+  const short = (e.kind === 'device' || e.kind === 'stack' || e.kind === 'zone') && e.shortLabel
   const narrow = mode === 'tall' || (e.kind === 'stack' && e.shortBelow !== undefined && width < e.shortBelow)
   return (short && narrow ? short : e.label)[lang]
 }
 
 export const pillWidth = (text: string) => textWidth({ text, size: FONT, bold: true }) + PILL.padX * 2
+
+// ── 배지(N7) ──────────────────────────────────────────────
+
+/**
+ * 몸에 붙는 작은 알약. h·글자는 구간 표시(MARK)보다 조금 작다 — 이름 알약(28)보다 낮아 이름과 갈린다.
+ * roof: 지붕의 뒤 꼭짓점(x0, y0, h — 화면에서 가장 높은 곳) 위 gap에 가운데 맞춤. 처음에는 오른쪽 모서리 위에 두었으나, 화면 가로 한 줄로
+ * 선 카드들(영역 안의 도구 · 서버 둘)에서 오른쪽 이웃 카드를 덮었다. 뒤 꼭짓점 위는 어느 이웃이든 비어 있다.
+ * under: 이름 알약 아래 gap, 가운데 맞춤. 여럿이면 row씩 내려간다(쌓기 꼴은 이름 알약이 지붕 위라 알약 위로 올라간다)
+ */
+export const BADGE = { h: 22, padX: 9, gap: 6, row: 26 } as const
+
+export type BadgeLayout = { box: Box; text: string; place: 'roof' | 'under'; tone?: Tone; mono?: true }
+
+/** 물건의 배지 — 카드의 덧말(sub) · 꼬리표(tags)도 under 배지로 읽는다(N7: 몸에 붙는 작은 글자를 한 길로) */
+export const badgesOf = (e: Entity): (Badge & { place: 'roof' | 'under' })[] => [
+  ...(e.badges ?? []).map((b) => ({ ...b, place: b.place ?? ('roof' as const) })),
+  ...(e.kind === 'card' && e.sub ? [{ text: e.sub, place: 'under' as const }] : []),
+  ...(e.tags ?? []).map((t) => ({ text: t.text, place: 'under' as const, tone: t.tone })),
+]
+
+export const badgeWidth = ({ text, mono }: { text: string; mono?: boolean }) => textWidth({ text, size: FONT_SMALL, bold: true, mono: !!mono }) + BADGE.padX * 2
+
+/** 배지 하나의 매달리는 점(바닥 + 높이)과 그 점에서의 dx(왼쪽 끝) · dy(윗변). under의 dx는 가운데 맞춤이라 w/2를 뺀다 */
+const badgePlace = ({ e, g, place, nth }: { e: ThingEntity; g: ThingGeom; place: 'roof' | 'under'; nth: number }) => {
+  if (place === 'roof') return { at: { x: g.foot.x0, y: g.foot.y0, z: g.h }, dx: 0, dy: -(BADGE.gap + BADGE.h), center: true }
+  const p = pillPlace(e, g)
+  // 쌓기 꼴(stack)은 이름 알약이 지붕 위에 뜬다 — 그 아래는 몸이라 under 배지는 알약 위로 쌓는다
+  if (e.kind === 'stack') return { at: p.at, dx: 0, dy: p.dy - BADGE.gap - BADGE.h - nth * BADGE.row, center: true }
+  return { at: p.at, dx: 0, dy: p.dy + PILL.h + BADGE.gap + nth * BADGE.row, center: true }
+}
+
+const badgeSources = ({ e, g }: { e: ThingEntity; g: ThingGeom }) => {
+  let under = 0
+  return badgesOf(e).map((b) => ({ b, ...badgePlace({ e, g, place: b.place, nth: b.place === 'under' ? under++ : 0 }) }))
+}
+
+const layoutBadges = ({ e, g, fit, lang }: { e: ThingEntity; g: ThingGeom; fit: Fit; lang: Lang }): BadgeLayout[] =>
+  badgeSources({ e, g }).map(({ b, at, dx, dy, center }) => {
+    const text = b.text[lang]
+    const w = badgeWidth({ text, mono: b.mono })
+    const p = project(at, fit)
+    return { box: { x: p.x + (center ? -w / 2 : dx), y: p.y + dy, w, h: BADGE.h }, text, place: b.place, ...(b.tone ? { tone: b.tone } : {}), ...(b.mono ? { mono: true as const } : {}) }
+  })
 
 // ── 끝점 ──────────────────────────────────────────────────
 
@@ -505,6 +564,8 @@ export type ThingLayout = {
   row?: RowLayout
   /** 층 더미의 판·괄호·올라가기(7강) */
   stack?: StackLayout
+  /** 배지(N7) */
+  badges?: BadgeLayout[]
 }
 
 export type CardLayout = {
@@ -687,6 +748,12 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       const widest = Math.max(...LANGS.map((l) => thingLabel({ e, lang: l, mode, width }) ?? '').map((t) => (t ? pillWidth(t) : 0)))
       const place = pillPlace(e, g)
       if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(place.at), dx: -widest / 2, dy: place.dy, w: widest, h: PILL.h }))
+      // 배지(N7) — 두 언어 가운데 넓은 쪽
+      if (!e.ghost)
+        badgeSources({ e, g }).forEach(({ b, at, dx, dy, center }, i) => {
+          const w = Math.max(...LANGS.map((l) => badgeWidth({ text: b.text[l], mono: b.mono })))
+          mine.add(add(`badge:${id}:${i}`, { kind: 'rect', at: unitProject(at), dx: center ? -w / 2 : dx, dy, w, h: BADGE.h }))
+        })
       // 낱말 줄의 이름(px 크기)과 연결 곡선 — 판보다 밖으로 나가므로 맞춤에 넣는다
       if (e.kind === 'row' && !e.ghost) for (const r of rowFitShapes({ entity: e, foot: g.foot, mode })) mine.add(add(`${id}:${r.name}`, r.shape))
       // 층 더미의 괄호 이름(px 크기) — 기둥 오른쪽 밖으로 나가므로 맞춤에 넣는다
@@ -1028,7 +1095,9 @@ export const layoutScene = ({
       entity: e,
       geom,
       outlines: thingOutlines(geom, fit),
-      depth: geom.foot.x1 + geom.foot.y1,
+      // 바닥 영역(N6)은 늘 맨 아래 — 다른 물건이 그 안에 서므로 깊이와 상관없이 먼저 그린다
+      depth: e.kind === 'zone' ? -1e6 + geom.foot.x1 + geom.foot.y1 : geom.foot.x1 + geom.foot.y1,
+      ...(!e.ghost && badgesOf(e).length ? { badges: layoutBadges({ e, g: geom, fit, lang }) } : {}),
       pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + place.dy, w: pw, h: PILL.h }, text } : undefined,
       ...(e.kind === 'strip' && !e.ghost && (geom.strip || geom.parts?.some((p) => p.mark)) ? { marks: layoutMarks({ geom, fit, width, mode }) } : {}),
       ...(e.kind === 'strip' && !e.ghost ? dropTagLayout({ g: geom, lang, fit }) : {}),
@@ -1072,11 +1141,12 @@ export const layoutScene = ({
   // 라벨은 물건·카드·이름 알약·다른 라벨·선을 피한다.
   // 낱말 지도의 판은 바닥처럼 넓고 낮은 면이라 선 이름이 판 위의 빈 곳에 놓여도 된다 — 판 위의 점과 (거리를 단) 이름만 피한다
   const polys = Object.values(things)
-    .filter((t) => t.entity.kind !== 'map')
+    .filter((t) => t.entity.kind !== 'map' && t.entity.kind !== 'zone')
     .flatMap((t) => t.outlines)
   const boxes: Box[] = [
     ...Object.values(cards).map((c) => c.box),
     ...Object.values(things).flatMap((t) => (t.pill ? [t.pill.box] : [])),
+    ...Object.values(things).flatMap((t) => (t.badges ?? []).map((b) => b.box)),
     ...Object.values(things).flatMap((t) => (t.marks ?? []).map((m) => m.box)),
     ...Object.values(things).flatMap((t) => (t.dropTag ? [t.dropTag.box] : [])),
     ...Object.values(things).flatMap((t) => (t.spans?.bars ?? []).flatMap((b) => spanLabelBox(b) ?? [])),

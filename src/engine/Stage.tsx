@@ -17,7 +17,7 @@ import { Legend } from './entities/Legend'
 import { DropTag, Mark } from './entities/Mark'
 import { Panel } from './entities/Panel'
 import { PacketShape } from './entities/Packet'
-import { Pill } from './entities/Pill'
+import { BadgePill, Pill } from './entities/Pill'
 import { chunkMotions, FloorShadow, ThingShape, type ChunkMotion } from './entities/Thing'
 import { Tokens } from './entities/Tokens'
 import type { Fit } from './iso'
@@ -829,8 +829,24 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
   const guard = guarding ? <rect className="filter-guard" width={w} height={h} fill="none" /> : null
 
   const things = layout ? layout.order.map((id) => layout.things[id]) : []
-  const drawThings = [...goneThings.map((t) => ({ t, exiting: true })), ...things.map((t) => ({ t, exiting: false }))].sort(
-    (a, b) => a.t.depth - b.t.depth,
+  // 바닥 영역(N6)은 선보다도 아래 — 선이 그 위를 지나가고 다른 물건이 그 안에 선다
+  const isZone = (t: ThingLayout) => t.entity.kind === 'zone'
+  const drawAll = [...goneThings.map((t) => ({ t, exiting: true })), ...things.map((t) => ({ t, exiting: false }))].sort((a, b) => a.t.depth - b.t.depth)
+  const drawZones = drawAll.filter(({ t }) => isZone(t))
+  const drawThings = drawAll.filter(({ t }) => !isZone(t))
+  const thingView = ({ t, exiting }: { t: ThingLayout; exiting: boolean }) => (
+    <ThingView
+      key={exiting ? `leaving-${t.id}` : t.id}
+      t={t}
+      fit={fit!}
+      exiting={exiting}
+      snap={snap}
+      paused={paused}
+      reducedMotion={reducedMotion}
+      build={exiting ? undefined : plan?.parts[t.id]}
+      fills={exiting ? undefined : fills[t.id]}
+      masking={exiting ? undefined : masking[t.id]}
+    />
   )
 
   return (
@@ -852,9 +868,14 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
             <rect className="iso-canvas" width={w} height={h} fill="url(#iso-bg)" />
             <rect width={w} height={h} fill="url(#iso-grid)" transform={`translate(${fit.ox % 1} ${fit.oy % 1})`} />
             <rect width={w} height={h} fill="url(#iso-fade)" />
+            {drawZones.length > 0 && (
+              <g key={`zones-${replayKey}`} className="layer-zones">
+                {drawZones.map(thingView)}
+              </g>
+            )}
             <g className="layer-shadows">
               {things
-                .filter((t) => !t.entity.ghost)
+                .filter((t) => !t.entity.ghost && !isZone(t))
                 .map((t) => (
                   // 쌓을 때 그림자는 내려앉지 않고 제 물건과 함께 나타나기만 한다(바닥에 있으므로).
                   // 감싸는 <g>는 예전에 없던 것이라 끝난 뒤 아무 효과도 남지 않게 한다(build-fade, stage.css)
@@ -876,20 +897,7 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
               )}
             </g>
             <g key={`things-${replayKey}`} className="layer-things">
-              {drawThings.map(({ t, exiting }) => (
-                <ThingView
-                  key={exiting ? `leaving-${t.id}` : t.id}
-                  t={t}
-                  fit={fit}
-                  exiting={exiting}
-                  snap={snap}
-                  paused={paused}
-                  reducedMotion={reducedMotion}
-                  build={exiting ? undefined : plan?.parts[t.id]}
-                  fills={exiting ? undefined : fills[t.id]}
-                  masking={exiting ? undefined : masking[t.id]}
-                />
-              ))}
+              {drawThings.map(thingView)}
             </g>
             {/* 다리 선은 물건 위로 넘어가므로 물건 다음에 그린다 */}
             <g key={`over-links-${replayKey}`} className="layer-links layer-links--over">
@@ -915,6 +923,13 @@ export const Stage = ({ scene, fitScenes: scenes, lang, label, paused, replayKey
                     />
                   </BuildG>
                 ) : null,
+              )}
+              {things.flatMap((t) =>
+                (t.badges ?? []).map((b, i) => (
+                  <BuildG key={`badge-${t.id}-${i}`} className="entity-motion" data-badge={`${t.id}:${i}`} build={plan?.parts[t.id]}>
+                    <BadgePill badge={b} />
+                  </BuildG>
+                )),
               )}
               {things.flatMap((t) =>
                 (t.marks ?? []).map((m) => {

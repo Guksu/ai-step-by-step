@@ -1,7 +1,7 @@
-// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대), 2a(N4 시간 줄), 3a(N8 필드 · 계산 줄, N12 정해진 실패).
+// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대), 2a(N4 시간 줄), 2b(N6 바닥 영역, N7 배지), 3a(N8 필드 · 계산 줄, N12 정해진 실패).
 // 레슨보다 부품을 먼저 만들므로 부품마다 단계 몇 개로 꼴을 보인다. 견본 무대 · 시험(partSamples.test.ts) · 브라우저 확인(check.cjs --dev)이 함께 쓴다.
 // 레슨 데이터가 아니다 — 글은 꼴을 보이는 견본이다
-import type { BarItem, BarsEntity, BubbleEntity, CardEntity, Entity, Flow, Link, MapDot, MapEntity, PanelEntity, PanelLine, Role, Scene, StripEntity, StripSegment, StripSpan, Text, TimelineEntity, TimelineRow } from '../engine/types'
+import type { BarItem, BarsEntity, BubbleEntity, CardEntity, Entity, Flow, Link, MapDot, MapEntity, PanelEntity, PanelLine, Role, Scene, StripEntity, StripSegment, StripSpan, Text, TimelineEntity, TimelineRow, ZoneEntity } from '../engine/types'
 
 const T = (ko: string, en: string): Text => ({ ko, en })
 type At = { wide: [number, number]; tall: [number, number] }
@@ -576,4 +576,50 @@ const failSample: PartSample = {
   ],
 }
 
-export const PART_SAMPLES: PartSample[] = [chunks, collapse, overlap, overlays, windowSample, docs, vector, rerank, timelineSample, fieldSample, failSample]
+// ── 바닥 영역(N6) · 배지(N7) ──────────────────────────────
+
+const zoneModel: CardEntity = { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: { wide: [200, 200], tall: [220, 40] } }
+const server = ({ label, at }: { label: Text; at: At }): CardEntity => ({ kind: 'card', icon: 'plug', label, role: 'tool', at, badges: [{ text: T('도구 ×3', '×3 tools'), mono: true }] })
+const zoneTool = ({ label, at, only }: { label: Text; at: At; only?: 'wide' }): CardEntity => ({ kind: 'card', icon: 'tool', label, role: 'tool', at, ...(only ? { only } : {}) })
+// 영역 안의 카드는 화면에서 가로 한 줄(바닥 (1, −1) 방향)로 선다 — 바닥 축을 따라 세우면 이웃 카드와 이름 알약이 겹쳐 240씩 띄워야 하지만,
+// 화면 가로로는 130이면 된다. 그래서 영역은 넓은 배치에서 정사각형(화면의 마름모)이다
+const ordersZone: ZoneEntity = {
+  kind: 'zone',
+  label: T('주문 서버', 'Orders server'),
+  shortLabel: T('주문', 'Orders'),
+  role: 'tool',
+  size: { wide: [410, 410], tall: [190, 190] },
+  at: { wide: [180, -340], tall: [-60, 20] },
+  inside: ['lookup', 'swap', 'track'],
+}
+
+// 1: 서버 카드 둘(지붕 배지 "도구 ×3") + 덧말(sub → under 배지). 2: 주문 서버를 펼친 바닥 영역 — 도구 셋이 안에 선다(좁은 배치는 하나)
+const zoneSample: PartSample = {
+  id: 'zone',
+  title: '바닥 영역(N6) · 배지(N7)',
+  note: '1: 서버 카드 둘의 지붕 배지(고정폭 "도구 ×3")와 덧말(이름 아래 배지). 2: 주문 서버를 펼친 바닥 영역(옅은 면 + 점선, 좁은 배치는 짧은 이름) — 도구 셋(좁은 배치 하나)이 그 안에 선다. 선과 영역은 레슨(24강)에서 본다',
+  steps: [
+    {
+      entities: {
+        model: { ...zoneModel, sub: T('설명을 읽어요', 'Reads descriptions') },
+        orders: server({ label: T('주문 서버', 'Orders'), at: { wide: [200, -60], tall: [-40, 40] } }),
+        stock: server({ label: T('재고 서버', 'Stock'), at: { wide: [330, -190], tall: [-60, -210] } }),
+      },
+      links: {},
+      flows: [],
+    },
+    {
+      entities: {
+        model: zoneModel,
+        zone: ordersZone,
+        lookup: zoneTool({ label: T('주문 조회', 'Lookup'), at: { wide: [200, -60], tall: [-40, 40] } }),
+        swap: zoneTool({ label: T('교환 확인', 'Exchange'), at: { wide: [330, -190], tall: [0, 0] }, only: 'wide' }),
+        track: zoneTool({ label: T('배송 추적', 'Tracking'), at: { wide: [460, -320], tall: [0, 0] }, only: 'wide' }),
+      },
+      links: {},
+      flows: [],
+    },
+  ],
+}
+
+export const PART_SAMPLES: PartSample[] = [chunks, collapse, overlap, overlays, windowSample, docs, vector, rerank, timelineSample, fieldSample, failSample, zoneSample]

@@ -173,7 +173,7 @@
   stroke-linejoin: round;
 }
 
-/* 아직 나오지 않은 물건의 자리 — 점선은 이 뜻 하나뿐이다 */
+/* 아직 나오지 않은 물건의 자리 — 몸의 점선은 이 뜻 하나뿐이다(바닥 영역의 점선 외곽은 예외: 옅은 면이 함께 있어 빈 자리와 갈린다) */
 .iso-ghost polygon {
   fill: none;
   stroke: var(--iso-line);
@@ -524,6 +524,45 @@
 .mark.is-accent rect {
   stroke: var(--iso-user-5);
   stroke-width: 2.5;
+}
+
+/* 바닥 영역(N6): 바닥에 눕힌 둥근 네모. 면은 불투명(격자가 비치지 않게), 외곽선은 역할의 외곽선 색 점선 */
+.iso-zone polygon {
+  fill: color-mix(in srgb, var(--c1) 55%, var(--iso-canvas));
+  stroke: var(--c5);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 5;
+  stroke-linejoin: round;
+}
+.iso-zone.is-plain polygon {
+  fill: color-mix(in srgb, var(--iso-pill-line) 45%, var(--iso-canvas));
+  stroke: var(--iso-zone-line);
+}
+.iso-zone.is-solid polygon {
+  stroke-dasharray: none;
+}
+
+/* 배지(N7): 몸에 붙는 작은 알약 */
+.badge rect {
+  fill: var(--iso-pill);
+  stroke: var(--iso-line);
+  stroke-width: 1.25;
+}
+.stage-svg .badge text {
+  fill: var(--iso-ink);
+  font-weight: 800;
+}
+.stage-svg .badge.is-mono text {
+  font-family: var(--font-mono);
+}
+.badge.tone-good rect {
+  stroke: var(--iso-good);
+  stroke-width: 2;
+}
+.badge.tone-bad rect,
+.badge.tone-warn rect {
+  stroke: var(--pk-bad);
+  stroke-width: 2;
 }
 
 /* 선: 바닥 위의 꺾은선 */

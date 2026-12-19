@@ -63,7 +63,8 @@ const measure = (page) =>
         const y = f.r.top + (f.r.height * j) / 4
         for (const el of document.elementsFromPoint(x, y)) {
           if (!svg.contains(el) || el.closest('.stack-slab.is-off') || el.closest('.stage-packets')) continue
-          const thing = el.closest('.thing')
+          // 바닥 영역(N6)은 몸이 아니다 — 그 안에 선 물건의 알약이 영역 위에 놓이는 것이 정상이다
+          const thing = el.closest('.thing:not(.kind-zone)')
           if (thing && !thing.classList.contains('is-ghost') && !el.closest('.thing-crossfade') && !el.closest('.stack-bracket')) overlaps.add(`${f.id}×${thing.dataset.entity}`)
           if (el.closest('.stack-bracket')) overlaps.add(`${f.id}×bracket`)
           const other = flats.find((o) => o !== f && o.g.contains(el))

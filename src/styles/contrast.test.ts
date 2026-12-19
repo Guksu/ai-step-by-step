@@ -130,6 +130,11 @@ const pairs = () => {
   }
   text.push(['iso-ink', 'iso-card'], ['iso-ink-2', 'iso-card'])
   graphic.push(['iso-line', 'iso-card'], ['iso-ink-2', 'iso-card'])
+  // N7 배지: 흰 알약 위의 글자, 테두리(선 색 · 좋음 · 나쁨)는 바탕 위
+  text.push(['iso-ink', 'iso-pill'])
+  for (const c of canvas) graphic.push(['iso-line', c], ['iso-good', c], ['pk-bad', c])
+  // N6 바닥 영역(무채색): 점선은 바탕 위(역할 영역의 점선 --c5는 위의 iso-{역할}-5 짝과 아래 섞은 면 검사)
+  for (const c of canvas) graphic.push(['iso-zone-line', c])
   return { text, graphic }
 }
 
@@ -184,4 +189,26 @@ it('어두운 테마에서 규칙 구간의 면은 쇼핑몰 안내의 면과 �
 
 it('밝은 테마의 규칙 구간 토큰은 시스템 옅은 면 그대로다(다른 레슨과 밝은 테마는 바뀌지 않는다)', () => {
   for (const i of [1, 2, 3]) expect(css).toContain(`--iso-rule-${i}: var(--iso-system-${i});`)
+})
+
+// N6 바닥 영역: 면은 역할의 가장 옅은 색 55%를 바탕과 섞은 불투명 색(stage.css의 color-mix). 그 위의 점선(--c5)과
+// 영역 이름 · 그 안에 선 물건의 이름 알약 글자는 알약 면 위라 따로 보지 않는다. 점선과 면이 3:1, 면 위 바탕 대비는 보지 않는다
+const mix = ({ a, b, t }: { a: string; b: string; t: number }) =>
+  `#${[1, 3, 5]
+    .map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * t + parseInt(b.slice(i, i + 2), 16) * (1 - t)))
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')}`
+it('바닥 영역의 점선은 제 면 위에서 3:1 이상(두 테마, 모든 역할 · 무채색)', () => {
+  const low: string[] = []
+  for (const [name, t] of [['light', light], ['dark', dark]] as const) {
+    for (const r of ['user', 'model', 'system', 'data', 'tool']) {
+      const face = mix({ a: t[`iso-${r}-1`], b: t['iso-canvas'], t: 0.55 })
+      const c = contrast(t[`iso-${r}-5`], face)
+      if (c < 3) low.push(`${name} ${r}: ${c.toFixed(2)}`)
+    }
+    const plain = mix({ a: t['iso-pill-line'], b: t['iso-canvas'], t: 0.45 })
+    const c = contrast(t['iso-zone-line'], plain)
+    if (c < 3) low.push(`${name} plain: ${c.toFixed(2)}`)
+  }
+  expect(low).toEqual([])
 })

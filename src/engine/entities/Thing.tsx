@@ -2,12 +2,12 @@
 // 둥근 모서리는 면마다 같은 색의 굵은 선(둥근 이음)으로 부풀려 그리고, 그 뒤에 실루엣을 외곽선 색으로 한 단계 더 굵게 깐다.
 import type React from 'react'
 import { boxPolygons, cylinderShape, project, type Box3, type Fit, type Point } from '../iso'
-import { THING, type StripPart, type ThingLayout } from '../layout'
+import { THING, zoneOutline, type StripPart, type ThingLayout } from '../layout'
 import { labelTextAnchor, MAP, type MapDotLayout } from '../mapLayout'
 import { ROW } from '../rowLayout'
 import { FONT, FONT_SMALL } from '../measure'
 import { STACK, stackDims } from '../stackLayout'
-import type { CardEntity, IconName, Role, SheetEntity, StackEntity } from '../types'
+import type { CardEntity, IconName, Role, SheetEntity, StackEntity, ZoneEntity } from '../types'
 import type { Ramp } from './Defs'
 import { PacketShape } from './Packet'
 import { STAGE_ICON_PATHS } from './StageIcon'
@@ -821,7 +821,17 @@ const mapLabelAt = (d: MapDotLayout) => {
   return { x, textAnchor: anchor }
 }
 
-/** 아직 나오지 않은 물건의 자리: 실루엣의 점선 윤곽만 */
+/**
+ * 바닥 영역(N6): 바닥에 눕힌 둥근 네모. 면은 역할의 가장 옅은 색을 바탕과 섞은 불투명 색(반투명이면 격자가 비쳐 얼룩진다),
+ * 외곽선은 역할의 외곽선 색 점선. 그림자 · 높이 없음
+ */
+export const ZoneThing = ({ entity, t, fit }: { entity: ZoneEntity; t: ThingLayout; fit: Fit }) => (
+  <g className={`iso-zone${entity.role ? ` ramp-${entity.role}` : ' is-plain'}${entity.style === 'solid' ? ' is-solid' : ''}`}>
+    <polygon points={pts(zoneOutline(t.geom, fit))} />
+  </g>
+)
+
+/** 아직 나오지 않은 물건의 자리: 실루엣의 점선 윤곽만. 바닥 영역의 자리는 쓰지 않는다(영역은 그 단계에만 선다) */
 export const GhostThing = ({ t }: { t: ThingLayout }) => (
   <g className="iso-ghost">
     {t.outlines.map((o, i) => (
@@ -871,6 +881,8 @@ export const ThingShape = ({
       return <StackThing entity={e} t={t} fit={fit} paused={paused} reducedMotion={reducedMotion} />
     case 'sheet':
       return <SheetThing entity={e} t={t} fit={fit} />
+    case 'zone':
+      return <ZoneThing entity={e} t={t} fit={fit} />
   }
 }
 

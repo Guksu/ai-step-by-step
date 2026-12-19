@@ -931,7 +931,7 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(17)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(16)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
@@ -952,6 +952,7 @@ describe('첫 화면', () => {
     expect(within(map).getByRole('link', { name: '섞어 찾고 다시 줄 세우기' })).toHaveAttribute('href', '#/hybrid-rerank/1')
     expect(within(map).getByRole('link', { name: '도구 쓰기' })).toHaveAttribute('href', '#/tool-use/1')
     expect(within(map).getByRole('link', { name: '어디까지 맡길까' })).toHaveAttribute('href', '#/how-much-to-trust/1')
+    expect(within(map).getByRole('link', { name: 'MCP' })).toHaveAttribute('href', '#/mcp/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {
