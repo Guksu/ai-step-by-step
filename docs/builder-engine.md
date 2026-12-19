@@ -165,6 +165,7 @@
 | 다시 쓰는 것 | strip(`tagged` + `capacity` + `dense`(N1에서 함께 쓸 수 있게) · `movedFrom` · `dropped`), store, `toolScene` |
 | 좁은 무대 | 예산 0.50 ~ 0.80. 294가 0.50이다 — 레슨 설계에서 단계 전부로 다시 재고, 모자라면 원기둥 "메모"를 띠 앞에 붙여 세우는 것부터 해 본다 |
 | 새 부품 | N1 덮개 `summary`(요약 구간의 결), `dense` + `capacity` 함께, `dropped`(tagged + capacity) |
+| 결과(2026-12-19) | 새 엔진 없이 구현(`docs/lessons/25-memory-compaction.md` 17절). 창 1,800 · 압축 시점 50 · 70 · 90%, 메모 원기둥은 16강 휴대폰 자리(좁은 배치는 도구 상자 자리). 294 맞춤 0.50 — 뺀 조각을 조각마다 구간 하나로 묶어야 맞았다 |
 
 **나눠 맡기기와 멈춤 (`delegation-and-pausing`)**
 
