@@ -24,6 +24,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'tool-use': () => import('./tool-use').then((m) => m.toolUse),
   'what-is-an-agent': () => import('./what-is-an-agent').then((m) => m.whatIsAnAgent),
   'structured-output': () => import('./structured-output').then((m) => m.structuredOutput),
+  mcp: () => import('./mcp').then((m) => m.mcp),
   'what-not-to-share': () => import('./what-not-to-share').then((m) => m.whatNotToShare),
   'how-much-to-trust': () => import('./how-much-to-trust').then((m) => m.howMuchToTrust),
 }

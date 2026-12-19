@@ -225,7 +225,10 @@ describe('모듈 목록', () => {
     }
     expect(nextReadyLessonMeta({ id: 'tool-use', track: 'builder' })!.id).toBe('what-is-an-agent')
     expect(nextReadyLessonMeta({ id: 'what-is-an-agent', track: 'builder' })!.id).toBe('structured-output')
-    expect(nextReadyLessonMeta({ id: 'structured-output', track: 'builder' })!.id).toBe('what-not-to-share')
+    expect(nextReadyLessonMeta({ id: 'structured-output', track: 'builder' })!.id).toBe('mcp')
+    expect(nextReadyLessonMeta({ id: 'mcp', track: 'builder' })!.id).toBe('what-not-to-share')
+    // 누구나 길은 만드는 사람 레슨(구조화 출력 · MCP)을 건너뛴다
+    for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'what-is-an-agent', track })!.id, String(track)).toBe('what-not-to-share')
     expect(nextReadyLessonMeta({ id: 'what-not-to-share', track: 'builder' })!.id).toBe('how-much-to-trust')
     expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track: 'builder' })).toBeNull()
     expect(nextReadyLessonMeta({ id: '없는 레슨', track: 'builder' })).toBeNull()
@@ -1233,7 +1236,7 @@ describe('표 카드의 줄', () => {
                 // 내린 줄은 이름과 값이 저마다 한 줄로 카드 안에 든다(6강 영어 "This question · 7 words"가 294 무대의 카드 밖으로 나갔다).
                 // 6강부터 본다 — 4강 294 무대의 내린 줄 셋은 어림으로는 넘지만 브라우저에서는 카드 안이고, 4강의 그림은 바꾸지 않는다
                 if (body.rows[j].stacked) {
-                  if (['looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'rag-end-to-end', 'structured-output'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
+                  if (['looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'rag-end-to-end', 'structured-output', 'mcp'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
                   return void stacked.push(where)
                 }
                 // 1~3강의 표는 그림을 바꾸지 않는다(내리지 않는다) — 이 시험은 4강의 표에만
@@ -1250,8 +1253,9 @@ describe('표 카드의 줄', () => {
     // 카드를 좁게 써서 낱말 줄 옆에 두는 6강(값이 늘 이름 아래), 낱말 값이 긴 7강의 표(한 층이 하는 일 · 모델 카드 · 복습 표),
     // 8강의 표(남은 것 · 배운 시점 · 복습 표 — 값이 낱말이고 이름 아래에 둔다), 9강 · 10강 · 11강의 표(대화 예시 · 복습 표 — 값이 낱말),
     // 12강의 표(배송 규칙 · 복습 표 — 값이 낱말), 14강의 표(틀린 답 · 확인에 드는 시간 · 복습 표 — 값이 낱말),
-    // 15강의 표(모델이 받는 글에 든 것 · 도구 설명 — 값이 설명 글이라 이름 아래), 19강 · 21강의 복습 표(값이 낱말), 23강의 필드 카드 · 복습 표(좁은 배치)에만
-    expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'hybrid-rerank', 'rag-end-to-end', 'structured-output'].some((id) => w.startsWith(id)))).toEqual([])
+    // 15강의 표(모델이 받는 글에 든 것 · 도구 설명 — 값이 설명 글이라 이름 아래), 19강 · 21강의 복습 표(값이 낱말), 23강의 필드 카드 · 복습 표(좁은 배치),
+    // 24강의 낱말 표(손으로 이은 곳 · MCP로 이으면 · 앱마다 잇는 서버 · 복습 표 — 영어 값이 낱말)에만
+    expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'hybrid-rerank', 'rag-end-to-end', 'structured-output', 'mcp'].some((id) => w.startsWith(id)))).toEqual([])
   // 모든 레슨 × 모든 배치 × 두 언어를 도는 시험이라 레슨이 늘수록 길어진다.
   // 21강까지 전체 실행에서 SLOW 한도 근처까지 갔다 — 한 번 늘려 두고, 다시 닿으면 레슨별로 나눈다
   }, SLOW * 2)
