@@ -82,6 +82,8 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
   const flats: [string, Box][] = [
     ...Object.values(l.cards).map((c) => [c.id, c.box] as [string, Box]),
     ...things.filter((t) => t.pill).map((t) => [`pill:${t.id}`, t.pill!.box] as [string, Box]),
+    // 배지(N7)
+    ...things.flatMap((t) => (t.badges ?? []).map((b, i) => [`badge:${t.id}:${i}`, b.box] as [string, Box])),
     // 띠 구간의 표시 알약(2강)
     ...things.flatMap((t) => (t.marks ?? []).map((m) => [`mark:${t.id}:${m.seg}`, m.box] as [string, Box])),
     // 밀려난 더미의 양 알약(2강 9단계)
@@ -101,8 +103,25 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
   for (const [id, b] of flats) {
     if (b.x < 0 || b.y < 0 || b.x + b.w > width + 0.5 || b.y + b.h > height + 0.5) problems.push(`${where}: ${id} 무대 밖`)
   }
+  // 바닥 영역(N6)은 몸이 아니다 — 다른 물건이 그 안에 서고, 선 · 알약이 그 위를 지나도 된다. 대신 안에 선다고 적은 물건은 바닥 범위 안,
+  // 적지 않은 물건은 화면에서 영역과 닿지 않는다(안에 선 것처럼 보이지 않게)
+  const isZone = (t: (typeof things)[number]) => t.entity.kind === 'zone'
+  for (const z of things.filter(isZone)) {
+    const inside = new Set(z.entity.kind === 'zone' ? (z.entity.inside ?? []) : [])
+    const f = z.geom.foot
+    for (const t of things) {
+      if (t === z || isZone(t)) continue
+      const g = t.geom.foot
+      if (inside.has(t.id)) {
+        if (g.x0 < f.x0 || g.y0 < f.y0 || g.x1 > f.x1 || g.y1 > f.y1) problems.push(`${where}: ${t.id}가 영역 ${z.id} 밖에 선다`)
+      } else if (t.outlines.some((pa) => z.outlines.some((pb) => polygonsOverlap(pa, pb, 4)))) problems.push(`${where}: 물건 ${t.id}가 영역 ${z.id}에 닿는다`)
+    }
+    // 이 배치에서 빠진 것(only)은 없어도 된다
+    for (const id of inside) if (!l.things[id] && !scene.entities[id]?.only) problems.push(`${where}: 영역 ${z.id}의 ${id}가 없다`)
+  }
   for (const t of things) {
     for (const o of t.outlines) for (const p of o) if (p.x < 0 || p.y < 0 || p.x > width || p.y > height) problems.push(`${where}: ${t.id} 무대 밖`)
+    if (isZone(t)) continue
     for (const b of t.spans?.bars ?? []) for (const p of [b.a, b.b]) if (p.x < 0 || p.y - 2 < 0 || p.x > width || p.y > height) problems.push(`${where}: ${t.id} 괄호 ${b.id} 무대 밖`)
     // 지도의 이름은 지도 판 윗면 위에 놓이는 것이라 그 판과의 겹침은 세지 않는다(다른 물건과는 센다)
     // 낱말 줄의 이름은 제 칸 바로 왼쪽에 붙는다(제 줄의 칸 윤곽과 닿는 것은 세지 않는다)
@@ -138,6 +157,7 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
     for (let j = i + 1; j < things.length; j += 1) {
       const a = things[i]
       const b = things[j]
+      if (isZone(a) || isZone(b)) continue
       if (a.outlines.some((pa) => b.outlines.some((pb) => polygonsOverlap(pa, pb, 12)))) problems.push(`${where}: 물건 ${a.id} × ${b.id}`)
     }
   for (let i = 0; i < flats.length; i += 1)
@@ -148,7 +168,7 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
     const link = scene.links[g.id]
     // 선은 자기 양 끝이 아닌 물건의 바닥을 지나지 않는다(바닥 좌표에서)
     for (const t of things) {
-      if (t.id === link.from || t.id === link.to || t.entity.ghost) continue
+      if (t.id === link.from || t.id === link.to || t.entity.ghost || isZone(t)) continue
       const f = t.geom.foot
       const box = { x: f.x0, y: f.y0, w: f.x1 - f.x0, h: f.y1 - f.y0 }
       for (let i = 1; i < g.floor.length; i += 1) if (segmentHitsBox({ a: g.floor[i - 1], b: g.floor[i], box, inset: 0.5 })) problems.push(`${where}: 선 ${g.id}가 ${t.id}의 바닥을 지난다`)
@@ -170,7 +190,7 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
     // 맞춰 보기 바닥 선이 모델 윤곽에서 6.8px 밖을 지나, 화면에서는 모델 지붕 모서리를 가로질렀다). 바닥 검사는 바닥 좌표만 보고, 옆면 검사는
     // 양 끝 물건만 보므로 셋째 물건은 여기서 본다
     for (const t of things) {
-      if (t.id === link.from || t.id === link.to || t.entity.ghost || NEAR_OK.has(`${lessonId}:${g.id}:${t.id}`)) continue
+      if (t.id === link.from || t.id === link.to || t.entity.ghost || isZone(t) || NEAR_OK.has(`${lessonId}:${g.id}:${t.id}`)) continue
       for (let d = 0; d <= g.length; d += 2) {
         // 물건 뒤로 숨는 구간의 어귀는 윤곽에 닿는 것이 맞다(선이 물건 뒤로 들어간다) — 어귀 앞뒤 BEHIND_EDGE px는 보지 않는다
         if (g.hidden.some(([a, b]) => d > a - BEHIND_EDGE && d < b + BEHIND_EDGE)) continue

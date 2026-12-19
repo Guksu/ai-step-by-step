@@ -21,11 +21,19 @@ export type Tone = 'neutral' | 'good' | 'bad' | 'warn'
 
 export type Tag = { text: Text; tone: Tone }
 
+/**
+ * 몸에 붙는 작은 글자(N7, docs/builder-engine.md). roof: 지붕 뒤 꼭짓점 위 알약(개수 "도구 ×3"),
+ * under: 이름 알약 아래(카드의 덧말 sub · 꼬리표 tags도 엔진 안에서 이 자리로 읽는다)
+ */
+export type Badge = { text: Text; place?: 'roof' | 'under'; tone?: Tone; mono?: true }
+
 export type EntityState = 'normal' | 'busy' | 'dead'
 
 type EntityBase = {
   at: Placement
   tags?: Tag[]
+  /** 배지(N7). 물건에만 그린다 — 떠 있는 카드는 제 글이 있다 */
+  badges?: Badge[]
   state?: EntityState
   /** 아직 나오지 않은 부품의 자리 — 점선 윤곽과 옅은 이름만 그린다 */
   ghost?: true
@@ -116,6 +124,24 @@ export type DeviceEntity = EntityBase & {
   label: Text
   /** 좁은 배치의 이름 알약에 쓰는 짧은 이름(3강: 고객 A → "A"). 휴대폰 둘이 가까이 서면 긴 알약이 이웃 휴대폰을 덮는다 */
   shortLabel?: Text
+}
+
+/**
+ * 바닥 영역(N6, 24강 MCP): 바닥에 눕힌 둥근 네모. 몸이 아니다 — 선이 지나가도 되고 다른 물건이 그 안에 선다.
+ * at은 뒤 모서리(다른 물건과 같다), size는 바닥 크기(폭 x · 깊이 y). 물건보다 먼저(가장 아래) 그린다
+ */
+export type ZoneEntity = EntityBase & {
+  kind: 'zone'
+  label: Text
+  /** 좁은 배치의 이름 */
+  shortLabel?: Text
+  size: PerMode<[w: number, d: number]>
+  /** 옅은 면 · 외곽선의 색(없으면 무채색) */
+  role?: Role
+  /** 기본 dashed — 경계. solid는 "잠긴 곳" */
+  style?: 'dashed' | 'solid'
+  /** 안에 선다고 적은 물건 id — 배치 테스트가 발자국이 영역 안인지 본다 */
+  inside?: string[]
 }
 
 export type StoreEntity = EntityBase & {
@@ -696,13 +722,14 @@ export type Entity =
   | SheetEntity
   | CurveEntity
   | TimelineEntity
+  | ZoneEntity
 
 export type EntityKind = Entity['kind']
 
-export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity | MapEntity | RowEntity | StackEntity | SheetEntity
+export type ThingEntity = CardEntity | DeviceEntity | StoreEntity | StripEntity | MapEntity | RowEntity | StackEntity | SheetEntity | ZoneEntity
 export type FloatEntity = BubbleEntity | TokensEntity | BarsEntity | PanelEntity | BoardEntity | BlankEntity | CurveEntity | TimelineEntity
 
-export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip', 'map', 'row', 'stack', 'sheet'])
+export const THING_KINDS: ReadonlySet<EntityKind> = new Set(['card', 'device', 'store', 'strip', 'map', 'row', 'stack', 'sheet', 'zone'])
 export const isThing = (e: Entity): e is ThingEntity => THING_KINDS.has(e.kind)
 
 // ── 선 ────────────────────────────────────────────────────

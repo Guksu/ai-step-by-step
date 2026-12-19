@@ -86,6 +86,7 @@
   --iso-grid: #dfe4f2;
   --iso-fade: #eef1fb;
   --iso-line: #6a7390;
+  --iso-zone-line: #737c98; /* 바닥 영역(N6)의 무채색 점선 — 바탕 위 3:1 */
   --iso-ink: #2a2f45;
   --iso-ink-2: #5d6684;
   --iso-pill: #ffffff;
@@ -216,6 +217,7 @@
     --iso-grid: #2a3048;
     --iso-fade: #161a2c;
     --iso-line: #9aa3c0;
+    --iso-zone-line: #8a93b0; /* 바닥 영역(N6)의 무채색 점선 — 바탕 위 3:1 */
     --iso-ink: #e8ebf5;
     --iso-ink-2: #aab2cc;
     --iso-pill: #252b40;
@@ -337,6 +339,7 @@
   --iso-grid: #2a3048;
   --iso-fade: #161a2c;
   --iso-line: #9aa3c0;
+  --iso-zone-line: #8a93b0; /* 바닥 영역(N6)의 무채색 점선 — 바탕 위 3:1 */
   --iso-ink: #e8ebf5;
   --iso-ink-2: #aab2cc;
   --iso-pill: #252b40;

@@ -413,3 +413,26 @@ export const fitDrawing = ({
   const b = bounds(kMin)
   return { ox: (width - (b.x1 - b.x0)) / 2 - b.x0, oy: (height - (b.y1 - b.y0)) / 2 - b.y0, k: kMin, ok: false }
 }
+
+// ── 바닥 영역(N6) ─────────────────────────────────────────
+
+/**
+ * 바닥에 눕힌 둥근 네모의 바닥 점들(높이 0). 모서리마다 반지름 r의 사분원을 6조각으로 —
+ * 화면에서는 기울어진 타원 호가 되어 다른 물건의 둥근 모서리와 같은 결로 보인다
+ */
+export const zoneFloor = ({ foot, r }: { foot: { x0: number; y0: number; x1: number; y1: number }; r: number }): Point[] => {
+  const rr = Math.max(0, Math.min(r, (foot.x1 - foot.x0) / 2, (foot.y1 - foot.y0) / 2))
+  const corners = [
+    { cx: foot.x1 - rr, cy: foot.y0 + rr, a0: -Math.PI / 2 },
+    { cx: foot.x1 - rr, cy: foot.y1 - rr, a0: 0 },
+    { cx: foot.x0 + rr, cy: foot.y1 - rr, a0: Math.PI / 2 },
+    { cx: foot.x0 + rr, cy: foot.y0 + rr, a0: Math.PI },
+  ]
+  const n = 6
+  return corners.flatMap(({ cx, cy, a0 }) =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const a = a0 + (i / n) * (Math.PI / 2)
+      return { x: cx + rr * Math.cos(a), y: cy + rr * Math.sin(a) }
+    }),
+  )
+}

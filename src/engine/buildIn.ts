@@ -37,6 +37,9 @@ export const liftOf = ({ kind, ghost }: { kind: ThingEntity['kind']; ghost: bool
     case 'map':
     case 'row':
       return 26
+    // 바닥 영역(N6)은 바닥 그림이라 떨어지지 않고 나타나기만 한다
+    case 'zone':
+      return 0
     case 'card':
     case 'store':
     case 'strip':
