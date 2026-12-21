@@ -146,6 +146,11 @@ export const stripLength = ({ entity, mode, lang }: { entity: StripEntity; mode:
   return pickMode(entity.width, mode) ?? THING.strip[mode]
 }
 
+/** 카드 몸 겹치기(N7): 뒤 몸 하나가 비켜 서는 바닥 거리 */
+export const CARD_STACK = { step: 10, tallMax: 2 } as const
+/** 이 배치에서 그릴 몸의 수(좁은 배치는 2까지) */
+export const cardStackOf = (e: { stack?: 2 | 3 }, mode: Mode) => Math.min(e.stack ?? 1, mode === 'tall' ? CARD_STACK.tallMax : 3)
+
 export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: Mode; lang: Lang }): ThingGeom => {
   const [x, y] = entity.at[mode]
   const solid = (f: Foot, z0: number, z1: number): Solid => ({ kind: 'box', ...f, z0, z1 })
@@ -154,7 +159,13 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
     case 'card': {
       const { w, d, h } = THING.card
       const foot = { x0: x, y0: y, x1: x + w, y1: y + d }
-      return { foot, solids: ghost ? [] : [solid(foot, 0, h)], h }
+      // 겹친 몸(N7 stack)은 뒤 것부터 앞 것 순서로 — 실루엣이 맞춤 · 겹침 · 선 가림에 그대로 들어간다. 발자국은 앞 몸(이름 알약 · 그림자 자리)
+      const n = cardStackOf(entity, mode)
+      const bodies = Array.from({ length: n }, (_, i) => {
+        const back = (n - 1 - i) * CARD_STACK.step
+        return solid({ x0: x - back, y0: y - back, x1: x - back + w, y1: y - back + d }, 0, h)
+      })
+      return { foot, solids: ghost ? [] : bodies, h }
     }
     case 'device': {
       const { slab, body } = THING.device

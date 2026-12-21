@@ -2044,3 +2044,8 @@
     animation: none;
   }
 }
+
+/* 카드 몸 겹치기(N7 stack): 뒤 몸은 한 단계 옅게 — 앞 몸이 가린 나머지 띠만 보인다 */
+.iso-stack-back {
+  opacity: 0.55;
+}

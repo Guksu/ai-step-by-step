@@ -117,6 +117,8 @@ export type CardEntity = EntityBase & {
   label: Text
   sub?: Text
   role: Role
+  /** 같은 몸을 2 ~ 3개 뒤로 비켜 겹쳐 그린다(N7 — 26강의 보조 에이전트 여럿). 좁은 배치는 2까지 */
+  stack?: 2 | 3
 }
 
 export type DeviceEntity = EntityBase & {

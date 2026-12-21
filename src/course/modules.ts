@@ -90,7 +90,7 @@ export const MODULES: CourseModule[] = [
       L('structured-output', '구조화 출력', 'Structured output', { ...builder, ready: true, steps: 10 }),
       L('mcp', 'MCP', 'MCP', { ...builder, ready: true, steps: 10 }),
       L('memory-compaction', '기억과 압축', 'Memory and compaction', { ...builder, ready: true, steps: 10 }),
-      L('delegation-and-pausing', '나눠 맡기기와 멈춤', 'Delegating and pausing', builder),
+      L('delegation-and-pausing', '나눠 맡기기와 멈춤', 'Delegating and pausing', { ...builder, ready: true, steps: 10 }),
     ],
   },
   {
