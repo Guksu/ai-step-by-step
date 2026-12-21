@@ -81,8 +81,16 @@ const CardThing = ({ entity, t, fit }: { entity: CardEntity; t: ThingLayout; fit
   const { h } = THING.card
   const top = project({ x: (f.x0 + f.x1) / 2, y: (f.y0 + f.y1) / 2, z: h }, fit)
   const dead = entity.state === 'dead'
+  // 겹친 뒤 몸(N7 stack): 앞 몸과 같은 상자를 옅게. 아이콘은 앞 몸에만
+  const backs = t.geom.solids.slice(0, -1)
   return (
     <g>
+      {/* 뒤 몸들을 한 무리로 옅게 — 몸마다 옅게 하면 가운데 몸 너머로 맨 뒤 몸의 모서리가 비친다 */}
+      {backs.length ? (
+        <g className="iso-stack-back">
+          {backs.map((s, i) => (s.kind === 'box' ? <IsoBox key={i} box={s} ramp={rampOf(entity.role, dead)} r={9} fit={fit} /> : null))}
+        </g>
+      ) : null}
       <IsoBox box={{ ...f, z0: 0, z1: h }} ramp={rampOf(entity.role, dead)} r={9} fit={fit} />
       {entity.icon === 'model' ? (
         <Chip at={top} k={fit.k} />
