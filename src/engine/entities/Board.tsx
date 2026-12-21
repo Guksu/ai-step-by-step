@@ -2,8 +2,12 @@
 // 칸마다 결과 아이콘(판이 쓰는 셋)을 겹쳐 두고 지금 결과만 보인다(is-on) — 고르기를 바꾸면 같은 요소의 불투명도가 바뀐다(CSS 전이).
 // 지어낸 칸은 빨간 테두리도 불투명도로 켠다. 아래 세 수는 칸에서 센다(measure.ts의 boardCounts).
 // 14강: 확인 전 칸(pending)은 아이콘이 켜지지 않은 빈 칸, 걸린 칸(flag)은 오른쪽 위 모서리의 빨간 점, 놓친 칸(missed)은 끊긴 빨간 테두리.
-// 셋 다 없는 판(4 · 11 · 12 · 13강)은 요소가 그대로다
-import { BOARD, BOARD_FLAG, boardCounts, boardResults, CARD_R, FONT, FONT_SMALL, SLIM_BOARD, type BoardLayout } from '../measure'
+// 셋 다 없는 판(4 · 11 · 12 · 13강)은 요소가 그대로다.
+// N9(slim 판): 줄 이름(왼쪽 열), 칸 묶음(칸 위의 금과 이름), 앞 결과(다른 칸만 굵은 테두리 + 왼쪽 아래 모서리의 작은 앞 결과 아이콘). 셋이 없으면 요소가 그대로다
+
+/** 앞 결과 아이콘(N9): 칸 왼쪽 아래 모서리에 걸친 작은 원판 위 — 칸의 지금 아이콘(가운데 아래)과 겹치지 않는 크기 */
+const WAS = { r: 5.5, icon: 8, dx: 2.5, dy: -2.5 }
+import { BOARD, BOARD_FLAG, BOARD_GROUP, boardCounts, boardResults, CARD_R, FONT, FONT_SMALL, SLIM_BOARD, wasTone, type BoardLayout } from '../measure'
 import type { BoardEntity, Lang } from '../types'
 import { ResultIcon } from './ResultIcon'
 
@@ -19,12 +23,39 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
       <text className="card-heading" x={body.pad} y={body.pad + 13} fontSize={FONT}>
         {entity.title[lang]}
       </text>
+      {body.rowLabels?.map((r, i) => (
+        <text key={i} className="board-row-label" x={r.x} y={r.y + 4} fontSize={FONT_SMALL}>
+          {entity.rowLabels?.[i]?.[lang]}
+        </text>
+      ))}
+      {body.groups?.map((g, i) => {
+        const T = BOARD_GROUP.tick
+        return (
+          <g key={i} className="board-group">
+            <path className="board-group-line" d={`M${g.x0 + 1} ${g.y + T}V${g.y}H${g.x1 - 1}V${g.y + T}`} />
+            {g.label && (
+              <text className="board-group-label" x={g.x0 + 1} y={g.y - BOARD_GROUP.labelGap} fontSize={FONT_SMALL}>
+                {entity.groups?.[g.of]?.label[lang]}
+              </text>
+            )}
+          </g>
+        )
+      })}
       {entity.cells.map((cell, i) => {
         const at = body.cells[i]
+        const tone = body.slim ? wasTone({ entity, cell }) : null
         if (body.slim)
           // slim(11강): 번호 위, 아이콘 아래
           return (
-            <g key={i} className="board-cell" data-cell={i + 1} data-result={cell.result} {...(cell.flag ? { 'data-flag': 'true' } : {})} transform={`translate(${at.x} ${at.y})`}>
+            <g
+              key={i}
+              className="board-cell"
+              data-cell={i + 1}
+              data-result={cell.result}
+              {...(cell.flag ? { 'data-flag': 'true' } : {})}
+              {...(tone ? { 'data-was': cell.was } : {})}
+              transform={`translate(${at.x} ${at.y})`}
+            >
               <rect className="board-cell-face" width={body.cellW} height={body.cellH} rx={7} />
               <rect className={`board-cell-alert${cell.result === 'made-up' ? ' is-on' : ''}${cell.missed ? ' is-missed' : ''}`} x={0.75} y={0.75} width={body.cellW - 1.5} height={body.cellH - 1.5} rx={6.5} />
               <text className="board-num mono" x={body.cellW / 2} y={SLIM_BOARD.numY} fontSize={FONT_SMALL} textAnchor="middle">
@@ -35,6 +66,13 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
                   <ResultIcon key={r} kind={r} on={r === cell.result} className="board-icon" />
                 ))}
               </g>
+              {tone && <rect className={`board-cell-was is-${tone}`} x={1} y={1} width={body.cellW - 2} height={body.cellH - 2} rx={6} />}
+              {tone && (
+                <g className="board-was" transform={`translate(${WAS.dx} ${body.cellH + WAS.dy})`}>
+                  <circle className="board-was-bg" r={WAS.r} />
+                  <ResultIcon kind={cell.was as Exclude<typeof cell.was, 'pending' | undefined>} size={WAS.icon} on className="board-icon" />
+                </g>
+              )}
               {cell.flag && <circle className="board-flag" cx={body.cellW + BOARD_FLAG.dx} cy={BOARD_FLAG.dy} r={BOARD_FLAG.r} />}
             </g>
           )

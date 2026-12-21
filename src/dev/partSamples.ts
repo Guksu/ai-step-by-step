@@ -1,7 +1,7 @@
-// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대), 2a(N4 시간 줄), 2b(N6 바닥 영역, N7 배지), 3a(N8 필드 · 계산 줄, N12 정해진 실패).
+// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대), 2a(N4 시간 줄), 2b(N6 바닥 영역, N7 배지), 3a(N8 필드 · 계산 줄, N12 정해진 실패), N9(판의 줄 이름 · 묶음 · 앞 결과).
 // 레슨보다 부품을 먼저 만들므로 부품마다 단계 몇 개로 꼴을 보인다. 견본 무대 · 시험(partSamples.test.ts) · 브라우저 확인(check.cjs --dev)이 함께 쓴다.
 // 레슨 데이터가 아니다 — 글은 꼴을 보이는 견본이다
-import type { BarItem, BarsEntity, BubbleEntity, CardEntity, Entity, Flow, Link, MapDot, MapEntity, PanelEntity, PanelLine, Role, Scene, StripEntity, StripSegment, StripSpan, Text, TimelineEntity, TimelineRow, ZoneEntity } from '../engine/types'
+import type { BarItem, BarsEntity, BoardCellResult, BoardEntity, BubbleEntity, CardEntity, Entity, Flow, Link, MapDot, MapEntity, PanelEntity, PanelLine, Role, Scene, StripEntity, StripSegment, StripSpan, Text, TimelineEntity, TimelineRow, ZoneEntity } from '../engine/types'
 
 const T = (ko: string, en: string): Text => ({ ko, en })
 type At = { wide: [number, number]; tall: [number, number] }
@@ -622,4 +622,69 @@ const zoneSample: PartSample = {
   ],
 }
 
-export const PART_SAMPLES: PartSample[] = [chunks, collapse, overlap, overlays, windowSample, docs, vector, rerank, timelineSample, fieldSample, failSample, zoneSample]
+// ── N9 판의 줄 이름 · 묶음 · 앞 결과 ──────────────────────
+// 1: 평가 세트 20문항을 유형 넷으로 묶은 판(좁은 배치는 금만). 2: 채점자 셋의 줄 이름(좁은 배치에 들게 한 줄 8칸). 3: 고친 뒤의 판 — 앞 결과와 다른 칸만 표시
+
+const boardModel: CardEntity = { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: { wide: [-40, 120], tall: [-40, 120] } }
+const BOARD_AT: At = { wide: [6.6, 0.3], tall: [0.1, 9.9] }
+const PF = { grounded: T('통과', 'Pass'), 'made-up': T('실패', 'Fail') }
+const evalBoard = (over: Partial<BoardEntity> & { cells: BoardEntity['cells'] }): BoardEntity => ({
+  kind: 'board',
+  title: T('평가 세트', 'Eval set'),
+  names: PF,
+  results: ['grounded', 'made-up'],
+  slim: 'always',
+  cols: 10,
+  counts: false,
+  at: BOARD_AT,
+  ...over,
+})
+const cellsOf = (rs: BoardCellResult[]): BoardEntity['cells'] => rs.map((result, i) => ({ label: T(`문항 ${i + 1}`, `Item ${i + 1}`), result }))
+const BEFORE: BoardCellResult[] = Array.from({ length: 20 }, (_, i) => ([3, 7, 11, 12, 18].includes(i) ? 'made-up' : 'grounded'))
+const AFTER: BoardCellResult[] = Array.from({ length: 20 }, (_, i) => ([5, 12, 16].includes(i) ? 'made-up' : 'grounded'))
+const boardSample: PartSample = {
+  id: 'board',
+  title: '판의 줄 이름 · 묶음 · 앞 결과(N9)',
+  note: '1: 20문항을 유형 넷(환불 · 배송 · 교환 · 도구)으로 묶은 금과 이름 — 좁은 배치는 금만. 2: 채점자 셋(규칙 · 모델 · 사람)의 줄 이름. 3: 고친 뒤의 판 — 앞 결과와 다른 칸만 굵은 테두리(나아짐 초록 · 새로 깨짐 빨강)와 왼쪽 아래 앞 결과 아이콘',
+  steps: [
+    {
+      entities: {
+        model: boardModel,
+        board: evalBoard({
+          cells: cellsOf(BEFORE),
+          groups: [
+            { label: T('환불', 'Refunds'), from: 0, to: 4 },
+            { label: T('배송', 'Shipping'), from: 5, to: 9 },
+            { label: T('교환', 'Exchanges'), from: 10, to: 14 },
+            { label: T('도구', 'Tools'), from: 15, to: 19 },
+          ],
+        }),
+      },
+      links: {},
+      flows: [],
+    },
+    {
+      entities: {
+        model: boardModel,
+        board: evalBoard({
+          title: T('채점자 셋', 'Three graders'),
+          cols: 8,
+          cells: cellsOf([...BEFORE.slice(0, 8), ...AFTER.slice(0, 8), ...BEFORE.slice(4, 12)]),
+          rowLabels: [T('규칙', 'Rule'), T('모델', 'Model'), T('사람', 'Person')],
+        }),
+      },
+      links: {},
+      flows: [],
+    },
+    {
+      entities: {
+        model: boardModel,
+        board: evalBoard({ title: T('고친 뒤', 'After the fix'), cells: cellsOf(AFTER).map((c, i) => ({ ...c, was: BEFORE[i] })) }),
+      },
+      links: {},
+      flows: [],
+    },
+  ],
+}
+
+export const PART_SAMPLES: PartSample[] = [chunks, collapse, overlap, overlays, windowSample, docs, vector, rerank, timelineSample, fieldSample, failSample, zoneSample, boardSample]
