@@ -26,6 +26,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'structured-output': () => import('./structured-output').then((m) => m.structuredOutput),
   mcp: () => import('./mcp').then((m) => m.mcp),
   'memory-compaction': () => import('./memory-compaction').then((m) => m.memoryCompaction),
+  'delegation-and-pausing': () => import('./delegation-and-pausing').then((m) => m.delegationAndPausing),
   'what-not-to-share': () => import('./what-not-to-share').then((m) => m.whatNotToShare),
   'how-much-to-trust': () => import('./how-much-to-trust').then((m) => m.howMuchToTrust),
 }
