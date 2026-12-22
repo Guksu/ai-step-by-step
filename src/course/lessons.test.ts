@@ -1218,40 +1218,39 @@ describe('4강 — 단계별로 지킬 것', () => {
 // ── 표 카드의 줄(이름 ↔ 값) ─────────────────────────────
 
 describe('표 카드의 줄', () => {
-  it('4강의 표는 모든 배치·언어에서 이름과 값 사이가 16px 넘게 비거나 값이 이름 아래 줄로 내려가고(내린 줄의 이름·값은 카드 안에 든다), 1~3강의 표는 내려가는 줄이 없다', () => {
+  it.each(READY_LESSON_IDS)('%s: 4강의 표는 모든 배치·언어에서 이름과 값 사이가 16px 넘게 비거나 값이 이름 아래 줄로 내려가고(내린 줄의 이름·값은 카드 안에 든다), 1~3강의 표는 내려가는 줄이 없다', (id) => {
     const tight: string[] = []
     const stacked: string[] = []
-    for (const lesson of lessons) {
-      const scenes = lessonScenes(lesson)
-      for (const [width, height] of SIZES) {
-        const fit = fitScenes({ scenes, width, height })
-        scenes.forEach((scene, i) => {
-          for (const lang of LANGS) {
-            const l = layoutScene({ scene, lang, width, height, fit })
-            for (const [id, card] of Object.entries(l.cards)) {
-              if (card.body.kind !== 'panel') continue
-              const body = card.body
-              const e = scene.entities[id] as PanelEntity
-              const inner = body.w - panelDims(body.compact).pad * 2
-              e.lines.forEach((line, j) => {
-                if (line.split && body.compact) return
-                const where = `${lesson.id} ${width} ${lang} scene ${i} ${line.label[lang]}`
-                const label = textWidth({ text: line.label[lang], size: FONT, bold: true })
-                const value = textWidth({ text: line.value[lang], size: FONT, ...(line.word ? { bold: true } : { mono: true }) })
-                // 내린 줄은 이름과 값이 저마다 한 줄로 카드 안에 든다(6강 영어 "This question · 7 words"가 294 무대의 카드 밖으로 나갔다).
-                // 6강부터 본다 — 4강 294 무대의 내린 줄 셋은 어림으로는 넘지만 브라우저에서는 카드 안이고, 4강의 그림은 바꾸지 않는다
-                if (body.rows[j].stacked) {
-                  if (['looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'rag-end-to-end', 'structured-output', 'mcp', 'memory-compaction', 'building-evals'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
-                  return void stacked.push(where)
-                }
-                // 1~3강의 표는 그림을 바꾸지 않는다(내리지 않는다) — 이 시험은 4강의 표에만
-                if (!e.stackTight) return
-                if (label + value + 16 > inner) tight.push(where)
-              })
-            }
+    const lesson = lessons.find((l) => l.id === id)!
+    const scenes = lessonScenes(lesson)
+    for (const [width, height] of SIZES) {
+      const fit = fitScenes({ scenes, width, height })
+      scenes.forEach((scene, i) => {
+        for (const lang of LANGS) {
+          const l = layoutScene({ scene, lang, width, height, fit })
+          for (const [id, card] of Object.entries(l.cards)) {
+            if (card.body.kind !== 'panel') continue
+            const body = card.body
+            const e = scene.entities[id] as PanelEntity
+            const inner = body.w - panelDims(body.compact).pad * 2
+            e.lines.forEach((line, j) => {
+              if (line.split && body.compact) return
+              const where = `${lesson.id} ${width} ${lang} scene ${i} ${line.label[lang]}`
+              const label = textWidth({ text: line.label[lang], size: FONT, bold: true })
+              const value = textWidth({ text: line.value[lang], size: FONT, ...(line.word ? { bold: true } : { mono: true }) })
+              // 내린 줄은 이름과 값이 저마다 한 줄로 카드 안에 든다(6강 영어 "This question · 7 words"가 294 무대의 카드 밖으로 나갔다).
+              // 6강부터 본다 — 4강 294 무대의 내린 줄 셋은 어림으로는 넘지만 브라우저에서는 카드 안이고, 4강의 그림은 바꾸지 않는다
+              if (body.rows[j].stacked) {
+                if (['looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'rag-end-to-end', 'structured-output', 'mcp', 'memory-compaction', 'building-evals'].includes(lesson.id) && Math.max(label, value) > inner) tight.push(`${where} (내린 줄)`)
+                return void stacked.push(where)
+              }
+              // 1~3강의 표는 그림을 바꾸지 않는다(내리지 않는다) — 이 시험은 4강의 표에만
+              if (!e.stackTight) return
+              if (label + value + 16 > inner) tight.push(where)
+            })
           }
-        })
-      }
+        }
+      })
     }
     expect(tight).toEqual([])
     // 1~3강의 표는 한 줄 그대로(그림이 바뀌지 않는다). 내려가는 줄은 4강의 좁은 배치와,
@@ -1261,9 +1260,8 @@ describe('표 카드의 줄', () => {
     // 15강의 표(모델이 받는 글에 든 것 · 도구 설명 — 값이 설명 글이라 이름 아래), 19강 · 21강의 복습 표(값이 낱말), 23강의 필드 카드 · 복습 표(좁은 배치),
     // 24강의 낱말 표(손으로 이은 곳 · MCP로 이으면 · 앱마다 잇는 서버 · 복습 표 — 영어 값이 낱말), 27강의 필드 카드(600대 무대 · 영어)에만
     expect(stacked.filter((w) => !['why-it-makes-things-up', 'looking-around', 'stacking-layers', 'where-it-learned', 'what-the-model-receives', 'being-specific', 'teaching-by-example', 'room-to-think', 'long-material', 'checking-answers', 'tool-use', 'what-is-an-agent', 'what-not-to-share', 'how-much-to-trust', 'chunking', 'vector-search', 'hybrid-rerank', 'rag-end-to-end', 'structured-output', 'mcp', 'memory-compaction', 'building-evals'].some((id) => w.startsWith(id)))).toEqual([])
-  // 모든 레슨 × 모든 배치 × 두 언어를 도는 시험이라 레슨이 늘수록 길어진다.
-  // 21강까지 전체 실행에서 SLOW 한도 근처까지 갔다 — 한 번 늘려 두고, 다시 닿으면 레슨별로 나눈다
-  }, SLOW * 2)
+  // 레슨별로 나눈다 — 모든 레슨을 한 시험에서 돌면 레슨이 늘수록 길어져, 29강에서 CI의 시간 한도를 넘었다
+  }, SLOW)
 })
 
 describe('5강 — 단계별로 지킬 것', () => {
@@ -1543,24 +1541,23 @@ describe('말풍선의 글', () => {
 })
 
 describe('표 카드의 제목', () => {
-  it('모든 레슨·배치·언어에서 표 제목이 카드 안쪽 폭에 들어간다(4강 11단계 영어 제목이 600 무대에서 카드 밖으로 나가던 곳)', () => {
+  it.each(READY_LESSON_IDS)('%s: 모든 배치·언어에서 표 제목이 카드 안쪽 폭에 들어간다(4강 11단계 영어 제목이 600 무대에서 카드 밖으로 나가던 곳)', (id) => {
     const over: string[] = []
-    for (const lesson of lessons) {
-      const scenes = lessonScenes(lesson)
-      for (const [width, height] of SIZES) {
-        const fit = fitScenes({ scenes, width, height })
-        scenes.forEach((scene, i) => {
-          for (const lang of LANGS) {
-            const l = layoutScene({ scene, lang, width, height, fit })
-            for (const [id, card] of Object.entries(l.cards)) {
-              if (card.body.kind !== 'panel') continue
-              const e = scene.entities[id] as PanelEntity
-              const title = textWidth({ text: e.title[lang], size: FONT, bold: true })
-              if (title > card.body.w - panelDims(card.body.compact).pad * 2) over.push(`${lesson.id} ${width} ${lang} scene ${i} ${e.title[lang]}`)
-            }
+    const lesson = lessons.find((l) => l.id === id)!
+    const scenes = lessonScenes(lesson)
+    for (const [width, height] of SIZES) {
+      const fit = fitScenes({ scenes, width, height })
+      scenes.forEach((scene, i) => {
+        for (const lang of LANGS) {
+          const l = layoutScene({ scene, lang, width, height, fit })
+          for (const [id, card] of Object.entries(l.cards)) {
+            if (card.body.kind !== 'panel') continue
+            const e = scene.entities[id] as PanelEntity
+            const title = textWidth({ text: e.title[lang], size: FONT, bold: true })
+            if (title > card.body.w - panelDims(card.body.compact).pad * 2) over.push(`${lesson.id} ${width} ${lang} scene ${i} ${e.title[lang]}`)
           }
-        })
-      }
+        }
+      })
     }
     expect(over).toEqual([])
   }, SLOW)
@@ -5734,31 +5731,30 @@ describe('18강 — 단계별로 지킬 것', () => {
 describe('패킷 흐름', () => {
   // 그림의 움직임은 동작 줄이기 경로(픽셀 비교)로는 보이지 않는다. 모든 레슨 · 장면(조작 값 포함) · 배치에서 패킷을 끝까지 흘려,
   // 그려진 선 위의 묶음(burst)이 count개를 다 내는지 본다(15강: 늦춤이 있는 묶음이 한 번도 나가지 않았다)
-  it('그려진 선 위의 burst는 count개를 다 낸다', () => {
+  it.each(READY_LESSON_IDS)('%s: 그려진 선 위의 burst는 count개를 다 낸다', (id) => {
     const missing: string[] = []
-    for (const lesson of lessons) {
-      const scenes = lessonScenes(lesson)
-      for (const [width, height] of SIZES) {
-        const fit = fitScenes({ scenes, width, height })
-        scenes.forEach((scene, i) => {
-          const l = layoutScene({ scene, lang: 'ko', width, height, fit })
-          const lengths: Record<string, number> = {}
-          for (const [id, g] of Object.entries(l.links)) lengths[id] = g.length
-          const bursts = scene.flows.filter((f) => f.mode === 'burst' && lengths[f.route[0]] !== undefined)
-          if (!bursts.length) return
-          const seen: Record<string, Set<number>> = Object.fromEntries(bursts.map((f) => [f.id, new Set<number>()]))
-          let s = prefillFlows({ state: emptyPacketState(), flows: scene.flows, lengths, paused: false })
-          for (let t = 0; t < 1200; t += 1) {
-            for (const p of s.packets) seen[p.flow]?.add(p.id)
-            if (bursts.every((f) => s.flows[f.id]?.done)) break
-            s = stepPackets({ state: s, dt: DT_MAX, flows: scene.flows, lengths, random: () => 1 }).state
-          }
-          for (const f of bursts) {
-            const want = Math.min(f.count ?? 1, MAX_PACKETS)
-            if (seen[f.id].size !== want) missing.push(`${lesson.id} ${width} scene ${i} ${f.id}: ${seen[f.id].size} / ${want}`)
-          }
-        })
-      }
+    const lesson = lessons.find((l) => l.id === id)!
+    const scenes = lessonScenes(lesson)
+    for (const [width, height] of SIZES) {
+      const fit = fitScenes({ scenes, width, height })
+      scenes.forEach((scene, i) => {
+        const l = layoutScene({ scene, lang: 'ko', width, height, fit })
+        const lengths: Record<string, number> = {}
+        for (const [id, g] of Object.entries(l.links)) lengths[id] = g.length
+        const bursts = scene.flows.filter((f) => f.mode === 'burst' && lengths[f.route[0]] !== undefined)
+        if (!bursts.length) return
+        const seen: Record<string, Set<number>> = Object.fromEntries(bursts.map((f) => [f.id, new Set<number>()]))
+        let s = prefillFlows({ state: emptyPacketState(), flows: scene.flows, lengths, paused: false })
+        for (let t = 0; t < 1200; t += 1) {
+          for (const p of s.packets) seen[p.flow]?.add(p.id)
+          if (bursts.every((f) => s.flows[f.id]?.done)) break
+          s = stepPackets({ state: s, dt: DT_MAX, flows: scene.flows, lengths, random: () => 1 }).state
+        }
+        for (const f of bursts) {
+          const want = Math.min(f.count ?? 1, MAX_PACKETS)
+          if (seen[f.id].size !== want) missing.push(`${lesson.id} ${width} scene ${i} ${f.id}: ${seen[f.id].size} / ${want}`)
+        }
+      })
     }
     expect([...new Set(missing)]).toEqual([])
   }, SLOW)
