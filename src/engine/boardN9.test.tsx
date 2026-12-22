@@ -151,3 +151,19 @@ describe('N9 판 — 앞 결과(was)', () => {
     expect(boardCounts(e)).toEqual({ grounded: 2, 'made-up': 2 })
   })
 })
+
+describe('N9 판 — 칸 번호(no, 28강)', () => {
+  it('no가 있으면 그 번호를 적고, 없으면 차례 그대로다. data-cell은 늘 차례', () => {
+    const e = board(['grounded', 'made-up', 'grounded', 'made-up'], { cols: 2 })
+    ;[3, 17, 3, 17].forEach((no, i) => (e.cells[i].no = no))
+    expect([...draw(e).querySelectorAll('.board-num')].map((t) => t.textContent)).toEqual(['3', '17', '3', '17'])
+    expect(draw(e).querySelector('[data-cell="4"]')).not.toBeNull()
+    expect([...draw(board(['grounded', 'made-up'])).querySelectorAll('.board-num')].map((t) => t.textContent)).toEqual(['1', '2'])
+  })
+
+  it('번호는 칸의 자리 · 치수를 바꾸지 않는다', () => {
+    const plain = board(PASS20)
+    const numbered = { ...plain, cells: plain.cells.map((c, i) => ({ ...c, no: 20 - i })) }
+    expect(layoutOf({ e: numbered })).toEqual(layoutOf({ e: plain }))
+  })
+})

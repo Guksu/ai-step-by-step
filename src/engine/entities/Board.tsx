@@ -59,7 +59,7 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
               <rect className="board-cell-face" width={body.cellW} height={body.cellH} rx={7} />
               <rect className={`board-cell-alert${cell.result === 'made-up' ? ' is-on' : ''}${cell.missed ? ' is-missed' : ''}`} x={0.75} y={0.75} width={body.cellW - 1.5} height={body.cellH - 1.5} rx={6.5} />
               <text className="board-num mono" x={body.cellW / 2} y={SLIM_BOARD.numY} fontSize={FONT_SMALL} textAnchor="middle">
-                {i + 1}
+                {cell.no ?? i + 1}
               </text>
               <g transform={`translate(${body.cellW / 2} ${SLIM_BOARD.iconY})`}>
                 {results.map((r) => (
