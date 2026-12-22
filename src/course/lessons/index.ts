@@ -29,6 +29,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'delegation-and-pausing': () => import('./delegation-and-pausing').then((m) => m.delegationAndPausing),
   'building-evals': () => import('./building-evals').then((m) => m.buildingEvals),
   grading: () => import('./grading').then((m) => m.grading),
+  regressions: () => import('./regressions').then((m) => m.regressions),
   'what-not-to-share': () => import('./what-not-to-share').then((m) => m.whatNotToShare),
   'how-much-to-trust': () => import('./how-much-to-trust').then((m) => m.howMuchToTrust),
 }
