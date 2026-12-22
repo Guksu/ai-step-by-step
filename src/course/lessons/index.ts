@@ -33,6 +33,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'napkin-math': () => import('./napkin-math').then((m) => m.napkinMath),
   streaming: () => import('./streaming').then((m) => m.streaming),
   'prompt-cache': () => import('./prompt-cache').then((m) => m.promptCache),
+  'choosing-models': () => import('./choosing-models').then((m) => m.choosingModels),
   'what-not-to-share': () => import('./what-not-to-share').then((m) => m.whatNotToShare),
   'how-much-to-trust': () => import('./how-much-to-trust').then((m) => m.howMuchToTrust),
 }

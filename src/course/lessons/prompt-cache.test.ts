@@ -29,7 +29,7 @@ describe('프롬프트 캐시 — 숫자와 장면', () => {
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('prompt-cache')).toMatchObject({ ready: true, steps: lesson.steps.length })
     expect(lesson.goals.map((g) => g.step)).toEqual([4, 5, 7, 8, 9])
-    expect(LESSON_32.NEXT_READY?.id).toBe('what-not-to-share')
+    expect(LESSON_32.NEXT_READY?.id).toBe('choosing-models')
   })
 
   it('지표 칩(설계 4절). 나쁨 톤은 6단계의 비용뿐', () => {
