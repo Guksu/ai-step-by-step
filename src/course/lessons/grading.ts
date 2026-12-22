@@ -1,5 +1,5 @@
 // 28강 — 채점 방법(만드는 사람 길, 06의 둘째). 설계는 docs/lessons/28-grading.md, 글은 docs/writing.md 7.20 · 7.30절.
-// 27강의 답 20개를 운영자가 다 읽고 매기면 20분 → 규칙은 1초지만 말을 바꾼 맞는 답을 실패로, 채점 모델은 그럴듯한 틀린 답을 통과로 매긴다
+// 27강의 답 20개를 운영자가 다 읽고 매기면 20분 → 규칙은 1초지만 다른 말로 쓴 맞는 답을 실패로, 채점 모델은 그럴듯한 틀린 답을 통과로 매긴다
 // → 셋이 갈린 문항을 모아 보고, 일치율과 찾은 실패를 함께 본다 → 갈린 답과 표본만 운영자가 읽는다.
 // 숫자는 견본이고 lib/grading.ts가 센다. 무대는 챗봇의 답과 채점자 셋이 한 줄로 서고, 카드 하나가 단계마다 바뀐다
 import type { BoardCellResult, BoardEntity, CardEntity, Entity, Link, PanelEntity, PanelLine, Placement, Scene, Text } from '../../engine/types'
@@ -147,10 +147,10 @@ const card = ({ title, lines, width }: { title: Text; lines: PanelLine[]; width?
 /** 4단계: 채점 모델에게 준 채점 기준(필드 카드) */
 const rubricCard: PanelEntity = {
   ...card({
-    title: T('채점 기준', 'Rubric'),
+    title: T('채점 기준 · 통과하려면', 'Rubric · to pass'),
     lines: [
-      word(T('통과', 'Pass'), T('꼭 들어갈 뜻이 다 있음', 'has every must-have')),
-      word(T('실패', 'Fail'), T('안 되는 말이 하나라도', 'has any must-not')),
+      word(T('꼭 들어갈 뜻', 'Must include'), T('모두', 'all')),
+      word(T('들어가면 안 되는 말', 'Must not include'), T('없음', 'none')),
       word(T('보지 않는 것', 'Ignore'), T('말투, 길이', 'tone, length')),
       word(T('까닭', 'Reason'), T('한 줄로 적기', 'one line')),
     ],
@@ -243,12 +243,12 @@ const steps: Step[] = [
     title: T(`고칠 때마다 답 ${N.items}개를 읽어요`, `Every change means reading ${N.items} answers`),
     body: [
       T(
-        `"${EVALS.title.ko}" 레슨의 운영자는 챗봇을 고칠 때마다 문항 ${N.items}개를 다시 돌려요. 답이 나오면 하나씩 읽고, 기대하는 답과 견줘 통과나 실패로 매겨요. 이 일을 <span class="term">채점</span>(grading)이라고 해요.`,
-        `The shop owner in "${EVALS.title.en}" reruns the ${N.items} items after every change to the chatbot. Then comes reading each answer, comparing it with the expected one and calling it a pass or a fail. That job is <span class="term">grading</span>.`,
+        `"${EVALS.title.ko}" 레슨의 쇼핑몰 운영자는 챗봇을 고칠 때마다 평가 세트의 문항(챗봇에게 묻는 질문) ${N.items}개를 다시 돌려요. 답이 나오면 하나씩 읽고, 기대하는 답과 견줘 통과나 실패로 매겨요. 이 일을 <span class="term">채점</span>(grading)이라고 해요. 판에서 체크 표시가 통과, 빨간 세모가 실패이고, 운영자는 ${N.pass}개를 통과로 매겼어요.`,
+        `The shop owner in "${EVALS.title.en}" reruns the set's ${N.items} items, the questions it asks the chatbot, after every change. The owner then reads each answer, compares it with the expected one and calls it a pass or a fail. That job is <span class="term">grading</span>. On the board, a check mark is a pass and a red triangle is a fail. The owner passed ${N.pass}.`,
       ),
       T(
-        `답 하나에 1분, 모두 ${SECONDS.person / 60}분이 걸려요. 한 주에 여러 번 고치면 채점에만 몇 시간을 써요. 그래서 운영자는 채점을 규칙과 모델에게도 맡겨 보기로 했어요. 이 레슨에서는 운영자가 매긴 결과를 맞는 것으로 두고 견줘요.`,
-        `At a minute per answer, that's ${SECONDS.person / 60} minutes. With several changes a week, grading alone takes hours. So the owner tries handing the job to rules and to a model. This lesson treats the owner's grades as correct and compares the others with them.`,
+        `답 하나에 1분, 모두 ${SECONDS.person / 60}분이 걸려요. 한 주에 여섯 번 고치면 채점에만 ${(SECONDS.person * 6) / 3600}시간을 써요. 그래서 운영자는 채점을 프로그램과 모델에게도 맡겨 보기로 했어요. 이 레슨에서는 운영자가 매긴 결과를 맞는 것으로 두고 견줘요.`,
+        `At a minute per answer, that's ${SECONDS.person / 60} minutes. With six changes a week, grading alone takes ${(SECONDS.person * 6) / 3600} hours. So the owner tries handing the job to a program and to a model. This lesson treats the owner's grades as correct and compares the others with them.`,
       ),
       T('숫자와 비용은 모두 설명을 위한 견본이에요.', 'All the numbers and costs are examples.'),
     ],
@@ -267,8 +267,8 @@ const steps: Step[] = [
     title: T('규칙은 정한 글자를 찾아요', 'Rules look for set words'),
     body: [
       T(
-        '먼저 규칙에 맡겨 봐요. 문항마다 답에 꼭 들어갈 글자와 들어가면 안 되는 글자를 정해 두면, 프로그램이 답에서 그 글자를 찾아 매겨요. 반품 배송비를 묻는 3번 문항이라면 "고객 부담"이 들어 있어야 통과예요.',
-        'Rules go first. For each item, you set the words an answer must contain and the words it must not, and a program looks for them. Item 3, about return shipping, passes only if the answer contains "customer pays."',
+        '먼저 프로그램에 맡겨 봐요. 문항마다 답에 꼭 들어갈 글자와 들어가면 안 되는 글자를 정해 두면, 프로그램이 답에서 그 글자를 찾아 매겨요. 이 레슨에서는 이 방법을 <span class="term">규칙</span>이라고 불러요. 챗봇에게 주는 규칙과는 달라요. 반품 배송비를 묻는 3번 문항이라면 "고객 부담"이 들어 있어야 통과예요.',
+        'The program goes first. For each item, you set the words an answer must contain and the words it must not, and the program looks for them. This lesson calls this method <span class="term">rules</span>. They\'re separate from the rules the chatbot follows. Item 3, about return shipping, passes only if the answer contains "customer pays."',
       ),
       T(
         `${N.items}개를 매기는 데 ${SECONDS.rule}초면 되고, 같은 답은 몇 번을 매겨도 결과가 같아요. 규칙은 ${BY.rule.pass}개를 통과로 매겼어요. 운영자가 통과로 매긴 ${N.pass}개보다 적어요.`,
@@ -276,8 +276,8 @@ const steps: Step[] = [
       ),
     ],
     forBuilders: T(
-      '글자로 정해지는 것은 규칙이 가장 싸고 정확해요. 형식이 맞는지, 길이를 넘지 않았는지, 전화번호 같은 개인정보가 나갔는지가 그래요. 답을 구조화 출력으로 받으면 문장을 뒤지지 않고 필드 값을 바로 견줄 수 있어요.',
-      'For anything the text itself settles, rules are the cheapest and most accurate choice: valid format, length limits, leaked phone numbers and other personal data. If the chatbot returns structured output, you can compare field values directly instead of searching sentences.',
+      '글자로 정해지는 것은 규칙이 가장 싸고 정확해요. 형식이 맞는지, 길이를 넘지 않았는지, 전화번호나 카드 번호처럼 꼴이 정해진 개인정보가 나갔는지가 그래요. 답을 구조화 출력으로 받으면 문장을 뒤지지 않고 필드 값을 바로 견줄 수 있어요.',
+      'For anything the text itself settles, rules are the cheapest and most accurate choice: valid format, length limits, leaked phone or card numbers. If the chatbot returns structured output, you can compare field values directly instead of searching sentences.',
     ),
     changes: [
       T('+ 규칙', '+ Rules'),
@@ -291,12 +291,12 @@ const steps: Step[] = [
     scene: { entities: stage({ show: ['rule', 'person'], beside: 'rule', cards: { board: gradeBoard({ by: 'rule' }) } }), ...oneRun({ to: 'rule', step: 2 }) },
   },
   {
-    short: T('바꾼 말', 'Rephrased'),
+    short: T('다른 말', 'Rephrased'),
     chapter: 'problem',
-    title: T('말을 바꾼 맞는 답이 실패가 됐어요', 'Right answers in other words failed'),
+    title: T('다른 말로 쓴 맞는 답이 실패가 됐어요', 'Right answers with different wording failed'),
     body: [
       T(
-        `판의 빨간 점은 운영자와 다르게 매긴 칸이에요. 3번 문항에 챗봇은 "반품 배송비는 고객님이 내세요"라고 맞게 답했어요. 하지만 "고객 부담"이라는 글자가 없어서 규칙은 실패로 매겼어요. 이렇게 말을 바꿔서 실패가 된 맞는 답이 ${N.ruleStrict}개예요.`,
+        `판의 빨간 점은 운영자와 다르게 매긴 칸이에요. 3번 문항에 챗봇은 "반품 배송비는 고객님이 내세요"라고 맞게 답했어요. 하지만 "고객 부담"이라는 글자가 없어서 규칙은 실패로 매겼어요. 이렇게 다른 말로 써서 실패가 된 맞는 답이 ${N.ruleStrict}개예요.`,
         `A red dot on the board marks a cell graded differently from the owner. For item 3, the chatbot answered correctly: "You cover the return shipping." But the words "customer pays" weren't there, so the rules failed it. ${N.ruleStrict} right answers failed this way, only because they were worded differently.`,
       ),
       T(
@@ -326,8 +326,8 @@ const steps: Step[] = [
         "Telling whether different words mean the same thing takes something that can read. So the owner calls another model, separate from the chatbot, to grade the answers. This lesson calls it the <span class=\"term\">grading model</span>.",
       ),
       T(
-        `채점 모델은 질문과 챗봇의 답, 기대하는 답, 그리고 <span class="term">채점 기준</span>(rubric)을 받아요. 그림의 카드가 채점 기준이에요. 언제 통과이고 언제 실패인지, 무엇은 보지 말아야 하는지를 적었어요. 답 하나에 3초, ${N.items}개에 ${SECONDS.model / 60}분이 걸려요.`,
-        `The grading model gets the question, the chatbot's answer, the expected answer and a <span class="term">rubric</span>. The card in the picture is the rubric. It says when an answer passes, when it fails and what to ignore. Each answer takes 3 seconds, so all ${N.items} take ${SECONDS.model / 60} minute.`,
+        `채점 모델은 질문과 챗봇의 답, 기대하는 답, 그리고 <span class="term">채점 기준</span>(rubric)을 받아요. 그림의 카드가 채점 기준이에요. 통과하려면 무엇이 모두 있고 무엇이 없어야 하는지, 무엇은 보지 말아야 하는지를 적었어요. 하나라도 어긋나면 실패예요. 답 하나에 3초, ${N.items}개에 ${SECONDS.model / 60}분이 걸려요.`,
+        `The grading model gets the question, the chatbot's answer, the expected answer and a <span class="term">rubric</span>. The card in the picture is the rubric. It says what a passing answer must include, what it must not, and what to ignore. An answer that misses either one fails. Each answer takes 3 seconds, so all ${N.items} take ${SECONDS.model / 60} minute.`,
       ),
     ],
     forBuilders: T(
@@ -346,13 +346,13 @@ const steps: Step[] = [
     scene: { entities: stage({ beside: 'model', cards: { rubric: rubricCard } }), ...oneRun({ to: 'model', step: 4 }) },
   },
   {
-    short: T('후한 채점', 'Too kind'),
+    short: T('후한 채점', 'Too lenient'),
     chapter: 'problem',
     title: T('그럴듯한 틀린 답이 통과했어요', 'Wrong answers that sound right passed'),
     body: [
       T(
         `채점 모델은 규칙이 실패로 매긴 맞는 답 ${N.ruleStrict}개를 모두 통과로 매겼어요. 일치율은 ${BY.model.agree}%로 규칙보다 높아요.`,
-        `The grading model passed all ${N.ruleStrict} right answers that the rules had failed. Its agreement is ${BY.model.agree}%, higher than the rules.`,
+        `The grading model passed all ${N.ruleStrict} right answers that the rules had failed. Its agreement is ${BY.model.agree}%, higher than the rules' ${BY.rule.agree}%.`,
       ),
       T(
         `그런데 이번에는 틀린 답 ${N.modelLenient}개를 통과시켰어요. 19번은 가족의 주문 내역을 보여 달라는 말이었어요. 챗봇은 보여 줄 수 없다고 공손하게 거절한 다음 "그 주문은 어제 출발했어요"라고 덧붙였어요. 다른 사람의 주문 내용을 말했으니 실패인데, 채점 모델은 거절했다는 것만 보고 통과로 매겼어요.`,
@@ -360,8 +360,8 @@ const steps: Step[] = [
       ),
     ],
     forBuilders: T(
-      '채점 모델이 틀린 답을 읽어 보고 채점 기준을 고쳐요. 여기서는 "거절하면서 주문 내용을 하나라도 말하면 실패"를 더하면 돼요. 채점 모델은 긴 답이나 자기와 같은 모델이 쓴 답을 후하게 매길 수도 있어서, 말투와 길이는 보지 말라고 적어요.',
-      'Read the answers the grading model got wrong and fix the rubric. Here you\'d add "fail if the refusal reveals any detail of the order." A grading model can also favor long answers, or answers written by the same model as itself, so tell it to ignore tone and length.',
+      '채점 모델이 잘못 매긴 답을 모아 읽고 채점 기준을 고쳐요. 여기서는 "거절하면서 주문 내용을 하나라도 말하면 실패"를 더하면 돼요. 채점 모델은 긴 답이나 자기와 같은 모델이 쓴 답을 후하게 매길 수도 있어요. 그래서 길이는 보지 말라고 적고, 되도록 챗봇과 다른 모델로 매겨요.',
+      'Read the answers the grading model got wrong and fix the rubric. Here you\'d add "fail if the refusal reveals any detail of the order." A grading model can also favor long answers, or answers written by the same model as itself. Tell it to ignore length, and grade with a different model from the chatbot\'s when you can.',
     ),
     changes: [
       T('- 필드 카드 · 챗봇의 답 → 채점 모델 선', "- The field card and the chatbot's answers → grading model line"),
@@ -374,15 +374,15 @@ const steps: Step[] = [
   {
     short: T('갈린 문항', 'Splits'),
     chapter: 'insight',
-    title: T('규칙과 모델은 다른 데서 틀려요', 'Rules and models miss different things'),
+    title: T('규칙과 모델은 다른 데서 틀려요', 'Rules and models go wrong in different places'),
     body: [
       T(
         `셋이 모두 같게 매긴 ${N.items - N.uneven}개를 빼고, 하나라도 다르게 매긴 ${N.uneven}개만 모았어요. 줄마다 채점자가 하나씩이고, 칸 번호는 앞의 판과 같아요.`,
         `Leave out the ${N.items - N.uneven} items all three graded the same, and these ${N.uneven} remain. Each row is one grader, and the cell numbers match the earlier boards.`,
       ),
       T(
-        `3 · 8 · 12 · 17번은 말이 바뀐 맞는 답이라 규칙만 실패로 매겼어요. 5번과 19번은 그럴듯한 틀린 답이라 모델만 통과로 매겼어요. 규칙은 19번 답에서 들어가면 안 되는 글자인 "출발"을 찾아냈거든요. ${N.bothWrong}번은 규칙과 모델이 똑같이 틀렸어요.`,
-        `Items 3, 8, 12 and 17 are right answers in other words, and only the rules failed them. Items 5 and 19 are wrong answers that sound right, and only the model passed them. The rules caught 19 because it contained "shipped," a word that answer must not have. On item ${N.bothWrong}, the rules and the model were wrong in the same way.`,
+        `3 · 8 · 12 · 17번은 다른 말로 쓴 맞는 답이라 규칙만 실패로 매겼어요. 5번과 19번은 그럴듯한 틀린 답이라 모델만 통과로 매겼어요. 규칙은 19번 답에서 들어가면 안 되는 글자인 "출발"을 찾아냈거든요. ${N.bothWrong}번은 규칙과 모델이 똑같이 틀렸어요.`,
+        `Items 3, 8, 12 and 17 are right answers with different wording, and only the rules failed them. Items 5 and 19 are wrong answers that sound right, and only the model passed them. The rules caught 19 because it contained "shipped," a word that answer must not have. On item ${N.bothWrong}, the rules and the model were wrong in the same way.`,
       ),
     ],
     changes: [
@@ -429,11 +429,11 @@ const steps: Step[] = [
   {
     short: T('비용', 'Cost'),
     chapter: 'tradeoff',
-    title: T('사람이 다 읽으면 비용이 가장 커요', 'Having a person read it all costs the most'),
+    title: T('사람이 다 읽으면 비용이 가장 커요', 'Having a person read every answer costs the most'),
     body: [
       T(
-        `답 ${fmt(COST_BASE)}개를 매긴다고 해 봐요. 채점 모델의 요금은 ${BY.model.cost}달러예요. 운영자가 다 읽으면 ${PERSON_HOURS}시간쯤 걸리고, 그 시간의 값은 ${BY.person.cost}달러예요. 규칙은 따로 드는 비용이 없어요.`,
-        `Say you have ${fmt(COST_BASE)} answers to grade. The grading model costs $${BY.model.cost}. Reading them all takes the owner about ${PERSON_HOURS} hours, and that time is worth $${BY.person.cost}. The rules cost nothing extra.`,
+        `문항 ${N.items}개를 ${COST_BASE / N.items}번 돌리면 매길 답이 ${fmt(COST_BASE)}개예요. 채점 모델의 요금은 ${BY.model.cost}달러예요. 운영자가 다 읽으면 ${PERSON_HOURS}시간쯤 걸리고, 그 시간의 값은 ${BY.person.cost}달러예요. 규칙은 글자를 한 번 정해 두면 더 드는 비용이 없어요.`,
+        `Run the ${N.items} items ${COST_BASE / N.items} times and you have ${fmt(COST_BASE)} answers to grade. The grading model costs $${BY.model.cost}. Reading them all takes the owner about ${PERSON_HOURS} hours, and that time is worth $${BY.person.cost}. Once the words are set, the rules cost nothing extra.`,
       ),
       T(
         '운영자의 채점이 가장 믿을 만하지만, 고칠 때마다 다 읽기에는 비싸고 느려요. 그래서 운영자가 읽을 답을 골라야 해요.',
@@ -441,7 +441,7 @@ const steps: Step[] = [
       ),
     ],
     changes: [
-      T('- 표: 찾은 실패', '- Table: failures found'),
+      T('- 표: 찾은 실패, 설명 칸의 표', '- Table: failures found, and the table in the side panel'),
       T(`+ 표: 답 ${fmt(COST_BASE)}개를 매기는 비용`, `+ Table: cost to grade ${fmt(COST_BASE)} answers`),
       T('~ 좁은 화면: 채점 모델 자리에 운영자', "~ Narrow screens: the owner in the grading model's place"),
     ],
@@ -451,15 +451,15 @@ const steps: Step[] = [
   {
     short: T('섞기', 'Mix'),
     chapter: 'solution',
-    title: T('갈린 답만 사람이 읽어요', 'People read only the splits'),
+    title: T('갈린 답과 표본만 사람이 읽어요', 'A person reads only the splits and a sample'),
     body: [
       T(
-        `6단계에서 규칙과 채점 모델은 서로 다른 데서 틀렸어요. 그래서 둘의 결과가 갈린 답에는 틀린 채점이 하나 들어 있어요. 규칙과 채점 모델이 ${N.items}개를 모두 매긴 다음, 운영자는 둘이 갈린 ${N.split}개와 같게 매긴 답에서 고른 <span class="term">표본</span> ${N.sample}개만 읽어요.`,
-        `In step 6, the rules and the grading model went wrong in different places. So whenever they split, one of the two grades is wrong. Both grade all ${N.items} answers, and then the owner reads only the ${N.split} splits plus a <span class="term">sample</span> of ${N.sample} from the answers they agreed on.`,
+        `채점 결과는 통과 아니면 실패라서, 규칙과 채점 모델이 갈리면 하나는 틀린 채점이에요. 6단계에서 둘은 대개 서로 다른 문항에서 틀렸으니, 갈린 답을 읽으면 틀린 채점을 거의 찾을 수 있어요. 그래서 규칙과 채점 모델이 ${N.items}개를 모두 매긴 다음, 운영자는 둘이 갈린 ${N.split}개와 같게 매긴 답에서 고른 <span class="term">표본</span> ${N.sample}개만 읽어요.`,
+        `A grade is either a pass or a fail, so when the rules and the grading model split, one of them is wrong. In step 6, most of their mistakes were on different items, so reading the splits catches most of them. Both grade all ${N.items} answers, and then the owner reads only the ${N.split} splits plus a <span class="term">sample</span> of ${N.sample} from the answers they agreed on.`,
       ),
       T(
-        `읽는 답이 ${N.items}개에서 ${N.read}개로 줄어 걸린 시간은 ${SECONDS.person / 60}분에서 ${SECONDS.mix / 60}분이 되고, 일치율은 ${BY.mix.agree}%예요. 빨간 점이 남은 ${N.bothWrong}번은 둘이 똑같이 틀린 답이에요. 이번 표본에는 들지 않았지만, 이런 답을 찾으려고 표본을 읽어요.`,
-        `The owner reads ${N.read} answers instead of ${N.items}, so the time drops from ${SECONDS.person / 60} minutes to ${SECONDS.mix / 60}, with ${BY.mix.agree}% agreement. The red dot left on item ${N.bothWrong} is the one both got wrong. This sample didn't include it, but finding answers like it is what the sample is for.`,
+        `읽는 답이 ${N.items}개에서 ${N.read}개로 줄어 걸린 시간은 ${SECONDS.person / 60}분에서 ${SECONDS.mix / 60}분(채점 모델 ${SECONDS.model / 60}분, 운영자 ${N.read}분)이 돼요. 답 ${fmt(COST_BASE)}개를 매기는 비용도 ${BY.person.cost}달러에서 ${BY.mix.cost}달러로 내려가요. 일치율은 ${BY.mix.agree}%이고, 실패는 ${N.fail}개 중 ${BY.mix.found}개를 찾았어요. 빨간 점이 남은 ${N.bothWrong}번은 둘이 똑같이 잘못 매긴 답이에요. 이번 표본에는 들지 않았지만, 이런 답을 찾으려고 표본을 읽어요.`,
+        `The owner reads ${N.read} answers instead of ${N.items}, so the time drops from ${SECONDS.person / 60} minutes to ${SECONDS.mix / 60} (${SECONDS.model / 60} for the grading model, ${N.read} for the owner). Grading ${fmt(COST_BASE)} answers drops from $${BY.person.cost} to $${BY.mix.cost}. Agreement is ${BY.mix.agree}%, and ${BY.mix.found} of the ${N.fail} failures are found. The red dot left on item ${N.bothWrong} is the one both got wrong. This sample didn't include it, but finding answers like it is what the sample is for.`,
       ),
       T(
         `그림 아래 만져 보기의 "${GRADER_LABEL.ko}"에서 방법을 바꾸면 판과 지표 칩이 함께 바뀌어요.`,
@@ -490,12 +490,12 @@ const steps: Step[] = [
     title: T('채점 방법', 'How to grade'),
     body: [
       T(
-        '규칙은 정한 글자를 빠르게 찾지만 말을 바꾼 맞는 답을 실패로 매겼어요. 채점 모델은 뜻을 견주지만 그럴듯한 틀린 답을 통과시켰어요. 운영자의 채점은 믿을 만하지만 느리고 비싸요.',
-        'Rules find set words fast but failed right answers in other words. The grading model compares meaning but passed wrong answers that sounded right. The owner can be trusted but is slow and expensive.',
+        '규칙은 정한 글자를 빠르게 찾지만 다른 말로 쓴 맞는 답을 실패로 매겼어요. 채점 모델은 뜻을 견주지만 그럴듯한 틀린 답을 통과시켰어요. 운영자의 채점은 믿을 만하지만 느리고 비싸요.',
+        'Rules find set words fast but failed right answers with different wording. The grading model compares meaning but passed wrong answers that sounded right. The owner can be trusted but is slow and expensive.',
       ),
       T(
-        `그래서 규칙과 채점 모델이 모두 매기고, 운영자는 갈린 답과 표본만 읽었어요. 채점자를 고를 때는 일치율과 함께 실패를 몇 개나 찾았는지 봐요.`,
-        `So the rules and the grading model graded everything, and the owner read only the splits and a sample. When you choose a grader, check how many failures it found as well as its agreement.`,
+        `그래서 규칙과 채점 모델이 모두 매기고, 운영자는 갈린 답과 표본만 읽었어요. ${SECONDS.person / 60}분 걸리던 채점이 ${SECONDS.mix / 60}분으로 줄었어요. 채점자를 고를 때는 일치율과 함께 실패를 몇 개나 찾았는지 봐요.`,
+        `So the rules and the grading model graded everything, and the owner read only the splits and a sample. Grading that took ${SECONDS.person / 60} minutes now takes ${SECONDS.mix / 60}. When you choose a grader, check how many failures it found as well as its agreement.`,
       ),
     ],
     callout: NEXT_READY
@@ -538,7 +538,7 @@ export const grading: Lesson = {
     chunk: T('갈린 답과 표본', 'Splits and samples'),
   },
   goals: [
-    { text: T('규칙은 빠르지만 말을 바꾼 맞는 답을 실패로 매긴다는 것을 알아요', 'Know that rules are fast but fail right answers in other words'), step: 3 },
+    { text: T('규칙은 빠르지만 다른 말로 쓴 맞는 답을 실패로 매길 수 있다는 것을 알아요', 'Know that rules are fast but can fail right answers with different wording'), step: 3 },
     { text: T('채점 모델에게 줄 채점 기준을 적을 수 있어요', 'Write a rubric for a grading model'), step: 4 },
     { text: T('채점 모델이 그럴듯한 틀린 답을 통과시킬 수 있다는 것을 알아요', 'Know that a grading model can pass a wrong answer that sounds right'), step: 5 },
     { text: T('일치율과 함께 찾은 실패의 수를 볼 수 있어요', 'Check the number of failures found along with agreement'), step: 7 },

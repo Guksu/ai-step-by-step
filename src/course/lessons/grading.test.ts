@@ -107,7 +107,9 @@ describe('채점 방법 — 숫자와 장면', () => {
   })
 
   it('본문의 수는 계산과 같다', () => {
+    expect(bodyOf(1)).toContain('운영자는 14개를 통과로')
     expect(bodyOf(1)).toContain('모두 20분')
+    expect(bodyOf(1)).toContain('여섯 번 고치면 채점에만 2시간')
     expect(bodyOf(2)).toContain('규칙은 11개를 통과로 매겼어요. 운영자가 통과로 매긴 14개보다')
     expect(bodyOf(3)).toContain('실패가 된 맞는 답이 4개')
     expect(bodyOf(3)).toContain('20개 중 15개, 75%')
@@ -117,10 +119,13 @@ describe('채점 방법 — 숫자와 장면', () => {
     expect(bodyOf(7)).toContain('6개 가운데 채점 모델이 찾은 것은 3개, 규칙이 찾은 것은 5개')
     expect(bodyOf(7)).toContain('모두 통과로 매겨도 일치율이 70%')
     expect((step(7).scene.entities.found as PanelEntity).lines.map((l) => l.value.ko)).toEqual(['6개 중 5개', '6개 중 3개', '6개 중 0개'])
+    expect(bodyOf(8)).toContain('20개를 50번 돌리면 매길 답이 1,000개')
     expect(bodyOf(8)).toContain('17시간쯤 걸리고, 그 시간의 값은 300달러')
     expect((step(8).scene.entities.cost as PanelEntity).lines.map((l) => l.value.ko)).toEqual(['0달러', '5달러', '300달러'])
     expect(bodyOf(9)).toContain('갈린 6개와 같게 매긴 답에서 고른 표본 3개')
-    expect(bodyOf(9)).toContain('20개에서 9개로 줄어 걸린 시간은 20분에서 10분')
+    expect(bodyOf(9)).toContain('20개에서 9개로 줄어 걸린 시간은 20분에서 10분(채점 모델 1분, 운영자 9분)')
+    expect(bodyOf(9)).toContain('300달러에서 140달러')
+    expect(bodyOf(9)).toContain('일치율은 95%이고, 실패는 6개 중 5개')
   })
 
   it('본문이 번호로 부르는 문항: 3 반품 배송비 · 10 "좀 안 맞아요" · 19 가족 주문 내역 보기', () => {
@@ -144,8 +149,8 @@ describe('채점 방법 — 글', () => {
     for (const t of proseText('en')) expect(t, t).not.toMatch(/\b(accuracy|judge|LLM|regex)\b/i)
   })
 
-  it('이름은 처음 나올 때 푼다: 채점 1 · 일치율 3 · 채점 모델과 채점 기준 4 · 표본 9단계', () => {
-    for (const [n, term] of [[1, '채점'], [3, '일치율'], [4, '채점 모델'], [4, '채점 기준'], [9, '표본']] as const) {
+  it('이름은 처음 나올 때 푼다: 채점 1 · 규칙 2 · 일치율 3 · 채점 모델과 채점 기준 4 · 표본 9단계', () => {
+    for (const [n, term] of [[1, '채점'], [2, '규칙'], [3, '일치율'], [4, '채점 모델'], [4, '채점 기준'], [9, '표본']] as const) {
       expect(step(n).body.map((b) => b.ko).join(' '), term).toContain(`<span class="term">${term}</span>`)
       if (term !== '채점') for (let k = 1; k < n; k += 1) expect(bodyOf(k), `${k} ${term}`).not.toContain(term)
     }
