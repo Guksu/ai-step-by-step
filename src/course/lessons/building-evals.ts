@@ -135,8 +135,8 @@ const itemCard: PanelEntity = {
     lines: [
       word(T('질문', 'Question'), T('운동화 교환, 양말 환불', 'swap sneakers, refund socks')),
       word(T('유형', 'Type'), TYPE_NAME.exchange),
-      word(T('꼭 들어갈 것', 'Must include'), T('교환 안내, 환불 안내', 'exchange and refund help')),
-      word(T('들어가면 안 되는 것', 'Must not include'), T('환불이 끝났다는 말', 'that the refund is done')),
+      word(T('꼭 들어갈 것', 'Must include'), T('교환 안내, 환불 안내', 'exchange, refund')),
+      word(T('들어가면 안 되는 것', 'Must not include'), T('"환불 완료"', '"refund done"')),
     ],
     width: { wide: 330, tall: 330 },
   }),
@@ -153,8 +153,8 @@ const recapCard = card({
   lines: [
     word(T('문항', 'Items'), T('실제 대화에서', 'from real chats')),
     word(T('유형', 'Types'), T('빈 곳 찾기', 'show the gaps')),
-    word(T('어려운 사례', 'Hard cases'), T('일부러 넣기', 'added on purpose')),
-    word(T('돌리기', 'Run it'), T('고칠 때마다', 'after every change'), true),
+    word(T('어려운 사례', 'Hard cases'), T('일부러 넣기', 'on purpose')),
+    word(T('돌리기', 'Run it'), T('고칠 때마다', 'every change'), true),
   ],
 })
 
