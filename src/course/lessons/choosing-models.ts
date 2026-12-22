@@ -495,7 +495,7 @@ export const choosingModels: Lesson = {
   title: T('모델 고르기', 'Choosing a model'),
   summary: T(
     '쉬운 질문은 작은 모델로, 어려운 질문은 큰 모델로 나눠 보내고, 어디서 가를지 평가 세트로 정해 봐요.',
-    'Send easy questions to a small model and hard ones to a big model, and use an eval set to decide where to split them.',
+    'Send easy questions to a small model, hard ones to a big one, and test where to split.',
   ),
   minutes: 10,
   level: 'intermediate',
