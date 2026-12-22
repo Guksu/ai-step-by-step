@@ -228,7 +228,8 @@ describe('모듈 목록', () => {
     expect(nextReadyLessonMeta({ id: 'structured-output', track: 'builder' })!.id).toBe('mcp')
     expect(nextReadyLessonMeta({ id: 'mcp', track: 'builder' })!.id).toBe('memory-compaction')
     expect(nextReadyLessonMeta({ id: 'memory-compaction', track: 'builder' })!.id).toBe('delegation-and-pausing')
-    expect(nextReadyLessonMeta({ id: 'delegation-and-pausing', track: 'builder' })!.id).toBe('what-not-to-share')
+    expect(nextReadyLessonMeta({ id: 'delegation-and-pausing', track: 'builder' })!.id).toBe('building-evals')
+    expect(nextReadyLessonMeta({ id: 'building-evals', track: 'builder' })!.id).toBe('what-not-to-share')
     // 누구나 길은 만드는 사람 레슨(구조화 출력 · MCP)을 건너뛴다
     for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'what-is-an-agent', track })!.id, String(track)).toBe('what-not-to-share')
     expect(nextReadyLessonMeta({ id: 'what-not-to-share', track: 'builder' })!.id).toBe('how-much-to-trust')

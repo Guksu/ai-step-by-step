@@ -102,7 +102,7 @@ export const MODULES: CourseModule[] = [
       en: 'Measuring whether a change helped',
     },
     lessons: [
-      L('building-evals', '평가 세트 만들기', 'Building an eval set', builder),
+      L('building-evals', '평가 세트 만들기', 'Building an eval set', { ...builder, ready: true, steps: 10 }),
       L('grading', '채점 방법', 'How to grade', builder),
       L('regressions', '회귀와 실패 읽기', 'Regressions and reading failures', builder),
     ],
