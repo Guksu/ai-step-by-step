@@ -29,7 +29,7 @@ describe('모델 고르기 — 숫자와 장면', () => {
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('choosing-models')).toMatchObject({ ready: true, steps: lesson.steps.length })
     expect(lesson.goals.map((g) => g.step)).toEqual([4, 5, 6, 8, 9])
-    expect(LESSON_33.NEXT_READY?.id).toBe('what-not-to-share')
+    expect(LESSON_33.NEXT_READY?.id).toBe('limits-retries-observability')
   })
 
   it('지표 칩(설계 4절). 나쁨 톤은 모두 작은 모델인 3 · 4단계의 통과율뿐', () => {
