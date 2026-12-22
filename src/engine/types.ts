@@ -617,9 +617,10 @@ export type BoardEntity = EntityBase & {
   /**
    * 칸. flag(14강): 맞춰 보기에서 걸린 칸 — 오른쪽 위 모서리에 빨간 점(흰 테두리).
    * missed(14강): 확인하지 않아 놓친 틀린 칸 — 그림에만 드러내고 빨간 테두리를 끊긴 선으로.
-   * was(N9, 회귀): 앞 결과. 지금 결과와 다르면 왼쪽 아래 모서리에 작은 앞 결과 아이콘과 굵은 테두리(나아짐 good · 새로 깨짐 bad). slim 판만
+   * was(N9, 회귀): 앞 결과. 지금 결과와 다르면 왼쪽 아래 모서리에 작은 앞 결과 아이콘과 굵은 테두리(나아짐 good · 새로 깨짐 bad). slim 판만.
+   * no(28강): 칸에 적을 번호. 없으면 칸의 차례 — 스무 칸에서 몇 칸만 골라 모은 판이 앞 단계의 번호를 그대로 쓰게. slim 판만
    */
-  cells: { label: Text; result: BoardCellResult; flag?: true; missed?: true; was?: BoardCellResult }[]
+  cells: { label: Text; result: BoardCellResult; flag?: true; missed?: true; was?: BoardCellResult; no?: number }[]
   /** 이 판이 쓰는 결과와 아래 수 줄의 차례. 없으면 4강의 셋(근거 · 모름 · 지어냄) */
   results?: BoardResult[]
   /** 결과의 이름(아래 수 줄의 이름표) — results의 결과마다 */
