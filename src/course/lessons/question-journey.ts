@@ -24,6 +24,7 @@ import {
   readBurst,
   readLink as shopReadLink,
   REFUND_ANSWER,
+  REFUND_TOKENS,
   s1,
   seconds,
   segment,
@@ -47,7 +48,7 @@ const LONG_READ = 9000
 const FIRST = FIRST_WAIT
 const LONG_FIRST = 1.1
 const SPEED = WRITE_SPEED
-const ANSWER = 40
+const ANSWER = REFUND_TOKENS
 const LONGEST = 430
 
 const writeTime = (n: number) => n / SPEED
