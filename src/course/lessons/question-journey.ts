@@ -4,14 +4,17 @@
 // 그림은 "먼저 전부 읽고(촘촘한 묶음 한 번), 그다음 하나씩 쓰고, 쓴 조각은 받는 글 끝에 붙어 다시 읽힌다"를 말해야 한다.
 import type { BarItem, Flow, PanelEntity, Placement, Scene, StripSegment, Text, TokensEntity } from '../../engine/types'
 import {
+  ANSWER_LENGTHS,
   appendLink,
   ASK,
+  ASK_ALL,
   askBurst as shopAskBurst,
   askLink as shopAskLink,
   bars,
   bubble,
   FIRST_WAIT,
   fmt,
+  LONGEST_ANSWER,
   metricsOf,
   model,
   modelGhost,
@@ -49,7 +52,7 @@ const FIRST = FIRST_WAIT
 const LONG_FIRST = 1.1
 const SPEED = WRITE_SPEED
 const ANSWER = REFUND_TOKENS
-const LONGEST = 430
+const LONGEST = LONGEST_ANSWER
 
 const writeTime = (n: number) => n / SPEED
 const BASE_TOTAL = FIRST + writeTime(ANSWER) // 1.2
@@ -90,8 +93,6 @@ const AT: Record<string, Placement> = {
 
 // ── 부품(id는 단계 사이에 유지한다) ────────────────────────
 // 휴대폰·모델·선은 lib/shop.ts(01 기초의 레슨들이 함께 쓴다)
-
-const ASK_ALL = T('환불 규정 전부 알려 주세요', 'Tell me the whole return policy')
 
 /** narrow: 좁은 배치에서 오른쪽에 후보 카드가 있는 단계(5~7)는 반 폭만 쓴다 */
 const ask = (text: Text, { narrow = false }: { narrow?: boolean } = {}) =>
@@ -210,44 +211,7 @@ const writeFollow = (after?: string): Flow => ({ id: 'write', route: ['write'], 
 // ── 9단계: 답 길이 조절 막대 ───────────────────────────────
 // 글의 길이와 조각 수는 2단계의 설명(한글은 흔히 한두 글자가 한 조각)과 맞춘다. 긴 답은 앞부분만 적고 나머지는 "+N조각"으로 보인다
 
-const LENGTHS: { pieces: number; name: Text; text: Text; partial?: true }[] = [
-  {
-    pieces: 20,
-    name: T('한 문장', 'One sentence'),
-    text: T(
-      '받은 날부터 7일 안에, 신지 않은 새 상품이면 환불을 신청할 수 있어요.',
-      'You can get a refund within 7 days of receiving them, if they are unworn.',
-    ),
-  },
-  { pieces: ANSWER, name: T('짧게', 'Short'), text: ANSWER_TEXT },
-  {
-    pieces: 120,
-    partial: true,
-    name: T('보통', 'Medium'),
-    text: T(
-      '받은 날부터 7일 안에 환불을 신청하면 돼요. 신지 않은 새 상품이어야 하고, 상자와 구성품도 함께 보내 주세요. 단순히 마음이 바뀐 경우에는 돌려보내는 배송비를 고객이 내요.',
-      'You can ask for a refund within 7 days of receiving them. They must be new and unworn, with the box and all parts. If you simply changed your mind, you pay the return shipping.',
-    ),
-  },
-  {
-    pieces: 250,
-    partial: true,
-    name: T('자세히', 'Detailed'),
-    text: T(
-      '환불 규정을 자세히 알려 드릴게요. 받은 날부터 7일 안에 신청하면 되고, 신지 않은 새 상품이어야 해요. 상자와 구성품이 모두 있어야 하고,',
-      'Here is the return policy in detail. You can apply within 7 days of receiving the item, and it must be new and unworn. The box and all parts must be included,',
-    ),
-  },
-  {
-    pieces: LONGEST,
-    partial: true,
-    name: T('규정 전부', 'Whole policy'),
-    text: T(
-      '환불 규정 전부를 알려 드릴게요. 첫째, 신청 기간이에요. 상품을 받은 날부터 7일 안에 신청해야 해요. 둘째, 상품의 상태예요.',
-      'Here is the whole return policy. First, the time limit: you must apply within 7 days of receiving the item. Second, the condition of the item.',
-    ),
-  },
-]
+const LENGTHS = ANSWER_LENGTHS
 
 const LENGTH_DEFAULT = LENGTHS.length
 

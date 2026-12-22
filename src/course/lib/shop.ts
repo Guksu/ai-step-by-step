@@ -49,6 +49,49 @@ export const REFUND_ANSWER = T(
 /** 위 답의 조각 수. 30강의 비용 셈이 같은 값을 쓴다 */
 export const REFUND_TOKENS = 40
 
+/** 긴 답을 부르는 질문과 그 답의 조각 수(1강 9단계). 31강이 같은 9.0초를 이어 쓴다 */
+export const ASK_ALL = T('환불 규정 전부 알려 주세요', 'Tell me the whole return policy')
+export const LONGEST_ANSWER = 430
+/** 답 길이 다섯(1강 9단계 · 31강 5단계의 조절 막대). 긴 답은 앞부분만 적는다 */
+export const ANSWER_LENGTHS: { pieces: number; name: Text; text: Text; partial?: true }[] = [
+  {
+    pieces: 20,
+    name: T('한 문장', 'One sentence'),
+    text: T(
+      '받은 날부터 7일 안에, 신지 않은 새 상품이면 환불을 신청할 수 있어요.',
+      'You can get a refund within 7 days of receiving them, if they are unworn.',
+    ),
+  },
+  { pieces: REFUND_TOKENS, name: T('짧게', 'Short'), text: REFUND_ANSWER },
+  {
+    pieces: 120,
+    partial: true,
+    name: T('보통', 'Medium'),
+    text: T(
+      '받은 날부터 7일 안에 환불을 신청하면 돼요. 신지 않은 새 상품이어야 하고, 상자와 구성품도 함께 보내 주세요. 단순히 마음이 바뀐 경우에는 돌려보내는 배송비를 고객이 내요.',
+      'You can ask for a refund within 7 days of receiving them. They must be new and unworn, with the box and all parts. If you simply changed your mind, you pay the return shipping.',
+    ),
+  },
+  {
+    pieces: 250,
+    partial: true,
+    name: T('자세히', 'Detailed'),
+    text: T(
+      '환불 규정을 자세히 알려 드릴게요. 받은 날부터 7일 안에 신청하면 되고, 신지 않은 새 상품이어야 해요. 상자와 구성품이 모두 있어야 하고,',
+      'Here is the return policy in detail. You can apply within 7 days of receiving the item, and it must be new and unworn. The box and all parts must be included,',
+    ),
+  },
+  {
+    pieces: LONGEST_ANSWER,
+    partial: true,
+    name: T('규정 전부', 'Whole policy'),
+    text: T(
+      '환불 규정 전부를 알려 드릴게요. 첫째, 신청 기간이에요. 상품을 받은 날부터 7일 안에 신청해야 해요. 둘째, 상품의 상태예요.',
+      'Here is the whole return policy. First, the time limit: you must apply within 7 days of receiving the item. Second, the condition of the item.',
+    ),
+  },
+]
+
 /** 받는 글의 구간 세 가지(1강의 처음 질문). id는 선의 끝점이 쓴다 */
 export const shopSeg = {
   notes: (): StripSegment => segment({ id: 'notes', label: T('쇼핑몰 안내', 'Shop notes'), size: SHOP_NOTES, role: 'system' }),
