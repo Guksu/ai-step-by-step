@@ -318,6 +318,10 @@ export type BoardLayout = {
   countsY: number
   /** slim(11강): 세 수를 한 줄에 아이콘 + 수로(이름 없이). countsX는 그 줄의 왼쪽, countW는 한 수의 폭 */
   slim?: { countsX: number; countW: number }
+  /** 줄 이름(N9): 줄마다 이름 글자의 왼쪽 x와 세로 가운데 y */
+  rowLabels?: { x: number; y: number }[]
+  /** 칸 묶음(N9): 금의 양 끝 x와 y, 몇째 묶음인지(of), 이름을 그리는지(좁은 배치 · 줄을 넘은 둘째 금부터는 금만) */
+  groups?: { x0: number; x1: number; y: number; of: number; label: boolean }[]
 }
 
 /**
@@ -814,7 +818,22 @@ export const SLIM_BOARD = { cellW: 22, cellH: 38, gap: 3, numY: 14, iconY: 28, c
 /** 걸린 칸의 점(14강): 칸 오른쪽 위 모서리에 걸친 원. 두 줄 판의 줄 사이(rowGap)는 이 점이 윗줄에 닿지 않게 벌린다 */
 export const BOARD_FLAG = { r: 4.5, dx: -2, dy: 2 }
 
-const measureSlimBoard = ({ entity, lang, tight, maxWidth }: { entity: BoardEntity; lang: Lang; tight: boolean; maxWidth: number }): BoardLayout => {
+/** 줄 이름(N9): 이름 글자(작은 굵은 글자)와 칸 사이 */
+export const BOARD_ROWS = { gap: 8 } as const
+/**
+ * 칸 묶음(N9): 줄마다 칸 위에 띠(넓은 h · 좁은 배치 tallH). 금은 칸 윗변 lineGap 위, 양 끝은 tick만큼 아래로 꺾인다.
+ * 이름은 금 위 labelGap에 글자 바닥선
+ */
+export const BOARD_GROUP = { h: 20, tallH: 8, lineGap: 4, tick: 3, labelGap: 4 } as const
+
+/** 앞 결과(N9)의 견줌: 판 결과의 첫째가 좋은 결과 — 그리로 오면 나아짐, 거기서 떠나면 새로 깨짐 */
+export const wasTone = ({ entity, cell }: { entity: BoardEntity; cell: BoardEntity['cells'][number] }): 'good' | 'bad' | 'neutral' | null => {
+  if (cell.was === undefined || cell.was === cell.result || cell.result === 'pending' || cell.was === 'pending') return null
+  const best = boardResults(entity)[0]
+  return cell.result === best ? 'good' : cell.was === best ? 'bad' : 'neutral'
+}
+
+const measureSlimBoard = ({ entity, lang, tight, tall, maxWidth }: { entity: BoardEntity; lang: Lang; tight: boolean; tall: boolean; maxWidth: number }): BoardLayout => {
   const pad = tight ? 10 : 12
   const n = entity.cells.length
   const S = SLIM_BOARD
@@ -823,14 +842,35 @@ const measureSlimBoard = ({ entity, lang, tight, maxWidth }: { entity: BoardEnti
   // cols(14강): 열 칸씩 여러 줄. 없으면 한 줄에 모두(11 · 12 · 13강 그대로)
   const cols = Math.min(entity.cols ?? n, n)
   const rows = Math.ceil(n / cols)
-  const cells = entity.cells.map((_, i) => ({ x: pad + (i % cols) * (S.cellW + S.gap), y: top + Math.floor(i / cols) * (S.cellH + S.rowGap) }))
-  const gridW = cols * S.cellW + (cols - 1) * S.gap
-  const gridBottom = top + rows * S.cellH + (rows - 1) * S.rowGap
+  // N9: 줄 이름 열(칸이 그만큼 오른쪽으로) · 묶음 띠(줄마다 칸 위). 없으면 0 — 1 ~ 26강의 수 그대로
+  const labelColW = entity.rowLabels?.length ? Math.max(...entity.rowLabels.map((t) => textWidth({ text: pick({ text: t, lang }), size: FONT_SMALL, bold: true }))) + BOARD_ROWS.gap : 0
+  const band = entity.groups?.length ? (tall ? BOARD_GROUP.tallH : BOARD_GROUP.h) : 0
+  const rowY = (r: number) => top + r * (band + S.cellH + S.rowGap) + band
+  const cells = entity.cells.map((_, i) => ({ x: pad + labelColW + (i % cols) * (S.cellW + S.gap), y: rowY(Math.floor(i / cols)) }))
+  const gridW = labelColW + cols * S.cellW + (cols - 1) * S.gap
+  const gridBottom = rowY(rows - 1) + S.cellH
+  const extra = {
+    ...(labelColW ? { rowLabels: Array.from({ length: rows }, (_, r) => ({ x: pad, y: rowY(r) + S.cellH / 2 })) } : {}),
+    ...(band
+      ? {
+          // 줄을 넘는 묶음은 줄마다 금을 나눈다 — 이름은 첫 금에만
+          groups: entity.groups!.flatMap((g, of) => {
+            const out: { x0: number; x1: number; y: number; of: number; label: boolean }[] = []
+            for (let r = Math.floor(g.from / cols); r <= Math.floor(g.to / cols); r++) {
+              const a = Math.max(g.from, r * cols)
+              const b = Math.min(g.to, r * cols + cols - 1)
+              out.push({ x0: cells[a].x, x1: cells[b].x + S.cellW, y: rowY(r) - BOARD_GROUP.lineGap, of, label: !tall && out.length === 0 })
+            }
+            return out
+          }),
+        }
+      : {}),
+  }
   const titleW = textWidth({ text: pick({ text: entity.title, lang }), size: FONT, bold: true })
   if (entity.counts === false) {
     // 수 줄 없이 제목과 칸만(14강)
     const w = pad * 2 + Math.max(gridW, titleW)
-    return { kind: 'board', w, h: gridBottom + pad - 4, compact: true, cols, pad, cellW: S.cellW, cellH: S.cellH, numW, cells, countsY: gridBottom, slim: { countsX: pad, countW: 0 } }
+    return { kind: 'board', w, h: gridBottom + pad - 4, compact: true, cols, pad, cellW: S.cellW, cellH: S.cellH, numW, cells, countsY: gridBottom, slim: { countsX: pad, countW: 0 }, ...extra }
   }
   const countW = BOARD.icon + S.countIconGap + textWidth({ text: String(n), size: FONT, mono: true, bold: true })
   const k = boardResults(entity).length
@@ -840,11 +880,11 @@ const measureSlimBoard = ({ entity, lang, tight, maxWidth }: { entity: BoardEnti
   const w = pad * 2 + Math.max(gridW, inline ? titleW + S.titleGap + countsW : Math.max(titleW, countsW))
   const countsY = inline ? pad : gridBottom + BOARD.countsGap
   const h = (inline ? gridBottom : countsY + BOARD.countH) + pad - 4
-  return { kind: 'board', w, h, compact: true, cols, pad, cellW: S.cellW, cellH: S.cellH, numW, cells, countsY, slim: { countsX: inline ? w - pad - countsW : pad, countW } }
+  return { kind: 'board', w, h, compact: true, cols, pad, cellW: S.cellW, cellH: S.cellH, numW, cells, countsY, slim: { countsX: inline ? w - pad - countsW : pad, countW }, ...extra }
 }
 
-export const measureBoard = ({ entity, lang, compact, tight, maxWidth = Infinity }: { entity: BoardEntity; lang: Lang; compact: boolean; tight: boolean; maxWidth?: number }): BoardLayout => {
-  if (entity.slim && (compact || entity.slim === 'always')) return measureSlimBoard({ entity, lang, tight, maxWidth })
+export const measureBoard = ({ entity, lang, compact, tight, tall = false, maxWidth = Infinity }: { entity: BoardEntity; lang: Lang; compact: boolean; tight: boolean; tall?: boolean; maxWidth?: number }): BoardLayout => {
+  if (entity.slim && (compact || entity.slim === 'always')) return measureSlimBoard({ entity, lang, tight, tall, maxWidth })
   const pad = tight ? 10 : compact ? 12 : 16
   const n = entity.cells.length
   const numW = textWidth({ text: String(n), size: FONT_SMALL, mono: true, bold: true })
@@ -1046,7 +1086,7 @@ export const measureCard = ({
     case 'panel':
       return measurePanel({ entity, lang, mode, maxWidth: narrowWide ? Math.min(maxWidth, 270) : Math.min(maxWidth, limit), compact, stretchTo: stageWidth ? stageWidth - 24 : undefined })
     case 'board':
-      return measureBoard({ entity, lang, compact, tight, maxWidth })
+      return measureBoard({ entity, lang, compact, tight, tall: mode === 'tall', maxWidth })
     case 'blank':
       return measureBlank({ entity, lang, compact, maxWidth: Math.min(maxWidth, limit) })
     case 'curve':

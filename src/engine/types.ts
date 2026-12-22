@@ -616,9 +616,10 @@ export type BoardEntity = EntityBase & {
   title: Text
   /**
    * 칸. flag(14강): 맞춰 보기에서 걸린 칸 — 오른쪽 위 모서리에 빨간 점(흰 테두리).
-   * missed(14강): 확인하지 않아 놓친 틀린 칸 — 그림에만 드러내고 빨간 테두리를 끊긴 선으로
+   * missed(14강): 확인하지 않아 놓친 틀린 칸 — 그림에만 드러내고 빨간 테두리를 끊긴 선으로.
+   * was(N9, 회귀): 앞 결과. 지금 결과와 다르면 왼쪽 아래 모서리에 작은 앞 결과 아이콘과 굵은 테두리(나아짐 good · 새로 깨짐 bad). slim 판만
    */
-  cells: { label: Text; result: BoardCellResult; flag?: true; missed?: true }[]
+  cells: { label: Text; result: BoardCellResult; flag?: true; missed?: true; was?: BoardCellResult }[]
   /** 이 판이 쓰는 결과와 아래 수 줄의 차례. 없으면 4강의 셋(근거 · 모름 · 지어냄) */
   results?: BoardResult[]
   /** 결과의 이름(아래 수 줄의 이름표) — results의 결과마다 */
@@ -633,6 +634,13 @@ export type BoardEntity = EntityBase & {
   cols?: number
   /** false면 아래 수 줄을 그리지 않는다(14강: 확인 전 칸이 있으면 수가 뜻이 없고, 칩이 그 일을 한다) */
   counts?: false
+  /**
+   * 줄마다 왼쪽 이름(N9, 채점: 채점자 셋). slim 판의 cols로 나뉜 줄 차례. 좁은 배치에서도 줄이지 않는다(한 글자는 뜻이 흐려진다) —
+   * 줄 이름 열과 칸 10개는 294 무대(카드 270)에 들지 않으니 좁은 배치는 cols를 줄인다
+   */
+  rowLabels?: Text[]
+  /** 칸 묶음(N9, 평가 세트: 유형별 문항). from · to는 칸 차례(0부터, 끝 포함). 칸 위에 이름과 묶음 금, 좁은 배치는 금만. slim 판만 */
+  groups?: { label: Text; from: number; to: number }[]
 }
 
 /**
