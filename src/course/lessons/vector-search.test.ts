@@ -226,30 +226,28 @@ describe('벡터 검색 — 글', () => {
     expect(labelled(mapOf(9))).toEqual([])
   })
 
-  it('배치: 지도의 이름 상자는 보는 점(focus)과 질문 점의 윗면을 조금도 덮지 않는다(모든 단계 · 조작 값 × 배치 폭 × 두 언어)', () => {
+  // 공통 배치 폭에 더해 414폭 휴대폰의 무대(380×600) — 브라우저에서 잰 폭. 폭마다 시험 하나 — 한 번에 돌면 느린 기계에서 제한 시간(5초)을 넘긴다
+  it.each([...SIZES, [380, 600]])('배치 %i×%i: 지도의 이름 상자는 보는 점(focus)과 질문 점의 윗면을 조금도 덮지 않는다(모든 단계 · 조작 값 × 두 언어)', (width, height) => {
     const hits: string[] = []
     const area = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
       Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
-    // 공통 배치 폭에 더해 414폭 휴대폰의 무대(380×600) — 브라우저에서 잰 폭
-    for (const [width, height] of [...SIZES, [380, 600]]) {
-      const fit = fitScenes({ scenes: lessonScenes(lesson), width, height })
-      lesson.steps.forEach((st, i) => {
-        for (const { label, scene } of stepScenes(st)) {
-          if (!scene.entities.map) continue
-          for (const lang of LANGS) {
-            const m = layoutScene({ scene, lang, width, height, fit }).things.map.map!
-            const keys = m.dots.filter((d) => d.state === 'focus' || d.state === 'query')
-            for (const d of m.dots.filter((x) => !x.bare))
-              for (const k of keys) {
-                if (k === d) continue
-                const face = { x: k.c.x - k.rx, y: k.c.y - k.ry, w: k.rx * 2, h: k.ry * 2 }
-                const a = area(d.label, face)
-                if (a > 0) hits.push(`${width}×${height} ${lang} ${i + 1}단계 ${label}: ${d.id} 이름 × ${k.id}(${k.state}) ${a.toFixed(1)}`)
-              }
-          }
+    const fit = fitScenes({ scenes: lessonScenes(lesson), width, height })
+    lesson.steps.forEach((st, i) => {
+      for (const { label, scene } of stepScenes(st)) {
+        if (!scene.entities.map) continue
+        for (const lang of LANGS) {
+          const m = layoutScene({ scene, lang, width, height, fit }).things.map.map!
+          const keys = m.dots.filter((d) => d.state === 'focus' || d.state === 'query')
+          for (const d of m.dots.filter((x) => !x.bare))
+            for (const k of keys) {
+              if (k === d) continue
+              const face = { x: k.c.x - k.rx, y: k.c.y - k.ry, w: k.rx * 2, h: k.ry * 2 }
+              const a = area(d.label, face)
+              if (a > 0) hits.push(`${width}×${height} ${lang} ${i + 1}단계 ${label}: ${d.id} 이름 × ${k.id}(${k.state}) ${a.toFixed(1)}`)
+            }
         }
-      })
-    }
+      }
+    })
     expect(hits).toEqual([])
   })
 
