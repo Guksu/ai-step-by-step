@@ -46,6 +46,9 @@ export const REFUND_ANSWER = T(
   'You can ask for a refund within 7 days of receiving them. They have to be new and unworn, and please send them back in the original box with all the parts that came with them.',
 )
 
+/** 위 답의 조각 수. 30강의 비용 셈이 같은 값을 쓴다 */
+export const REFUND_TOKENS = 40
+
 /** 받는 글의 구간 세 가지(1강의 처음 질문). id는 선의 끝점이 쓴다 */
 export const shopSeg = {
   notes: (): StripSegment => segment({ id: 'notes', label: T('쇼핑몰 안내', 'Shop notes'), size: SHOP_NOTES, role: 'system' }),
