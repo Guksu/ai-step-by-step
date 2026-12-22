@@ -232,7 +232,8 @@ describe('모듈 목록', () => {
     expect(nextReadyLessonMeta({ id: 'building-evals', track: 'builder' })!.id).toBe('grading')
     expect(nextReadyLessonMeta({ id: 'grading', track: 'builder' })!.id).toBe('regressions')
     expect(nextReadyLessonMeta({ id: 'regressions', track: 'builder' })!.id).toBe('napkin-math')
-    expect(nextReadyLessonMeta({ id: 'napkin-math', track: 'builder' })!.id).toBe('what-not-to-share')
+    expect(nextReadyLessonMeta({ id: 'napkin-math', track: 'builder' })!.id).toBe('streaming')
+    expect(nextReadyLessonMeta({ id: 'streaming', track: 'builder' })!.id).toBe('what-not-to-share')
     // 누구나 길은 만드는 사람 레슨(구조화 출력 · MCP)을 건너뛴다
     for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'what-is-an-agent', track })!.id, String(track)).toBe('what-not-to-share')
     expect(nextReadyLessonMeta({ id: 'what-not-to-share', track: 'builder' })!.id).toBe('how-much-to-trust')

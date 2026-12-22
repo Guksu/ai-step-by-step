@@ -117,7 +117,7 @@ export const MODULES: CourseModule[] = [
     },
     lessons: [
       L('napkin-math', '냅킨 계산', 'Napkin math', { ...builder, ready: true, steps: 10 }),
-      L('streaming', '스트리밍', 'Streaming', builder),
+      L('streaming', '스트리밍', 'Streaming', { ...builder, ready: true, steps: 10 }),
       L('prompt-cache', '프롬프트 캐시', 'Prompt caching', builder),
       L('choosing-models', '모델 고르기', 'Choosing a model', builder),
       L('limits-retries-observability', '한도·재시도·관측', 'Limits, retries and observability', builder),
