@@ -418,7 +418,7 @@ const steps: Step[] = [
     title: T('작은 환불도 여러 번이면 한도를 넘어요', 'Small refunds add up past the limit'),
     body: [
       T(
-        `바로 나간 환불 ${LIMITED.autoRefunds}개를 살펴보니, 그 가운데 ${SAME_DAY.length}개가 한 고객이 같은 날 부탁한 것이었어요. ${SAME_DAY.join(' · ')}달러로 하나하나는 ${LIMIT}달러를 넘지 않지만, 합치면 ${SAME_SUM}달러예요.`,
+        `바로 나간 환불 ${LIMITED.autoRefunds}개를 살펴보니, 그 가운데 ${SAME_DAY.length}개가 한 고객이 같은 날 부탁한 것이었어요. ${SAME_DAY.map((a) => `${a}달러`).join(' · ')}로 하나하나는 ${LIMIT}달러를 넘지 않지만, 합치면 ${SAME_SUM}달러예요.`,
         `Looking over the ${LIMITED.autoRefunds} refunds that went out right away, the owner noticed that ${SAME_DAY.length} came from one customer on the same day: ${SAME_DAY.map((a) => `$${a}`).join(', ')}. Each is under $${LIMIT}. Together they're $${SAME_SUM}.`,
       ),
       T(

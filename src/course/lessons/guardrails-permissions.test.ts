@@ -76,7 +76,7 @@ describe('가드레일과 권한 — 숫자와 장면', () => {
     const lines = (step(6).scene.entities.sameDay as PanelEntity).lines
     expect(lines.map((l) => ko(l.value))).toEqual(['바로 실행', '상담원', '상담원', '상담원'])
     SAME_DAY.forEach((a, i) => expect(ko(lines[i].label)).toContain(`${a}달러`))
-    expect(bodyOf(6)).toContain(SAME_DAY.join(' · '))
+    expect(bodyOf(6)).toContain(SAME_DAY.map((a) => `${a}달러`).join(' · '))
   })
 
   it('8단계 판: 잘못 막은 칸은 하나, 테두리가 굵은 칸은 이번에 풀린 답이다', () => {
