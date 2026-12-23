@@ -35,6 +35,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'prompt-cache': () => import('./prompt-cache').then((m) => m.promptCache),
   'choosing-models': () => import('./choosing-models').then((m) => m.choosingModels),
   'guardrails-permissions': () => import('./guardrails-permissions').then((m) => m.guardrailsPermissions),
+  'requirements-to-design': () => import('./requirements-to-design').then((m) => m.requirementsToDesign),
   'prompt-injection': () => import('./prompt-injection').then((m) => m.promptInjection),
   'limits-retries-observability': () => import('./limits-retries-observability').then((m) => m.limitsRetriesObservability),
   'what-not-to-share': () => import('./what-not-to-share').then((m) => m.whatNotToShare),
