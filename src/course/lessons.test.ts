@@ -244,7 +244,8 @@ describe('모듈 목록', () => {
     expect(nextReadyLessonMeta({ id: 'prompt-injection', track: 'builder' })!.id).toBe('guardrails-permissions')
     expect(nextReadyLessonMeta({ id: 'guardrails-permissions', track: 'builder' })!.id).toBe('requirements-to-design')
     expect(nextReadyLessonMeta({ id: 'requirements-to-design', track: 'builder' })!.id).toBe('support-bot')
-    expect(nextReadyLessonMeta({ id: 'support-bot', track: 'builder' })).toBeNull()
+    expect(nextReadyLessonMeta({ id: 'support-bot', track: 'builder' })!.id).toBe('document-qa')
+    expect(nextReadyLessonMeta({ id: 'document-qa', track: 'builder' })).toBeNull()
     expect(nextReadyLessonMeta({ id: '없는 레슨', track: 'builder' })).toBeNull()
   })
 
