@@ -240,7 +240,8 @@ describe('모듈 목록', () => {
     // 누구나 길은 만드는 사람 레슨(구조화 출력 · MCP)을 건너뛴다
     for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'what-is-an-agent', track })!.id, String(track)).toBe('what-not-to-share')
     expect(nextReadyLessonMeta({ id: 'what-not-to-share', track: 'builder' })!.id).toBe('how-much-to-trust')
-    expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track: 'builder' })).toBeNull()
+    expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track: 'builder' })!.id).toBe('prompt-injection')
+    expect(nextReadyLessonMeta({ id: 'prompt-injection', track: 'builder' })).toBeNull()
     expect(nextReadyLessonMeta({ id: '없는 레슨', track: 'builder' })).toBeNull()
   })
 
@@ -5641,8 +5642,8 @@ describe('18강 — 단계별로 지킬 것', () => {
     }
     expect(step(10).callout!.kind).toBe('next')
     expect(step(10).callout!.text.ko).toContain('누구나 길은 이 레슨에서 끝나요')
-    expect(step(10).callout!.text.ko).toContain('만드는 사람 길의 08 안전에서 이어서 다뤄요(준비 중)')
-    expect(step(10).callout!.text.en).toContain('The Builders path picks this up in 08, Safety (coming soon).')
+    expect(step(10).callout!.text.ko).toContain('만드는 사람 길의 08 안전에서 이어서 다뤄요.')
+    expect(step(10).callout!.text.en).toContain('The Builders path picks this up in 08, Safety.')
     // 만드는 사람 길의 이름은 두 언어 모두 한 꼴
     for (const st of lesson().steps) {
       for (const t of [st.forBuilders?.en, st.callout?.text.en]) if (t) expect(t, t).not.toMatch(/builder path|builders' path|Builder path/i)

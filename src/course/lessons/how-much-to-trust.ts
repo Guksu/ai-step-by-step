@@ -877,8 +877,8 @@ const steps: Step[] = [
     callout: {
       kind: 'next',
       text: T(
-        `챗봇이 무엇을 대신 해 주겠다고 하면, 되돌릴 수 있는 일인지 먼저 살펴보세요. 누구나 길은 이 레슨에서 끝나요. 이런 경계를 짓는 법은 만드는 사람 길의 08 안전에서 이어서 다뤄요(준비 중).`,
-        `When a chatbot offers to do something for you, first check whether it can be undone. The Everyone path ends with this lesson. The Builders path picks this up in 08, Safety (coming soon).`,
+        `챗봇이 무엇을 대신 해 주겠다고 하면, 되돌릴 수 있는 일인지 먼저 살펴보세요. 누구나 길은 이 레슨에서 끝나요. 이런 경계를 짓는 법은 만드는 사람 길의 08 안전에서 이어서 다뤄요.`,
+        `When a chatbot offers to do something for you, first check whether it can be undone. The Everyone path ends with this lesson. The Builders path picks this up in 08, Safety.`,
       ),
     },
     forBuilders: T(

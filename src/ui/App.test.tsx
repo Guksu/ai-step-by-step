@@ -444,7 +444,7 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('Next: How much to hand over').length).toBeGreaterThan(0)
   })
 
-  it('18강의 마지막 단계: 완료로 적고, 다음 레슨이 준비 중이라 마지막 버튼은 첫 화면으로 가는 "첫 화면"', async () => {
+  it('18강의 마지막 단계: 완료로 적고, 누구나 길은 여기서 끝나 마지막 버튼은 첫 화면으로 가는 "첫 화면"', async () => {
     await open('#/how-much-to-trust/10')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['how-much-to-trust'])
@@ -931,7 +931,7 @@ describe('첫 화면', () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(6)
+    expect(within(map).getAllByText('준비 중')).toHaveLength(5)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
@@ -963,6 +963,7 @@ describe('첫 화면', () => {
     expect(within(map).getByRole('link', { name: '프롬프트 캐시' })).toHaveAttribute('href', '#/prompt-cache/1')
     expect(within(map).getByRole('link', { name: '모델 고르기' })).toHaveAttribute('href', '#/choosing-models/1')
     expect(within(map).getByRole('link', { name: '한도·재시도·관측' })).toHaveAttribute('href', '#/limits-retries-observability/1')
+    expect(within(map).getByRole('link', { name: '프롬프트 인젝션' })).toHaveAttribute('href', '#/prompt-injection/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {
