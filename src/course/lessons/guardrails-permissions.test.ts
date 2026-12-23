@@ -29,7 +29,7 @@ describe('가드레일과 권한 — 숫자와 장면', () => {
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('guardrails-permissions')).toMatchObject({ ready: true, steps: lesson.steps.length })
     expect(lesson.goals.map((g) => g.step)).toEqual([2, 3, 5, 6, 8])
-    expect(LESSON_36.NEXT_READY).toBeNull()
+    expect(LESSON_36.NEXT_READY?.id).toBe('requirements-to-design')
   })
 
   it('지표 칩(설계 4절): 가드레일이 서는 2단계부터, 잘못 막은 답은 7단계부터', () => {

@@ -242,7 +242,8 @@ describe('모듈 목록', () => {
     expect(nextReadyLessonMeta({ id: 'what-not-to-share', track: 'builder' })!.id).toBe('how-much-to-trust')
     expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track: 'builder' })!.id).toBe('prompt-injection')
     expect(nextReadyLessonMeta({ id: 'prompt-injection', track: 'builder' })!.id).toBe('guardrails-permissions')
-    expect(nextReadyLessonMeta({ id: 'guardrails-permissions', track: 'builder' })).toBeNull()
+    expect(nextReadyLessonMeta({ id: 'guardrails-permissions', track: 'builder' })!.id).toBe('requirements-to-design')
+    expect(nextReadyLessonMeta({ id: 'requirements-to-design', track: 'builder' })).toBeNull()
     expect(nextReadyLessonMeta({ id: '없는 레슨', track: 'builder' })).toBeNull()
   })
 

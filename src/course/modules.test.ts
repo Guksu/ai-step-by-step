@@ -50,6 +50,7 @@ describe('마지막 단계의 다음 레슨 — 고른 길에 따라', () => {
     for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track })).toBeNull()
     expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track: 'builder' })?.id).toBe('prompt-injection')
     expect(nextReadyLessonMeta({ id: 'prompt-injection', track: 'builder' })?.id).toBe('guardrails-permissions')
-    expect(nextReadyLessonMeta({ id: 'guardrails-permissions', track: 'builder' })).toBeNull()
+    expect(nextReadyLessonMeta({ id: 'guardrails-permissions', track: 'builder' })?.id).toBe('requirements-to-design')
+    expect(nextReadyLessonMeta({ id: 'requirements-to-design', track: 'builder' })).toBeNull()
   })
 })
