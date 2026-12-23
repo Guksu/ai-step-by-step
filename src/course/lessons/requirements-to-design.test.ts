@@ -30,7 +30,7 @@ describe('요구에서 설계로 — 숫자와 장면', () => {
     expect([lesson.track, lesson.level]).toEqual(['builder', 'advanced'])
     expect(lessonMeta('requirements-to-design')).toMatchObject({ ready: true, steps: lesson.steps.length, level: lesson.level })
     expect(lesson.goals.map((g) => g.step)).toEqual([2, 4, 5, 8, 9])
-    expect(LESSON_37.NEXT_READY).toBeNull()
+    expect(LESSON_37.NEXT_READY?.id).toBe('support-bot')
   })
 
   it('지표 칩(설계 4절): 잰 것부터 하나씩 나타나고, 나쁨은 깨진 요구가 남은 4 · 5 · 6단계뿐', () => {
