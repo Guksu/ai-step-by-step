@@ -37,6 +37,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'guardrails-permissions': () => import('./guardrails-permissions').then((m) => m.guardrailsPermissions),
   'requirements-to-design': () => import('./requirements-to-design').then((m) => m.requirementsToDesign),
   'document-qa': () => import('./document-qa').then((m) => m.documentQa),
+  'coding-agent': () => import('./coding-agent').then((m) => m.codingAgent),
   'prompt-injection': () => import('./prompt-injection').then((m) => m.promptInjection),
   'limits-retries-observability': () => import('./limits-retries-observability').then((m) => m.limitsRetriesObservability),
   'support-bot': () => import('./support-bot').then((m) => m.supportBot),

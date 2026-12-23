@@ -53,6 +53,7 @@ describe('마지막 단계의 다음 레슨 — 고른 길에 따라', () => {
     expect(nextReadyLessonMeta({ id: 'guardrails-permissions', track: 'builder' })?.id).toBe('requirements-to-design')
     expect(nextReadyLessonMeta({ id: 'requirements-to-design', track: 'builder' })?.id).toBe('support-bot')
     expect(nextReadyLessonMeta({ id: 'support-bot', track: 'builder' })?.id).toBe('document-qa')
-    expect(nextReadyLessonMeta({ id: 'document-qa', track: 'builder' })).toBeNull()
+    expect(nextReadyLessonMeta({ id: 'document-qa', track: 'builder' })?.id).toBe('coding-agent')
+    expect(nextReadyLessonMeta({ id: 'coding-agent', track: 'builder' })).toBeNull()
   })
 })

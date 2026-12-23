@@ -927,11 +927,11 @@ describe('3차 — 다시 재생·칩 줄·불러오기', () => {
 })
 
 describe('첫 화면', () => {
-  it('모듈 9개, 준비된 레슨은 링크, 나머지는 준비 중', async () => {
+  it('모듈 9개, 레슨 40개가 모두 링크이고 준비 중은 없다', async () => {
     await open('#/')
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
-    expect(within(map).getAllByText('준비 중')).toHaveLength(1)
+    expect(within(map).queryAllByText('준비 중')).toHaveLength(0)
     expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
@@ -968,6 +968,7 @@ describe('첫 화면', () => {
     expect(within(map).getByRole('link', { name: '요구에서 설계로' })).toHaveAttribute('href', '#/requirements-to-design/1')
     expect(within(map).getByRole('link', { name: '고객 응대 챗봇 설계' })).toHaveAttribute('href', '#/support-bot/1')
     expect(within(map).getByRole('link', { name: '문서 질의응답 설계' })).toHaveAttribute('href', '#/document-qa/1')
+    expect(within(map).getByRole('link', { name: '코딩 에이전트 설계' })).toHaveAttribute('href', '#/coding-agent/1')
   })
 
   it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {
