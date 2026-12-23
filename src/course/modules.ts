@@ -120,7 +120,7 @@ export const MODULES: CourseModule[] = [
       L('streaming', '스트리밍', 'Streaming', { ...builder, ready: true, steps: 10 }),
       L('prompt-cache', '프롬프트 캐시', 'Prompt caching', { ...builder, ready: true, steps: 10 }),
       L('choosing-models', '모델 고르기', 'Choosing a model', { ...builder, ready: true, steps: 10 }),
-      L('limits-retries-observability', '한도·재시도·관측', 'Limits, retries and observability', builder),
+      L('limits-retries-observability', '한도·재시도·관측', 'Limits, retries and observability', { ...builder, ready: true, steps: 10 }),
     ],
   },
   {
