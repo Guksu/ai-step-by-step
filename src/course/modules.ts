@@ -149,7 +149,7 @@ export const MODULES: CourseModule[] = [
     lessons: [
       L('requirements-to-design', '요구에서 설계로', 'From requirements to design', { ...advanced, ready: true, steps: 10 }),
       L('support-bot', '고객 응대 챗봇 설계', 'Designing a support chatbot', { ...advanced, ready: true, steps: 10 }),
-      L('document-qa', '문서 질의응답 설계', 'Designing document Q&A', advanced),
+      L('document-qa', '문서 질의응답 설계', 'Designing document Q&A', { ...advanced, ready: true, steps: 10 }),
       L('coding-agent', '코딩 에이전트 설계', 'Designing a coding agent', advanced),
     ],
   },

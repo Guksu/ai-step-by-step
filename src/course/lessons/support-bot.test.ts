@@ -31,7 +31,7 @@ describe('고객 응대 챗봇 설계 — 숫자와 장면', () => {
     expect([lesson.track, lesson.level]).toEqual(['builder', 'advanced'])
     expect(lessonMeta('support-bot')).toMatchObject({ ready: true, steps: lesson.steps.length, level: lesson.level })
     expect(lesson.goals.map((g) => g.step)).toEqual([2, 4, 5, 7, 8])
-    expect(LESSON_38.NEXT_READY).toBeNull()
+    expect(LESSON_38.NEXT_READY?.id).toBe('document-qa')
   })
 
   it('지표 칩(설계 4절): 넘김 비율은 3단계부터, 해결률은 5단계부터. 나쁨은 7단계의 해결률에만', () => {
