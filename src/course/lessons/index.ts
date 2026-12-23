@@ -38,6 +38,7 @@ const LOADERS: Record<string, () => Promise<Lesson>> = {
   'requirements-to-design': () => import('./requirements-to-design').then((m) => m.requirementsToDesign),
   'prompt-injection': () => import('./prompt-injection').then((m) => m.promptInjection),
   'limits-retries-observability': () => import('./limits-retries-observability').then((m) => m.limitsRetriesObservability),
+  'support-bot': () => import('./support-bot').then((m) => m.supportBot),
   'what-not-to-share': () => import('./what-not-to-share').then((m) => m.whatNotToShare),
   'how-much-to-trust': () => import('./how-much-to-trust').then((m) => m.howMuchToTrust),
 }
