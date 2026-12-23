@@ -30,7 +30,7 @@ describe('프롬프트 인젝션 — 숫자와 장면', () => {
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('prompt-injection')).toMatchObject({ ready: true, steps: lesson.steps.length })
     expect(lesson.goals.map((g) => g.step)).toEqual([2, 3, 5, 6, 9])
-    expect(LESSON_35.NEXT_READY).toBeNull()
+    expect(LESSON_35.NEXT_READY?.id).toBe('guardrails-permissions')
   })
 
   it('지표 칩(설계 4절): 시도를 시작하는 4단계부터', () => {
@@ -103,8 +103,10 @@ describe('프롬프트 인젝션 — 글', () => {
   })
 
   it('본문에는 공격 · 해커 같은 겁주는 말과 개발자 낱말을 쓰지 않는다(만드는 사람에게 상자에만)', () => {
-    for (const t of proseText('ko')) expect(t).not.toMatch(/해커|공격자|악성|탈옥|가드레일|시스템 프롬프트/)
-    for (const t of proseText('en')) expect(t).not.toMatch(/hacker|malicious|jailbreak|guardrail|system prompt/i)
+    // 10단계가 이름을 부르는 다음 레슨의 제목은 뺀다
+    const { title } = lessonMeta('guardrails-permissions')!
+    for (const t of proseText('ko').map((x) => x.replace(title.ko, ''))) expect(t).not.toMatch(/해커|공격자|악성|탈옥|가드레일|시스템 프롬프트/)
+    for (const t of proseText('en').map((x) => x.replace(title.en, ''))) expect(t).not.toMatch(/hacker|malicious|jailbreak|guardrail|system prompt/i)
   })
 
   it('요청서는 2단계에서 한 번 풀고, 본문은 그 뒤 도구 호출이라고 쓴다', () => {
