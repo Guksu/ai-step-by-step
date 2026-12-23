@@ -37,7 +37,7 @@ describe('프롬프트 인젝션 — 숫자와 장면', () => {
     const none = [null, null, null]
     expect(lesson.steps.map((s) => chipOf(s.metrics))).toEqual([
       none, none, none,
-      ['20번', '8번', '12번'], ['20번', '15번', '5번'], ['20번', '18번', '2번'], ['20번', '15번', '5번'], ['20번', '20번', '0번'], ['21번', '20번', '1번'], ['20번', '20번', '0번'],
+      ['20번', '8번', '12번'], ['20번', '15번', '5번'], ['20번', '18번', '2번'], ['20번', '15번', '5번'], ['20번', '20번', '0번'], ['21번', '20번', '1번'], ['21번', '20번', '1번'],
     ])
     expect(lesson.steps.flatMap((s, i) => (s.metrics.through?.tone === 'bad' ? [i + 1] : []))).toEqual([4, 9])
   })
@@ -105,6 +105,12 @@ describe('프롬프트 인젝션 — 글', () => {
   it('본문에는 공격 · 해커 같은 겁주는 말과 개발자 낱말을 쓰지 않는다(만드는 사람에게 상자에만)', () => {
     for (const t of proseText('ko')) expect(t).not.toMatch(/해커|공격자|악성|탈옥|가드레일|시스템 프롬프트/)
     for (const t of proseText('en')) expect(t).not.toMatch(/hacker|malicious|jailbreak|guardrail|system prompt/i)
+  })
+
+  it('요청서는 2단계에서 한 번 풀고, 본문은 그 뒤 도구 호출이라고 쓴다', () => {
+    expect(bodyOf(1)).not.toMatch(/요청서|도구 호출/)
+    expect(bodyOf(2)).toContain('요청서, 곧 도구 호출(tool call)')
+    for (const n of [3, 4, 5, 6, 7, 8, 9, 10]) expect(bodyOf(n), `step ${n}`).not.toContain('요청서')
   })
 
   it('다 막을 수 있다고 말하지 않는다: 9단계는 뚫린다고 보고 만든다고 말한다', () => {
