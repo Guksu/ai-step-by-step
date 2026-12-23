@@ -27,7 +27,7 @@ describe('문서 질의응답 설계 — 숫자와 장면', () => {
     expect([lesson.track, lesson.level]).toEqual(['builder', 'advanced'])
     expect(lessonMeta('document-qa')).toMatchObject({ ready: true, steps: lesson.steps.length })
     expect(lesson.goals.map((g) => g.step)).toEqual([4, 5, 6, 7, 8])
-    expect(LESSON_39.NEXT_READY).toBeNull()
+    expect(LESSON_39.NEXT_READY?.id).toBe('coding-agent')
   })
 
   it('지표 칩(설계 4절): 색인 지연은 3단계부터, 평가 세트의 두 값은 5단계부터', () => {
