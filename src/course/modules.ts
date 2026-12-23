@@ -135,7 +135,7 @@ export const MODULES: CourseModule[] = [
       L('what-not-to-share', '무엇을 넣으면 안 되나', 'What not to put in', { ...everyone, ready: true, steps: 10 }),
       L('how-much-to-trust', '어디까지 맡길까', 'How much to hand over', { ...everyone, ready: true, steps: 10 }),
       L('prompt-injection', '프롬프트 인젝션', 'Prompt injection', { ...builder, ready: true, steps: 10 }),
-      L('guardrails-permissions', '가드레일과 권한', 'Guardrails and permissions', builder),
+      L('guardrails-permissions', '가드레일과 권한', 'Guardrails and permissions', { ...builder, ready: true, steps: 10 }),
     ],
   },
   {
