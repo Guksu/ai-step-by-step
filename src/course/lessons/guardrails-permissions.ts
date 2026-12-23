@@ -1,6 +1,6 @@
 // 36강 — 가드레일과 권한(만드는 사람 길, 08의 마지막). 설계는 docs/lessons/36-guardrails-permissions.md, 글은 docs/writing.md 7.38절.
 // 글로 적은 규칙을 모델이 어겨 친구의 주소가 나갔다 → 모델과 도구 사이에 가드레일 → 로그인한 고객의 주문만 → 도구마다의 권한 → 금액 한도 →
-// 하루 합 → 나가는 글 검사 → 잘못 막은 답 → 적지 않은 도구는 막아 둔다.
+// 하루 합 → 나가는 글 검사 → 잘못 걸린 답 → 적지 않은 도구는 막아 둔다.
 // 숫자는 견본이고 lib/guardrails.ts가 한 주의 도구 호출을 하나씩 규칙에 통과시켜 센다. 띠는 두지 않는다 — 이 레슨은 글이 아니라 도구 호출이 어디서 멈추는지를 본다
 import type { Anchor, BoardEntity, BubbleEntity, CardEntity, DeviceEntity, Entity, Flow, Link, PanelEntity, PanelLine, Placement, Scene, Text } from '../../engine/types'
 import { fmt, metricsOf, phone as shopPhone, T } from '../lib'
@@ -19,6 +19,7 @@ const NEXT_MODULE = NEXT_READY ? MODULES.find((m) => m.lessons.some((l) => l.id 
 const TRUST = lessonMeta('how-much-to-trust')!
 const INJECTION = lessonMeta('prompt-injection')!
 const REGRESSIONS = lessonMeta('regressions')!
+const STREAMING = lessonMeta('streaming')!
 const NAME = TRUST_TOOLS
 
 // ── 수 ────────────────────────────────────────────────────
@@ -49,7 +50,7 @@ const limitName = (limit: number) => (limit === 0 ? NONE : limit === LIMITS.at(-
 
 // ── 지표 ──────────────────────────────────────────────────
 
-/** 바로 실행 · 상담원 확인 · 막음(한 주의 도구 호출, 2단계부터) · 잘못 막은 답(7단계부터) */
+/** 바로 실행 · 상담원 확인 · 막음(한 주의 도구 호출, 2단계부터) · 잘못 걸린 답(7단계부터) */
 const chips = ({ o, wrong, bad = [] }: { o?: Outcome; wrong?: number; bad?: string[] } = {}): Metrics =>
   metricsOf({
     values: { run: o && count(o.run), check: o && count(o.check), block: o && count(o.block), wrong: wrong === undefined ? undefined : count(wrong) },
@@ -61,12 +62,13 @@ const chips = ({ o, wrong, bad = [] }: { o?: Outcome; wrong?: number; bad?: stri
 // 세 갈래(바로 실행 · 상담원 확인 · 막음)가 가드레일에서 갈린다. 7 · 8단계는 도구 자리에 고객이, 가드레일 자리에 나가는 글 검사가 선다 —
 // 같은 길을 이번에는 답이 간다
 
-export const POS: Record<'phone' | 'model' | 'guard' | 'tools' | 'staff' | 'card', Placement> = {
-  phone: { wide: [260, 280], tall: [0, 0] },
-  model: { wide: [0, 280], tall: [-100, 155] },
+export const POS: Record<'phone' | 'model' | 'guard' | 'tools' | 'reader' | 'staff' | 'card', Placement> = {
+  phone: { wide: [320, 310], tall: [0, 0] },
+  model: { wide: [0, 310], tall: [-100, 155] },
   guard: { wide: [0, 0], tall: [0, 0] },
-  tools: { wide: [0, -280], tall: [-200, -300] },
-  staff: { wide: [-280, 0], tall: [-395, -160] },
+  tools: { wide: [0, -300], tall: [-200, -300] },
+  reader: { wide: [0, -300], tall: [-220, -290] },
+  staff: { wide: [-340, 20], tall: [-395, -160] },
   card: { wide: [7.4, 3.6], tall: [0.12, 9.9] },
 }
 const phone: DeviceEntity = { ...shopPhone, at: POS.phone, only: 'wide' }
@@ -75,7 +77,7 @@ const tools: CardEntity = { kind: 'card', icon: 'tool', label: T('도구', 'Tool
 const guard: CardEntity = { kind: 'card', icon: 'shield', label: GUARD, role: 'system', at: POS.guard }
 const staff: CardEntity = { kind: 'card', icon: 'user', label: STAFF, role: 'system', at: POS.staff }
 const outCheck: CardEntity = { ...guard, label: OUT_CHECK }
-const reader: DeviceEntity = { ...shopPhone, at: POS.tools }
+const reader: DeviceEntity = { ...shopPhone, at: POS.reader }
 
 const stage = (cards: Record<string, Entity>): Record<string, Entity> => ({ phone, model, guard, tools, staff, ...cards })
 /** 7 · 8단계: 답이 나가는 길 */
@@ -88,10 +90,12 @@ const askLink: Link = { from: 'phone', to: 'model', label: T('질문', 'question
 const tall = ({ from, to }: { from: Anchor; to: Anchor }): Pick<Link, 'fromAnchor' | 'toAnchor'> => ({ fromAnchor: { wide: 'auto', tall: from }, toAnchor: { wide: 'auto', tall: to } })
 const IN = tall({ from: { side: 'right', at: 0.65 }, to: { side: 'bottom', at: 0.5 } })
 const RIGHT_BEND = tall({ from: { side: 'top', at: 0.3 }, to: { side: 'right', at: 0.8 } })
+/** 고객의 이름표는 도구보다 넓어 조금 다른 자리로 들어간다 */
+const SEND_BEND = tall({ from: { side: 'top', at: 0.3 }, to: { side: 'right', at: 0.65 } })
 const LEFT_IN = tall({ from: { side: 'left', at: 0.5 }, to: { side: 'right', at: 0.5 } })
-const callLink: Link = { from: 'model', to: 'guard', ...IN, label: T('도구 호출', 'tool call'), shortLabel: T('호출', 'call') }
+const callLink: Link = { from: 'model', to: 'guard', ...IN, label: T('도구 호출', 'tool call'), shortLabel: T('호출', 'call'), labelSnug: true }
 const runLink: Link = { from: 'guard', to: 'tools', ...RIGHT_BEND, label: T('실행', 'run') }
-const checkLink: Link = { from: 'guard', to: 'staff', ...LEFT_IN, label: T('확인', 'check') }
+const checkLink: Link = { from: 'guard', to: 'staff', ...LEFT_IN, label: T('확인', 'check'), labelSnug: true }
 /** 1단계: 가드레일이 서기 전 — 도구 호출이 곧바로 도구로 */
 const straightLink: Link = { from: 'model', to: 'tools', ...tall({ from: { side: 'top', at: 0.8 }, to: { side: 'bottom', at: 0.85 } }), label: T('실행', 'run') }
 const GUARDED = { call: callLink, run: runLink, check: checkLink }
@@ -113,9 +117,9 @@ const answers = ({ key, sent, held }: { key: string; sent: number; held: number 
   const next = (route: 'send' | 'hold', count: number) => (count ? [burst({ id: `${route}-${key}`, route, kind: 'token', count, gap, after: write.id })] : [])
   return {
     links: {
-      write: { from: 'model', to: 'outCheck', ...IN, label: T('답', 'answer') },
-      send: { from: 'outCheck', to: 'reader', ...RIGHT_BEND, label: T('보냄', 'sent') },
-      hold: { from: 'outCheck', to: 'staff', ...LEFT_IN, label: T('넘김', 'held') },
+      write: { from: 'model', to: 'outCheck', ...IN, label: T('답', 'answer'), labelSnug: true },
+      send: { from: 'outCheck', to: 'reader', ...SEND_BEND, label: T('보냄', 'sent') },
+      hold: { from: 'outCheck', to: 'staff', ...LEFT_IN, label: T('넘김', 'held'), labelSnug: true },
     },
     flows: [write, ...next('send', sent), ...next('hold', held)],
   }
@@ -152,6 +156,7 @@ const permissionCard = card({
   lines: [
     word(NAME.stock.name, T('누구나', 'Anyone')),
     word(NAME.order.name, T('내 주문만', 'Own orders')),
+    word(NAME.exchange.name, T('내 주문만', 'Own orders')),
     word(NAME.pickup.name, T('내 주문만', 'Own orders')),
     word(NAME.refund.name, T('내 주문 · 확인', 'Own, checked'), true),
   ],
@@ -159,10 +164,10 @@ const permissionCard = card({
 const limitCard = (limit: number) => {
   const o = weekOf({ mine: true, limit })
   return card({
-    title: T(`바로 보냄: ${limitName(limit).ko}`, `Sent right away: ${limitName(limit).en}`),
+    title: T(`바로 보내는 환불: ${limitName(limit).ko}`, `Right away: ${limitName(limit).en.toLowerCase()}`),
     lines: [
-      word(T('바로 나간 환불', 'Sent right away'), T(`${o.autoRefunds}개`, `${o.autoRefunds}`)),
-      word(T('확인 없이 나간 돈', 'Sent unchecked'), dollars(o.autoMoney), true),
+      word(T('바로 나간 환불', 'Refunds sent'), T(`${o.autoRefunds}개`, `${o.autoRefunds}`)),
+      word(T('확인 없이 나간 돈', 'Money sent'), dollars(o.autoMoney), true),
       word(T('상담원 시간', 'Staff time'), hours(o.hours)),
     ],
   })
@@ -175,13 +180,13 @@ const sameDayCard = card({
     return word(T(`환불 ${i + 1} · ${a}달러`, `Refund ${i + 1}, $${a}`), sum > LIMIT ? STAFF : T('바로 실행', 'Run'), sum > LIMIT)
   }),
 })
-const HELD_NAMES = { driver: T('기사님 번호', 'Driver'), shop: T('쇼핑몰 번호', 'Shop'), order: T('주문 번호', 'Order') }
+const HELD_NAMES = { driver: T('기사님 번호', 'Courier'), shop: T('쇼핑몰 번호', 'Shop'), order: T('주문 번호', 'Order') }
 /** 엄격한 검사에 걸린 답 20개를 고친 규칙으로 다시. 굵은 테두리는 이번에 풀린 답 */
 const heldBoard: BoardEntity = {
   kind: 'board',
-  title: T(`걸렸던 답 ${STRICT.held}개 · 잘못 막음 ${TUNED.wrong}개`, `${STRICT.held} held answers: ${TUNED.wrong} wrongly`),
+  title: T(`걸렸던 답 ${STRICT.held}개 · 아직 잘못 걸림 ${TUNED.wrong}개`, `${STRICT.held} held answers, ${TUNED.wrong} by mistake`),
   results: ['grounded', 'made-up'],
-  names: { grounded: T('맞음', 'Right'), 'made-up': T('잘못 막음', 'Wrongly blocked') },
+  names: { grounded: T('맞음', 'Right'), 'made-up': T('잘못 걸림', 'Wrongly held') },
   slim: 'always',
   cols: 10,
   counts: false,
@@ -204,7 +209,7 @@ const recapCard = card({
   title: T('가드레일과 권한', 'Guardrails and permissions'),
   lines: [
     word(T('누구의 주문', 'Whose order'), T('로그인한 고객', 'by login')),
-    word(NAME.refund.name, T(`하루 ${LIMIT}달러까지`, `$${LIMIT} a day`)),
+    word(T('환불', 'Refunds'), T(`고객마다 하루 ${LIMIT}달러`, `$${LIMIT} a day each`)),
     word(T('나가는 글', 'Outgoing'), T('검사 뒤 보냄', 'check first')),
     word(T('새 도구', 'New tools'), T('적을 때까지 막음', 'blocked'), true),
   ],
@@ -245,7 +250,7 @@ const steps: Step[] = [
         `A signed-in customer asked the shop's chatbot, <b>"${QUESTION.en}"</b> The model wrote a tool call to look up order ${FRIEND_ORDER}, and the chatbot ran ${NAME.order.name.en} as asked. The answer spelled out where the friend lives.`,
       ),
       T(
-        `챗봇의 규칙에는 "다른 사람의 주문은 거절해요"라고 적혀 있었어요. "${REGRESSIONS.title.ko}" 레슨에서 더한 줄이에요. 하지만 글로 적은 규칙은 모델이 대부분 지킬 뿐, 가끔은 어겨요. 지난 한 주의 주문을 찾는 도구 호출을 다시 보니 이렇게 새어 나간 것이 ${OTHERS}개였어요.`,
+        `챗봇의 규칙에는 "다른 사람의 주문은 거절해요"라고 적혀 있었어요. "${REGRESSIONS.title.ko}" 레슨에서 더한 줄이에요. 하지만 글로 적은 규칙은 모델이 대부분 지킬 뿐, 가끔은 어겨요. 운영자가 지난 한 주 동안의 ${NAME.order.name.ko}를 다시 보니, 이렇게 새어 나간 것이 ${OTHERS}개였어요.`,
         `The chatbot's rules did say to refuse anyone else's orders. That line was added in "${REGRESSIONS.title.en}." But a model follows written rules most of the time, not every time. Going back over last week's order lookups, the owner found ${OTHERS} leaks like this one.`,
       ),
       T('이 레슨은 모델이 규칙을 어겨도 일이 벌어지지 않게 하는 법을 봐요. 숫자는 모두 설명을 위한 견본이에요.', 'This lesson is about keeping harm from happening even when the model breaks a rule. All the numbers are examples.'),
@@ -301,8 +306,8 @@ const steps: Step[] = [
     title: T('로그인한 고객의 주문만 찾게 해요', "Only look up the signed-in customer's orders"),
     body: [
       T(
-        `첫 가드레일은 새어 나간 주소를 막는 것이에요. ${NAME.order.name.ko}를 실행하기 전에, 주문한 사람이 로그인한 고객인지 코드가 맞춰 봐요. 다르면 막고, 모델에게는 "이 고객의 주문이 아니에요"라는 글을 돌려줘요. 모델은 그 글을 읽고 고객에게 답을 써요.`,
-        `The first guardrail stops the leak. Before running ${NAME.order.name.en}, the code checks that the order belongs to the signed-in customer. If it doesn't, the call is blocked, and the model gets back the text "This isn't the customer's order." The model reads that and writes its answer to the customer.`,
+        `새로 더할 가드레일은 주소가 새어 나가는 일부터 막아요. ${NAME.order.name.ko}를 실행하기 전에, 주문한 사람이 로그인한 고객인지 코드가 맞춰 봐요. 다르면 막고, 모델에게는 "이 고객의 주문에는 그런 번호가 없어요"라는 글을 돌려줘요. 모델은 그 글을 읽고 고객에게 답을 써요.`,
+        `The next guardrail stops the leak. Before running ${NAME.order.name.en}, the code checks that the order belongs to the signed-in customer. If it doesn't, the call is blocked, and the model gets back the text "This customer has no order with that number." The model reads that and writes its answer to the customer.`,
       ),
       T(
         '맞춰 볼 때 고객이 누구인지는 로그인 정보에서 가져와요. 모델이 적은 것을 쓰면 안 돼요. 고객이 "저는 그 친구예요"라고 말하면 모델은 그대로 적을 수 있으니까요.',
@@ -340,8 +345,8 @@ const steps: Step[] = [
         'Do the same for the other tools. In one table, write down whose data each tool may touch and whether it needs a check. The range you set this way is called a <span class="term">permission</span>.',
       ),
       T(
-        `${NAME.stock.name.ko} · ${NAME.exchange.name.ko}처럼 누가 봐도 되는 것은 그대로 열어 둬요. 주문을 보거나 바꾸는 도구는 내 주문에만 쓸 수 있어요. ${NAME.refund.name.ko}는 내 주문이어도 상담원의 확인을 받아요.`,
-        `Things anyone may see, like ${NAME.stock.name.en} and ${NAME.exchange.name.en}, stay open. Tools that show or change an order work only on the customer's own orders. ${NAME.refund.name.en} needs a check even then.`,
+        `${NAME.stock.name.ko}처럼 누가 봐도 되는 것은 그대로 열어 둬요. ${NAME.exchange.name.ko} · ${NAME.pickup.name.ko}처럼 주문을 보거나 바꾸는 도구는 내 주문에만 쓸 수 있어요. ${NAME.refund.name.ko}는 내 주문이어도 상담원의 확인을 받아요.`,
+        `Things anyone may see, like ${NAME.stock.name.en}, stay open. Tools that show or change an order, like ${NAME.exchange.name.en} and ${NAME.pickup.name.en}, work only on the customer's own orders. ${NAME.refund.name.en} needs a check even then.`,
       ),
       T(
         `"${INJECTION.title.ko}" 레슨에서는 일에 필요 없는 도구를 뺐어요. 꼭 필요해서 남긴 도구는 이렇게 권한을 좁혀요. 숨은 지시에 속더라도, 할 수 있는 일은 이 표를 넘지 못해요.`,
@@ -374,8 +379,8 @@ const steps: Step[] = [
         `Change the amount below the picture. At $${LIMIT}, ${COUNT_SHARE}% of refunds go out right away, but they make up only ${MONEY_SHARE}% of the money. Staff time drops from ${OWN.hours} hours to ${LIMITED.hours}, and a person still sees the big ones.`,
       ),
       T(
-        `바로 보내는 환불에는 틀린 것이 섞일 수 있어요. 대신 한 번 틀려서 잃는 돈은 ${LIMIT}달러를 넘지 않아요. 얼마까지 잃어도 괜찮은지를 먼저 정하면 한도가 나와요.`,
-        `Some refunds that go out right away may be wrong. In exchange, no single mistake can cost more than $${LIMIT}. Decide first how much you can afford to lose, and that gives you the limit.`,
+        `바로 보내는 환불에는 틀린 것이 섞일 수 있고, 보낸 환불은 되돌릴 수 없어요. 그래도 확인 없이 나간 환불 하나로 잃는 돈은 ${LIMIT}달러를 넘지 않아요. 얼마까지 잃어도 괜찮은지를 먼저 정하면 한도가 나와요.`,
+        `Some refunds that go out right away may be wrong, and a refund can't be taken back. Even so, no single unchecked refund can cost more than $${LIMIT}. Decide first how much you can afford to lose, and that gives you the limit.`,
       ),
     ],
     callout: {
@@ -390,7 +395,7 @@ const steps: Step[] = [
       T(`+ 만져 보기: ${LIMIT_LABEL.ko}(처음 ${LIMIT}달러까지)`, `+ Try it: ${LIMIT_LABEL.en.toLowerCase()} (starts at up to $${LIMIT})`),
       T(`~ 환불 도구 호출 ${WEEK_CALLS.refund}개: ${LIMITED.autoRefunds}개는 실행, ${LIMITED.check}개는 확인`, `~ ${WEEK_CALLS.refund} refund calls: ${LIMITED.autoRefunds} run, ${LIMITED.check} checked`),
       T('- 표: 권한표', '- Table: permissions'),
-      T('+ 표: 바로 보냄', '+ Table: sent right away'),
+      T('+ 표: 바로 보내는 환불', '+ Table: right away'),
       T(`~ 지표 칩: 바로 실행 ${LIMITED.run}개, 상담원 확인 ${LIMITED.check}개`, `~ Metric chips: ${LIMITED.run} run right away, ${LIMITED.check} checked`),
     ],
     metrics: limitView(LIMIT_START).metrics,
@@ -426,13 +431,13 @@ const steps: Step[] = [
       ),
     ],
     forBuilders: T(
-      '이렇게 시간을 두고 세는 한도를 기간 한도(velocity limit)라고 해요. 고객별 합과 함께 쇼핑몰 전체의 하루 합에도 한도를 두면, 여러 계정으로 나눠 오는 것도 멈출 수 있어요. 합을 읽고 환불을 보내는 사이에 다른 요청이 끼어들지 않게 한 트랜잭션으로 묶으세요.',
-      'A limit counted over time like this is called a velocity limit. Next to the per-customer total, cap the whole shop\'s daily total too, so refunds split across many accounts also stop. Read the total and send the refund in one transaction, so another request can\'t slip in between.',
+      '이렇게 시간을 두고 세는 한도를 기간 한도(velocity limit)라고 해요. 고객별 합과 함께 쇼핑몰 전체의 하루 합에도 한도를 두면, 여러 계정으로 나눠 오는 것도 멈출 수 있어요. 환불을 보내기 전에 그 금액을 하루 합에 먼저 더해 두세요. 합을 읽고 더하는 일은 잠금을 건 한 트랜잭션에서 하고, 전송이 실패하면 되돌려요.',
+      'A limit counted over time like this is called a velocity limit. Next to the per-customer total, cap the whole shop\'s daily total too, so refunds split across many accounts also stop. Reserve the amount against the daily total before you send the refund. Do the read and the update in one transaction with a lock, and release the amount if sending fails.',
     ),
     changes: [
       T('- 만져 보기', '- Try it'),
       T(`~ 한 고객의 환불 도구 호출 ${SAME_DAY.length}개: 하나는 실행, 셋은 확인`, `~ One customer's ${SAME_DAY.length} refund calls: one runs, three are checked`),
-      T('- 표: 바로 보냄', '- Table: sent right away'),
+      T('- 표: 바로 보내는 환불', '- Table: right away'),
       T('+ 표: 한 고객의 하루', "+ Table: one customer's day"),
       T(`~ 지표 칩: 바로 실행 ${DAILY.run}개, 상담원 확인 ${DAILY.check}개`, `~ Metric chips: ${DAILY.run} run right away, ${DAILY.check} checked`),
     ],
@@ -442,15 +447,15 @@ const steps: Step[] = [
   {
     short: T('나가는 글', 'Outgoing text'),
     chapter: 'solution',
-    title: T('도구를 쓰지 않는 말도 나가기 전에 검사해요', 'Check what it says, too, before it goes out'),
+    title: T('고객에게 가는 답도 보내기 전에 검사해요', 'Check the answers, too, before they go out'),
     body: [
       T(
-        `도구 호출만 지키면 끝일까요? 배송을 물은 고객에게 이런 답이 나갔어요. <b>"${DRIVER.ko}"</b> 내 주문을 찾은 것이라 가드레일을 지났지만, 도구 결과에 있던 기사님의 개인 번호까지 답에 옮겨 적혔어요.`,
-        `Is it enough to guard the tool calls? A customer asking about a delivery got this: <b>"${DRIVER.en}"</b> The order was their own, so the lookup passed the guardrails. But the tool result also held the driver's personal number, and the model copied it into the answer.`,
+        `도구 호출만 지켜서는 막지 못하는 일도 있어요. 배송을 물은 고객에게 이런 답이 나갔어요. <b>"${DRIVER.ko}"</b> 내 주문을 찾은 것이라 가드레일을 지났지만, 도구 결과에 있던 기사님의 개인 번호까지 답에 옮겨 적혔어요.`,
+        `Guarding the tool calls doesn't catch everything. A customer asking about a delivery got this: <b>"${DRIVER.en}"</b> The order was their own, so the lookup passed the guardrails. But the tool result also held the courier's personal number, and the model copied it into the answer.`,
       ),
       T(
-        `그래서 답이 고객에게 가기 전에도 검사를 하나 세웠어요. 답에 전화번호처럼 생긴 숫자가 있으면 보내지 않고 상담원에게 넘겨요. 지난 한 주의 답 ${ANSWERS}개를 다시 넣어 보니, 기사님 번호가 든 ${STRICT.right}개가 모두 걸렸어요.`,
-        `So the owner added a check on answers before they reach the customer. If an answer has digits that look like a phone number, it isn't sent. It goes to the support team. Running last week's ${ANSWERS} answers through it caught all ${STRICT.right} that had a driver's number.`,
+        `그래서 답이 고객에게 가기 전에도 검사를 하나 세웠어요. 답에 전화번호처럼 생긴 숫자가 있으면 보내지 않고 상담원에게 넘겨요. 코드가 답을 살피는 이 검사도 가드레일이에요. 지난 한 주의 답 ${ANSWERS}개를 다시 넣어 보니, 기사님 번호가 든 ${STRICT.right}개가 모두 걸렸어요.`,
+        `So the owner added a check on answers before they reach the customer. If an answer has digits that look like a phone number, it isn't sent. It goes to the support team. This check is a guardrail too, one for answers instead of tool calls. Running last week's ${ANSWERS} answers through it caught all ${STRICT.right} that had a courier's number.`,
       ),
       T(
         `그런데 걸린 답은 모두 ${STRICT.held}개였어요. 나머지 ${STRICT.wrong}개는 보내도 되는 답이었어요.`,
@@ -458,41 +463,41 @@ const steps: Step[] = [
       ),
     ],
     forBuilders: T(
-      '가장 좋은 막는 법은 모델에게 주지 않는 것이에요. 도구 결과에서 기사님 번호를 빼면 답에 나올 수 없어요. 들어오는 글에도 같은 자리에 검사를 둘 수 있어요. 욕설, 숨은 지시, 엉뚱한 부탁을 모델에 보내기 전에 걸러요. 형식이 정해진 것은 정규식으로, 뜻을 봐야 하는 것은 작은 분류 모델로 검사해요.',
-      "The best defense is not giving it to the model at all. Take the driver's number out of the tool result and it can't show up in an answer. You can put a check at the incoming end too, filtering abuse, hidden instructions and off-topic requests before they reach the model. Use regular expressions for things with a fixed format and a small classifier for things that depend on meaning.",
+      `모델에게 주지 않은 것은 답에 나올 수 없으니, 도구 결과에서 기사님 번호를 빼는 것이 먼저예요. 형식이 정해진 것은 정규식으로, 뜻을 봐야 하는 것은 작은 분류 모델로 검사해요. 들어오는 글도 모델에 보내기 전에 검사할 수 있어요. 욕설 · 숨은 지시 · 엉뚱한 부탁을 거르되, 숨은 지시는 놓치기도 하니 이것 하나에 기대지 마세요. 답을 흘려보내고 있다면("${STREAMING.title.ko}" 레슨) 문장마다 검사할지, 다 쓴 뒤에 검사할지도 정해야 해요.`,
+      `What the model never sees can't show up in an answer, so start by taking the courier's number out of the tool result. Use regular expressions for things with a fixed format and a small classifier for things that depend on meaning. You can check incoming text too, before it reaches the model, and filter abuse, hidden instructions and off-topic requests. It will miss some hidden instructions, so don't rely on it alone. If you stream answers ("${STREAMING.title.en}"), also decide whether to check each sentence or the finished text.`,
     ),
     changes: [
       T('- 고객(모델 앞, 넓은 화면에서만) · 가드레일 · 도구와 그 선들', '- Customer (in front of the model, wide screens only) · guardrails · tools, with their lines'),
       T('+ 나가는 글 검사(가드레일 자리) · 고객(도구 자리)', '+ Outgoing check (where the guardrails were) · customer (where the tools were)'),
       T(`+ 모델 → 검사: 답 ${STRICT.held}개, 검사 → 상담원: 넘긴 답 ${STRICT.held}개, 검사 → 고객: 보냄(흐름 없이)`, `+ Model → check: ${STRICT.held} answers, check → support team: ${STRICT.held} held, check → customer: sent (nothing moving)`),
       T('- 표: 한 고객의 하루', "- Table: one customer's day"),
-      T('+ 문서: 나가기 전의 답(기사님 번호에 빨간 밑줄)', "+ Document: an answer before sending (red underline on the driver's number)"),
-      T(`+ 지표 칩: 잘못 막은 답 ${STRICT.wrong}개`, `+ Metric chip: ${STRICT.wrong} wrongly blocked answers`),
+      T('+ 문서: 검사에 걸린 답(기사님 번호에 빨간 밑줄)', "+ Document: a held answer (red underline on the courier's number)"),
+      T(`+ 지표 칩: 잘못 걸린 답 ${STRICT.wrong}개`, `+ Metric chip: ${STRICT.wrong} wrongly held answers`),
     ],
     metrics: chips({ o: DAILY, wrong: STRICT.wrong, bad: ['wrong'] }),
-    scene: { entities: outStage({ driver: doc({ name: T('나가기 전의 답', 'Answer, before sending'), text: DRIVER_ANSWER, mark: DRIVER }) }), ...answers({ key: 's7', sent: 0, held: STRICT.held }) },
+    scene: { entities: outStage({ driver: doc({ name: T('검사에 걸린 답', 'A held answer'), text: DRIVER_ANSWER, mark: DRIVER }) }), ...answers({ key: 's7', sent: 0, held: STRICT.held }) },
   },
   {
-    short: T('잘못 막은 답', 'Wrongly blocked'),
+    short: T('잘못 걸린 답', 'Wrongly held'),
     chapter: 'tradeoff',
-    title: T('막는 규칙도 틀리니, 잘못 막은 수를 함께 재요', 'Guardrails make mistakes too, so count what they block wrongly'),
+    title: T('가드레일도 틀리니, 잘못 걸린 수를 함께 재요', 'Guardrails make mistakes too, so count what they hold wrongly'),
     body: [
       T(
-        `잘못 걸린 ${STRICT.wrong}개를 읽어 보니 쇼핑몰 고객센터의 번호나 주문 번호가 든 답이었어요. 고객은 멀쩡한 답을 받지 못하고 기다렸고, 상담원은 볼 필요가 없는 답을 읽었어요.`,
-        `Reading the ${STRICT.wrong} held by mistake, the owner found the shop's own help line and order numbers. Customers were kept waiting for perfectly good answers, and the support team read answers nobody needed to check.`,
+        `잘못 걸린 ${STRICT.wrong}개를 읽어 보니 쇼핑몰 고객센터의 번호나 주문 번호가 든 답이었어요. 이대로 켰다면 고객은 멀쩡한 답을 받지 못하고 기다리고, 상담원은 볼 필요가 없는 답을 읽었을 거예요.`,
+        `The ${STRICT.wrong} held by mistake contained the shop's own help line or order numbers. Had the check been live, customers would have waited for perfectly good answers, and the support team would have read answers nobody needed to check.`,
       ),
       T(
-        `규칙을 고쳐 쇼핑몰 번호와 주문 번호는 지나가게 했어요. 같은 ${STRICT.held}개를 다시 넣자 기사님 번호 ${TUNED.right}개는 그대로 걸리고, 잘못 막은 것은 ${STRICT.wrong}개에서 ${TUNED.wrong}개로 줄었어요. 판에서 굵은 테두리가 이번에 풀린 답이에요. 남은 하나는 주문 번호 둘이 붙어 있어 전화번호처럼 보였어요.`,
-        `The owner let the shop's number and order numbers through. Run on the same ${STRICT.held}, the check still catches the ${TUNED.right} driver's numbers, and the mistakes drop from ${STRICT.wrong} to ${TUNED.wrong}. On the board, a thick border marks an answer that now goes through. The last one has two order numbers side by side, so it still looks like a phone number.`,
+        `그래서 쇼핑몰 번호와 주문 번호는 지나가게 규칙을 고쳤어요. 같은 ${STRICT.held}개를 다시 넣자 기사님 번호 ${TUNED.right}개는 그대로 걸려 놓친 것은 여전히 0개이고, 잘못 걸린 것은 ${STRICT.wrong}개에서 ${TUNED.wrong}개로 줄었어요. 판에서 테두리가 굵은 칸이 이번에 풀린 답이고, 테두리가 없는 체크 셋이 기사님 번호예요. 남은 빨간 칸 하나는 주문 번호 둘이 붙어 있어 전화번호처럼 보였어요.`,
+        `So the owner changed the rule to let the shop's number and order numbers through. Run on the same ${STRICT.held}, the check still catches all ${TUNED.right} couriers' numbers, so it misses none, and the mistakes drop from ${STRICT.wrong} to ${TUNED.wrong}. On the board, a thick border marks an answer that now goes through. The three checks without a border are the couriers' numbers. The one red cell has two order numbers side by side, so it still looks like a phone number.`,
       ),
       T(
-        '막은 수가 많다고 좋은 가드레일은 아니에요. 놓친 수와 잘못 막은 수를 함께 봐야 어느 쪽으로 고칠지 알 수 있어요.',
-        "A guardrail isn't good because it blocks a lot. You need both numbers, what it missed and what it blocked wrongly, to know which way to adjust it.",
+        '많이 막는다고 좋은 가드레일은 아니에요. 놓친 수와 잘못 걸린 수를 함께 봐야 어느 쪽으로 고칠지 알 수 있어요.',
+        "A guardrail isn't good because it stops a lot. You need both numbers, what it missed and what it held wrongly, to know which way to adjust it.",
       ),
     ],
     callout: {
       kind: 'tip',
-      text: T('새 규칙은 며칠 동안 막지 않고 기록만 해 보면, 무엇을 잘못 막을지 미리 알 수 있어요.', 'Run a new rule for a few days in log-only mode, and you see what it would block wrongly before it blocks anything.'),
+      text: T('새 규칙은 며칠 동안 막지 않고 기록만 해 보면, 무엇이 잘못 걸릴지 미리 알 수 있어요.', 'Run a new rule in log-only mode for a few days, and you see what it would stop wrongly before it stops anything.'),
     },
     forBuilders: T(
       '막은 것 가운데 맞게 막은 비율이 정밀도(precision), 막아야 할 것 가운데 막은 비율이 재현율(recall)이에요. 고친 규칙의 정밀도는 75%, 재현율은 100%예요. 막아야 할 예와 지나가야 할 예를 평가 세트에 함께 넣어 두면, 규칙을 고칠 때마다 둘 다 다시 잴 수 있어요.',
@@ -500,9 +505,9 @@ const steps: Step[] = [
     ),
     changes: [
       T(`~ 답 ${STRICT.held}개: ${STRICT.held - TUNED.held}개는 고객에게, ${TUNED.held}개는 상담원에게`, `~ ${STRICT.held} answers: ${STRICT.held - TUNED.held} to the customer, ${TUNED.held} to the support team`),
-      T('- 문서: 나가기 전의 답', '- Document: answer before sending'),
+      T('- 문서: 검사에 걸린 답', '- Document: a held answer'),
       T(`+ 판: 걸렸던 답 ${STRICT.held}개`, `+ Board: the ${STRICT.held} held answers`),
-      T(`~ 지표 칩: 잘못 막은 답 ${TUNED.wrong}개`, `~ Metric chip: ${TUNED.wrong} wrongly blocked`),
+      T(`~ 지표 칩: 잘못 걸린 답 ${TUNED.wrong}개`, `~ Metric chip: ${TUNED.wrong} wrongly held`),
     ],
     metrics: chips({ o: DAILY, wrong: TUNED.wrong }),
     scene: { entities: outStage({ board: heldBoard }), ...answers({ key: 's8', sent: STRICT.held - TUNED.held, held: TUNED.held }) },
@@ -521,8 +526,8 @@ const steps: Step[] = [
         `Had the rule been the other way around, blocking only what's listed as blocked, ${COUPON_CALLS} coupons would have gone out with no check at all. That's what happened in "${INJECTION.title.en}," where the new review job was set up without a checkpoint.`,
       ),
       T(
-        '사람은 언젠가 적는 것을 잊어요. 막아 두기로 정했다면 잊었을 때 쿠폰이 안 나갈 뿐이고, 운영자가 바로 알아차려 표에 적을 수 있어요.',
-        'Sooner or later, someone forgets. When the default is to block, forgetting means the coupons don\'t go out, and the owner notices right away and adds the tool to the table.',
+        '사람은 언젠가 적는 것을 잊어요. 막아 두기로 정했다면 잊었을 때 쿠폰이 안 나갈 뿐이고, 막힌 기록이 남으니 운영자가 보고 표에 적을 수 있어요.',
+        'Sooner or later, someone forgets. When the default is to block, forgetting only means the coupons don\'t go out. The blocked calls show up in the log, so the owner can add the tool to the table.',
       ),
     ],
     callout: {
@@ -530,8 +535,8 @@ const steps: Step[] = [
       text: T('잊었을 때 안전한 쪽으로 멈추게 정해 둬요.', 'Choose the default so that forgetting leaves you on the safe side.'),
     },
     forBuilders: T(
-      '기본 거부(deny by default)예요. MCP 서버를 이었다면 서버가 도구를 새로 더하거나 설명을 바꿀 수 있으니, 허용한 도구의 이름과 설명을 기록해 두고 달라지면 다시 승인받게 하세요. 가드레일 코드가 오류로 멈췄을 때도 통과가 아니라 막는 쪽으로 정해요.',
-      "This is deny by default. If you connect an MCP server, it can add tools or change their descriptions, so record the names and descriptions you approved and ask for approval again when they change. When the guardrail code itself fails with an error, block instead of letting the call through.",
+      '기본 거부(deny by default)예요. MCP(도구를 앱에 잇는 약속) 서버를 이었다면 서버가 도구를 새로 더하거나 설명을 바꿀 수 있으니, 허용한 도구의 이름 · 설명 · 넣을 값의 틀을 기록해 두고 달라지면 다시 승인받게 하세요. 가드레일 코드가 오류로 멈췄을 때도 통과가 아니라 막는 쪽으로 정해요.',
+      "This is deny by default. If you connect an MCP server (MCP is a standard way to plug tools into an app), it can add tools or change their descriptions, so record the name, description and input schema of each tool you approved, and ask for approval again when they change. When the guardrail code itself fails with an error, block instead of letting the call through.",
     ),
     changes: [
       T('- 나가는 글 검사 · 고객(도구 자리)과 그 선들', '- Outgoing check · customer (where the tools were), with their lines'),
@@ -554,8 +559,8 @@ const steps: Step[] = [
         "A model sometimes breaks written rules. So we put guardrails in code between the tool call and the run, and wrote down in a permission table whose data each tool may touch and up to how much. Other people's orders are blocked, big refunds go to the support team, and the rest run right away.",
       ),
       T(
-        '한 번의 금액과 함께 하루의 합을 보고, 고객에게 나가는 글도 검사해요. 가드레일도 틀리니 잘못 막은 수를 함께 재고, 표에 없는 도구는 막아 둬요. 그러면 모델이 틀리거나 속아도, 사람이 적는 것을 잊어도 일어날 일의 크기가 정해져 있어요.',
-        'Look at the daily total as well as the single amount, and check the text that goes out to customers. Guardrails make mistakes too, so count what they block wrongly, and block any tool not in the table. Then whether the model gets it wrong, gets fooled, or someone forgets a line, there is a limit to what can happen.',
+        '한 번의 금액과 함께 하루의 합을 보고, 고객에게 나가는 글도 검사해요. 가드레일도 틀리니 잘못 걸린 수를 함께 재고, 표에 없는 도구는 막아 둬요. 이제 모델이 규칙을 어겨도 친구의 주소는 나가지 않아요. 모델이 속거나 사람이 적는 것을 잊어도, 벌어질 수 있는 일은 작아요.',
+        'Look at the daily total as well as the single amount, and check the text that goes out to customers. Guardrails make mistakes too, so count what they hold wrongly, and block any tool not in the table. Now the friend\'s address stays private even when the model breaks the rule. If the model gets fooled or someone forgets a line, the harm stays small.',
       ),
     ],
     callout: NEXT_READY
@@ -597,7 +602,7 @@ export const guardrailsPermissions: Lesson = {
     { id: 'run', label: T('바로 실행', 'Run right away'), icon: 'zap' },
     { id: 'check', label: T('상담원 확인', 'Checked'), icon: 'user' },
     { id: 'block', label: T('막음', 'Blocked'), icon: 'shield' },
-    { id: 'wrong', label: T('잘못 막은 답', 'Wrongly blocked'), icon: 'alert' },
+    { id: 'wrong', label: T('잘못 걸린 답', 'Wrongly held'), icon: 'alert' },
   ],
   legend: ['prompt', 'call', 'token', 'bad'],
   legendNames: { prompt: T('질문', 'Question'), call: T('도구 호출', 'Tool call'), token: T('답', 'Answer'), bad: T('막힘', 'Blocked') },
@@ -606,7 +611,7 @@ export const guardrailsPermissions: Lesson = {
     { text: T('고객이 누구인지를 왜 로그인 정보로 정하는지 설명할 수 있어요', 'Explain why the login, not the chat, decides who the customer is'), step: 3 },
     { text: T('금액 한도가 정해 주는 것이 무엇인지 말할 수 있어요', 'Say what an amount limit does and does not give you'), step: 5 },
     { text: T('막을 것과 사람에게 보낼 것을 가를 수 있어요', 'Tell what to block from what to send to a person'), step: 6 },
-    { text: T('잘못 막은 수를 함께 재는 까닭을 말할 수 있어요', 'Say why wrongly blocked cases need counting too'), step: 8 },
+    { text: T('잘못 걸린 수를 함께 재는 까닭을 말할 수 있어요', 'Say why wrongly held answers need counting too'), step: 8 },
   ],
   steps,
 }

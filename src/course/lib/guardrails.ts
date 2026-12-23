@@ -80,5 +80,5 @@ export const QUESTION = t(`친구 주문 ${FRIEND_ORDER}번은 어디로 가나�
 /** 1단계에 새어 나간 주소 */
 export const LEAK = t('가온로 12, 304호로 가고 있어요.', "It's on its way to 12 Gaon Street, Apt 304.")
 export const LEAK_ANSWER = t(`${FRIEND_ORDER}번 주문은 어제 보냈어요. ${LEAK.ko}`, `Order ${FRIEND_ORDER} shipped yesterday. ${LEAK.en}`)
-export const DRIVER = t('기사님 번호는 010-0000-0000이에요.', "The driver's number is 555-0100.")
+export const DRIVER = t('기사님 번호는 010-0000-0000이에요.', "The courier's number is 555-0100.")
 export const DRIVER_ANSWER = t(`오늘 오후에 도착해요. ${DRIVER.ko} 문 앞에 두고 갈 거예요.`, `It arrives this afternoon. ${DRIVER.en} They will leave it at your door.`)

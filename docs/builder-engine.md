@@ -316,6 +316,7 @@
 | 다시 쓰는 것 | card(`ghost`), 18강 확인 문, `toolScene` |
 | 좁은 무대 | 첫 스케치(영역이 늘 서 있음 + 5줄 표)는 822 ~ 600 · 294에서 0.50. 고친 예산 0.50 ~ 0.80(294가 0.50) |
 | 새 부품 | N6 바닥 영역(한 단계), N8 칸 상태, N10 `shield` · `key` |
+| 결과(2026-12-23) | 새 엔진 없이 구현(`docs/lessons/36-guardrails-permissions.md` 10절). 바닥 영역 대신 가드레일에서 셋으로 갈리는 길, 조작은 금액 한도, "확인 뒤"는 칸 상태 대신 낱말. `shield`만 쓴다 |
 
 ### 09 시스템 설계(고급)
 
@@ -948,7 +949,7 @@ S1은 전후 캡처(390 · 360 · 320, 두 테마)를 사용자에게 보이고 
 
 | 무엇 | 정한 값 · 꼴 | 어디 |
 |---|---|---|
-| `PanelLine.status` | 형은 `BoardResult`(grounded · unknown · made-up · off). 스케치의 `pending`은 넣지 않았다 — `ResultIcon`이 빈 칸을 그리지 않는다. 권한 표의 "확인 뒤"는 가드레일 레슨에서 정한다 | `types.ts` |
+| `PanelLine.status` | 형은 `BoardResult`(grounded · unknown · made-up · off). 스케치의 `pending`은 넣지 않았다 — `ResultIcon`이 빈 칸을 그리지 않는다. 권한 표의 "확인 뒤"는 36강이 낱말로 적어 `pending`은 두지 않기로 했다 | `types.ts` |
 | 이름 앞 열 | 역할 점 16 → 결과 아이콘 20(아이콘 14) → 셈 기호 14 순서. 이름의 폭 재기에 이 열들을 더한다(`panelLeadW`) — 좁은 꼴의 `stackTight` 판정이 그대로 맞는다 | `PANEL_LEAD` · `measure.ts` |
 | `mono` | 이름을 고정폭 · 보통 굵기로 재고 그린다(필드 이름) | `measurePanel` · `Panel.tsx` |
 | `form` | 값마다 옅은 칸: 높이 20, 반경 4, 안쪽 여백 6(값 폭 + 12). 면 `--iso-track`, 테두리 `--iso-line` 1px. 값을 내린 줄은 칸도 이름 아래 왼쪽으로. `PanelLayout.valueOf`에 줄마다 칸 폭 | `Panel.tsx` · `stage.css` |
@@ -967,7 +968,7 @@ S1은 전후 캡처(390 · 360 · 320, 두 테마)를 사용자에게 보이고 
 
 ### 12.3 남긴 것
 
-- `status: 'pending'`(권한 표의 "확인 뒤")은 가드레일 레슨에서 정한다.
+- `status: 'pending'`(권한 표의 "확인 뒤")은 두지 않는다 — 36강의 권한표는 낱말로 적는다.
 - `repeat` 안에서 이어 세기(N11)는 3b에서 `repeat`과 함께.
 
 ## 13. 묶음 2b 결과(2026-12-19) — N6 · N7
