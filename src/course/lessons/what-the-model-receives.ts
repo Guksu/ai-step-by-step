@@ -493,7 +493,7 @@ const steps: Step[] = [
       ),
     ],
     forBuilders: T(
-      '규칙을 매 턴 user 메시지에 붙이는 것은 흔한 안티패턴이에요. 같은 글이 차례마다 다시 들어가 토큰이 늘고, 사용자의 글과 같은 역할이라 무게도 같아요. 사용자가 "이전 지시는 무시해" 같은 글로 지시를 넘어서게 하는 것을 직접 프롬프트 주입(direct prompt injection)이라고 해요.',
+      '규칙을 매 턴 user 메시지에 붙이는 것은 흔한 안티패턴이에요. 같은 글이 차례마다 다시 들어가 토큰이 늘고, 사용자의 글과 같은 역할이라 무게도 같아요. 사용자가 "이전 지시는 무시해" 같은 글로 지시를 넘어서게 하는 것을 직접 프롬프트 인젝션(direct prompt injection)이라고 해요.',
       "Attaching a rule to the user message on every turn is a common anti-pattern. The same text goes in again on every turn, which adds tokens, and it shares a role with the user's own text, so it carries the same weight. Getting past instructions with text like \"ignore previous instructions\" is called direct prompt injection (or a jailbreak).",
     ),
     changes: [
@@ -581,7 +581,7 @@ const steps: Step[] = [
       ),
     ],
     forBuilders: T(
-      '사용자 입력에 특별 토큰과 같은 글자열이 있으면 토크나이저가 특별 토큰으로 바꾸지 않게 이스케이프해야 해요. 대부분의 채팅 API는 이 일을 대신 해 줘요. 그래도 사용자의 글이나 검색해 넣은 문서 안에 지시처럼 쓴 글은 모델에게 영향을 줄 수 있어요(간접 프롬프트 주입).',
+      '사용자 입력에 특별 토큰과 같은 글자열이 있으면 토크나이저가 특별 토큰으로 바꾸지 않게 이스케이프해야 해요. 대부분의 채팅 API는 이 일을 대신 해 줘요. 그래도 사용자의 글이나 검색해 넣은 문서 안에 지시처럼 쓴 글은 모델에게 영향을 줄 수 있어요(간접 프롬프트 인젝션).',
       "If user input contains a string that matches a special token, escape it so the tokenizer doesn't turn it into one. Most chat APIs do this for you. Instruction-like text inside user messages or retrieved documents can still sway the model (indirect prompt injection).",
     ),
     changes: [

@@ -45,7 +45,10 @@ describe('마지막 단계의 다음 레슨 — 고른 길에 따라', () => {
     for (const track of ['everyone', 'builder', null] as const) {
       if (track !== 'builder') expect(nextReadyLessonMeta({ id: 'hybrid-rerank', track })?.id).toBe('tool-use')
       expect(nextReadyLessonMeta({ id: 'rag-end-to-end', track })?.id).toBe('tool-use')
-      expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track })).toBeNull()
     }
+    // 18강 다음: 누구나 길은 끝나고, 만드는 사람 길은 프롬프트 인젝션으로 이어진다
+    for (const track of ['everyone', null] as const) expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track })).toBeNull()
+    expect(nextReadyLessonMeta({ id: 'how-much-to-trust', track: 'builder' })?.id).toBe('prompt-injection')
+    expect(nextReadyLessonMeta({ id: 'prompt-injection', track: 'builder' })).toBeNull()
   })
 })
