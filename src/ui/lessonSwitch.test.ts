@@ -16,7 +16,7 @@ const lesson = (id: string) => ({ id }) as unknown as Lesson
 const A = lesson('a')
 const B = lesson('b')
 
-/** 손으로 풀어 주는 약속 — 불러오기가 끝나는 순서를 테스트가 정한다 */
+/** 불러오기가 끝나는 순서를 테스트가 정할 수 있도록 손으로 끝내는 Promise */
 const deferred = <T,>() => {
   let resolve!: (v: T) => void
   let reject!: (e: unknown) => void
@@ -54,7 +54,7 @@ describe('보일 화면 고르기(pickShown)', () => {
     expect(r).toEqual({ shown: null, pending: true })
   })
 
-  it('같은 레슨의 단계만 바뀌면 같은 화면 열쇠다(전환이 아니다)', () => {
+  it('같은 레슨의 단계만 바뀌면 화면 키가 같다(전환이 아니다)', () => {
     expect(shownKey({ view: 'lesson', lesson: A, step: 1 })).toBe(shownKey({ view: 'lesson', lesson: A, step: 7 }))
     expect(shownKey({ view: 'lesson', lesson: A, step: 1 })).not.toBe(shownKey({ view: 'lesson', lesson: B, step: 1 }))
     expect(shownKey({ view: 'home' })).not.toBe(shownKey(null))
@@ -72,7 +72,7 @@ describe('느림 표시까지 기다릴 시간(slowDelay)', () => {
   it('앞 화면이 있으면(레슨을 누름) 누른 때부터 SLOW_MS', () => {
     expect(slowDelay({ hasPrev: true, sinceStart: 5000 })).toBe(SLOW_MS)
   })
-  it('앞 화면이 없으면(주소로 바로 들어옴) 페이지를 연 때부터 센다 — 첫 그림 전에 기다린 시간을 빼고', () => {
+  it('앞 화면이 없으면(주소로 바로 들어옴) 첫 그림 전에 기다린 시간을 빼고 페이지를 연 때부터 센다', () => {
     expect(slowDelay({ hasPrev: false, sinceStart: 100 })).toBe(SLOW_MS - 100)
     // 이미 SLOW_MS가 지났으면 바로
     expect(slowDelay({ hasPrev: false, sinceStart: SLOW_MS + 30 })).toBe(0)

@@ -1,4 +1,4 @@
-// 장면 부품을 만드는 도구. 여러 레슨이 같은 꼴(받는 글의 띠, 말풍선, 후보 막대)을 쓴다.
+// 장면의 그림 요소를 만드는 도구. 여러 레슨이 같은 형태(받는 글의 띠, 말풍선, 후보 막대)를 쓴다.
 import type { BarItem, BarsEntity, BubbleEntity, PerLang, PerMode, Placement, Role, StripEntity, StripSegment, Text } from '../../engine/types'
 import { stripTotals } from '../../engine/strip'
 import { fmt } from './text'
@@ -44,7 +44,7 @@ export const segment = ({
 const sizeIn = (s: StripSegment, lang: 'ko' | 'en') => (typeof s.size === 'number' ? s.size : s.size[lang])
 
 /**
- * 받는 글의 띠. 제목의 수는 칩 "읽은 양"과 같아야 한다 — answerId 구간(모델이 쓴 답)은 "1,200 + 답 40"처럼 따로 적는다.
+ * 받는 글의 띠. 제목의 수는 칩 "읽은 양"과 같아야 한다. answerId 구간(모델이 쓴 답)은 "1,200 + 답 40"처럼 따로 적는다.
  * 창(capacity)이 있으면 제목은 "채운 양 / 창"이다(2강). 밀려난 구간은 채운 양에 들지 않는다. hideRoom이면 창을 아직 말하지 않는다
  */
 export const strip = ({
@@ -59,7 +59,7 @@ export const strip = ({
   capacity,
   hideRoom = false,
   baseCapacity,
-  unit = { ko: '조각', en: ' tokens' },
+  unit = { ko: '토큰', en: ' tokens' },
   answerUnit,
 }: {
   name: Text
@@ -73,9 +73,9 @@ export const strip = ({
   capacity?: number
   hideRoom?: boolean
   baseCapacity?: number
-  /** 창이 없는 띠의 제목 단위. 1강 본문은 "조각", 3강부터는 "토큰"(영어는 늘 tokens) */
+  /** 창이 없는 띠의 제목 단위. 기본은 "토큰"(영어는 tokens)이다 */
   unit?: Text
-  /** 있으면 제목을 "829토큰 + 답 1토큰"처럼 두 수에 각각 단위를 붙여 적는다(영어 "829 tokens + answer 1 token" — 1에 복수형이 붙지 않게) */
+  /** 있으면 제목을 "829토큰 + 답 1토큰"처럼 두 수에 각각 단위를 붙여 적는다. 영어에서 1에 복수형이 붙지 않도록 "829 tokens + answer 1 token"으로 적을 때 쓴다 */
   answerUnit?: Text
 }): StripEntity => {
   const sum = (lang: 'ko' | 'en', pick: (s: StripSegment) => boolean) =>

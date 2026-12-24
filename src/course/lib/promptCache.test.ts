@@ -1,9 +1,9 @@
-// 32강의 셈. 표는 docs/lessons/32-prompt-cache.md 3절. 1강의 읽는 시간 · 30강의 요청 수와 이어지는지도 본다
+// 32강의 숫자. 표는 docs/lessons/32-prompt-cache.md 3절. 1강의 읽는 시간, 30강의 요청 수와 맞는지도 본다
 import { describe, expect, it } from 'vitest'
 import { monthOf, QUESTIONS } from './napkin'
 import { cachedBefore, costOf, FRONT, firstAfter, MONTH_REQUESTS, NOW_TOKENS, REST, SIZES, TIMES, TOTAL } from './promptCache'
 
-describe('프롬프트 캐시 — 셈', () => {
+describe('프롬프트 캐시: 숫자', () => {
   it('요청 하나는 9,000토큰: 앞부분 8,000 + 뒷부분 1,000. 한 달 요청은 30강의 225,000개', () => {
     expect([SIZES.tools, SIZES.notes, SIZES.past, SIZES.question]).toEqual([2000, 6000, 980, 20])
     expect([FRONT, REST, TOTAL]).toEqual([8000, 1000, 9000])
@@ -11,7 +11,7 @@ describe('프롬프트 캐시 — 셈', () => {
     expect(MONTH_REQUESTS).toBe(225_000)
   })
 
-  it('첫 글자까지: 새로 읽는 양에 비례한다. 1강의 1,200토큰 0.4초 · 9,000토큰 1.1초와 같다', () => {
+  it('첫 글자까지: 새로 읽는 양에 비례한다. 1강의 1,200토큰 0.4초, 9,000토큰 1.1초와 같다', () => {
     expect([1200, 9000, 1000, 1020, 7020, 9020].map(firstAfter)).toEqual([0.4, 1.1, 0.4, 0.4, 0.9, 1.1])
   })
 

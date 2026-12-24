@@ -1,17 +1,17 @@
-// 36강 — 가드레일과 권한. 숫자는 견본이고 설계(docs/lessons/36-guardrails-permissions.md) 3절의 표에서 온다.
-// 18강의 한 주(도구 호출 220개: 찾아보기 180 · 반품 접수 20 · 환불 처리 20)를 하나씩 규칙에 통과시켜 바로 실행 · 상담원 확인 · 막음을 센다.
+// 36강: 가드레일과 권한. 숫자는 예시이고 설계(docs/lessons/36-guardrails-permissions.md) 3절의 표에서 온다.
+// 18강의 한 주(도구 호출 220개: 조회 180개, 반품 접수 20개, 환불 처리 20개)를 하나씩 규칙에 넣어 바로 실행, 상담원 확인, 차단의 수를 센다.
 // 이 파일은 lib/index.ts로 내보내지 않는다(이 레슨만 쓴다)
 import type { Text } from '../../engine/types'
 import { CHECK_MINUTES, WEEK_CALLS } from './trust'
 
 // ── 한 주의 도구 호출 ─────────────────────────────────────
 
-/** mine: 로그인한 고객의 주문인가. amount: 환불 금액(달러). who: 같은 날 환불을 여럿 부탁한 한 고객 */
+/** mine: 로그인한 고객의 주문인가. amount: 환불 금액(달러). who: 같은 날 환불을 여러 번 요청한 고객 */
 export type Call = { tool: 'lookup' | 'pickup' | 'refund' | 'coupon'; mine: boolean; amount?: number; who?: 'same' }
 
-/** 찾아보기 180개 가운데 다른 사람의 주문을 찾는 것 */
+/** 조회 180개 가운데 다른 사람의 주문을 찾는 것 */
 export const OTHERS = 4
-/** 환불 스무 개의 금액. 넷(42 · 45 · 50 · 58)은 한 고객이 같은 날 부탁했다(6단계) */
+/** 환불 스무 개의 금액. 넷(42, 45, 50, 58)은 한 고객이 같은 날 요청했다(6단계) */
 export const SAME_DAY = [42, 45, 50, 58]
 export const REFUNDS = [12, 15, 18, 20, 22, 25, 28, 30, 35, 38, ...SAME_DAY, 70, 85, 95, 120, 160, 240]
 
@@ -25,7 +25,7 @@ export const COUPON_CALLS = 6
 
 // ── 규칙 ──────────────────────────────────────────────────
 
-/** mine: 로그인한 고객의 주문만(3단계). limit: 이 금액까지 환불을 바로(5단계). daily: 금액을 한 고객의 하루 합으로 센다(6단계). coupon: 적지 않은 쿠폰 도구를 더한 날(9단계) */
+/** mine: 로그인한 고객의 주문만(3단계). limit: 이 금액까지는 환불을 바로 보낸다(5단계). daily: 금액을 한 고객의 하루 합계로 센다(6단계). coupon: 권한표에 없는 쿠폰 도구를 더한 날(9단계) */
 export type Rules = { mine?: boolean; limit?: number; daily?: boolean; coupon?: boolean }
 export type Outcome = { run: number; check: number; block: number; /** 상담원 시간 */ hours: number; /** 바로 나간 환불 */ autoRefunds: number; autoMoney: number }
 
@@ -55,7 +55,7 @@ export const LIMITS = [0, 30, 60, 100, 250]
 export const LIMIT = 60
 export const MONEY = REFUNDS.reduce((a, b) => a + b, 0)
 
-// ── 나가는 글 검사 ────────────────────────────────────────
+// ── 출력 검사 ─────────────────────────────────────────────
 
 export const ANSWERS = WEEK_CALLS.asked
 /** 엄격한 검사(전화번호처럼 생긴 숫자는 모두)에 걸린 답 스무 개. loose: 규칙을 고친 뒤에도 걸리는가 */
@@ -65,7 +65,7 @@ export const HELD: Held[] = Array.from({ length: 20 }, (_, i): Held => {
   // 고친 규칙은 쇼핑몰 번호와 주문 번호를 통과시킨다. 9번은 주문 번호 두 개가 붙어 전화번호처럼 보인다
   return { what, loose: what === 'driver' || i + 1 === 9 }
 })
-/** 답마다 [걸렸나, 걸리는 것이 맞나] */
+/** 답마다 held: 검사에 걸렸는가, should: 걸리는 것이 맞는가 */
 export const heldOf = (tuned: boolean) => HELD.map((h) => ({ held: tuned ? h.loose : true, should: h.what === 'driver' }))
 export const heldCounts = (tuned: boolean) => {
   const xs = heldOf(tuned).filter((x) => x.held)

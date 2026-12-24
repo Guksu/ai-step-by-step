@@ -1,4 +1,4 @@
-// 단계 줄: 번호 원 + 짧은 이름. 지난 단계·지금·남은 단계가 모양으로도 갈린다(지난 것은 체크)
+// 단계 줄: 번호 원 + 짧은 이름. 지난 단계, 지금 단계, 남은 단계는 모양으로도 구분된다(지난 것은 체크)
 import { useEffect, useRef } from 'react'
 import type { Lesson } from '../course/types'
 import type { Lang } from '../engine/types'
@@ -27,7 +27,7 @@ export const StepRail = ({ lesson, step, lang, onGo }: { lesson: Lesson; step: n
           const state = n < step ? 'past' : n === step ? 'current' : 'future'
           return (
             <li key={n} className={`rail-item is-${state}`}>
-              {/* 이름은 보이는 글자 그대로(번호 + 짧은 이름). 지난 단계는 번호 자리에 체크가 보이므로 번호를 낭독용으로 둔다 */}
+              {/* 이름은 보이는 글자 그대로(번호 + 짧은 이름). 지난 단계는 번호 자리에 체크가 보이므로 번호를 스크린 리더용으로 둔다 */}
               {/* 단계 넘기기는 기록을 쌓지 않는다(이전·다음·키와 같게 replaceState) */}
               <a
                 href={`#/${lesson.id}/${n}`}

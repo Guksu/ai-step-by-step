@@ -1,10 +1,10 @@
-// 공용 부품: 정적 서버, 레슨 목록 읽기, 결정적 브라우저 문맥, "다 멈춘 그림" 기다리기, PNG 비교.
+// 공용 함수: 정적 서버, 레슨 목록 읽기, 늘 같은 그림이 나오는 브라우저 컨텍스트, "다 멈춘 그림" 기다리기, PNG 비교.
 // 모든 도구(diff·check·sheets)가 이 파일만 쓴다.
 const fs = require('fs')
 const path = require('path')
 const http = require('http')
 const { chromium } = require('/opt/node-tools/node_modules/playwright')
-// pngjs — 플레이와이트가 품고 있는 것을 빌려 쓴다(따로 설치하지 않게)
+// pngjs는 따로 설치하지 않고 플레이와이트에 들어 있는 것을 쓴다
 const { PNG } = require('/opt/node-tools/node_modules/playwright-core/lib/utilsBundle.js')
 
 const BASE_PATH = '/ai-step-by-step/'
@@ -34,7 +34,7 @@ const list = (v, fallback) => (v === undefined || v === true ? fallback : String
 const resolveBuild = (p) => {
   const abs = path.resolve(p)
   const dist = fs.existsSync(path.join(abs, 'dist', 'index.html')) ? path.join(abs, 'dist') : fs.existsSync(path.join(abs, 'index.html')) && fs.existsSync(path.join(abs, 'assets')) ? abs : null
-  if (!dist) throw new Error(`빌드를 찾지 못했다: ${p} (dist/index.html이 없다 — npm run build를 먼저)`)
+  if (!dist) throw new Error(`빌드를 찾지 못했다: ${p} (dist/index.html이 없다. npm run build를 먼저 실행한다)`)
   let src = null
   for (let d = dist; d !== path.dirname(d); d = path.dirname(d)) {
     const m = path.join(d, 'src', 'course', 'modules.ts')
@@ -69,7 +69,7 @@ const serve = (dist, port) =>
       u = u.slice(BASE_PATH.length) || 'index.html'
       let f = path.join(dist, u)
       if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, 'index.html')
-      // 해시가 붙은 assets/는 문맥 안에서 캐시해도 된다(레슨마다 새로 열 때 글꼴 90여 조각을 다시 받지 않게)
+      // 해시가 붙은 assets/는 컨텍스트 안에서 캐시해도 된다. 그러면 레슨마다 새로 열 때 글꼴 파일 90여 개를 다시 받지 않는다
       res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': u.startsWith('assets/') ? 'max-age=31536000, immutable' : 'no-cache' })
       fs.createReadStream(f).pipe(res)
     })
@@ -78,8 +78,8 @@ const serve = (dist, port) =>
   })
 
 /**
- * 개발 서버(vite)를 띄운다(--dev). 견본 무대(#/_parts)는 개발 빌드에만 있어 dist로는 열 수 없다.
- * 작업 트리의 vite를 그대로 쓰고, 뜰 때까지 기다린다. close로 프로세스 묶음째 끈다
+ * 개발 서버(vite)를 띄운다(--dev). 예시 무대(#/_parts)는 개발 빌드에만 있어 dist로는 열 수 없다.
+ * 작업 트리의 vite를 그대로 쓰고, 뜰 때까지 기다린다. close는 프로세스 그룹을 통째로 끝낸다
  */
 const serveDev = (root, port) =>
   new Promise((resolve, reject) => {
@@ -101,7 +101,7 @@ const serveDev = (root, port) =>
     child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`vite가 끝났다(${code}):\n${log}`)) })
   })
 
-/** 개발 서버의 견본 목록(window.__partsManifest — partsEntry.tsx): [{ id: '_parts/sample/…', steps }] */
+/** 개발 서버의 예시 목록(partsEntry.tsx의 window.__partsManifest): [{ id: '_parts/sample/…', steps }] */
 const devLessons = async (browser, base) => {
   const page = await browser.newPage()
   await page.goto(`${base}#/_parts/sample`)
@@ -111,16 +111,16 @@ const devLessons = async (browser, base) => {
   return list
 }
 
-/** --dev면 견본 id를 짧게 받아도 된다(chunks → _parts/sample/chunks) */
+/** --dev면 예시 id를 짧게 받아도 된다(chunks → _parts/sample/chunks) */
 const pickDevLessons = (args, lessons) => {
   if (args.all) return lessons
   const ids = list(args.lessons ?? args.lesson, [])
   if (!ids.length) throw new Error('--lessons a,b 또는 --all을 주세요')
-  return ids.map((id) => lessons.find((l) => l.id === id || l.id === `_parts/sample/${id}`) || (() => { throw new Error(`견본이 아니다: ${id} (있는 것: ${lessons.map((l) => l.id).join(', ')})`) })())
+  return ids.map((id) => lessons.find((l) => l.id === id || l.id === `_parts/sample/${id}`) || (() => { throw new Error(`예시가 아니다: ${id} (있는 것: ${lessons.map((l) => l.id).join(', ')})`) })())
 }
 
 /** 4700~4719에서 빈 포트를 고른다 */
-// TOOLS_PORTS=4540-4549처럼 범위를 넘기면 그 안에서 고른다(일꾼마다 정해 받은 포트를 지키려고). 없으면 4700~4719
+// TOOLS_PORTS=4540-4549처럼 범위를 넘기면 그 안에서 고른다. 동시에 도는 작업마다 정해 받은 포트를 지킬 때 쓴다. 없으면 4700~4719
 const PORTS = (process.env.TOOLS_PORTS || '4700-4719').split('-').map(Number)
 const freePort = async (taken = []) => {
   for (let p = PORTS[0]; p <= PORTS[1]; p++) {
@@ -133,26 +133,26 @@ const freePort = async (taken = []) => {
 
 // ── 브라우저 ────────────────────────────────────────
 /**
- * 결정적인 그림을 위한 크로미움 옵션.
+ * 늘 같은 그림이 나오게 하는 크로미움 옵션.
  * --num-raster-threads=1: 타일을 나눠 칠하는 순서가 달라 생기는 1~2픽셀 차이를 막는다.
  * --disable-threaded-animation: CSS 애니메이션(transform·opacity)을 합성기 스레드가 아니라 메인 스레드에서 돌린다.
- *   이것이 없으면 animation.finish()로 끝낸 뒤에도 합성기가 한두 프레임 전의 그림(반쯤 들어온 부품)을 내놓아,
- *   같은 DOM을 두 번 찍어도 다르게 나왔다(병렬로 돌릴 때 특히). 끄자 다시 찍기 1,500여 번에서 차이 0.
+ *   이것이 없으면 animation.finish()로 끝낸 뒤에도 합성기가 한두 프레임 전의 그림(반쯤 들어온 요소)을 내놓아,
+ *   같은 DOM을 두 번 찍어도 다르게 나왔다(병렬로 돌릴 때 특히). 이 옵션을 켠 뒤로는 1,500여 번 다시 찍어도 차이가 0이었다.
  */
 const launch = () => chromium.launch({ args: ['--num-raster-threads=1', '--disable-partial-raster', '--disable-lcd-text', '--font-render-hinting=none', '--hide-scrollbars', '--disable-threaded-animation', ...(process.env.XFLAGS ? process.env.XFLAGS.split(' ') : [])] })
 
 const FIXED_TIME = Date.UTC(2026, 11, 1, 3, 0, 0)
 
 /**
- * 문맥 하나: 크기·언어·테마·동작 줄이기, 고정 난수(씨앗 1).
+ * 컨텍스트 하나: 크기·언어·테마·동작 줄이기, 고정 난수(시드 1).
  * clock: true면 플레이와이트 가짜 시계를 건다(Date·setTimeout·requestAnimationFrame·performance.now가 우리가 돌릴 때만 간다).
- * 그러면 "450ms 뒤 지킴 사각형을 뺀다" 같은 타이머가 찍는 시각에 따라 들쭉날쭉하지 않다.
+ * 그러면 "450ms 뒤 필터 영역을 붙잡는 사각형을 뺀다" 같은 타이머 때문에 찍는 시각마다 그림이 달라지지 않는다.
  */
 const newContext = async (browser, { width, height, lang = 'ko', theme = 'light', reduced = true, clock = true, dpr = 1 }) => {
   const [w, h] = height ? [width, height] : SIZES[width] || [width, 800]
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, reducedMotion: reduced ? 'reduce' : 'no-preference', locale: lang === 'ko' ? 'ko-KR' : 'en-US', timezoneId: 'Asia/Seoul', colorScheme: theme })
   await ctx.addInitScript(([lang, theme]) => {
-    // 진짜 requestAnimationFrame을 남겨 둔다 — 가짜 시계가 바꿔 놓아도 "한 프레임이 실제로 그려졌는지"를 기다릴 수 있게
+    // 가짜 시계가 바꿔 놓아도 "한 프레임이 실제로 그려졌는지"를 기다릴 수 있도록 진짜 requestAnimationFrame을 남겨 둔다
     window.__realRAF = window.requestAnimationFrame.bind(window)
     try { localStorage.setItem('aisbs.settings', JSON.stringify({ lang, theme, track: null })) } catch {}
     let s = 1
@@ -182,16 +182,16 @@ const newPage = async (ctx) => {
 
 /**
  * 다 멈춘 그림을 기다린다.
- * 1) 가짜 시계를 400ms씩 앞으로 돌린다(앱의 타이머가 차례로 다 돈다 — 나감 150 · 겹침 250 · 지킴 450 · 들어옴 표시 등)
- * 2) 모든 글꼴 조각(Pretendard 부분 글꼴)을 불러 둔다 — 어떤 글자가 어떤 순서로 처음 나왔는지와 상관없게
+ * 1) 가짜 시계를 400ms씩 앞으로 돌린다. 앱의 타이머(나감 150, 겹침 250, 필터 영역 사각형 450, 들어옴 표시 등)가 차례로 다 돈다
+ * 2) 어떤 글자가 어떤 순서로 처음 나왔는지에 그림이 영향받지 않도록 Pretendard 부분 글꼴을 모두 불러 둔다
  * 3) 남은 CSS 애니메이션·전환은 끝으로 보낸다(무한 반복은 0에서 멈춘다)
- * 4) 요청이 없고, 화면 DOM의 지문(body HTML 해시 · 문서 높이 · 스크롤)이 두 번 연속 같으면 끝
+ * 4) 요청이 없고, 화면 상태(body HTML 해시, 문서 높이, 스크롤)가 두 번 연속 같으면 끝낸다
  */
 const settle = async (page, net, { clock = true, scrollTop = true, maxRounds = 30 } = {}) => {
   let prev = null
   let same = 0
   for (let i = 0; i < maxRounds; i++) {
-    // 처음에 2.5초를 한 번에(가장 긴 타이머 — 한가할 때 미리 불러오기의 2초 — 를 넘게), 그다음은 400ms씩
+    // 가장 긴 타이머(한가할 때 미리 불러오기의 2초)를 넘기도록 처음에 2.5초를 한 번에 돌리고, 그다음은 400ms씩 돌린다
     if (clock) await page.clock.runFor(i === 0 ? 2500 : 400)
     const sig = await page.evaluate(async ({ scrollTop }) => {
       document.fonts.forEach((f) => { if (f.status === 'unloaded') f.load().catch(() => {}) })
@@ -210,7 +210,7 @@ const settle = async (page, net, { clock = true, scrollTop = true, maxRounds = 3
       const loading = [...document.fonts].filter((f) => f.status === 'loading').length
       return `${h}:${s.length}:${document.documentElement.scrollHeight}:${window.scrollY}:${loading}:${!!document.querySelector('.stage-svg')}`
     }, { scrollTop })
-    // 실제 시간도 조금 흘려 보낸다(동적 import로 레슨 조각이 오고, 리액트가 그리는 사이)
+    // 동적 import로 레슨 파일이 오고 리액트가 그릴 수 있도록 실제 시간도 조금 기다린다
     await page.waitForTimeout(20)
     const fontsLoading = sig.split(':')[4] !== '0'
     if (sig === prev && net.inflight === 0 && !fontsLoading) same++
@@ -229,7 +229,7 @@ const goStep = async (page, { base, lesson, step, first }) => {
   await page.waitForSelector('.stage-svg', { timeout: 15000 })
 }
 
-/** 지금 단계의 조작(슬라이더·켬끔·고르기)과 바꿔 볼 값들 */
+/** 지금 단계의 조작(슬라이더·토글·고르기)과 바꿔 볼 값들 */
 const controlVariants = (page) =>
   page.evaluate(() => {
     const slider = document.querySelector('.control-slider input[type=range]')
@@ -244,7 +244,7 @@ const controlVariants = (page) =>
     return null
   })
 
-/** 조작 값을 바꾼다(리액트가 듣는 방식으로) */
+/** 리액트가 알아차리도록 이벤트를 보내며 조작 값을 바꾼다 */
 const setControl = (page, kind, value) =>
   page.evaluate(({ kind, value }) => {
     if (kind === 'slider') {
@@ -262,13 +262,13 @@ const setControl = (page, kind, value) =>
   }, { kind, value })
 
 /**
- * 페이지 전체를 찍는다 — 화면 높이만큼 스크롤하며 여러 장(타일)으로.
- * 왜 fullPage(captureBeyondViewport)를 쓰지 않나: 그것은 찍는 동안 창 크기를 잠깐 바꿔 resize 이벤트를 일으킨다.
- * 그러면 지표 줄이 가로 넘김을 다시 재고(tabindex · data-scroll-x), 무대가 다시 배치되며 들어오는 움직임(fade-in)이
- * 처음부터 다시 돈다 — 그 순간을 찍으면 부품이 반투명하게 나온다. 앞선 비교에서 "다른 그림" 대부분이 이것이었다.
- * 타일은 창 크기를 바꾸지 않는다. 두 번째 타일부터는 고정·붙박이(fixed·sticky) 요소를 숨긴다(자리는 그대로) —
- * 전체 페이지 그림에서처럼 맨 위에 한 번만 보이게.
- * 결과: { width, height, tiles: [{ y, from, buf }] } — y: 스크롤 위치, from: 이 타일에서 쓰는 첫 줄(앞 타일과 겹치는 부분은 버린다)
+ * 화면 높이만큼 스크롤하며 여러 장(타일)으로 페이지 전체를 찍는다.
+ * fullPage(captureBeyondViewport)는 찍는 동안 창 크기를 잠깐 바꿔 resize 이벤트를 일으키므로 쓰지 않는다.
+ * 그 이벤트가 나면 지표 줄이 가로로 넘치는지 다시 재고(tabindex, data-scroll-x), 무대가 다시 배치되며 들어오는 움직임(fade-in)이
+ * 처음부터 다시 돈다. 그 순간을 찍으면 요소가 반투명하게 나온다. 앞선 비교에서 "다른 그림"은 대부분 이 때문에 생겼다.
+ * 타일은 창 크기를 바꾸지 않는다. 고정된(fixed·sticky) 요소가 전체 페이지 그림에서처럼 맨 위에 한 번만 보이도록
+ * 두 번째 타일부터는 숨긴다(자리는 그대로).
+ * 결과: { width, height, tiles: [{ y, from, buf }] }. y: 스크롤 위치, from: 이 타일에서 쓰는 첫 줄(앞 타일과 겹치는 부분은 버린다)
  */
 const cdpOf = new WeakMap()
 const realFrames = (page, n = 2) => page.evaluate((n) => new Promise((r) => { const f = (k) => (k ? window.__realRAF(() => f(k - 1)) : r()); f(n) }), n)
@@ -322,7 +322,7 @@ const captureTiles = async (page, { masks = [] } = {}) => {
       if (masks.some((m) => el.closest(m))) continue
       const r = el.getBoundingClientRect()
       const x = r.left + el.clientLeft, y = r.top + el.clientTop
-      if (x < 0 || y < 0 || x + el.clientWidth > innerWidth + 0.5 || y + el.clientHeight > innerHeight + 0.5) continue // 화면 밖으로 걸친 칸은 페이지 타일이 맡는다
+      if (x < 0 || y < 0 || x + el.clientWidth > innerWidth + 0.5 || y + el.clientHeight > innerHeight + 0.5) continue // 화면 밖으로 걸친 칸은 페이지 타일에서 찍는다
       el.dataset.shotScroller = String(out.length)
       out.push({ name: `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}`, x, y, w: el.clientWidth, h: el.clientHeight, sh: el.scrollHeight, top0: el.scrollTop })
     }
@@ -349,7 +349,7 @@ const captureTiles = async (page, { masks = [] } = {}) => {
   return { width: dims.width, height: dims.height, tiles, scrollers: scrolled }
 }
 
-/** 타일을 이어 한 판(PNG 객체)으로 */
+/** 타일을 이어 한 장(PNG 객체)으로 만든다 */
 const joinTiles = ({ width, height, tiles }) => {
   const out = new PNG({ width, height })
   for (const t of tiles) {
@@ -359,7 +359,7 @@ const joinTiles = ({ width, height, tiles }) => {
   }
   return out
 }
-/** 한 장의 PNG로 잇는다: 페이지 전체, 그 아래에 안에서 스크롤되는 칸의 전체 내용을 차례로(회색 띠로 나눔) */
+/** 한 장의 PNG로 잇는다: 페이지 전체, 그 아래에 안에서 스크롤되는 칸의 전체 내용을 차례로 붙인다(회색 띠로 나눈다) */
 const stitch = (shot) => {
   const page = joinTiles(shot)
   const extra = (shot.scrollers ?? []).map(joinTiles)
@@ -377,7 +377,7 @@ const stitch = (shot) => {
 /** 한 장의 PNG로 찍는다(시트·확인용) */
 const capture = async (page, opts = {}) => stitch(await captureTiles(page, opts))
 
-/** 두 타일 찍기를 견준다: 높이와 타일 바이트가 모두 같으면 0, 아니면 이어 붙여 픽셀을 센다 */
+/** 타일로 찍은 두 그림을 비교한다: 높이와 타일 바이트가 모두 같으면 0, 아니면 이어 붙여 픽셀을 센다 */
 const compareShots = (a, b, opts) => {
   const same = (x, y) => x.width === y.width && x.height === y.height && x.tiles.length === y.tiles.length && x.tiles.every((t, i) => t.y === y.tiles[i].y && t.buf.equals(y.tiles[i].buf))
   const sa = a.scrollers ?? [], sb = b.scrollers ?? []
@@ -391,7 +391,7 @@ const decode = (buf) => PNG.sync.read(buf)
 const encode = (png) => PNG.sync.write(png)
 
 /**
- * 두 PNG를 견준다. 바이트가 같으면 바로 0. 아니면 픽셀을 센다(RGB 중 하나라도 다르면 다른 픽셀).
+ * 두 PNG를 비교한다. 바이트가 같으면 바로 0. 아니면 픽셀을 센다(RGB 중 하나라도 다르면 다른 픽셀).
  * tolerance: 채널 차이가 이 값 이하면 같은 것으로 본다(기본 0)
  */
 const comparePng = (a, b, { tolerance = 0, makeDiff = true } = {}) => {
@@ -408,7 +408,7 @@ const comparePng = (a, b, { tolerance = 0, makeDiff = true } = {}) => {
       if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py
       if (out) { out.data[i] = 255; out.data[i + 1] = 0; out.data[i + 2] = 0; out.data[i + 3] = 255 }
     } else if (out) {
-      // 같은 픽셀은 B를 옅게(회색조 30%) 깔아 자리를 알아보게
+      // 어디가 달라졌는지 알아볼 수 있도록 같은 픽셀은 B를 옅게(회색조 30%) 깐다
       const g = Math.round(0.3 * (B.data[i] * 0.3 + B.data[i + 1] * 0.59 + B.data[i + 2] * 0.11) + 0.7 * 255)
       out.data[i] = out.data[i + 1] = out.data[i + 2] = g; out.data[i + 3] = 255
     }

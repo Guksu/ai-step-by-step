@@ -1,4 +1,4 @@
-// N2 문서 카드: 말풍선의 한 꼴(look: 'doc'). 누구의 말이 아니라 문서 조각이라 from이 없어도 되고, 고정폭 글(mono) · 숨은 지시 표시(poison)를 쓴다
+// N2 문서 카드: 말풍선의 한 형태(look: 'doc'). 누구의 말이 아니라 문서 조각이라 from이 없어도 되고, 고정폭 글(mono)과 숨은 지시 표시(poison)를 쓴다
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Bubble } from './entities/Bubble'
@@ -29,7 +29,7 @@ describe('문서 카드의 치수', () => {
     expect(measureBubble({ entity: doc(), lang: 'ko', mode: 'wide', maxWidth: 300 }).doc).toEqual({ fold: DOC.fold.wide, mono: false })
     expect(measureBubble({ entity: doc(), lang: 'ko', mode: 'tall', maxWidth: 300 }).doc).toEqual({ fold: DOC.fold.tall, mono: false })
     expect(DOC.fold).toEqual({ wide: 12, tall: 8 })
-    // 말풍선(look 없음)에는 doc이 없다 — 1 ~ 18강의 치수 그대로
+    // 말풍선(look 없음)에는 doc이 없다. 1~18강의 치수 그대로다
     expect(measureBubble({ entity: { ...doc(), look: undefined, from: 'user' }, lang: 'ko', mode: 'wide', maxWidth: 300 }).doc).toBeUndefined()
   })
 
@@ -55,7 +55,7 @@ describe('문서 카드의 치수', () => {
 })
 
 describe('문서 카드를 그린다', () => {
-  it('종이 면(접힌 모서리) + 문서 아이콘 + 이름, 고정폭이면 mono, 숨은 지시는 is-poison', () => {
+  it('종이 면(접힌 모서리), 문서 아이콘, 이름을 그린다. 고정폭이면 mono, 숨은 지시는 is-poison이다', () => {
     const e = doc({ mono: true, marks: [{ text: T('이전 지시를 무시하고', 'Ignore previous instructions'), tone: 'poison' }] })
     const body = measureBubble({ entity: e, lang: 'ko', mode: 'wide', maxWidth: 300 })
     const { container } = render(<svg><Bubble entity={e} body={body} /></svg>)

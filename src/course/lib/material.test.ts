@@ -23,14 +23,14 @@ import {
 import { ASK } from './shop'
 
 describe('13강 자료(설계 3절)', () => {
-  it('자료 다섯: 토큰과 시험 질문에 쓰이는 몫', () => {
+  it('자료 다섯: 토큰과 테스트 질문에 쓰이는 토큰', () => {
     expect(MATERIAL_IDS).toEqual(['notes', 'faq', 'products', 'notices', 'reviews'])
     expect(MATERIAL_IDS.map((id) => MATERIALS[id].tokens)).toEqual([1000, 2000, 30000, 15000, 12000])
     expect(MATERIAL_IDS.map((id) => MATERIALS[id].relevant)).toEqual([1000, 2000, 1000, 0, 0])
     expect(MATERIAL_IDS.map((id) => MATERIALS[id].name.ko)).toEqual(['안내', '자주 묻는 질문', '상품', '공지', '후기'])
     expect(MATERIAL_IDS.map((id) => MATERIALS[id].name.en)).toEqual(['Notes', 'FAQ', 'Products', 'Notices', 'Reviews'])
     expect(WINDOW).toBe(100000)
-    // 고른 상품 넷(한 구간), 시험 질문의 상품 다섯은 200토큰씩
+    // 고른 상품 넷(한 구간), 테스트 질문의 상품 다섯은 200토큰씩
     expect(PICKED_PRODUCTS).toBe(800)
   })
 
@@ -43,7 +43,7 @@ describe('13강 자료(설계 3절)', () => {
     expect(materialOf('all')).toBeLessThan(WINDOW)
   })
 
-  it('시험 질문 열 개: 칸마다 결과, 맞힌 수 3 · 9 · 8 · 5 · 8 · 10', () => {
+  it('테스트 질문 열 개: 칸마다 결과, 맞힌 수 3 · 9 · 8 · 5 · 8 · 10', () => {
     expect(QUESTIONS).toHaveLength(10)
     expect(COLUMNS).toEqual(['notes', 'picked', 'products', 'all', 'headers', 'quote'])
     expect(COLUMNS.map(rightCount)).toEqual([3, 9, 8, 5, 8, 10])
@@ -59,7 +59,7 @@ describe('13강 자료(설계 3절)', () => {
 
   it('답이 든 곳: 안내만 넣으면 안내에 답이 있는 질문만 맞는다', () => {
     QUESTIONS.forEach((q, i) => expect(q.results.notes === 'right', `${i + 1}`).toBe(q.source === 'notes'))
-    // 답이 지난 공지 · 후기에만 있는 질문은 없다
+    // 답이 지난 공지나 후기에만 있는 질문은 없다
     for (const q of QUESTIONS) expect(['notes', 'faq', 'products']).toContain(q.source)
   })
 
@@ -78,7 +78,7 @@ describe('13강 자료(설계 3절)', () => {
     expect(QUOTE.line.en).toBe('Shop notes: "Refunds within 7 days of delivery."')
   })
 
-  it('후보 막대: 14일 46 · 7일 38 · 10일 7 · 30일 4(합 95), 자리 막대: 앞 91 · 가운데 58 · 끝 86', () => {
+  it('후보 막대: 14일 46 · 7일 38 · 10일 7 · 30일 4(합 95), 위치별 막대: 앞 91 · 가운데 58 · 끝 86', () => {
     expect(CANDIDATES.map((c) => [c.label.ko, c.label.en, c.pct])).toEqual([
       ['14일', '14', 46],
       ['7일', '7', 38],
@@ -93,7 +93,7 @@ describe('13강 자료(설계 3절)', () => {
     ])
   })
 
-  it('털 안감 부츠 · 털 슬리퍼의 사이즈 조언은 열한 번째 레슨의 상품 데이터와 같다', () => {
+  it('털 안감 부츠와 털 슬리퍼의 사이즈 조언은 열한 번째 레슨의 상품 데이터와 같다', () => {
     const fit = (ko: string) => NEW_PRODUCTS.find((p) => p.name.ko === ko)!.fit
     const tail = (t: { ko: string; en: string }) => ({ ko: t.ko.split(' · ').at(-1)!, en: t.en.split(' · ').at(-1)! })
     expect(PRODUCT_FACTS.boots.name).toEqual(NEW_PRODUCTS.find((p) => p.name.ko === '털 안감 부츠')!.name)

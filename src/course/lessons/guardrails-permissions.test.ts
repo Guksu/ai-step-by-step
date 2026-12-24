@@ -1,5 +1,5 @@
 // 가드레일과 권한(08)의 글 규칙과 숫자. 설계는 docs/lessons/36-guardrails-permissions.md, 글 규칙은 docs/writing.md 7.38절.
-// 레슨 공통 검사(두 언어 · 배치 · 바뀐 것 · 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
+// 레슨 공통 검사(두 언어, 배치, 달라진 점, 돈)는 lessons.test.ts에서 하고, 여기서는 이 레슨만의 규칙을 본다
 import { describe, expect, it } from 'vitest'
 import type { BoardEntity, BubbleEntity, PanelEntity, Scene } from '../../engine/types'
 import { LANGS } from '../../test/lessonHelpers'
@@ -12,7 +12,7 @@ import { guardrailsPermissions as lesson, LESSON_36, limitView } from './guardra
 const step = (n: number) => lesson.steps[n - 1]
 const plain = (t: string) => t.replace(/<[^>]+>/g, '')
 const bodyOf = (n: number, lang: 'ko' | 'en' = 'ko') => step(n).body.map((b) => plain(b[lang])).join(' ')
-/** 본문 · 콜아웃 · 제목 · 목표(만드는 사람에게 상자 · 바뀐 것은 빼고) */
+/** 본문, 콜아웃, 제목, 목표(개발자 노트와 달라진 점은 뺀다) */
 const proseText = (lang: 'ko' | 'en') =>
   [...lesson.steps.flatMap((s) => [s.title, ...s.body, ...(s.callout ? [s.callout.text] : [])]), ...lesson.goals.map((g) => g.text)].map((t) => plain(t[lang]))
 const chipOf = (m: Metrics) =>
@@ -23,8 +23,8 @@ const chipOf = (m: Metrics) =>
 const flowCount = (s: Scene, route: string) => s.flows.filter((f) => f.route[0] === route).reduce((a, f) => a + (f.count ?? 0), 0)
 const ko = (t: unknown) => (t as { ko: string }).ko
 
-describe('가드레일과 권한 — 숫자와 장면', () => {
-  it('만드는 사람 길, 10단계, 목표는 2 · 3 · 5 · 6 · 8단계', () => {
+describe('가드레일과 권한: 숫자와 장면', () => {
+  it('개발자 과정, 10단계, 목표는 2·3·5·6·8단계', () => {
     expect(lesson.steps.map((s) => s.chapter)).toEqual(['problem', 'setup', 'solution', 'technique', 'tradeoff', 'problem', 'solution', 'tradeoff', 'technique', 'recap'])
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('guardrails-permissions')).toMatchObject({ ready: true, steps: lesson.steps.length })
@@ -32,7 +32,7 @@ describe('가드레일과 권한 — 숫자와 장면', () => {
     expect(LESSON_36.NEXT_READY?.id).toBe('requirements-to-design')
   })
 
-  it('지표 칩(설계 4절): 가드레일이 서는 2단계부터, 잘못 막은 답은 7단계부터', () => {
+  it('지표 칩(설계 4절): 가드레일이 나오는 2단계부터, 오탐은 7단계부터', () => {
     expect(lesson.steps.map((s) => chipOf(s.metrics))).toEqual([
       [null, null, null, null],
       ['200개', '20개', '0개', null],
@@ -48,7 +48,7 @@ describe('가드레일과 권한 — 숫자와 장면', () => {
     expect(lesson.steps.flatMap((s, i) => (Object.values(s.metrics).some((m) => m?.tone === 'bad') ? [i + 1] : []))).toEqual([7])
   })
 
-  it('가드레일에 들어온 도구 호출은 실행 · 확인 · 막힘으로 빠짐없이 갈린다', () => {
+  it('가드레일에 들어온 도구 호출은 실행, 확인, 차단으로 빠짐없이 나뉜다', () => {
     const scenes = [2, 3, 4, 6, 9].map((n) => step(n).scene).concat(LIMITS.map((_, i) => limitView(i).scene))
     for (const s of scenes) {
       const blocked = s.flows.reduce((a, f) => a + (Array.isArray(f.failAt) ? f.failAt.length : 0), 0)
@@ -58,7 +58,7 @@ describe('가드레일과 권한 — 숫자와 장면', () => {
     expect(flowCount(step(9).scene, 'call')).toBe(COUPON_CALLS)
   })
 
-  it('나가는 글도 고객과 상담원으로 빠짐없이 갈린다', () => {
+  it('답도 고객과 상담원에게 빠짐없이 나뉘어 간다', () => {
     for (const n of [7, 8]) {
       const s = step(n).scene
       expect([flowCount(s, 'write'), flowCount(s, 'send') + flowCount(s, 'hold')]).toEqual([LESSON_36.STRICT.held, LESSON_36.STRICT.held])
@@ -76,10 +76,10 @@ describe('가드레일과 권한 — 숫자와 장면', () => {
     const lines = (step(6).scene.entities.sameDay as PanelEntity).lines
     expect(lines.map((l) => ko(l.value))).toEqual(['바로 실행', '상담원', '상담원', '상담원'])
     SAME_DAY.forEach((a, i) => expect(ko(lines[i].label)).toContain(`${a}달러`))
-    expect(bodyOf(6)).toContain(SAME_DAY.map((a) => `${a}달러`).join(' · '))
+    expect(bodyOf(6)).toContain(SAME_DAY.map((a) => `${a}달러`).join(', '))
   })
 
-  it('8단계 판: 잘못 막은 칸은 하나, 테두리가 굵은 칸은 이번에 풀린 답이다', () => {
+  it('8단계 판: 오탐 칸은 하나, 테두리가 굵은 칸은 이번에 통과한 답이다', () => {
     const cells = (step(8).scene.entities.board as BoardEntity).cells
     expect(cells.filter((c) => c.result === 'made-up')).toHaveLength(LESSON_36.TUNED.wrong)
     expect(cells.filter((c) => c.was !== c.result)).toHaveLength(LESSON_36.STRICT.held - LESSON_36.TUNED.held)
@@ -93,24 +93,25 @@ describe('가드레일과 권한 — 숫자와 장면', () => {
   })
 })
 
-describe('가드레일과 권한 — 글', () => {
-  it('숫자가 견본이라고 1단계에서 말하고, 새어 나간 수가 3단계에서 막힌 수와 같다', () => {
-    expect(bodyOf(1)).toContain('견본')
+describe('가드레일과 권한: 글', () => {
+  it('숫자가 예시라고 1단계에서 말하고, 새어 나간 수가 3단계에서 차단된 수와 같다', () => {
+    expect(bodyOf(1)).toContain('예시')
     expect(bodyOf(1, 'en')).toContain('examples')
     expect(LESSON_36.OWN.block).toBe(OTHERS)
   })
 
-  it('가드레일은 2단계, 권한은 4단계에서 뜻을 말하고 그 전에는 본문에 쓰지 않는다', () => {
+  it('가드레일은 2단계, 권한은 4단계, 오탐은 7단계에서 뜻을 설명하고 그 전에는 본문에 쓰지 않는다', () => {
     expect(bodyOf(1)).not.toContain('가드레일')
     expect(bodyOf(1, 'en')).not.toMatch(/guardrail/i)
     for (const n of [1, 2, 3]) expect(bodyOf(n)).not.toContain('권한')
     for (const n of [1, 2, 3]) expect(bodyOf(n, 'en')).not.toMatch(/permission/i)
-    for (const n of [2, 4]) for (const lang of LANGS) expect(step(n).body.map((b) => b[lang]).join(' ')).toMatch(/<span class="term">/)
+    for (const n of [1, 2, 3, 4, 5, 6]) expect(bodyOf(n)).not.toContain('오탐')
+    for (const n of [2, 4, 7]) for (const lang of LANGS) expect(step(n).body.map((b) => b[lang]).join(' ')).toMatch(/<span class="term">/)
   })
 
-  it('본문은 도구 호출이라고만 쓰고, 개발자 낱말은 상자에만 둔다', () => {
+  it('도구 호출은 1단계에서 뜻을 밝히고, 세션, 정규식, 최소 권한 같은 말은 개발자 노트에만 쓴다', () => {
     expect(bodyOf(1)).toContain('도구 호출(tool call)')
-    for (const t of proseText('ko')) expect(t).not.toMatch(/요청서|세션|정규식|최소 권한|기본 거부|해커|공격자/)
+    for (const t of proseText('ko')) expect(t).not.toMatch(/세션|정규식|최소 권한|기본 거부|해커|공격자/)
     for (const t of proseText('en')) expect(t).not.toMatch(/least privilege|deny by default|regular expression|velocity|hacker|attacker/i)
   })
 

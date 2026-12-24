@@ -1,5 +1,5 @@
-// 22강 — RAG 한 바퀴. 숫자는 견본이고 설계(docs/lessons/22-rag-end-to-end.md) 3절의 표에서 온다.
-// 21강의 검색(runPipeline)에서 가져온 청크로 띠 · 답 · 시간 줄 · 칩을 한곳에서 센다 — 본문 · 칩 · 시간 줄 · 띠 제목이 몰래 어긋나지 않게
+// 22강: RAG 전체 흐름. 숫자는 예시이고 설계(docs/lessons/22-rag-end-to-end.md) 3절의 표에서 온다.
+// 본문, 칩, 타임라인, 띠 제목의 숫자가 서로 어긋나지 않도록, 21강의 검색(runPipeline)에서 가져온 청크로 띠, 답, 타임라인, 칩의 값을 여기서 한꺼번에 계산한다
 import type { Text, TimelineRow } from '../../engine/types'
 import { CITE, type WrongWhy } from './checking'
 import { HEADER_TOKENS, INSTRUCTION_TOKENS } from './chunks'
@@ -10,24 +10,24 @@ import { fetchedTokens, NAMED, recallOf, VECTOR_EVAL } from './vectors'
 
 // ── 상수 ──────────────────────────────────────────────────
 
-/** 질문 다듬기(작은 모델): 대화를 읽는 데 100밀리초, 1초에 100토큰을 쓴다(새 견본) */
+/** 질문 다듬기(작은 모델): 대화를 읽는 데 100밀리초, 1초에 100토큰을 쓴다(새 예시) */
 export const REWRITE_READ_MS = 100
 export const REWRITE_MS_PER_TOKEN = 10
-/** 다듬은 질문의 토큰(15강 TOOL_TOKENS.question과 같은 수) — 다듬기가 쓰는 양이고 띠의 질문 구간이다 */
+/** 다듬은 질문의 토큰(15강 TOOL_TOKENS.question과 같은 수). 다듬기가 쓰는 양이자 띠의 질문 구간이다 */
 export const QUESTION_TOKENS = 20
-/** 읽기: 1강의 첫 글자까지 0.4초. 15 · 16 · 18강처럼 이 레슨도 읽기를 400밀리초로 둔다(글이 몇 배로 길어지면 는다 — 6단계 forBuilders) */
+/** 읽기: 1강의 첫 글자까지 0.4초. 15, 16, 18강처럼 이 레슨도 읽기를 400밀리초로 둔다(글이 몇 배로 길어지면 는다는 것은 6단계 forBuilders에 적는다) */
 export const READ_MS = FIRST_WAIT * 1000
 /** 쓰기: 1강의 1초에 50토큰 → 토큰 하나에 20밀리초 */
 export const WRITE_MS_PER_TOKEN = 1000 / WRITE_SPEED
 /** 이름표(15강 TOOL_TOKENS.tag) */
 export const TAG_TOKENS = 3
-/** 지시 둘: 머리글 지시 20(19강) + 꼬리표 지시 15(14강) */
+/** 지시 둘: 머리글 지시 20(19강) + 출처 표시 지시 15(14강) */
 export const CUE_TOKENS = INSTRUCTION_TOKENS + CITE.cue.tokens
-/** 꼬리표 하나(14강) */
+/** 출처 표시 하나(14강) */
 export const CITE_TOKENS = CITE.tag
-/** 이 레슨의 답 토큰(견본). 21강의 답 토큰과 같은 수지만 글이 다르다(문장마다 꼬리표) — 21강 상수는 그대로 둔다 */
+/** 이 레슨의 답 토큰(예시). 21강의 답 토큰과 수는 같지만 문장마다 출처 표시가 달려 글이 다르므로, 21강 상수를 가져오지 않고 따로 둔다 */
 export const RAG_ANSWER_TOKENS = { right: 40, missing: 20 } as const
-/** 시간 줄 가로축 끝(레슨 전체에서 같다 — 단계 사이 막대 길이를 견줄 수 있게) */
+/** 타임라인 가로축의 끝. 단계끼리 막대 길이를 비교할 수 있도록 레슨 전체에서 같게 둔다 */
 export const SPAN = 2500
 /** 8단계의 가져올 개수: 재순위 모델을 끄면 합친 후보가 6개다 */
 export const FETCH_MORE = 6
@@ -38,16 +38,16 @@ export const EARLIER_MESSAGE = T('겨울 신발 보여 주세요', 'Show me wint
 /** 고객의 마지막 말. "겨울"이 없다 */
 export const LAST_MESSAGE = T('발볼 넓은 건요?', 'Any for wide feet?')
 export const RAW_TERMS: TermId[] = ['wide']
-/** 다듬은 질문 = 20 · 21강의 겨울 신발 질문 */
+/** 다듬은 질문 = 20강과 21강의 겨울 신발 질문 */
 export const REWRITTEN = VECTOR_EVAL[0].ask
 export const NEEDED = VECTOR_EVAL[0].needed
 export const REWRITE_MS = REWRITE_READ_MS + QUESTION_TOKENS * REWRITE_MS_PER_TOKEN
 
-// ── 답과 꼬리표 ───────────────────────────────────────────
+// ── 답과 출처 표시 ───────────────────────────────────────────
 
 const dot = (id: string) => NAMED.find((d) => d.id === id)!
 
-/** 꼬리표: 14강 citeName의 상품 꼴 "상품: 이름"을 대괄호에 넣고, 안의 빈칸은 줄이 갈리지 않게 U+00A0(14강 citeTag와 같다) */
+/** 출처 표시: 14강 citeName의 상품 형식 "상품: 이름"을 대괄호에 넣는다. 중간에 줄이 바뀌지 않도록 안의 빈칸은 U+00A0으로 쓴다(14강 citeTag와 같다) */
 export const ragCite = (id: string): Text => {
   const n = dot(id).name!
   const tag = (s: string) => `[${s.replace(/ /g, ' ')}]`
@@ -69,7 +69,7 @@ const ANSWERS: Record<'right' | 'missing', Answer> = {
   },
 }
 const joined = ({ a, lang }: { a: Answer; lang: 'ko' | 'en' }) => a.sentences.map((s) => `${s.text[lang]} ${ragCite(s.cite)[lang]}`).join(' ')
-/** 말풍선의 글(문장마다 꼬리표)과 꼬리표가 가리키는 청크 */
+/** 말풍선의 글(문장마다 출처 표시)과 출처 표시가 가리키는 청크 */
 export const RAG_ANSWER = Object.fromEntries(
   (Object.keys(ANSWERS) as (keyof typeof ANSWERS)[]).map((k) => [k, { text: T(joined({ a: ANSWERS[k], lang: 'ko' }), joined({ a: ANSWERS[k], lang: 'en' })), cites: ANSWERS[k].sentences.map((s) => s.cite), tokens: ANSWERS[k].tokens }]),
 ) as Record<keyof typeof ANSWERS, { text: Text; cites: string[]; tokens: number }>
@@ -79,8 +79,8 @@ export const RAG_ANSWER = Object.fromEntries(
 export const CASE_IDS = ['full', 'noRerank', 'more'] as const
 export type CaseId = (typeof CASE_IDS)[number]
 /**
- * 경우마다 검색 부품 · 가져올 개수 · 답. 어느 청크를 답에 썼는지(답의 꼬리표)는 계산하지 않고 견본으로 적는다(21강의 재순위 점수처럼) —
- * 테스트가 쓴 청크 ⊆ 가져온 청크를 지킨다
+ * 경우마다 검색의 구성 요소, 가져올 개수, 답을 정한다. 어느 청크를 답에 썼는지(답의 출처 표시)는 21강의 재순위 점수처럼 계산하지 않고 예시로 적는다.
+ * 쓴 청크 ⊆ 가져온 청크인지는 테스트에서 확인한다
  */
 export const CASES: Record<CaseId, { parts: Parts; fetch: number; answer: keyof typeof ANSWERS }> = {
   full: { parts: partsOf('all'), fetch: FETCH, answer: 'right' },
@@ -89,17 +89,17 @@ export const CASES: Record<CaseId, { parts: Parts; fetch: number; answer: keyof 
 }
 
 export type RagRun = {
-  /** 가져온 차례(= 띠의 차례) */
+  /** 가져온 순서(= 띠에 놓인 순서) */
   fetched: string[]
   recall: number
   answer: keyof typeof ANSWERS
-  /** 답의 꼬리표가 가리키는 청크 */
+  /** 답의 출처 표시가 가리키는 청크 */
   used: string[]
   /** used 가운데 필요한 청크 수 */
   usedNeeded: number
   needed: number
   fetchedTokens: number
-  /** 청크마다 (청크 + 머리글) — 띠의 청크 구간 */
+  /** 청크마다 (청크 + 머리글)의 토큰. 띠의 청크 구간이 된다 */
   chunkSegment: number[]
   readTokens: number
   answerTokens: number
@@ -112,7 +112,7 @@ export type RagRun = {
 export const ragRun = (id: CaseId): RagRun => {
   const c = CASES[id]
   const run = runPipeline({ q: 'wide', parts: c.parts })
-  // 21강 runPipeline은 늘 앞 3개를 가져온다 — 가져올 개수가 6인 경우는 final의 앞 6개로 찾은 비율 · 가져온 양을 다시 센다
+  // 21강 runPipeline은 늘 앞 3개를 가져오므로, 가져올 개수가 6인 경우는 final의 앞 6개로 재현율과 가져온 양을 다시 센다
   const fetched = run.final.slice(0, c.fetch)
   const dots = fetched.map(dot)
   const a = RAG_ANSWER[c.answer]
@@ -139,7 +139,7 @@ export const ragRun = (id: CaseId): RagRun => {
   }
 }
 
-// ── 시간 줄 ───────────────────────────────────────────────
+// ── 타임라인 ───────────────────────────────────────────────
 
 export const TL_ROWS = ['rewrite', 'search', 'read', 'write'] as const
 export type TlRow = (typeof TL_ROWS)[number]
@@ -153,7 +153,7 @@ const TL_ROLE = { rewrite: 'user', search: 'data', read: 'model', write: 'model'
 export const FIRST_TOKEN = T('첫 글자', 'First token')
 const num = (n: number) => n.toLocaleString('en-US')
 
-/** 줄 넷의 이름은 늘 두고, 막대는 upTo까지(뒤 줄은 이름만 옅게). 막대 id는 줄 id라 단계 사이에 같은 막대가 옮겨 간다 */
+/** 줄 넷의 이름은 늘 두고, 막대는 upTo까지만 그린다(뒤의 줄은 이름만 옅게). 막대 id가 줄 id와 같아서 단계가 바뀌면 같은 막대가 옮겨 간다 */
 export const timelineRows = ({ id, upTo = 'write', mark = false }: { id: CaseId; upTo?: TlRow; mark?: boolean }): TimelineRow[] => {
   const r = ragRun(id)
   const last = TL_ROWS.indexOf(upTo)
@@ -173,26 +173,26 @@ export const timelineRows = ({ id, upTo = 'write', mark = false }: { id: CaseId;
 
 // ── 9단계 표 ──────────────────────────────────────────────
 
-/** 틀린 까닭(14강)마다 먼저 볼 곳과 알려 주는 것 */
+/** 틀린 이유(14강)마다 먼저 볼 곳과 그것을 알려 주는 것 */
 export const WHY_PART: Record<WrongWhy, { part: Text; tells: Text }> = {
   madeUp: {
-    part: T('다듬은 질문 → 검색, 다음에 쓰기', 'Rewritten question → search, then writing'),
-    tells: T('찾은 비율이 낮으면 다듬은 질문과 검색, 다 찼는데 꼬리표 없는 문장이 있으면 쓰기', 'Low recall: the rewritten question and search. Full recall with uncited sentences: writing'),
+    part: T('다듬은 질문 → 검색, 그다음 쓰기', 'Rewritten question → search, then writing'),
+    tells: T('재현율이 낮으면 다듬은 질문과 검색, 재현율은 100%인데 출처 표시 없는 문장이 있으면 쓰기', 'Low recall: the rewritten question and search. 100% recall with uncited sentences: writing'),
   },
   otherProduct: {
     part: T('검색', 'Search'),
-    tells: T('다른 상품의 청크가 앞에 섰다 — 다시 줄 세우기', "Another item's chunk ranked high: reranking"),
+    tells: T('다른 상품의 청크가 앞 순위에 있으면 재순위화', "Another item's chunk ranked high: reranking"),
   },
   oldNotice: {
     part: T('검색', 'Search'),
-    tells: T('머리글의 고친 날 — 메타데이터로 거르기', "The header's update date: filter on metadata"),
+    tells: T('머리글의 수정일이 오래됐으면 메타데이터 필터', 'An old update date in the header: filter on metadata'),
   },
   math: {
     part: T('쓰기', 'Writing'),
-    tells: T('찾은 비율과 답에 쓴 청크는 다 찼는데 수가 틀렸다', 'Recall and chunks used are full, but a number is wrong'),
+    tells: T('필요한 청크를 모두 답에 썼는데 수가 틀렸으면 쓰기', 'Every needed chunk is used, but a number is wrong: writing'),
   },
   droppedCondition: {
-    part: T('나누기, 다음에 쓰기', 'Splitting, then writing'),
-    tells: T('끊긴 청크면 나누기, 답에 쓴 청크가 모자라면 쓰기', 'A chunk cut mid-sentence: splitting. Too few chunks used: writing'),
+    part: T('나누기, 그다음 쓰기', 'Splitting, then writing'),
+    tells: T('청크가 중간에 끊겼으면 나누기, 답에 쓴 청크가 모자라면 쓰기', 'A chunk cut mid-sentence: splitting. Too few chunks used: writing'),
   },
 }

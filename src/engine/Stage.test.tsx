@@ -22,11 +22,11 @@ const B: Scene = { entities: { ...base }, links: {}, flows: [] }
 
 const props = { fitScenes: [A, B], lang: 'ko' as const, label: '그림', paused: false, replayKey: 0, reducedMotion: false }
 
-describe('Stage — 단계 사이', () => {
+describe('Stage: 단계 사이', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  it('나가는 부품은 잠시 남았다 사라진다', () => {
+  it('나가는 요소는 잠시 남았다 사라진다', () => {
     const { container, rerender } = render(<Stage scene={A} {...props} />)
     expect(container.querySelector('[data-entity="note"]')).not.toBeNull()
     rerender(<Stage scene={B} {...props} />)
@@ -53,7 +53,7 @@ describe('Stage — 단계 사이', () => {
     expect(container.querySelectorAll('.is-exiting')).toHaveLength(0)
   })
 
-  it('동작 줄이기: 패킷이 움직이지 않고, 흐름이 있는 선에 멈춘 그림을 둔다', () => {
+  it('동작 줄이기: 패킷은 움직이지 않고, 흐름이 있는 선에 멈춘 그림을 둔다', () => {
     const { container } = render(<Stage scene={A} {...props} reducedMotion />)
     const still = container.querySelectorAll('.packet.is-static')
     expect(still.length).toBeGreaterThan(0)
@@ -61,7 +61,7 @@ describe('Stage — 단계 사이', () => {
   })
 })
 
-describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
+describe('Stage: 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
@@ -69,12 +69,12 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
   const thingDelays = (c: HTMLElement) =>
     [...c.querySelectorAll('.thing[data-entity] > .entity-motion')].map((el) => delayOf(el)).sort()
 
-  it('물건은 그리는 순서대로 0·130ms, 카드는 그 다음, 선은 두 끝 뒤, 패킷은 다 쌓은 뒤에 나타난다', () => {
+  it('물건은 그리는 순서대로 0·130ms, 카드는 그다음, 선은 두 끝 뒤, 패킷은 다 쌓은 뒤에 나타난다', () => {
     const { container } = render(<Stage scene={A} {...props} buildIn />)
     const svg = container.querySelector('.stage-svg')!
     expect(svg.hasAttribute('data-build')).toBe(true)
     expect(thingDelays(container)).toEqual(['0ms', '130ms'])
-    // 안쪽의 늦는 움직임(7강 판 쌓기·5·6강 지도 이름 등)이 쌓기 차례를 더할 수 있게 기다림을 변수로도 둔다
+    // 안쪽의 늦는 움직임(7강 판 쌓기, 5·6강 지도 이름 등)이 쌓기 차례를 더할 수 있도록 지연 시간을 변수로도 둔다
     const vars = [...container.querySelectorAll('.thing[data-entity] > .entity-motion')].map((el) => (el as SVGElement).style.getPropertyValue('--build-delay'))
     expect(vars.sort()).toEqual(['0ms', '130ms'])
     expect((container.querySelector('[data-entity="note"] > .entity-motion') as SVGElement).style.getPropertyValue('--build-delay')).toBe('260ms')
@@ -84,7 +84,7 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
     expect(delayOf(container.querySelector('[data-entity="note"] > .entity-motion'))).toBe('260ms')
     // 선: 두 끝(0·130ms) 중 늦은 것 130 + 680×0.8 + 60
     expect(delayOf(container.querySelector('[data-link="write"]'))).toBe(`${130 + 544 + 60}ms`)
-    // 바닥 그림자도 제 물건과 함께(내려앉지 않고 나타나기만)
+    // 바닥 그림자도 자기 물건과 함께 나타난다(내려앉지는 않는다)
     expect(container.querySelectorAll('.layer-shadows > .build-fade')).toHaveLength(2)
     const packets = container.querySelector('.stage-packets') as SVGElement
     expect(packets.style.animationDelay).toBe(`${130 + 544 + 60 + 560}ms`)
@@ -96,12 +96,12 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
       vi.advanceTimersByTime(130 + 544 + 60 + 560 + 420)
     })
     expect(container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(false)
-    // 끝난 움직임의 시간을 바꾸면 크로미움이 가장자리를 다르게 칠한다 — 그래서 요소에 남는다
+    // 끝난 움직임의 시간을 바꾸면 크로미움이 가장자리를 다르게 칠하므로 요소에 그대로 남긴다
     expect(thingDelays(container)).toEqual(['0ms', '130ms'])
     expect(container.querySelectorAll('.thing .build-in')).toHaveLength(2)
   })
 
-  it('쌓는 중에 단계를 넘기면: 쌓기 표시를 떼고, 남은 요소는 제 쌓기를 마저 하고, 새 단계의 요소는 예전처럼 들어온다', () => {
+  it('쌓는 중에 단계를 넘기면 쌓기 표시를 떼고, 남은 요소는 자기 쌓기를 마저 하고, 새 단계의 요소는 예전처럼 들어온다', () => {
     const { container, rerender } = render(<Stage scene={B} {...props} buildIn />)
     act(() => {
       vi.advanceTimersByTime(200)
@@ -115,11 +115,11 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
     expect(note.classList.contains('build-in')).toBe(false)
     expect(delayOf(note)).toBe('')
     expect(container.querySelector('[data-link="write"]')!.classList.contains('build-in')).toBe(false)
-    // 패킷은 바로 보인다 — 쌓기의 기다림을 들고 있지 않는다
+    // 패킷은 쌓기의 지연 시간 없이 바로 보인다
     const packets = container.querySelector('.stage-packets') as SVGElement
     expect(packets.hasAttribute('data-build')).toBe(false)
     expect(packets.style.animationDelay).toBe('')
-    // 나가는 부품은 예전 그대로(쌓기 없이)
+    // 나가는 요소는 예전 그대로다(쌓기 없이)
     rerender(<Stage scene={B} {...props} buildIn />)
     expect(container.querySelectorAll('.is-exiting').length).toBeGreaterThan(0)
     expect(container.querySelectorAll('.is-exiting.build-in')).toHaveLength(0)
@@ -156,7 +156,7 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
     expect(r.container.querySelectorAll('.filter-guard')).toHaveLength(0)
   })
 
-  it('안쪽의 늦는 움직임(7강 올라가는 패킷)은 제 기다림에 쌓기 차례를 더한다 — 아직 보이지 않는 기둥 위에서 먼저 돌지 않게', () => {
+  it('안쪽의 늦는 움직임(7강 올라가는 패킷)은 아직 보이지 않는 기둥 위에서 먼저 돌지 않도록 자기 지연 시간에 쌓기 차례를 더한다', () => {
     const tower: Scene = {
       entities: {
         phone: base.phone,
@@ -168,12 +168,12 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
     const { container } = render(<Stage scene={tower} {...props} fitScenes={[tower]} buildIn />)
     const climb = container.querySelector('[data-stack-climb="big"]') as SVGElement
     expect(climb.style.animationDelay).toBe('calc(var(--build-delay, 0ms) + 0.3s)')
-    // 기둥의 쌓기 기다림이 변수로 온다(그리는 순서대로 0·130ms 중 하나)
+    // 기둥의 쌓기 지연 시간이 변수로 온다(그리는 순서대로 0·130ms 가운데 하나)
     const motion = container.querySelector('[data-entity="big"] > .entity-motion') as SVGElement
     expect(['0ms', '130ms']).toContain(motion.style.getPropertyValue('--build-delay'))
   })
 
-  it('고침(8강): 움직이면 내려가는 세모 셋, 동작 줄이기면 안내 선 위에 멈춘 세모 셋(본문이 "세모 셋"을 말한다)', () => {
+  it('수정(8강): 움직이면 내려가는 세모 셋을, 동작 줄이기를 켜면 안내 선 위에 멈춘 세모 셋을 그린다(본문에 "세모 셋"이 나온다)', () => {
     const tower: Scene = {
       entities: { big: { kind: 'stack', label: T('큰 모델', 'Big'), layers: 20, fix: { seconds: 3 }, at: { wide: [250, 200], tall: [160, 80] } } },
       links: {},
@@ -187,7 +187,7 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
     expect(still.container.querySelectorAll('[data-stack-fix="big"]')).toHaveLength(0)
     const triangles = [...still.container.querySelectorAll('[data-stack-fix-still="big"] > g')].map((g) => g.getAttribute('transform')!)
     expect(triangles).toHaveLength(3)
-    // 위에서 아래로 같은 간격(1/4 · 1/2 · 3/4)
+    // 위에서 아래로 같은 간격(1/4, 1/2, 3/4)
     const ys = triangles.map((tr) => Number(/translate\(\S+ (\S+)\)/.exec(tr)![1]))
     expect(ys[0]).toBeLessThan(ys[1])
     expect(ys[1] - ys[0]).toBeCloseTo(ys[2] - ys[1], 0)
@@ -195,7 +195,7 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
     expect(still.container.querySelector('[data-stack-fix-guide="big"] .stack-fix-head')).not.toBeNull()
   })
 
-  it('동작 줄이기면 쌓지 않는다. buildIn이 없으면(예전처럼) 쌓지 않는다', () => {
+  it('동작 줄이기를 켜면 쌓지 않는다. buildIn이 없어도 예전처럼 쌓지 않는다', () => {
     const a = render(<Stage scene={A} {...props} reducedMotion buildIn />)
     expect(a.container.querySelector('.stage-svg')!.hasAttribute('data-build')).toBe(false)
     expect(thingDelays(a.container)).toEqual(['', ''])
@@ -206,7 +206,7 @@ describe('Stage — 레슨에 들어올 때 차례로 쌓기(buildIn)', () => {
   })
 })
 
-describe('Stage — 창이 있는 띠(2강)', () => {
+describe('Stage: 창이 있는 띠(2강)', () => {
   const seg = (id: string, size: number, over: object = {}) => ({ id, label: T(id, id), size, role: 'data' as const, ...over })
   const win = (segments: ReturnType<typeof seg>[]): Scene['entities'][string] => ({
     kind: 'strip',
@@ -219,7 +219,7 @@ describe('Stage — 창이 있는 띠(2강)', () => {
   const full = [seg('notes', 820), seg('first', 64, { mark: T('사이즈 270', 'Size 270') }), seg('later', 2616), seg('q', 12), seg('room', 500, { reserved: true })]
   const over: Scene = { entities: { ...base, window: win(full) }, links: {}, flows: [] }
   const dropped: Scene = { entities: { ...base, window: win(full.map((s) => (s.id === 'first' ? { ...s, dropped: true } : s))) }, links: {}, flows: [] }
-  // 창 2,000: 처음 주고받기와 그 뒤 대화 앞부분이 함께 빠진다(더미가 상한에 걸린다)
+  // 창 2,000: 첫 대화와 그 뒤 대화 앞부분이 함께 빠진다(더미가 상한에 걸린다)
   const small: Scene = {
     entities: {
       ...base,
@@ -242,7 +242,7 @@ describe('Stage — 창이 있는 띠(2강)', () => {
     expect(container.querySelector('[data-mark="window:first"]')?.textContent).toBe('사이즈 270')
   })
 
-  it('밀려난 구간은 떠난 자리(--dx·--dy)에서 들려 나오고, 표시 알약도 같은 움직임으로 따라온다. 옛 꼴에는 그 구간이 없다', () => {
+  it('밀려난 구간은 원래 자리(--dx·--dy)에서 들려 나오고, 표시 라벨도 같은 움직임으로 따라온다. 옛 모양에는 그 구간이 없다', () => {
     const { container, rerender } = render(<Stage scene={over} {...p} />)
     rerender(<Stage scene={dropped} {...p} />)
     const box = container.querySelector<SVGGElement>('.layer-things .entity-motion [data-dropped="first"]')!
@@ -253,7 +253,7 @@ describe('Stage — 창이 있는 띠(2강)', () => {
     expect(mark.getAttribute('data-dropped')).toBe('true')
     const inner = mark.querySelector<SVGGElement>('.move-lift')!
     expect(parseFloat(inner.style.getPropertyValue('--dx'))).toBeCloseTo(dx, 0)
-    // 겹쳐 바꾸는 옛 꼴(넘친 띠)에는 처음 주고받기가 그려지지 않는다 — 같은 덩어리가 두 번 보이지 않게
+    // 같은 덩어리가 두 번 보이지 않도록, 겹쳐 바꾸는 옛 모양(넘친 띠)에는 첫 대화를 그리지 않는다
     const old = container.querySelector('.thing-crossfade')
     expect(old).not.toBeNull()
     expect(old!.querySelector('[data-segment="first"]')).toBeNull()
@@ -269,7 +269,7 @@ describe('Stage — 창이 있는 띠(2강)', () => {
     expect(parseFloat(part.style.getPropertyValue('--dx'))).toBeLessThan(0)
   })
 
-  it('창을 줄이면 이미 밀려난 구간은 바닥 위로 미끄러지고(들지 않는다), 짧게 그린 새 구간은 제자리에 내려놓인다. 더미에 양 알약', () => {
+  it('창을 줄이면 이미 밀려난 구간은 바닥 위로 미끄러지고(들지 않는다), 짧게 그린 새 구간은 제자리에 내려놓인다. 더미에는 토큰 수 라벨이 붙는다', () => {
     const { container, rerender } = render(<Stage scene={dropped} {...p} />)
     rerender(<Stage scene={small} {...p} />)
     const first = container.querySelector('.layer-things .entity-motion [data-dropped="first"]')!
@@ -280,13 +280,13 @@ describe('Stage — 창이 있는 띠(2강)', () => {
     expect(container.querySelector('[data-droptag="window"]')?.textContent).toBe('밀려남 2,040')
   })
 
-  it('처음 그릴 때(바로 들어온 단계)는 밀려난 구간이 떠난 자리에서 들려 나온다', () => {
+  it('처음 그릴 때(바로 들어온 단계)는 밀려난 구간이 원래 자리에서 들려 나온다', () => {
     const { container } = render(<Stage scene={dropped} {...p} />)
     expect(container.querySelector('[data-dropped="first"]')?.getAttribute('class')).toContain('move-lift')
   })
 })
 
-describe('Stage — 이름표가 붙은 띠(9강)', () => {
+describe('Stage: 이름표가 붙은 띠(9강)', () => {
   const seg = (id: string, size: number, over: object = {}) => ({ id, label: T(id, id), size, role: 'user' as const, ...over })
   const win = (segments: ReturnType<typeof seg>[]): Scene['entities'][string] => ({
     kind: 'strip',
@@ -342,12 +342,12 @@ describe('Stage — 이름표가 붙은 띠(9강)', () => {
     expect(container.querySelectorAll('.swatch-tag')).toHaveLength(3)
   })
 
-  it('규칙이 설정 칸 끝으로 옮겨 오면: 첫 규칙의 자리에서 들려 나오고, 두 번째 규칙 자리에서 사본이 함께 온다. 옛 꼴에는 두 규칙이 없다', () => {
+  it('규칙이 설정 부분 끝으로 옮겨 오면 첫 규칙의 자리에서 들려 나오고, 두 번째 규칙 자리에서 사본이 함께 온다. 옛 모양에는 두 규칙이 없다', () => {
     const { container, rerender } = render(<Stage scene={before} {...p} />)
     rerender(<Stage scene={after} {...p} />)
     const rule = container.querySelector<SVGGElement>('.layer-things .entity-motion [data-segment="rule"]')!
     expect(rule.getAttribute('class')).toContain('move-lift')
-    // 두 번째 규칙은 더 뒤 칸(고객 2)에 있었으니 사본이 더 멀리서 온다
+    // 두 번째 규칙은 더 뒤쪽 부분(고객 2)에 있었으므로 사본이 더 멀리서 온다
     const copy = container.querySelector<SVGGElement>('.layer-things .entity-motion .strip-move-copy')!
     expect(copy.getAttribute('class')).toContain('move-lift')
     expect(parseFloat(copy.style.getPropertyValue('--dx'))).toBeGreaterThan(parseFloat(rule.style.getPropertyValue('--dx')))
@@ -356,18 +356,18 @@ describe('Stage — 이름표가 붙은 띠(9강)', () => {
     expect(old.querySelector('[data-segment="rule2"]')).toBeNull()
   })
 
-  it('바로 들어온 단계(앞 꼴 없음)에서는 옮겨 온 구간이 제자리에 있고 사본도 없다', () => {
+  it('바로 들어온 단계(앞 모양 없음)에서는 옮겨 온 구간이 제자리에 있고 사본도 없다', () => {
     const { container } = render(<Stage scene={after} {...p} />)
     expect(container.querySelector('[data-segment="rule"]')?.getAttribute('class')).not.toContain('move-')
     expect(container.querySelector('.strip-move-copy')).toBeNull()
   })
 
-  it('빈 칸은 흐름이 닿기 전 비어 있고, 동작 줄이기면 처음부터 꽉 찬다', () => {
+  it('빈 칸은 흐름이 닿기 전에는 비어 있고, 동작 줄이기를 켜면 처음부터 꽉 차 있다', () => {
     const moving = render(<Stage scene={filling} {...p} />)
     expect(moving.container.querySelector('[data-segment="empty"]')?.getAttribute('data-filled')).toBe('0')
     const still = render(<Stage scene={filling} {...p} reducedMotion />)
     expect(still.container.querySelector('[data-segment="empty"]')?.getAttribute('data-filled')).toBe('4')
-    // 다 차면 조각 넷이 아니라 칸 전체 길이의 상자 하나다(줄무늬 없이 챗봇 칸 하나로 읽힌다)
+    // 다 차면 조각 넷이 아니라 칸 전체 길이의 상자 하나다(줄무늬 없이 챗봇 구간 하나로 읽힌다)
     const pieces = still.container.querySelectorAll('[data-segment="empty"] .strip-fill-piece')
     expect(pieces).toHaveLength(1)
     expect(pieces[0].getAttribute('data-pieces')).toBe('4')
@@ -375,7 +375,7 @@ describe('Stage — 이름표가 붙은 띠(9강)', () => {
     expect(sil).toBe(still.container.querySelector('[data-segment="empty"] .strip-empty polygon')!.getAttribute('points'))
   })
 
-  it('12강: 크기가 있는 구간의 채움 — 흐름이 닿기 전에는 윤곽만, 옅은 구간은 찬 상자도 옅은 면, 동작 줄이기면 꽉 찬다', () => {
+  it('12강: 크기가 있는 구간의 채움은 흐름이 닿기 전에는 윤곽만 있고, 옅은 구간은 찬 상자도 옅은 면이며, 동작 줄이기를 켜면 꽉 차 있다', () => {
     const writing: Scene = {
       entities: {
         ...base,
@@ -397,7 +397,7 @@ describe('Stage — 이름표가 붙은 띠(9강)', () => {
     expect(part(moving.container, 'reasoning').getAttribute('data-filled')).toBe('0')
     expect(part(moving.container, 'answer').getAttribute('data-filled')).toBe('0')
     expect(part(moving.container, 'reasoning').querySelector('.strip-empty')).not.toBeNull()
-    // 범례에는 그대로 든다(빈 칸과 다르다)
+    // 이 구간은 빈 칸과 달리 범례에 그대로 들어간다
     expect(moving.container.querySelector('[data-legend="window"]')?.textContent).toContain('reasoning80')
     const still = render(<Stage scene={writing} {...q} reducedMotion />)
     expect(part(still.container, 'reasoning').getAttribute('data-filled')).toBe('16')
@@ -415,7 +415,7 @@ describe('Stage — 이름표가 붙은 띠(9강)', () => {
   })
 })
 
-describe('Stage — 부탁의 빈자리(10강)', () => {
+describe('Stage: 부탁에서 빠진 정보의 빈 칸(10강)', () => {
   const seg = (id: string, size: number, over: object = {}) => ({ id, label: T(id, id), size, role: 'user' as const, ...over })
   const gap = (id: string) => seg(id, 0, { empty: true })
   const win = (segments: ReturnType<typeof seg>[]): Scene['entities'][string] => ({
@@ -430,29 +430,29 @@ describe('Stage — 부탁의 빈자리(10강)', () => {
   const filled: Scene = { entities: { ...base, window: win([seg('ask', 9), seg('facts', 24, { tone: 'light' }), gap('goal')]) }, links: {}, flows: [] }
   const p = { ...props, fitScenes: [open, filled] }
 
-  it('범례 맨 끝에 빈자리 한 줄: 점선 조각 + "빈자리 받지 못함"(값은 고정폭이 아닌 본문 글꼴)', () => {
+  it('범례 맨 끝에 빠진 정보 한 줄이 온다: 점선 색 표시 + "빠진 정보 받지 못함"(값은 고정폭이 아닌 본문 글꼴)', () => {
     const { container } = render(<Stage scene={open} {...p} />)
     const legend = container.querySelector('[data-legend="window"]')!
-    expect(legend.textContent).toContain('빈자리받지 못함')
+    expect(legend.textContent).toContain('빠진 정보받지 못함')
     expect(legend.querySelectorAll('.swatch-gap')).toHaveLength(1)
     const values = [...legend.querySelectorAll('.legend-label tspan')]
     expect(values.at(-1)!.getAttribute('class')).not.toContain('mono')
     expect(values[0].getAttribute('class')).toContain('mono')
   })
 
-  it('단계가 바뀌며 빈자리가 실제 구간이 되면 점선 윤곽 위에 그 구간이 불투명도로 나타나고, 옛 꼴에는 그 빈자리가 없다', () => {
+  it('단계가 바뀌며 빈 칸이 실제 구간이 되면 점선 윤곽 위에 그 구간이 불투명도로 나타나고, 옛 모양에는 그 빈 칸이 없다', () => {
     const { container, rerender } = render(<Stage scene={open} {...p} />)
     rerender(<Stage scene={filled} {...p} />)
     const facts = container.querySelector('.layer-things .entity-motion [data-segment="facts"]')!
     expect(facts.querySelector('.strip-empty')).not.toBeNull()
     expect(facts.querySelector('.strip-fill-piece .is-light')).not.toBeNull()
-    // 아직 빈 다른 빈자리는 그대로 빈자리
+    // 아직 채워지지 않은 다른 빈 칸은 그대로다
     expect(container.querySelector('.layer-things .entity-motion [data-segment="goal"] .strip-fill-piece')).toBeNull()
     expect(container.querySelector('.thing-crossfade [data-segment="facts"]')).toBeNull()
     expect(container.querySelector('.thing-crossfade [data-segment="goal"]')).not.toBeNull()
   })
 
-  it('바로 들어온 단계(앞 꼴 없음)나 구간이 다시 빈자리가 될 때는 채움 움직임이 없다', () => {
+  it('바로 들어온 단계(앞 모양 없음)나 구간이 다시 빈 칸이 될 때는 채움 움직임이 없다', () => {
     const direct = render(<Stage scene={filled} {...p} />)
     expect(direct.container.querySelector('[data-segment="facts"] .strip-fill-piece')).toBeNull()
     expect(direct.container.querySelector('[data-segment="facts"] .strip-empty')).toBeNull()
@@ -462,7 +462,7 @@ describe('Stage — 부탁의 빈자리(10강)', () => {
   })
 })
 
-describe('Stage — 들고 나는 예시 구간(11강)', () => {
+describe('Stage: 들고 나는 예시 구간(11강)', () => {
   const seg = (id: string, size: number, over: object = {}) => ({ id, label: T(id, id), size, role: 'user' as const, ...over })
   const ex = (id: string) => seg(id, 50, { role: 'data' as const, fadeIn: true })
   const win = (segments: ReturnType<typeof seg>[]): Scene['entities'][string] => ({
@@ -479,7 +479,7 @@ describe('Stage — 들고 나는 예시 구간(11강)', () => {
   const p = { ...props, fitScenes: [none, one, two] }
   const inMotion = (c: HTMLElement, id: string) => c.querySelector(`.layer-things .entity-motion [data-segment="${id}"]`)
 
-  it('앞 꼴에 없던 fadeIn 구간은 불투명도로 나타나고(빈자리 윤곽 없이), 이미 있던 구간은 그대로 옮겨 간다', () => {
+  it('앞 모양에 없던 fadeIn 구간은 불투명도로 나타나고(빈 칸 윤곽 없이), 이미 있던 구간은 그대로 옮겨 간다', () => {
     const { container, rerender } = render(<Stage scene={none} {...p} />)
     rerender(<Stage scene={two} {...p} />)
     for (const id of ['ex-1', 'ex-2']) {
@@ -489,13 +489,13 @@ describe('Stage — 들고 나는 예시 구간(11강)', () => {
     }
     expect(inMotion(container, 'info')!.closest('.strip-fill-piece')).toBeNull()
     expect(inMotion(container, 'info')!.getAttribute('class')).toContain('move-slide')
-    // 미끄러지는 구간은 옛 꼴에 두 번 보이지 않는다
+    // 미끄러지는 구간은 옛 모양에 두 번 보이지 않는다
     expect(container.querySelector('.thing-crossfade [data-segment="info"]')).toBeNull()
     // 자리가 같은 구간(형식)은 움직이지 않는다
     expect(inMotion(container, 'format')!.getAttribute('class')).toBe('strip-part')
   })
 
-  it('이미 있던 fadeIn 구간은 다시 나타나지 않고, 처음 그린 띠(앞 꼴 없음)도 그대로다', () => {
+  it('이미 있던 fadeIn 구간은 다시 나타나지 않고, 처음 그린 띠(앞 모양 없음)도 그대로다', () => {
     const { container, rerender } = render(<Stage scene={one} {...p} />)
     expect(container.querySelector('.layer-things .entity-motion .strip-fill-piece')).toBeNull()
     rerender(<Stage scene={two} {...p} />)
@@ -503,7 +503,7 @@ describe('Stage — 들고 나는 예시 구간(11강)', () => {
     expect(inMotion(container, 'ex-2')!.closest('.strip-fill-piece')).not.toBeNull()
   })
 
-  it('빠지는 구간은 옛 꼴(겹쳐 사라짐)에만 있다', () => {
+  it('빠지는 구간은 옛 모양(겹쳐 사라짐)에만 있다', () => {
     const { container, rerender } = render(<Stage scene={two} {...p} />)
     rerender(<Stage scene={none} {...p} />)
     expect(inMotion(container, 'ex-1')).toBeNull()
@@ -511,8 +511,8 @@ describe('Stage — 들고 나는 예시 구간(11강)', () => {
   })
 })
 
-describe('Stage — 3강', () => {
-  it('live의 시작 낱말 수는 언어마다 다를 수 있다(이미 쓴 앞부분)', () => {
+describe('Stage: 3강', () => {
+  it('live의 시작 단어 수는 언어마다 다를 수 있다(이미 쓴 앞부분)', () => {
     const scene: Scene = {
       entities: {
         ...base,
@@ -527,7 +527,7 @@ describe('Stage — 3강', () => {
     expect(en.container.querySelector('[data-entity="say"]')?.textContent).toContain('You can return them within …')
   })
 
-  it('뽑기: 동작 줄이기면 띠가 고른 줄에 멈춘 그림으로 있다', () => {
+  it('뽑기: 동작 줄이기를 켜면 띠가 고른 줄에 멈춘 그림으로 있다', () => {
     const scene: Scene = {
       entities: {
         ...base,
@@ -553,8 +553,8 @@ describe('Stage — 3강', () => {
   })
 })
 
-describe('Stage — 12강', () => {
-  it('live는 여러 흐름을 셀 수 있다 — 닿기 전에는 쓰는 중("…"), 동작 줄이기면 글 전부', () => {
+describe('Stage: 12강', () => {
+  it('live는 여러 흐름을 셀 수 있다. 닿기 전에는 쓰는 중("…")이고, 동작 줄이기를 켜면 글 전부가 보인다', () => {
     const scene: Scene = {
       entities: {
         ...base,
@@ -571,7 +571,7 @@ describe('Stage — 12강', () => {
   })
 })
 
-describe('Stage — 늦게 들어오는 카드와 멈춤', () => {
+describe('Stage: 늦게 들어오는 카드와 멈춤', () => {
   const late: Scene = {
     entities: { ...base, note: { kind: 'bubble', from: 'ai', text: T('네', 'Yes'), at: { wide: [0.2, 4], tall: [0.1, 7] }, enterDelay: 3000 } },
     links: {},
@@ -579,7 +579,7 @@ describe('Stage — 늦게 들어오는 카드와 멈춤', () => {
   }
   const motionOf = (c: HTMLElement) => c.querySelector('[data-entity="note"] > .entity-motion')!
 
-  it('멈추면 늦게 들어오는 카드의 기다림도 멈춘다(is-paused), 다시 재생하면 이어서 기다린다', () => {
+  it('멈추면 늦게 들어오는 카드의 지연 시간도 멈추고(is-paused), 다시 재생하면 이어서 기다린다', () => {
     const { container, rerender } = render(<Stage scene={late} {...props} fitScenes={[late]} />)
     expect(motionOf(container).getAttribute('data-enter-delay')).toBe('3000')
     expect(motionOf(container).classList.contains('is-paused')).toBe(false)
@@ -595,8 +595,8 @@ describe('Stage — 늦게 들어오는 카드와 멈춤', () => {
   })
 })
 
-describe('Stage — 16강', () => {
-  // 정해 둔 글(live.whole): 낱말로 늘리지 않고, 흐름이 다 닿기 전에는 감춘다(자리는 글 전부)
+describe('Stage: 16강', () => {
+  // 정해 둔 글(live.whole)은 단어 단위로 늘리지 않고, 흐름이 다 닿기 전에는 감춘다(자리는 글 전부로 잡는다)
   const preset: Scene = {
     entities: {
       ...base,
@@ -615,13 +615,13 @@ describe('Stage — 16강', () => {
     expect(container.querySelector('[data-entity="say"]')?.textContent).not.toContain('…')
   })
 
-  it('동작 줄이기면 live.whole 말풍선은 처음부터 보인다', () => {
+  it('동작 줄이기를 켜면 live.whole 말풍선은 처음부터 보인다', () => {
     const { container } = render(<Stage scene={preset} {...props} fitScenes={[preset]} reducedMotion lang="en" />)
     expect(bubbleOf(container).classList.contains('is-waiting')).toBe(false)
     expect(container.querySelector('[data-entity="say"]')?.textContent).toContain('support team')
   })
 
-  // "실행 안 함" 표시(markAfterFill): 그 구간의 요청서 쓰기 흐름이 다 닿기 전에는 감추고(is-waiting), 동작 줄이기면 처음부터 보인다
+  // "실행 안 함" 표시(markAfterFill)는 그 구간의 도구 호출 쓰기 흐름이 다 닿기 전에는 감춰 두고(is-waiting), 동작 줄이기를 켜면 처음부터 보인다
   const stopped: Scene = {
     entities: {
       ...base,
@@ -629,7 +629,7 @@ describe('Stage — 16강', () => {
         kind: 'strip',
         segments: [
           { id: 'notes', label: T('안내', 'Notes'), size: 200, role: 'system' },
-          { id: 'call', label: T('요청서', 'Tool call'), size: 20, role: 'model', fill: { flow: 'w', pieces: 4 }, mark: T('실행 안 함', 'Not run'), markAfterFill: true },
+          { id: 'call', label: T('도구 호출', 'Tool call'), size: 20, role: 'model', fill: { flow: 'w', pieces: 4 }, mark: T('실행 안 함', 'Not run'), markAfterFill: true },
           { id: 'plain', label: T('질문', 'Question'), size: 20, role: 'user', mark: T('앞', 'Before') },
         ],
         width: 400,
@@ -642,7 +642,7 @@ describe('Stage — 16강', () => {
   }
   const markOf = (c: HTMLElement, seg: string) => c.querySelector(`[data-mark="window:${seg}"]`)!
 
-  it('markAfterFill 표시는 채우기 흐름이 닿기 전에 감춰져(is-waiting) 있고, 다른 표시와 동작 줄이기는 그대로 보인다', () => {
+  it('markAfterFill 표시는 채우기 흐름이 닿기 전에 감춰져(is-waiting) 있고, 다른 표시와 동작 줄이기를 켠 화면에서는 그대로 보인다', () => {
     const moving = render(<Stage scene={stopped} {...props} fitScenes={[stopped]} />)
     expect(markOf(moving.container, 'call').classList.contains('mark-after-fill')).toBe(true)
     expect(markOf(moving.container, 'call').classList.contains('is-waiting')).toBe(true)
@@ -653,8 +653,8 @@ describe('Stage — 16강', () => {
     expect(markOf(still.container, 'call').textContent).toBe('실행 안 함')
   })
 
-  // 가린 구간(17강, maskAfter): 질문 흐름이 다 닿기 전에는 빗금과 표시를 감춘다(is-waiting). 그 흐름의 선이 이 배치에 없으면(휴대폰이 넓은 배치에만)
-  // 다 지나간 것으로 보고 처음부터 보인다. 동작 줄이기도 처음부터
+  // 가린 구간(17강, maskAfter)은 질문 흐름이 다 닿기 전에는 빗금과 표시를 감춘다(is-waiting). 그 흐름의 선이 이 배치에 없으면(휴대폰이 넓은 배치에만 있을 때)
+  // 다 지나간 것으로 보고 처음부터 보인다. 동작 줄이기를 켜도 처음부터 보인다
   const masking = (phoneOnly?: 'wide' | 'tall'): Scene => ({
     entities: {
       ...base,
@@ -677,7 +677,7 @@ describe('Stage — 16강', () => {
   })
   const maskOf = (c: HTMLElement, seg: string) => c.querySelector(`[data-mask="window:${seg}"]`)
 
-  it('maskAfter 구간의 빗금과 표시는 그 흐름이 다 닿기 전에 감춰지고, maskAfter가 없는 가린 구간 · 동작 줄이기는 처음부터 보인다', () => {
+  it('maskAfter 구간의 빗금과 표시는 그 흐름이 다 닿기 전에 감춰진다. maskAfter가 없는 가린 구간이나 동작 줄이기를 켠 화면에서는 처음부터 보인다', () => {
     const s = masking()
     const moving = render(<Stage scene={s} {...props} fitScenes={[s]} />)
     expect(maskOf(moving.container, 'phone')!.classList.contains('is-waiting')).toBe(true)
@@ -696,8 +696,8 @@ describe('Stage — 16강', () => {
     expect(markOf(container, 'phone').classList.contains('is-waiting')).toBe(false)
   })
 
-  // 표시가 기다리는 흐름(18강 markAfter): "확인 기다림"은 요청서를 다 쓴 뒤가 아니라 확인 묶음이 상담원에게 닿은 뒤에 나타난다.
-  // 확인 선이 이 배치에 없으면(상담원이 넓은 배치에만) 채우기만 기다린다
+  // 표시가 기다리는 흐름(18강 markAfter). "확인 대기"는 도구 호출을 다 쓴 뒤가 아니라 확인 묶음이 상담원에게 닿은 뒤에 나타난다.
+  // 확인 선이 이 배치에 없으면(상담원이 넓은 배치에만 있을 때) 채우기만 기다린다
   const awaiting = (staffOnly?: 'wide' | 'tall'): Scene => ({
     entities: {
       ...stopped.entities,
@@ -706,7 +706,7 @@ describe('Stage — 16강', () => {
         ...(stopped.entities.window as Extract<Scene['entities'][string], { kind: 'strip' }>),
         segments: [
           { id: 'notes', label: T('안내', 'Notes'), size: 200, role: 'system' },
-          { id: 'call', label: T('요청서', 'Tool call'), size: 20, role: 'model', fill: { flow: 'w', pieces: 4 }, mark: T('확인 기다림', 'Awaiting OK'), markAfterFill: true, markAfter: 'c' },
+          { id: 'call', label: T('도구 호출', 'Tool call'), size: 20, role: 'model', fill: { flow: 'w', pieces: 4 }, mark: T('확인 대기', 'Awaiting OK'), markAfterFill: true, markAfter: 'c' },
         ],
       },
     },
@@ -714,7 +714,7 @@ describe('Stage — 16강', () => {
     flows: [...stopped.flows, { id: 'c', route: ['c'], kind: 'call', mode: 'burst', count: 1, after: 'w' }],
   })
 
-  it('markAfter 표시는 처음에 감춰져 있고(is-waiting), 동작 줄이기면 처음부터 보인다', () => {
+  it('markAfter 표시는 처음에 감춰져 있고(is-waiting), 동작 줄이기를 켜면 처음부터 보인다', () => {
     const s = awaiting()
     const moving = render(<Stage scene={s} {...props} fitScenes={[s]} />)
     expect(markOf(moving.container, 'call').classList.contains('mark-after-fill')).toBe(true)

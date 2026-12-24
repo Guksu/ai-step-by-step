@@ -1,6 +1,6 @@
-// 새 부품의 견본 무대(#/_parts/sample/{견본}/{단계}) — 묶음 1a(N1 청크 괄호 · 덮개 · 창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대), 2a(N4 시간 줄), 2b(N6 바닥 영역, N7 배지), 3a(N8 필드 · 계산 줄, N12 정해진 실패), N9(판의 줄 이름 · 묶음 · 앞 결과).
-// 레슨보다 부품을 먼저 만들므로 부품마다 단계 몇 개로 꼴을 보인다. 견본 무대 · 시험(partSamples.test.ts) · 브라우저 확인(check.cjs --dev)이 함께 쓴다.
-// 레슨 데이터가 아니다 — 글은 꼴을 보이는 견본이다
+// 새 요소의 예시 무대(#/_parts/sample/{예시}/{단계}): 묶음 1a(N1 청크 괄호·덮개·창 띠, N2 문서 카드), 1b(N5 지도 확장, N3 순위 막대), 2a(N4 타임라인), 2b(N6 바닥 영역, N7 배지), 3a(N8 필드·계산 줄, N12 정해진 실패), N9(판의 줄 이름·묶음·앞 결과).
+// 레슨보다 요소를 먼저 만들므로 요소마다 단계 몇 개로 모양을 보여 준다. 예시 무대, 테스트(partSamples.test.ts), 브라우저 확인(check.cjs --dev)이 함께 쓴다.
+// 레슨 데이터가 아니므로 글은 모양을 보여 주려고 넣은 예시다
 import type { BarItem, BarsEntity, BoardCellResult, BoardEntity, BubbleEntity, CardEntity, Entity, Flow, Link, MapDot, MapEntity, PanelEntity, PanelLine, Role, Scene, StripEntity, StripSegment, StripSpan, Text, TimelineEntity, TimelineRow, ZoneEntity } from '../engine/types'
 
 const T = (ko: string, en: string): Text => ({ ko, en })
@@ -36,7 +36,7 @@ const docCard = ({ at, over }: { at: At; over: Partial<BubbleEntity> & { text: T
 
 // ── 청크 괄호 ─────────────────────────────────────────────
 
-/** 문서 2,000토큰을 문단 열로(크기는 조금씩 다르다 — 괄호가 문단 경계에서만 끊기지 않게) */
+/** 문서 2,000토큰을 문단 열 개로 나눈다. 괄호가 문단 경계에서만 끊기지 않도록 크기는 조금씩 다르다 */
 const PARA_SIZES = [180, 220, 200, 190, 210, 200, 230, 170, 200, 200]
 const paras = (mark?: { at: number; text: Text }): StripSegment[] =>
   PARA_SIZES.map((size, i) => ({
@@ -44,7 +44,7 @@ const paras = (mark?: { at: number; text: Text }): StripSegment[] =>
     label: T('문단', 'Paragraph'),
     size,
     role: 'data' as Role,
-    // 이웃 문단과 갈리게 번갈아 옅게(11강 예시 구간과 같은 꼴) — 범례는 "문단" 한 줄로 묶인다
+    // 이웃 문단과 구분되도록 번갈아 옅게 칠한다(11강 예시 구간과 같은 방식). 범례는 "문단" 한 줄로 묶인다
     alternate: true as const,
     ...(i % 2 ? { tone: 'light' as const } : {}),
     ...(mark && mark.at === i ? { mark: mark.text } : {}),
@@ -58,7 +58,7 @@ const SPANS_800: StripSpan[] = [
 ]
 /** 400토큰씩: 문단 둘씩 */
 const SPANS_400: StripSpan[] = [0, 1, 2, 3, 4].map((i) => ({ id: `c${i + 1}`, from: `p${i * 2 + 1}`, to: `p${i * 2 + 2}` }))
-/** 200토큰씩: 문단마다 하나 — 괄호 10개(상한) */
+/** 200토큰씩: 문단마다 하나. 괄호 10개가 상한이다 */
 const SPANS_200: StripSpan[] = PARA_SIZES.map((_, i) => ({ id: `c${i + 1}`, from: `p${i + 1}`, to: `p${i + 1}` }))
 
 const cutText = T(
@@ -68,8 +68,8 @@ const cutText = T(
 
 const chunks: PartSample = {
   id: 'chunks',
-  title: '청크 괄호 3 · 5 · 10',
-  note: '800 · 400 · 200토큰. 800은 문단 가운데서 끊겨 빨간 금과 톱니. 좁은 무대에서 12px보다 짧으면 옅은 판 하나로 접힌다',
+  title: '청크 괄호 3, 5, 10개',
+  note: '800, 400, 200토큰. 800은 문단 가운데서 끊겨 빨간 선과 톱니가 나온다. 좁은 무대에서 12px보다 짧으면 옅은 판 하나로 접힌다',
   steps: [SPANS_800, SPANS_400, SPANS_200].map((spans, n) => ({
     entities: {
       doc: strip({ segments: paras({ at: 2, text: T('표', 'Table') }), spans }),
@@ -82,9 +82,9 @@ const chunks: PartSample = {
   })),
 }
 
-// ── 괄호 접기(12px 셈) ────────────────────────────────────
+// ── 괄호 접기(12px 기준) ────────────────────────────────────
 
-/** 문서 뒤쪽 절반(1,000토큰)을 100토큰씩 열로 — 넓은 무대에서는 괄호가 읽히고, 좁은 무대에서는 12px보다 짧아 옅은 판 하나로 접힌다 */
+/** 문서 뒤쪽 절반(1,000토큰)을 100토큰씩 열로 나눈다. 넓은 무대에서는 괄호가 읽히고, 좁은 무대에서는 12px보다 짧아 옅은 판 하나로 접힌다 */
 const collapse: PartSample = {
   id: 'collapse',
   title: '괄호 접기(12px)',
@@ -111,7 +111,7 @@ const collapse: PartSample = {
 const overlap: PartSample = {
   id: 'overlap',
   title: '겹친 청크(두 줄)',
-  note: '넓은 무대는 두 줄로 번갈고 이름(청크 1 …)을 붙인다. 좁은 무대는 한 줄에 잇닿게, 이름 없이',
+  note: '넓은 무대는 두 줄로 번갈아 그리고 이름(청크 1 …)을 붙인다. 좁은 무대는 이름 없이 한 줄에 이어 그린다',
   steps: [
     {
       entities: {
@@ -158,8 +158,8 @@ const overlaySegs = (after?: true): StripSegment[] => [
 
 const overlays: PartSample = {
   id: 'overlays',
-  title: '덮개 셋(캐시 · 숨은 지시 · 요약)',
-  note: '1단계: 덮개가 바로 보인다. 2단계: 숨은 지시 덮개와 표시가 질문 흐름이 닿은 뒤 나타난다(overlayAfter). 오른쪽 문서 카드(넓은 무대만 — 좁은 무대는 문서 카드 견본에서)는 고정폭 + 숨은 지시 물결 밑줄',
+  title: '덮개 셋(캐시, 숨은 지시, 요약)',
+  note: '1단계: 덮개가 바로 보인다. 2단계: 숨은 지시 덮개와 표시가 질문 흐름이 닿은 뒤 나타난다(overlayAfter). 오른쪽 문서 카드는 고정폭 + 숨은 지시 물결 밑줄이고 넓은 무대에만 있다(좁은 무대는 문서 카드 예시에서 본다)',
   steps: [false, true].map((after) => ({
     entities: {
       phone,
@@ -174,7 +174,7 @@ const overlays: PartSample = {
   })),
 }
 
-// ── 창 띠: dense + capacity · 요약(movedFrom) · 밀려남 ────────
+// ── 창 띠: dense + capacity, 요약(movedFrom), 밀려남 ────────
 
 const turn = (n: number, ask: number, answer: number): StripSegment[] => [
   { id: `ut${n}`, label: T('이름표', 'Tag'), size: 3, role: 'user', tag: true },
@@ -189,7 +189,7 @@ const windowStrip = (segments: StripSegment[]): StripEntity =>
 
 const windowSample: PartSample = {
   id: 'window',
-  title: '창 띠: 촘촘 · 요약 · 밀려남',
+  title: '창 띠: 촘촘한 띠, 요약, 밀려남',
   note: '1단계: 왕복 다섯이 창을 넘친다(dense + capacity). 2단계: 앞 왕복 둘이 요약 하나로 모인다(movedFrom). 3단계: 요약 뒤 오래된 왕복이 밀려난다(dropped)',
   steps: [
     { entities: { doc: windowStrip([NOTES, ...TURNS.flat()]) }, links: {}, flows: [] },
@@ -224,11 +224,11 @@ const windowSample: PartSample = {
 const docs: PartSample = {
   id: 'doc',
   title: '문서 카드(N2)',
-  note: '종이 면 · 접힌 모서리 · 문서 아이콘 + 이름. 왼쪽은 보통 글, 오른쪽은 고정폭 + 숨은 지시. 넓은 무대는 말풍선(from)과 나란히',
+  note: '종이 면, 접힌 모서리, 문서 아이콘 + 이름. 왼쪽은 보통 글, 오른쪽은 고정폭 + 숨은 지시. 넓은 무대에서는 말풍선(from)과 나란히 놓인다',
   steps: [
     {
       entities: {
-        // 무대에는 물건이 하나는 있어야 맞춤이 선다(맞춤은 물건의 몸으로 잰다) — 문서가 나온 저장소
+        // 맞춤은 물건의 몸으로 재므로 무대에 물건이 하나는 있어야 한다. 그래서 문서가 나온 저장소를 둔다
         shelf: { kind: 'store', label: T('문서', 'Docs'), role: 'data', at: { wide: [60, 150], tall: [260, 330] } },
         policy: docCard({
           at: { wide: [0.4, 0.5], tall: [0.2, 0.3] },
@@ -259,9 +259,9 @@ const docs: PartSample = {
 
 // ── N5 지도 확장 + N3 순위 막대: 벡터 검색 ───────────────────
 
-/** 질문 점(데이터 좌표) — 근사 색인 4 × 4의 칸 [2, 2] 안이다 */
+/** 질문 점(데이터 좌표). 근사 색인 4 × 4의 칸 [2, 2] 안에 있다 */
 const Q = { x: 5.6, y: 4.4 }
-/** 가까운 청크 열 개(가까운 차례). 앞 다섯만 지도에 이름이 있다 — 뒤 다섯은 목록이 이름을 말한다 */
+/** 가까운 청크 열 개(가까운 순서). 앞 다섯만 지도에 이름이 있고, 뒤 다섯의 이름은 목록에서 본다 */
 const NEAR: { id: string; n: number; x: number; y: number }[] = [
   { id: 'k1', n: 7, x: 6.2, y: 4.9 },
   { id: 'k2', n: 3, x: 4.8, y: 4.0 },
@@ -276,7 +276,7 @@ const NEAR: { id: string; n: number; x: number; y: number }[] = [
 ]
 const distOf = (d: { x: number; y: number }) => Math.hypot(d.x - Q.x, d.y - Q.y)
 
-/** 이름 없는 청크 점(정해진 수열 — 늘 같은 그림). 질문에서 2.4보다 먼 곳만 */
+/** 이름 없는 청크 점. 늘 같은 그림이 나오도록 정해진 수열을 쓰고, 질문에서 2.4보다 먼 곳에만 찍는다 */
 const FAINT: MapDot[] = (() => {
   let seed = 23
   const r = () => {
@@ -311,7 +311,7 @@ const chunkMap = (over: Partial<MapEntity>): MapEntity => ({
   ...over,
 })
 
-/** 가까운 차례 목록: 값은 거리, 막대는 가까울수록 길다 */
+/** 가까운 순서의 목록: 값은 거리, 막대는 가까울수록 길다 */
 const nearList = ({ k, over = {}, items }: { k: number; over?: Partial<BarsEntity>; items?: BarItem[] }): BarsEntity => ({
   kind: 'bars',
   title: T(`가까운 청크 ${k}개`, `${k} nearest chunks`),
@@ -329,8 +329,8 @@ const nearList = ({ k, over = {}, items }: { k: number; over?: Partial<BarsEntit
 
 const vector: PartSample = {
   id: 'vector',
-  title: '벡터 검색: 질문 점 · 고리 · 칸(N5) + 순위 목록(N3)',
-  note: '1: 이름 없는 청크 점 수십 개 + 질문 마름모. 2: 가까운 3개 + 닿는 거리 고리 + 목록. 3: 10개(좁은 무대는 5줄 + 외 5). 4: 4 × 4 칸, 질문 칸만 잼 — 칸 경계 바로 밖의 청크 3을 놓침(목록의 표시)',
+  title: '벡터 검색: 질문 점, 고리, 칸(N5) + 순위 목록(N3)',
+  note: '1: 이름 없는 청크 점 수십 개 + 질문 마름모. 2: 가까운 3개 + 닿는 거리 고리 + 목록. 3: 10개(좁은 무대는 5줄 + 외 5). 4: 4 × 4 칸 가운데 질문 칸만 재서 칸 경계 바로 밖의 청크 3을 놓친다(목록에 표시)',
   steps: [
     { entities: { map: chunkMap({}) }, links: {}, flows: [] },
     { entities: { map: chunkMap({ near: ['k1', 'k2', 'k3'], dim: true, reach: { from: 'q', to: 'k3' } }), list: nearList({ k: 3 }) }, links: {}, flows: [] },
@@ -355,7 +355,7 @@ const vector: PartSample = {
   ],
 }
 
-// ── N3 순위 막대: 섞어 찾고 다시 줄 세우기 ───────────────────
+// ── N3 순위 막대: 하이브리드 검색과 재순위화 ───────────────────
 
 const MEANING = { text: T('뜻', 'Meaning'), short: T('뜻', 'M'), role: 'model' as Role }
 const KEYWORD = { text: T('글자', 'Keyword'), short: T('글', 'K'), role: 'data' as Role }
@@ -382,13 +382,13 @@ const rows = (order: [string, number, number?][], marks: Record<string, 'hit'> =
   }))
 
 const searcher: CardEntity = { kind: 'card', icon: 'search', label: T('검색기', 'Search'), sub: T('뜻 · 글자', 'Meaning · keyword'), role: 'data', at: { wide: [-30, 150], tall: [-80, 60] } }
-const reranker: CardEntity = { kind: 'card', icon: 'sort', label: T('재순위기', 'Reranker'), role: 'data', at: { wide: [170, -30], tall: [80, -100] } }
+const reranker: CardEntity = { kind: 'card', icon: 'sort', label: T('재순위 모델', 'Reranker'), role: 'data', at: { wide: [170, -30], tall: [80, -100] } }
 const rankList = (over: Partial<BarsEntity> & { items: BarItem[] }): BarsEntity => ({
   kind: 'bars',
   title: T('합친 목록', 'Merged list'),
   numbered: true,
   cutAfter: 5,
-  cutLabel: T('상위 5개만 다시 줄 세움', 'Rerank the top 5 only'),
+  cutLabel: T('상위 5개만 재순위화', 'Rerank the top 5 only'),
   at: { wide: [6.6, 0.3], tall: [0.1, 9.9] },
   ...over,
 })
@@ -396,8 +396,8 @@ const rerankLinks: Record<string, Link> = { pass: { from: 'searcher', to: 'reran
 
 const rerank: PartSample = {
   id: 'rerank',
-  title: '순위 막대(N3): 꼬리표 · 잘라 내는 금 · 옮겨 감',
-  note: '1: 합친 목록 8줄(꼬리표 뜻 · 글자, 상위 5 금). 2: 다시 줄 세움 — 주문 문서가 ↑5, 맞은 줄 표시. 3: 뒤 둘이 나가고 하나가 들어온다. 좁은 무대는 막대 없이 5줄 + 외 n, 긴 이름이면 값을 이름 아래로',
+  title: '순위 막대(N3): 태그, 자르는 선, 자리 옮김',
+  note: '1: 합친 목록 8줄(태그 "뜻"과 "글자", 상위 5개 아래에 자르는 선). 2: 재순위화한 뒤 주문 문서가 ↑5, 맞은 줄 표시. 3: 뒤 둘이 나가고 하나가 들어온다. 좁은 무대는 막대 없이 5줄 + 외 n이고, 이름이 길면 값을 이름 아래로 내린다',
   steps: [
     {
       entities: {
@@ -413,7 +413,7 @@ const rerank: PartSample = {
         searcher,
         reranker,
         list: rankList({
-          title: T('다시 줄 세운 목록', 'Reranked list'),
+          title: T('재순위화한 목록', 'Reranked list'),
           items: rows([['order', 0.94, 6], ['sale', 0.81], ['refund', 0.63, 1], ['swap', 0.57], ['ship', 0.41, 4], ['faq', 0.33], ['size', 0.3], ['notice', 0.25]], { order: 'hit' }),
         }),
       },
@@ -425,7 +425,7 @@ const rerank: PartSample = {
         searcher,
         reranker,
         list: rankList({
-          title: T('다시 줄 세운 목록', 'Reranked list'),
+          title: T('재순위화한 목록', 'Reranked list'),
           items: rows([['order', 0.94], ['sale', 0.81], ['refund', 0.63], ['swap', 0.57], ['ship', 0.41], ['faq', 0.33]], { order: 'hit' }),
         }),
       },
@@ -435,10 +435,10 @@ const rerank: PartSample = {
   ],
 }
 
-// ── N4 시간 줄 ────────────────────────────────────────────
+// ── N4 타임라인 ────────────────────────────────────────────
 
 const ms = (n: number) => T(n.toLocaleString('en-US'), n.toLocaleString('en-US'))
-/** 부품 넷이 차례로 돈다: 앞 막대의 끝이 다음 막대의 시작. upTo까지만 막대가 있고 나머지 줄은 이름만 */
+/** 구성 요소 넷이 차례로 돈다. 앞 막대의 끝이 다음 막대의 시작이다. upTo까지만 막대가 있고 나머지 줄은 이름만 있다 */
 const timeRows = ({ times, upTo = 4, mark }: { times: [number, number, number, number]; upTo?: number; mark?: true }): TimelineRow[] => {
   const names = [T('다듬기', 'Rewrite'), T('검색', 'Search'), T('읽기', 'Read'), T('쓰기', 'Write')]
   const roles: Role[] = ['user', 'data', 'model', 'model']
@@ -468,13 +468,13 @@ const timeFloor = {
   search: { kind: 'card', icon: 'search', label: T('검색', 'Search'), role: 'data', at: { wide: [-200, 60], tall: [-80, 60] } } as CardEntity,
   model: { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: { wide: [40, 60], tall: [80, -100] } } as CardEntity,
 }
-// 시간 줄 견본은 카드 둘만 둔다. 선은 다른 견본(재순위)이 이미 확인한다
+// 선은 다른 예시(재순위화)에서 이미 확인하므로 타임라인 예시는 카드 둘만 둔다
 const timeLinks: Record<string, Link> = {}
 
 const timelineSample: PartSample = {
   id: 'timeline',
-  title: '시간 줄(N4): 줄 · 막대 · 표시 · 옮겨 감',
-  note: '1: 줄 넷의 이름, 막대는 첫 줄만(나머지 줄은 이름만 옅게). 2: 막대 넷이 차례로 + 쓰기 줄의 "첫 글자" 표시. 3: 검색 · 쓰기가 짧아져 뒤 막대들이 왼쪽으로 옮겨 가고 줄어든다. 좁은 무대는 무대 폭 가득, 눈금은 처음 · 끝만',
+  title: '타임라인(N4): 줄, 막대, 표시, 자리 옮김',
+  note: '1: 줄 넷의 이름, 막대는 첫 줄만(나머지 줄은 이름만 옅게). 2: 막대 넷이 차례로 나오고 쓰기 줄에 "첫 글자" 표시. 3: 검색과 쓰기가 짧아져 뒤 막대들이 왼쪽으로 옮겨 가고 줄어든다. 좁은 무대는 무대 폭을 가득 쓰고, 눈금은 처음과 끝에만 있다',
   steps: [
     { entities: { ...timeFloor, time: timeline(timeRows({ times: [300, 350, 400, 1200], upTo: 1 })) }, links: timeLinks, flows: [] },
     { entities: { ...timeFloor, time: timeline(timeRows({ times: [300, 350, 400, 1200], mark: true })) }, links: timeLinks, flows: [] },
@@ -482,10 +482,10 @@ const timelineSample: PartSample = {
   ],
 }
 
-// ── N8 필드 · 계산 줄, N12 정해진 실패 ─────────────────────
+// ── N8 필드와 계산 줄, N12 정해진 실패 ─────────────────────
 
 const fieldFloor = {
-  // 재순위 견본의 두 카드 자리(선이 표 카드에 가리지 않는 것을 거기서 이미 확인했다)
+  // 재순위화 예시와 같은 카드 자리(선이 표 카드에 가리지 않는 것을 거기서 이미 확인했다)
   model: { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: { wide: [-30, 150], tall: [-80, 60] } } as CardEntity,
   store: { kind: 'card', icon: 'store', label: T('주문 시스템', 'Order system'), role: 'tool', at: { wide: [170, -30], tall: [80, -100] } } as CardEntity,
 }
@@ -499,7 +499,7 @@ const field = ({ label, value, status }: { label: string; value: Text; status?: 
 })
 const formPanel = (lines: PanelLine[]): PanelEntity => ({
   kind: 'panel',
-  title: T('신청서 · 견본', 'Form · sample'),
+  title: T('신청서 · 예시', 'Form · sample'),
   form: true,
   lines,
   at: { wide: [6.6, 0.3], tall: [0.1, 9.9] },
@@ -509,11 +509,11 @@ const sizes = ({ now, next, status }: { now: string; next: string; status?: Pane
   field({ label: 'size_new', value: T(next, next), status }),
 ]
 
-// 1: 칸만(아이콘 없음). 2: 값이 바뀌고 아이콘이 켜진다. 3: 모름 칸 — 계산 줄은 4
+// 1: 입력칸만(아이콘 없음). 2: 값이 바뀌고 아이콘이 켜진다. 3: 모름 칸. 4: 계산 줄
 const fieldSample: PartSample = {
   id: 'field',
-  title: '필드 카드 · 계산 줄(N8): 고정폭 이름 · 입력칸 · 결과 아이콘 · 셈 기호',
-  note: '1: 입력칸 넷(아이콘 없음). 2: 크기 둘이 뒤바뀌어 틀린 값 아이콘. 3: 주문 번호가 모름 아이콘 + "모름". 4: 계산 줄(+ · = 기호 열, = 줄 위 가는 금)',
+  title: '필드 카드와 계산 줄(N8): 고정폭 이름, 입력칸, 결과 아이콘, 연산 기호',
+  note: '1: 입력칸 넷(아이콘 없음). 2: 크기 둘이 뒤바뀌어 틀린 값 아이콘. 3: 주문 번호가 모름 아이콘 + "모름". 4: 계산 줄(+와 = 기호 열, = 줄 위에 가는 선)',
   steps: [
     {
       entities: { ...fieldFloor, form: formPanel([field({ label: 'order_id', value: T('51208', '51208') }), field({ label: 'item', value: T('운동화', 'Sneakers') }), ...sizes({ now: '275', next: '280' })]) },
@@ -549,11 +549,11 @@ const fieldSample: PartSample = {
         ...fieldFloor,
         calc: {
           kind: 'panel',
-          title: T('다시 묻기 한 번 · 초', 'One retry · s'),
+          title: T('재시도 한 번 · 초', 'One retry · s'),
           lines: [
             { label: T('첫 왕복', 'First round'), value: T('1.0', '1.0') },
             { label: T('검사', 'Check'), value: T('0', '0'), op: '+' },
-            { label: T('다시 묻기', 'Retry'), value: T('1.0', '1.0'), op: '+' },
+            { label: T('재시도', 'Retry'), value: T('1.0', '1.0'), op: '+' },
             { label: T('기다림', 'Wait'), value: T('2.0', '2.0'), op: '=', strong: true },
           ],
           at: { wide: [6.6, 0.3], tall: [0.1, 9.9] },
@@ -565,24 +565,24 @@ const fieldSample: PartSample = {
   ],
 }
 
-// N12: 스무 개 중 정해진 셋(4 · 9 · 17번)이 끝에서 빨갛게 되돌아온다. 2단계는 되돌지 않고 끝에서 사라진다
+// N12: 스무 개 중 정해진 셋(4, 9, 17번)이 끝에서 빨갛게 되돌아온다. 2단계에서는 되돌아오지 않고 끝에서 사라진다
 const failSample: PartSample = {
   id: 'fail',
-  title: '정해진 실패(N12): failAt · failBounce',
-  note: '1: 넣기 20개 중 4 · 9 · 17번째가 주문 시스템 앞에서 빨간 점으로 되돌아온다(줄인 움직임: 끝에 빨간 점 하나). 2: failBounce 없이 — 끝에서 사라지고 실패 표시만',
+  title: '정해진 실패(N12): failAt, failBounce',
+  note: '1: 넣기 20개 중 4, 9, 17번째가 주문 시스템 앞에서 빨간 점으로 되돌아온다(동작 줄이기: 끝에 빨간 점 하나). 2: failBounce가 없으면 끝에서 사라지고 실패 표시만 남는다',
   steps: [
     { entities: fieldFloor, links: fileLink, flows: [{ id: 'file', route: ['file'], kind: 'call', mode: 'burst', count: 20, gap: 6, failAt: [3, 8, 16], failBounce: true }] },
     { entities: fieldFloor, links: fileLink, flows: [{ id: 'file', route: ['file'], kind: 'call', mode: 'burst', count: 20, gap: 6, failAt: [3, 8, 16] }] },
   ],
 }
 
-// ── 바닥 영역(N6) · 배지(N7) ──────────────────────────────
+// ── 바닥 영역(N6)과 배지(N7) ──────────────────────────────
 
 const zoneModel: CardEntity = { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: { wide: [200, 200], tall: [220, 40] } }
 const server = ({ label, at }: { label: Text; at: At }): CardEntity => ({ kind: 'card', icon: 'plug', label, role: 'tool', at, badges: [{ text: T('도구 ×3', '×3 tools'), mono: true }] })
 const zoneTool = ({ label, at, only }: { label: Text; at: At; only?: 'wide' }): CardEntity => ({ kind: 'card', icon: 'tool', label, role: 'tool', at, ...(only ? { only } : {}) })
-// 영역 안의 카드는 화면에서 가로 한 줄(바닥 (1, −1) 방향)로 선다 — 바닥 축을 따라 세우면 이웃 카드와 이름 알약이 겹쳐 240씩 띄워야 하지만,
-// 화면 가로로는 130이면 된다. 그래서 영역은 넓은 배치에서 정사각형(화면의 마름모)이다
+// 바닥 축을 따라 세우면 이웃 카드와 이름 라벨이 겹쳐 240씩 띄워야 하지만, 화면 가로로는 130이면 된다. 그래서 영역 안의 카드는
+// 화면에서 가로 한 줄(바닥 (1, −1) 방향)로 서고, 영역은 넓은 배치에서 정사각형(화면의 마름모)이다
 const ordersZone: ZoneEntity = {
   kind: 'zone',
   label: T('주문 서버', 'Orders server'),
@@ -593,11 +593,11 @@ const ordersZone: ZoneEntity = {
   inside: ['lookup', 'swap', 'track'],
 }
 
-// 1: 서버 카드 둘(지붕 배지 "도구 ×3") + 덧말(sub → under 배지). 2: 주문 서버를 펼친 바닥 영역 — 도구 셋이 안에 선다(좁은 배치는 하나)
+// 1: 서버 카드 둘(지붕 배지 "도구 ×3") + 부제(sub → under 배지). 2: 주문 서버를 펼친 바닥 영역. 도구 셋이 안에 선다(좁은 배치는 하나)
 const zoneSample: PartSample = {
   id: 'zone',
-  title: '바닥 영역(N6) · 배지(N7)',
-  note: '1: 서버 카드 둘의 지붕 배지(고정폭 "도구 ×3")와 덧말(이름 아래 배지). 2: 주문 서버를 펼친 바닥 영역(옅은 면 + 점선, 좁은 배치는 짧은 이름) — 도구 셋(좁은 배치 하나)이 그 안에 선다. 선과 영역은 레슨(24강)에서 본다',
+  title: '바닥 영역(N6)과 배지(N7)',
+  note: '1: 서버 카드 둘의 지붕 배지(고정폭 "도구 ×3")와 부제(이름 아래 배지). 2: 주문 서버를 펼친 바닥 영역(옅은 면 + 점선, 좁은 배치는 짧은 이름). 도구 셋(좁은 배치는 하나)이 그 안에 선다. 선과 영역은 레슨(24강)에서 본다',
   steps: [
     {
       entities: {
@@ -622,8 +622,8 @@ const zoneSample: PartSample = {
   ],
 }
 
-// ── N9 판의 줄 이름 · 묶음 · 앞 결과 ──────────────────────
-// 1: 평가 세트 20문항을 유형 넷으로 묶은 판(좁은 배치는 금만). 2: 채점자 셋의 줄 이름(좁은 배치에 들게 한 줄 8칸). 3: 고친 뒤의 판 — 앞 결과와 다른 칸만 표시
+// ── N9 판의 줄 이름, 묶음, 앞 결과 ──────────────────────
+// 1: 평가 세트 20문항을 유형 넷으로 묶은 판(좁은 배치는 괄호 선만). 2: 채점자 셋의 줄 이름(좁은 배치에 들어가도록 한 줄 8칸). 3: 고친 뒤의 판. 앞 결과와 다른 칸만 표시한다
 
 const boardModel: CardEntity = { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: { wide: [-40, 120], tall: [-40, 120] } }
 const BOARD_AT: At = { wide: [6.6, 0.3], tall: [0.1, 9.9] }
@@ -644,8 +644,8 @@ const BEFORE: BoardCellResult[] = Array.from({ length: 20 }, (_, i) => ([3, 7, 1
 const AFTER: BoardCellResult[] = Array.from({ length: 20 }, (_, i) => ([5, 12, 16].includes(i) ? 'made-up' : 'grounded'))
 const boardSample: PartSample = {
   id: 'board',
-  title: '판의 줄 이름 · 묶음 · 앞 결과(N9)',
-  note: '1: 20문항을 유형 넷(환불 · 배송 · 교환 · 도구)으로 묶은 금과 이름 — 좁은 배치는 금만. 2: 채점자 셋(규칙 · 모델 · 사람)의 줄 이름. 3: 고친 뒤의 판 — 앞 결과와 다른 칸만 굵은 테두리(나아짐 초록 · 새로 깨짐 빨강)와 왼쪽 아래 앞 결과 아이콘',
+  title: '판의 줄 이름, 묶음, 앞 결과(N9)',
+  note: '1: 20문항을 유형 넷(환불, 배송, 교환, 도구)으로 묶은 괄호 선과 이름(좁은 배치는 괄호 선만). 2: 채점자 셋(규칙, 모델, 사람)의 줄 이름. 3: 고친 뒤의 판. 앞 결과와 다른 칸에만 굵은 테두리(나아짐 초록, 새로 깨짐 빨강)와 왼쪽 아래 앞 결과 아이콘이 있다',
   steps: [
     {
       entities: {

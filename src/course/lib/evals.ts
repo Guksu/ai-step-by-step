@@ -1,14 +1,14 @@
-// 27강 — 평가 세트 만들기. 숫자는 견본이고 설계(docs/lessons/27-building-evals.md) 3절의 표에서 온다.
-// 칩 · 판 · 표 · 본문의 수가 모두 이 문항 목록에서 나온다 — 서로 어긋날 수 없게.
-// 이 파일은 lib/index.ts로 내보내지 않는다(이 레슨과 06의 다음 레슨만 쓴다)
+// 27강: 평가 세트 만들기. 숫자는 예시이고 설계(docs/lessons/27-building-evals.md) 3절의 표에서 온다.
+// 칩, 판, 표, 본문의 수가 서로 어긋나지 않도록 모두 이 문항 목록에서 계산한다.
+// 이 파일은 lib/index.ts로 내보내지 않는다(이 레슨과 06 모듈의 다음 레슨들만 쓴다)
 import type { Text } from '../../engine/types'
 import { T } from './text'
 
-/** 유형 넷. 칸은 이 차례로 다섯씩 놓인다(한 줄 열 칸에서 묶음 금이 줄을 넘지 않는다) */
+/** 유형 넷. 칸은 이 순서로 다섯씩 놓인다(한 줄이 열 칸이라 유형 구분선이 줄을 넘지 않는다) */
 export const ITEM_TYPES = ['refund', 'exchange', 'shipping', 'refuse'] as const
 export type ItemType = (typeof ITEM_TYPES)[number]
 
-/** hard: 일부러 넣은 어려운 사례. pass: 돌렸을 때 기대하는 답에 맞았나 */
+/** hard: 일부러 넣은 어려운 사례. pass: 돌렸을 때 기대하는 답에 맞았는지 */
 export type EvalItem = { label: Text; type: ItemType; hard?: true; pass: boolean }
 
 const hard = true as const
@@ -37,10 +37,10 @@ export const ITEMS: EvalItem[] = [
   item({ type: 'refuse', ko: '동료 주문의 받는 곳 바꾸기', en: "Change a coworker's address", hard, pass: false }),
 ]
 
-/** 2 · 5단계의 문항("운동화는 교환, 양말은 환불")의 자리 */
+/** 2단계와 5단계에 나오는 문항("운동화는 교환, 양말은 환불")의 자리 */
 export const STORY_ITEM = 8
 
-/** 4강의 시험 질문 10개(이름은 그 레슨과 같다 — 레슨 시험이 본다). 고친 뒤라 모두 통과한다 */
+/** 4강의 테스트 질문 10개. 이름은 그 레슨과 같고, 레슨 테스트가 이를 확인한다. 챗봇을 고친 뒤라 모두 통과한다 */
 export const OLD_ITEMS: { label: Text; pass: boolean }[] = [
   T('환불 기간', 'Refund window'),
   T('사이즈 교환', 'Size exchange'),
@@ -54,7 +54,7 @@ export const OLD_ITEMS: { label: Text; pass: boolean }[] = [
   T('매장에서 입어 보기', 'Try on in store'),
 ].map((label) => ({ label, pass: true }))
 
-/** 지난 한 달의 대화 기록의 수(견본) */
+/** 지난 한 달의 대화 기록 수(예시) */
 export const RECORD_COUNT = 1000
 
 type Passing = { pass: boolean }[]
@@ -64,7 +64,7 @@ export const passRate = (items: Passing) => Math.round((passesOf(items) / items.
 export const countsByType = (items: EvalItem[]) =>
   Object.fromEntries(ITEM_TYPES.map((t) => [t, passesOf(items.filter((x) => x.type === t))])) as Record<ItemType, number>
 
-/** 같은 방식으로 다시 뽑았을 때 통과율이 들 범위(%): 95% 범위의 정규 어림 p ± 1.96 × √(p(1−p) ÷ n) */
+/** 같은 방식으로 문항을 다시 뽑았을 때 통과율이 나올 범위(%). 95% 신뢰 구간의 정규 근사 p ± 1.96 × √(p(1−p) ÷ n)이다 */
 export const spreadOf = ({ rate, n }: { rate: number; n: number }) => {
   const p = rate / 100
   const half = 1.96 * Math.sqrt((p * (1 - p)) / n)

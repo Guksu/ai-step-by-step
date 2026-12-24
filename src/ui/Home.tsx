@@ -1,4 +1,4 @@
-// 첫 화면: 한 줄 소개, 길 고르기, 이어 보기, 모듈 9개 지도
+// 첫 화면: 한 줄 소개, 과정 선택, 이어 보기, 모듈 9개 지도
 import { ALL_LESSONS, MODULES, lessonMeta } from '../course/modules'
 import type { Track } from '../course/types'
 import type { Lang } from '../engine/types'
@@ -9,7 +9,7 @@ import { Icon } from './icons'
 
 const TRACKS: Track[] = ['everyone', 'builder']
 
-/** 모듈이 어느 길에 속하는지 한 마디로 */
+/** 모듈이 어느 과정에 속하는지 한마디로 적는다 */
 const moduleAudience = ({ lessons, lang }: { lessons: { track: Track }[]; lang: Lang }) => {
   const everyone = lessons.filter((l) => l.track === 'everyone').length
   if (everyone === lessons.length) return COPY[lang].track.everyone

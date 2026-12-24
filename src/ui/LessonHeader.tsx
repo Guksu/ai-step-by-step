@@ -1,4 +1,4 @@
-// 레슨 머리: 경로, 제목, 꼬리표(시간·난이도·단계 수·대상), 한 줄 요약
+// 레슨 머리: 경로, 제목, 라벨(시간·난이도·단계 수·대상), 한 줄 요약
 import { findModuleOf } from '../course/modules'
 import type { Lesson } from '../course/types'
 import type { Lang } from '../engine/types'

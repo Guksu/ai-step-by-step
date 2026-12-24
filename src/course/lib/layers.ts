@@ -1,7 +1,7 @@
-// 층을 쌓으면(7강). 모델 셋(작은 · 중간 · 큰)의 층 수·목록 길이·맞힌 비율·쓰는 속도·첫 토큰 후보, 층 묶음과 묶음마다 모은 것.
-// 숫자 수(12 × 층 수 × 목록 길이²)와 토큰 하나의 계산(2 × 숫자 수)은 여기서 계산하고, 본문의 "약 ○억"도 여기서 만든다 —
-// 무대의 층 더미와 모델 카드, 지표 칩, 본문, 9단계 알리는 글, 정산표가 모두 이 파일에서 나와 서로 어긋날 수 없다.
-// 숫자는 견본이다(설계 docs/lessons/07-stacking-layers.md 3절).
+// 층을 쌓으면(7강). 모델 셋(작은, 중간, 큰)의 층 수·목록 길이·맞힌 비율·쓰는 속도·첫 토큰 후보, 층 묶음과 묶음마다 모은 것.
+// 숫자 개수(12 × 층 수 × 목록 길이²)와 토큰당 계산 횟수(2 × 숫자 개수)은 여기서 계산하고, 본문의 "약 ○억"도 여기서 만든다.
+// 무대의 층을 쌓은 기둥과 모델 카드, 지표 칩, 본문, 9단계 스크린 리더 안내, 요약표가 모두 이 파일의 값을 쓰므로 서로 어긋날 수 없다.
+// 숫자는 예시다(설계 docs/lessons/07-stacking-layers.md 3절).
 import type { Text } from '../../engine/types'
 
 export const MODEL_IDS = ['small', 'medium', 'big'] as const
@@ -14,7 +14,7 @@ type ModelSpec = {
   layers: number
   /** 목록 길이: 숫자 목록 하나에 든 숫자의 개수 */
   width: number
-  /** 날짜 질문 100개(견본) 가운데 맞힌 비율(%) */
+  /** 날짜 질문 100개(예시) 가운데 맞힌 비율(%) */
   correct: number
   /** 쉬운 질문(영업시간)의 맞힌 비율(%) */
   easy: number
@@ -30,10 +30,10 @@ export const MODELS: Record<ModelId, ModelSpec> = {
   big: { layers: 80, width: 8192, correct: 93, easy: 99, speed: 50, first: { yes: 88, no: 9, hmm: 3 } },
 }
 
-/** 모델 안 숫자 전체의 개수 = 12 × 층 수 × 목록 길이²(만드는 사람에게: 임베딩을 뺀 파라미터 수의 어림) */
+/** 모델 안 숫자 전체의 개수 = 12 × 층 수 × 목록 길이²(개발자 노트: 임베딩을 뺀 파라미터 수의 어림) */
 export const numbersOf = (id: ModelId) => 12 * MODELS[id].layers * MODELS[id].width ** 2
 
-/** 토큰 하나를 쓸 때의 계산 횟수 = 2 × 숫자 수(만드는 사람에게: 토큰당 FLOPs의 어림) */
+/** 토큰 하나를 쓸 때의 계산 횟수 = 2 × 숫자 개수(개발자 노트: 토큰당 FLOPs의 어림) */
 export const computeOf = (id: ModelId) => 2 * numbersOf(id)
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -73,7 +73,7 @@ export const firstOf = (id: ModelId): Candidate[] =>
 export type GroupId = 'lower' | 'middle' | 'upper'
 export const GROUP_IDS: GroupId[] = ['lower', 'middle', 'upper']
 
-/** 묶음의 끝 층(아래 · 가운데). 위 묶음은 맨 위 층까지다 */
+/** 묶음의 끝 층(아래, 가운데). 위 묶음은 맨 위 층까지다 */
 const GROUP_ENDS: Record<'small' | 'big', [number, number]> = { small: [4, 8], big: [20, 60] }
 
 const GROUP_NAME: Record<GroupId, Text> = {
@@ -99,27 +99,27 @@ export const groupsOf = (id: 'small' | 'big'): LayerGroup[] => {
   })
 }
 
-/** 묶음마다 마지막 토큰 "?"의 목록이 다루는 것(견본): 한 낱말로 줄인 일과 그 아래 한 줄 */
+/** 묶음마다 마지막 토큰 "?"가 모은 정보(예시): 그 묶음이 하는 일의 짧은 이름과 그 아래 한 줄 */
 export type Gathered = { word: Text; detail: Text }
 
-// 아래 층의 묶기는 토큰마다 일어난다("11월 28일"의 토큰들이 날짜 하나가 되는 것은 날짜 토큰들의 일). 표는 "?" 토큰의 목록이 다룬 것이라 "?" 곁의 낱말을 적는다
-const LOWER: Gathered = { word: { ko: '낱말 묶기', en: 'Grouping words' }, detail: { ko: '곁의 "반품할 수 있나요"', en: 'Nearby "return them today"' } }
+// 아래 층에서는 토큰마다 곁의 단어를 묶는다("11월 28일"은 날짜 토큰들끼리 묶여 날짜 하나가 된다). 표에는 "?" 토큰이 모은 정보를 적으므로 "?" 곁의 단어를 쓴다
+const LOWER: Gathered = { word: { ko: '단어 묶기', en: 'Grouping words' }, detail: { ko: '곁의 "반품할 수 있나요"', en: 'Nearby "return them today"' } }
 
 export const GATHER: Record<'small' | 'big', Record<GroupId, Gathered>> = {
   big: {
     lower: LOWER,
-    middle: { word: { ko: '이어 붙이기', en: 'Joining facts' }, detail: { ko: '11월 28일 · 12월 3일 · 7일', en: 'Nov 28 · Dec 3 · 7 days' } },
+    middle: { word: { ko: '정보 연결', en: 'Joining facts' }, detail: { ko: '11월 28일 · 12월 3일 · 7일', en: 'Nov 28 · Dec 3 · 7 days' } },
     upper: { word: { ko: '답 준비', en: 'Answer prep' }, detail: { ko: '5일 → 7일 안 → "네"', en: '5 days → within 7 → "Yes"' } },
   },
   small: {
     lower: LOWER,
-    middle: { word: { ko: '일부만 잇기', en: 'Joining some' }, detail: { ko: '"반품" + "7일", 날짜는 못 이음', en: '"return" + "7 days," not the dates' } },
+    middle: { word: { ko: '일부만 연결', en: 'Joining some' }, detail: { ko: '"반품" + "7일", 날짜는 빠짐', en: '"return" + "7 days," not the dates' } },
     upper: { word: { ko: '흔한 답', en: 'Common answer' }, detail: { ko: '"반품 기간" → "아니요"', en: '"return period" → "No"' } },
   },
 }
 
 // ── 모델이 받는 글(띠) ────────────────────────────────────
 
-/** 쇼핑몰 안내 · 오늘 날짜 · 질문(토큰) */
+/** 쇼핑몰 안내, 오늘 날짜, 질문(토큰) */
 export const STRIP_SIZE = { notes: 800, date: 6, question: 14 } as const
 export const STRIP_TOTAL = STRIP_SIZE.notes + STRIP_SIZE.date + STRIP_SIZE.question

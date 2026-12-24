@@ -4,25 +4,25 @@ import { dropOldest, windowSegments } from './window'
 
 const S = (id: string) => (size: PerLang<number>): StripSegment => ({ id, label: { ko: id, en: id }, size, role: 'data' })
 
-describe('dropOldest — 창에 맞을 때까지 가장 오래된 주고받기부터 통째로', () => {
-  it('넘친 만큼이 아니라 주고받기 단위로 뺀다', () => {
+describe('dropOldest: 창에 맞을 때까지 가장 오래된 턴부터 통째로 뺀다', () => {
+  it('넘친 만큼이 아니라 턴 단위로 뺀다', () => {
     expect(dropOldest({ window: 100, fixed: 50, turns: [30, 20, 10] })).toEqual({ count: 1, dropped: 30 })
     expect(dropOldest({ window: 1000, fixed: 50, turns: [30, 20, 10] })).toEqual({ count: 0, dropped: 0 })
     expect(dropOldest({ window: 55, fixed: 50, turns: [30, 20, 10] })).toEqual({ count: 3, dropped: 60 })
   })
 })
 
-describe('windowSegments — 덜어 낸 대화를 두세 덩어리로', () => {
+describe('windowSegments: 덜어 낸 대화를 구간 두세 개로 묶는다', () => {
   const make = (window: number, turns: PerLang<number[]>, fixed: PerLang<number> = 50) =>
     windowSegments({ window, fixed, turns, head: ({ size, dropped }) => ({ ...S('head')(size), ...(dropped ? { dropped: true as const } : {}) }), gone: (n) => ({ ...S('gone')(n), dropped: true }), rest: S('rest') })
 
-  it('빼지 않으면 앞 덩어리 + 나머지', () => {
+  it('빼지 않으면 앞부분 + 나머지', () => {
     expect(make(1000, [30, 20, 10]).map((s) => [s.id, s.size, !!s.dropped])).toEqual([
       ['head', 30, false],
       ['rest', 30, false],
     ])
   })
-  it('앞 덩어리만 빠지면 gone 없이 head만 밀려난다', () => {
+  it('앞부분만 빠지면 gone 없이 head만 밀려난다', () => {
     expect(make(100, [30, 20, 10]).map((s) => [s.id, s.size, !!s.dropped])).toEqual([
       ['head', 30, true],
       ['rest', 30, false],

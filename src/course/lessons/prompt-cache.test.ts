@@ -1,5 +1,5 @@
-// 프롬프트 캐시(07의 만드는 사람 레슨)의 글 규칙과 숫자. 설계는 docs/lessons/32-prompt-cache.md, 글 규칙은 docs/writing.md 7.34절.
-// 레슨 공통 검사(두 언어 · 배치 · 바뀐 것 · 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
+// 프롬프트 캐시(운영 모듈의 개발자 레슨)의 글 규칙과 숫자. 설계는 docs/lessons/32-prompt-cache.md, 글 규칙은 docs/writing.md 7.34절.
+// 레슨 공통 검사(두 언어, 배치, 달라진 점, 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
 import { describe, expect, it } from 'vitest'
 import type { BarsEntity, PanelEntity, StripEntity } from '../../engine/types'
 import { REST, TIMES, TOTAL } from '../lib/promptCache'
@@ -10,7 +10,7 @@ import { changedView, LESSON_32, promptCache as lesson } from './prompt-cache'
 const step = (n: number) => lesson.steps[n - 1]
 const plain = (t: string) => t.replace(/<[^>]+>/g, '')
 const bodyOf = (n: number, lang: 'ko' | 'en' = 'ko') => step(n).body.map((b) => plain(b[lang])).join(' ')
-/** 본문 · 콜아웃 · 제목 · 목표(만드는 사람에게 상자 · 바뀐 것은 빼고) */
+/** 본문, 콜아웃, 제목, 목표(개발자 노트와 달라진 점은 뺀다) */
 const proseText = (lang: 'ko' | 'en') =>
   [...lesson.steps.flatMap((s) => [s.title, ...s.body, ...(s.callout ? [s.callout.text] : [])]), ...lesson.goals.map((g) => g.text)].map((t) => plain(t[lang]))
 const chipOf = (m: Metrics) =>
@@ -23,8 +23,8 @@ const covered = (e: StripEntity) => e.segments.filter((s) => s.overlay === 'cach
 const card = <E,>(n: number, id: string) => step(n).scene.entities[id] as E
 const flowIds = (n: number) => step(n).scene.flows.map((f) => f.id)
 
-describe('프롬프트 캐시 — 숫자와 장면', () => {
-  it('만드는 사람 길, 10단계, 목표는 4 · 5 · 7 · 8 · 9단계', () => {
+describe('프롬프트 캐시: 숫자와 장면', () => {
+  it('개발자 과정, 10단계, 목표는 4, 5, 7, 8, 9단계', () => {
     expect(lesson.steps.map((s) => s.chapter)).toEqual(['problem', 'setup', 'technique', 'insight', 'insight', 'problem', 'solution', 'insight', 'tradeoff', 'recap'])
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('prompt-cache')).toMatchObject({ ready: true, steps: lesson.steps.length })
@@ -64,11 +64,11 @@ describe('프롬프트 캐시 — 숫자와 장면', () => {
   it('시각은 6단계에 맨 앞, 7단계부터 질문 바로 앞. 옮겨도 합은 같다', () => {
     expect(windowOf(6).segments.map((s) => s.id)).toEqual(['now', 'tools', 'notes', 'past', 'question'])
     for (const n of [7, 8, 9]) expect(windowOf(n).segments.map((s) => s.id)).toEqual(['tools', 'notes', 'past', 'now', 'question'])
-    // 복습의 띠는 본문이 말하는 9,000토큰(810달러)과 같다
+    // 복습의 띠는 본문의 9,000토큰(810달러)과 같다
     expect(windowOf(10).segments.map((s) => s.id)).toEqual(['tools', 'notes', 'past', 'question'])
   })
 
-  it('저장은 다 읽은 뒤에(3 · 6 · 8 · 9단계), 꺼내 쓰기는 캐시에서 읽는 단계에만(4 · 5 · 7 · 8단계)', () => {
+  it('저장은 다 읽은 뒤에(3, 6, 8, 9단계), 꺼내 쓰기는 캐시에서 읽는 단계에만(4, 5, 7, 8단계) 한다', () => {
     const has = (word: string) => lesson.steps.flatMap((_, i) => (flowIds(i + 1).some((f) => f.startsWith(word)) ? [i + 1] : []))
     expect(has('store')).toEqual([3, 6, 8, 9])
     expect(has('reuse')).toEqual([4, 5, 7, 8])
@@ -78,7 +78,7 @@ describe('프롬프트 캐시 — 숫자와 장면', () => {
     }
   })
 
-  it('8단계 만져 보기: 바뀐 자리의 앞까지만 캐시에서 읽는다', () => {
+  it('8단계 직접 해 보기: 바뀐 자리의 앞까지만 캐시에서 읽는다', () => {
     const got = ['question', 'notes', 'tools'].map((v) => {
       const { scene, metrics } = changedView(v)
       const w = scene.entities.window as StripEntity
@@ -105,9 +105,9 @@ describe('프롬프트 캐시 — 숫자와 장면', () => {
   })
 })
 
-describe('프롬프트 캐시 — 글', () => {
-  it('숫자가 견본이라고 1단계에서 말하고, 조건은 "~라고 할게요"로 밝힌다', () => {
-    expect(bodyOf(1)).toContain('견본')
+describe('프롬프트 캐시: 글', () => {
+  it('숫자가 예시라고 1단계에서 말하고, 조건은 "~라고 할게요"로 밝힌다', () => {
+    expect(bodyOf(1)).toContain('예시')
     expect(bodyOf(1, 'en')).toContain('examples')
     expect(bodyOf(5)).toContain('10분의 1이라고 할게요')
     expect(bodyOf(9)).toContain('5분이 지나면 사라진다고 할게요')
@@ -127,11 +127,11 @@ describe('프롬프트 캐시 — 글', () => {
     expect(bodyOf(4, 'en')).toContain("doesn't hold answers")
   })
 
-  it('본문에는 KV · API · JSON · 적중률 같은 말을 쓰지 않는다(만드는 사람에게 상자에만)', () => {
+  it('KV, API, JSON, 적중률 같은 말은 본문에 쓰지 않고 개발자 노트에만 쓴다', () => {
     for (const lang of ['ko', 'en'] as const) for (const t of proseText(lang)) expect(t).not.toMatch(/\b(KV|API|JSON|TTL|prefix)\b|적중|hit rate/)
   })
 
-  it('다른 레슨은 차례가 아니라 제목으로 부른다', () => {
+  it('다른 레슨은 번호가 아니라 제목으로 부른다', () => {
     for (const t of proseText('ko')) expect(t).not.toMatch(/\d+강|번째 레슨/)
     for (const t of proseText('en')) expect(t).not.toMatch(/lesson \d+/i)
   })

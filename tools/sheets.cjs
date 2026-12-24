@@ -1,12 +1,12 @@
-// 접촉 시트: 레슨 하나의 모든 단계(조작 값 포함)를 한 장에. 긴 변 8000px 미만의 -small도 함께.
+// 콘택트 시트: 레슨 하나의 모든 단계(조작 값 포함)를 한 장에 모은다. 긴 변 8000px 미만의 -small도 함께 만든다.
 // node sheets.cjs <빌드> --lesson <id> [--width 390] [--lang ko] [--theme light] [--dpr 1] [--cols 자동]
 //   [--region view|stage|page] [--no-controls] [--motion [--wait 10000]] [--out 폴더]
 //   [--frames 3:4 [--every 500] [--span 8000]]   단계 3 → 4로 넘길 때의 움직임 프레임 시트(0:1은 첫 화면에서 1단계로 들어올 때)
-// 기본은 멈춘 그림(동작 줄이기 + 가짜 시계로 끝까지 — 기다리지 않아 빠르고, 매번 같다).
+// 기본은 멈춘 그림이다. 동작 줄이기를 켜고 가짜 시계를 끝까지 돌리므로 기다리지 않아 빠르고 매번 같다.
 // --motion: 보통 움직임으로 단계마다 --wait ms 기다린 그림(패킷이 흐르는 중, 말풍선이 차는 중).
 // region view: 좁은 폭은 무대 머리가 위에 오게 스크롤한 화면, 넓은 폭은 옆 목록을 뺀 화면. stage: 무대만. page: 페이지 전체.
-// --dev: 작업 트리의 개발 서버로 견본 무대(#/_parts/sample/…)를 찍는다. --all이면 모든 견본의 모든 단계를 한 장에(칸 이름 "견본 단계").
-//   견본 무대에는 무대 머리가 없어 --region stage를 쓴다(기본도 stage)
+// --dev: 작업 트리의 개발 서버로 예시 무대(#/_parts/sample/…)를 찍는다. --all이면 모든 예시의 모든 단계를 한 장에 모은다(칸 이름 "예시 단계").
+//   예시 무대에는 무대 머리가 없어 --region stage를 쓴다(기본도 stage)
 const fs = require('fs')
 const path = require('path')
 const L = require('./lib.cjs')
@@ -58,7 +58,7 @@ const shootCell = async (page, net, cdp) => {
   await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), scroll)
   if (!motion) await L.settle(page, net, { scrollTop: false })
   await L.realFrames(page, 2)
-  // 화면 전체를 찍고(clip 없이 — 가장 믿을 만하다) 필요한 부분을 잘라 낸다. 좌표는 문서 기준 → 지금 스크롤 기준
+  // clip 없이 찍는 것이 가장 믿을 만하므로 화면 전체를 찍고 필요한 부분을 잘라 낸다. 좌표는 문서 기준에서 지금 스크롤 기준으로 바꾼다
   const { sy, vh } = await page.evaluate(() => ({ sy: scrollY, vh: innerHeight }))
   // 플레이와이트의 화면 찍기(창 크기를 바꾸지 않는 보통 찍기). CDP를 바로 부르면 dpr 2에서도 CSS 크기로 나온다
   const full = L.decode(await page.screenshot({ animations: 'disabled', caret: 'hide' }))
@@ -69,11 +69,11 @@ const shootCell = async (page, net, cdp) => {
   return L.encode(cut)
 }
 
-/** 이름표를 단 격자 한 장 + 긴 변 SMALL_MAX 이하의 -small */
+/** 칸마다 라벨을 단 격자 한 장 + 긴 변 SMALL_MAX 이하의 -small */
 const montage = async (browser, file, cells, cols) => {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: dpr })
   await page.setContent(`<body style="margin:0;background:#888"><div id=g style="display:grid;grid-template-columns:repeat(${cols},auto);gap:8px;padding:8px;width:max-content;background:#888">${cells.map((c, i) => `<div style="position:relative"><img id=i${i} style="display:block;width:${c.w}px;height:${c.h}px"><b style="position:absolute;left:6px;top:4px;background:#000;color:#fff;font:bold ${Math.max(14, Math.round(c.w / 16))}px sans-serif;padding:2px 8px">${c.label}</b></div>`).join('')}</div></body>`)
-  // 그림은 하나씩 넣는다(아주 긴 HTML 한 덩이를 피한다)
+  // HTML이 너무 길어지지 않도록 그림은 하나씩 넣는다
   for (const [i, c] of cells.entries()) await page.evaluate(([i, src]) => new Promise((r) => { const im = document.getElementById('i' + i); im.onload = r; im.src = src }), [i, `data:image/png;base64,${c.buf.toString('base64')}`])
   const box = await page.locator('#g').boundingBox()
   fs.writeFileSync(file, await page.locator('#g').screenshot())
@@ -130,10 +130,10 @@ const montage = async (browser, file, cells, cols) => {
       }
       const file = path.join(out, `frames-${lesson.id}-${from}to${to}-${width}-${lang}-${theme}.png`)
       const r = await montage(browser, file, cells, args.cols ? +args.cols : width >= 1000 ? 4 : 6)
-      console.log(`프레임 ${frames.length}개에서 ${cells.length}칸: ${r.file} (${r.size})\n작은 판: ${r.small} (${r.smallSize})${errors.length ? '\n오류: ' + errors.join(' | ') : ''}`)
+      console.log(`프레임 ${frames.length}개에서 ${cells.length}칸: ${r.file} (${r.size})\n작은 그림: ${r.small} (${r.smallSize})${errors.length ? '\n오류: ' + errors.join(' | ') : ''}`)
       await ctx.close()
     } else {
-      // ── 접촉 시트 ──
+      // ── 콘택트 시트 ──
       const ctx = await L.newContext(browser, { width, lang, theme, reduced: !motion, clock: !motion, dpr })
       const { page, errors, net } = await L.newPage(ctx)
       const cdp = await ctx.newCDPSession(page)
@@ -155,13 +155,13 @@ const montage = async (browser, file, cells, cols) => {
           buf = await shootCell(page, net, cdp)
           cells.push({ label: `${s}~${v}`, buf, ...sizeOf(buf) })
         }
-        // 다음 단계로 가기 전에 처음 값으로(같은 단계를 다시 볼 일은 없지만 상태를 남기지 않게)
+        // 같은 단계를 다시 볼 일은 없지만, 상태를 남기지 않도록 다음 단계로 가기 전에 처음 값으로 되돌린다
         await L.setControl(page, cv.kind, cv.initial)
       }
       const cols = args.cols ? +args.cols : width >= 1000 ? 4 : region === 'page' ? 6 : 5
       const file = path.join(out, `contact-${dev ? (lessons.length > 1 ? 'parts' : lesson.id.replace(/\//g, '-')) : lesson.id}-${width}-${lang}-${theme}${motion ? '-motion' : ''}${region !== 'view' ? '-' + region : ''}.png`)
       const r = await montage(browser, file, cells, cols)
-      console.log(`${cells.length}칸: ${r.file} (${r.size})\n작은 판: ${r.small} (${r.smallSize})${errors.length ? '\n오류: ' + errors.join(' | ') : ''}`)
+      console.log(`${cells.length}칸: ${r.file} (${r.size})\n작은 그림: ${r.small} (${r.smallSize})${errors.length ? '\n오류: ' + errors.join(' | ') : ''}`)
       await ctx.close()
     }
   } finally {

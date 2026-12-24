@@ -1,7 +1,7 @@
-// 19강 — 문서 쪼개기. 숫자는 견본이고 설계(docs/lessons/19-chunking.md) 3절의 표에서 온다.
-// 쇼핑몰 자료(안내 · 자주 묻는 질문 · 상품 설명 · 지난 공지)를 청크로 나눠 청크 저장소에 넣고, 챗봇이 질문마다 가까운 청크 3개를 가져와 모델에 넣는다.
-// 무대에 그리는 문서는 자주 묻는 질문 하나다. 끊긴 끝 · 괄호 · 맞힌 질문 · 가져온 양은 손으로 적지 않고 절의 문장 자리와 가져온 청크에서 센다 —
-// 본문 · 칩 · 무대가 몰래 어긋나지 않게. 가까움을 재는 법은 다음 레슨(벡터 검색)의 일이라, 가져오는 청크는 "질문과 겹치는 낱말이 있는 자리(hits)"로 정해 둔 견본이다
+// 19강: 문서 쪼개기. 숫자는 예시이고 설계(docs/lessons/19-chunking.md) 3절의 표에서 온다.
+// 쇼핑몰 자료(안내, 자주 묻는 질문, 상품 설명, 지난 공지)를 청크로 나눠 청크 저장소에 넣고, 챗봇이 질문마다 가까운 청크 3개를 가져와 모델에 넣는다.
+// 무대에 그리는 문서는 자주 묻는 질문 하나다. 본문, 칩, 무대가 모르는 사이에 어긋나지 않도록 끊긴 끝, 괄호, 맞힌 질문, 가져온 양은 손으로 적지 않고 절의 문장 자리와 가져온 청크에서 센다.
+// 청크가 얼마나 가까운지 재는 법은 다음 레슨(벡터 검색)에서 다루므로, 가져오는 청크는 "질문과 겹치는 단어가 있는 자리(hits)"로 정해 둔 예시다
 import type { StripSpan, Text } from '../../engine/types'
 import { MATERIALS, type MaterialId } from './material'
 
@@ -14,9 +14,9 @@ export const FAQ_TOKENS = 2000
 export type SectionId = 'orders' | 'refunds' | 'exchanges' | 'sizes' | 'wrapping' | 'center' | 'cancel' | 'returns'
 
 /**
- * 절 여덟(토큰). ends: 절 안 문장의 끝 자리(마지막은 절의 끝) — 문장은 절을 빈틈없이 덮는다. table: 절 전체가 표 하나(나누면 안 되는 덩이).
- * 길이를 고른 까닭: 400토큰마다 나눈 경계(400 · 800 · 1,200 · 1,600)가 이야기 문장 · 표 · 문장 가운데에 떨어지고,
- * 제목에서 나눈 청크가 모두 200 이상이라 좁은 무대에서도 괄호가 12px을 넘게. 가장 긴 절이 400이라 "제목에서, 400을 넘으면 다시"가 절 그대로다
+ * 절 여덟(토큰). ends: 절 안 문장의 끝 자리(마지막은 절의 끝). 문장은 절을 빈틈없이 덮는다. table: 절 전체가 표 하나(나누면 안 되는 단위).
+ * 길이를 이렇게 정한 이유: 400토큰마다 나눈 경계(400, 800, 1,200, 1,600)가 사은품 문장, 표, 다른 문장의 중간에 걸리고,
+ * 제목에서 나눈 청크가 모두 200 이상이라 좁은 무대에서도 괄호가 12px을 넘는다. 가장 긴 절이 400이라 "제목에서, 400을 넘으면 다시" 나눠도 절 그대로다
  */
 const SECTION_DATA: { id: SectionId; name: Text; tokens: number; ends?: number[]; table?: true }[] = [
   { id: 'orders', name: T('주문과 결제', 'Orders and payment'), tokens: 220, ends: [35, 70, 100, 130, 165, 195, 220] },
@@ -42,7 +42,7 @@ export const SECTIONS: Section[] = (() => {
 
 export const sectionOf = (id: SectionId) => SECTIONS.find((s) => s.id === id)!
 
-/** 나누면 안 되는 덩이: 문장 하나, 또는 표 하나(통째로) */
+/** 나누면 안 되는 단위: 문장 하나, 또는 표 하나(통째로) */
 export type Unit = { from: number; to: number; kind: 'sentence' | 'table' }
 
 export const unitsOf = (): Unit[] =>
@@ -58,18 +58,18 @@ export const unitsOf = (): Unit[] =>
 
 // ── 나누는 방법 ───────────────────────────────────────────
 
-/** fixed*: 같은 길이, overlap: 400씩 50 겹쳐(350마다 시작), headings: 제목(절)에서 — 400을 넘는 절은 문장 끝에서 다시, headers: 제목에서 + 청크마다 머리글 */
+/** fixed*: 같은 길이, overlap: 400씩 50 겹쳐(350마다 시작), headings: 제목(절)에서 나누고 400을 넘는 절은 문장 끝에서 다시 나눈다, headers: 제목에서 + 청크마다 머리글 */
 export const CHUNK_METHODS = ['fixed200', 'fixed400', 'fixed800', 'overlap', 'headings', 'headers'] as const
 export type ChunkMethod = (typeof CHUNK_METHODS)[number]
 
 export const OVERLAP = 50
-/** 제목에서 나눌 때 한 청크의 상한 — 넘는 절은 문장 끝에서 다시 나눈다(이 문서는 가장 긴 절이 400이라 절 그대로) */
+/** 제목에서 나눌 때 한 청크의 상한. 이보다 긴 절은 문장 끝에서 다시 나눈다(이 문서는 가장 긴 절이 400이라 절 그대로) */
 export const MAX_CHUNK = 400
-/** 머리글(출처 · 절 · 고친 날) 한 청크에 20토큰, 모델에 주는 지시("고친 날이 다르면 새것을 따라요") 20토큰 */
+/** 머리글(출처, 절, 수정일) 한 청크에 20토큰, 모델에 주는 지시("수정일이 다르면 새것을 따라요") 20토큰 */
 export const HEADER_TOKENS = 20
 export const INSTRUCTION_TOKENS = 20
 
-/** 고정 길이 방법의 청크 크기(겹침 · 제목 방법에서 다른 자료의 청크도 이 크기 — 겹침은 400) */
+/** 고정 길이 방법의 청크 크기(겹침, 제목 방법에서 다른 자료의 청크도 이 크기를 쓴다. 겹침은 400) */
 export const SIZE_OF: Record<ChunkMethod, number | null> = { fixed200: 200, fixed400: 400, fixed800: 800, overlap: 400, headings: null, headers: null }
 
 export type Chunk = { id: string; from: number; to: number }
@@ -113,20 +113,20 @@ export const chunksOf = (method: ChunkMethod): Chunk[] => {
   }
 }
 
-/** 끊긴 끝: 마지막이 아닌 청크의 끝이 문장이나 표의 가운데에 떨어진다(겹침이 그 문장을 다음 청크에 통째로 넣어도 끝은 끊긴 끝이다) */
+/** 끊긴 끝: 마지막이 아닌 청크의 끝이 문장이나 표의 중간에 걸린다(겹쳐서 그 문장이 다음 청크에 통째로 들어가도 이 끝은 끊긴 끝이다) */
 export const badEnds = (chunks: readonly Chunk[]): number[] =>
   chunks
     .filter((c) => c.to < FAQ_TOKENS)
     .map((c) => c.to)
     .filter((e) => unitsOf().some((u) => u.from < e && e < u.to))
 
-/** 어느 청크에도 통째로 들지 못한 덩이 — 겹침으로도 다음 청크에 들어가지 못한 끊긴 문장 · 표 */
+/** 어느 청크에도 통째로 들지 못한 단위. 겹쳐도 다음 청크에 들어가지 못한 끊긴 문장이나 표다 */
 export const brokenUnits = (chunks: readonly Chunk[]): Unit[] => {
   const cut = unitsOf().filter((u) => chunks.some((c) => u.from < c.to && c.to < u.to))
   return cut.filter((u) => !chunks.some((c) => c.from <= u.from && u.to <= c.to))
 }
 
-/** 자주 묻는 질문의 저장하는 양: 겹친 몫과 머리글까지 */
+/** 자주 묻는 질문을 저장하는 양: 겹친 부분과 머리글까지 센다 */
 export const storedOf = (method: ChunkMethod) =>
   chunksOf(method).reduce((a, c) => a + c.to - c.from, 0) + (method === 'headers' ? chunksOf(method).length * HEADER_TOKENS : 0)
 
@@ -135,8 +135,8 @@ export const storedOf = (method: ChunkMethod) =>
 const sectionAt = (x: number, end: boolean) => SECTIONS.find((s) => (end ? s.from < x && x <= s.to : s.from <= x && x < s.to))!
 
 /**
- * 청크 → 띠의 괄호(구간 = 절). 절 경계에서 시작하거나 끝나면 비율을 적지 않는다. 끊긴 끝의 괄호는 tone 'bad'(빨간 금 · 톱니),
- * 겹침은 줄을 번갈아(넓은 무대). 괄호 이름(청크 n)은 label로 — 레슨이 넓은 무대에서만 쓴다
+ * 청크 → 띠의 괄호(구간 = 절). 절 경계에서 시작하거나 끝나면 비율을 적지 않는다. 끊긴 끝의 괄호는 tone 'bad'(빨간 선과 톱니)이고,
+ * 겹침은 줄을 번갈아 쓴다(넓은 무대). 괄호 이름(청크 n)은 label로 주고, 레슨은 넓은 무대에서만 이름을 쓴다
  */
 export const spansOf = (method: ChunkMethod, { labels }: { labels?: (n: number) => Text } = {}): StripSpan[] => {
   const chunks = chunksOf(method)
@@ -161,13 +161,13 @@ export const spansOf = (method: ChunkMethod, { labels }: { labels?: (n: number) 
 
 // ── 청크 저장소와 다른 자료 ───────────────────────────────
 
-/** 저장소에 넣는 자료: 쇼핑몰 안내 · 자주 묻는 질문 · 상품 설명 · 지난 공지(13강의 수). 후기는 넣지 않는다 */
+/** 저장소에 넣는 자료: 쇼핑몰 안내, 자주 묻는 질문, 상품 설명, 지난 공지(13강의 수). 후기는 넣지 않는다 */
 export const STORE: { id: MaterialId }[] = [{ id: 'notes' }, { id: 'faq' }, { id: 'products' }, { id: 'notices' }]
 export const STORE_TOKENS = STORE.reduce((a, s) => a + MATERIALS[s.id].tokens, 0)
 
 export type OtherId = 'notesRefund' | 'notesHours' | 'notesDelivery' | 'productSneakers' | 'productBoots' | 'productGiftBox' | 'noticeHours' | 'noticeDelivery'
 
-/** 질문마다 가져오는 다른 자료의 청크. tokens: 제목에서 나눴을 때의 길이(고정 · 겹침 방법에서는 그 방법의 청크 크기) */
+/** 질문마다 가져오는 다른 자료의 청크. tokens: 제목에서 나눴을 때의 길이(고정, 겹침 방법에서는 그 방법의 청크 크기) */
 export const OTHERS: Record<OtherId, { name: Text; tokens: number }> = {
   notesRefund: { name: T('쇼핑몰 안내 › 환불', 'Shop notes › Refunds'), tokens: 140 },
   notesHours: { name: T('쇼핑몰 안내 › 고객센터', 'Shop notes › Customer center'), tokens: 120 },
@@ -179,17 +179,17 @@ export const OTHERS: Record<OtherId, { name: Text; tokens: number }> = {
   noticeDelivery: { name: T('지난 공지 › 설 연휴 배송', 'Past notices › Lunar New Year delivery'), tokens: 150 },
 }
 
-// ── 이야기 질문과 평가 세트 ───────────────────────────────
+// ── 1단계의 질문과 평가 세트 ───────────────────────────────
 
 /**
- * 이야기 질문: 자주 묻는 질문에만 있는 사실. 환불 절의 한 문장이 400토큰째에서 앞 반(세일 상품 · 7일)과 뒤 반(사은품)으로 나뉜다.
- * 뒤 반에는 질문과 겹치는 낱말이 없어(세일 · 운동화 · 환불이 없다) 뒤 반의 청크는 가까운 3개에 들지 않는다
+ * 1단계의 고객 질문: 자주 묻는 질문에만 있는 사실을 묻는다. 환불 절의 한 문장이 400토큰째에서 앞 절반(세일 상품, 7일)과 뒤 절반(사은품)으로 나뉜다.
+ * 뒤 절반에는 질문과 겹치는 단어가 없어서(세일, 운동화, 환불이 없다) 뒤 절반이 든 청크는 가까운 3개에 들지 않는다
  */
 export const STORY_19 = {
   ask: T('세일 때 산 운동화도 환불돼요?', 'I bought sneakers on sale. Can I get a refund?'),
   frontHalf: T('세일 상품도 받은 날부터 7일 안에 환불되지만,', 'Sale items can also be refunded within 7 days of delivery, but'),
   backHalf: T('함께 받은 사은품도 같이 보내야 해요.', 'any free gift that came with them has to be sent back too.'),
-  /** 앞 반만 받은 모델의 답: 사은품이 빠졌다 */
+  /** 앞 절반만 받은 모델의 답: 사은품이 빠졌다 */
   wrong: T('네, 세일 상품도 받은 날부터 7일 안에 환불돼요.', 'Yes. Sale items can also be refunded within 7 days of delivery.'),
   right: T('네, 받은 날부터 7일 안에 환불돼요. 함께 받은 사은품도 같이 보내 주세요.', 'Yes, within 7 days of delivery. Please send back the free gift that came with them too.'),
   span: [375, 425] as [number, number],
@@ -200,18 +200,18 @@ export type EvalQuestion = {
   ask: Text
   /** 답이 있는 곳의 이름(절) */
   where: SectionId
-  /** 질문과 겹치는 낱말이 있는 자리 — 이 자리를 품은 자주 묻는 질문의 청크를 가져온다(q2: "사이즈" · "미국"은 절 제목과 머리 줄에 있다) */
+  /** 질문과 겹치는 단어가 있는 자리. 이 자리가 든 자주 묻는 질문의 청크를 가져온다(q2: "사이즈"와 "미국"은 절 제목과 제목 행에 있다) */
   hits: number[]
-  /** 답을 쓰는 데 함께 있어야 하는 범위(문장 하나 · 두 문장이 함께 답이 되는 경우 · 표의 머리 줄부터 그 줄까지).
+  /** 답을 쓰는 데 함께 있어야 하는 범위(문장 하나, 두 문장이 함께 답이 되는 경우, 표의 제목 행부터 그 행까지).
    * q10은 "또 바꾸기"(교환은 한 번까지)와 "반품"(그렇게 바꿔 받은 상품은 안 됨)을 함께 물어 두 문장이 다 있어야 답이 된다 */
   span: [number, number]
-  /** 가까운 3개를 채우는 다른 자료의 청크(차례대로) */
+  /** 가까운 3개를 채우는 다른 자료의 청크(순서대로) */
   others: OtherId[]
-  /** 다른 자료와 내용이 부딪친다 — 고친 날을 적은 머리글과 지시가 있어야 새것을 따른다 */
+  /** 다른 자료와 내용이 충돌한다. 수정일을 적은 머리글과 지시가 있어야 새것을 따른다 */
   mixed?: OtherId
 }
 
-/** 평가 세트 10문항(네 번째 레슨의 시험 질문 판). 1번이 이야기 질문 */
+/** 평가 세트 10문항(네 번째 레슨의 테스트 질문 판). 1번이 1단계의 고객 질문이다 */
 export const EVAL_SET: EvalQuestion[] = [
   { id: 'q1', ask: STORY_19.ask, where: 'refunds', hits: [385], span: STORY_19.span, others: ['notesRefund', 'productSneakers'] },
   { id: 'q2', ask: T('미국 사이즈 9면 여기서는 몇이에요?', 'What size here is a US 9?'), where: 'sizes', hits: [690], span: [680, 920], others: ['productSneakers', 'productBoots'] },
@@ -227,14 +227,14 @@ export const EVAL_SET: EvalQuestion[] = [
 
 const questionOf = (id: string) => EVAL_SET.find((q) => q.id === id)!
 
-/** 챗봇이 가져오는 청크 3개: hits를 품은 자주 묻는 질문의 청크(문서 차례), 모자라면 다른 자료의 청크 */
+/** 챗봇이 가져오는 청크 3개: hits가 든 자주 묻는 질문의 청크(문서 순서), 모자라면 다른 자료의 청크 */
 export const fetchedOf = ({ method, q }: { method: ChunkMethod; q: string }): { faq: Chunk[]; others: OtherId[] } => {
   const question = questionOf(q)
   const faq = chunksOf(method).filter((c) => question.hits.some((h) => c.from <= h && h < c.to))
   return { faq, others: question.others.slice(0, 3 - faq.length) }
 }
 
-/** 가져온 양(토큰): 청크 길이의 합. 고정 · 겹침 방법의 다른 자료 청크는 그 방법의 크기, 머리글 방법은 청크마다 20 + 지시 20 */
+/** 가져온 양(토큰): 청크 길이의 합. 고정, 겹침 방법의 다른 자료 청크는 그 방법의 크기, 머리글 방법은 청크마다 20 + 지시 20 */
 export const fetchedTokens = ({ method, q }: { method: ChunkMethod; q: string }) => {
   const f = fetchedOf({ method, q })
   const size = SIZE_OF[method]
@@ -250,7 +250,7 @@ const covered = ({ span, chunks }: { span: [number, number]; chunks: readonly Ch
   return at >= span[1]
 }
 
-/** 맞힌 질문: 답에 필요한 범위가 가져온 청크 안에 이어져 있고, 부딪치는 자료가 있으면 머리글 방법(고친 날 + 지시)이어야 한다 */
+/** 맞힌 질문: 답에 필요한 범위가 가져온 청크 안에 이어져 있고, 충돌하는 자료가 있으면 머리글 방법(수정일 + 지시)이어야 한다 */
 export const rightOf = ({ method, q }: { method: ChunkMethod; q: string }) => {
   const question = questionOf(q)
   return covered({ span: question.span, chunks: fetchedOf({ method, q }).faq }) && (!question.mixed || method === 'headers')

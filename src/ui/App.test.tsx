@@ -11,7 +11,7 @@ const open = async (hash: string, lang: 'ko' | 'en' = 'ko', track: 'everyone' | 
   window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ lang, theme: 'light', track }))
   window.history.replaceState(null, '', hash)
   const r = render(<App />)
-  // 레슨 데이터는 따로 불러온다 — 무대가 그려질 때까지 기다린다
+  // 레슨 데이터는 따로 불러오므로 무대가 그려질 때까지 기다린다
   if (/^#\/[a-z]/.test(hash) && !hash.startsWith('#/nope') && !hash.startsWith('#/%')) await screen.findByRole('img', {}, { timeout: 3000 })
   else await act(async () => {})
   return r
@@ -31,7 +31,7 @@ describe('레슨 화면', () => {
     expect(stepTitle()).toHaveTextContent('고객이 답이 늦다고 해요')
     fireEvent.keyDown(window, { key: 'ArrowRight' })
     expect(window.location.hash).toBe('#/question-journey/2')
-    expect(stepTitle()).toHaveTextContent('글을 조각으로 나눠요')
+    expect(stepTitle()).toHaveTextContent('글을 토큰으로 나눠요')
     fireEvent.keyDown(window, { key: 'ArrowLeft' })
     expect(window.location.hash).toBe('#/question-journey/1')
     // 첫 단계에서 ←는 그대로
@@ -85,7 +85,7 @@ describe('레슨 화면', () => {
     const user = userEvent.setup()
     await open('#/question-journey/6')
     const sidebar = document.querySelector('.sidebar')!
-    const link = within(sidebar as HTMLElement).getByRole('link', { name: '질문 하나의 여행' })
+    const link = within(sidebar as HTMLElement).getByRole('link', { name: '질문이 답이 되기까지' })
     expect(link).toHaveAttribute('href', '#/question-journey/6')
     await user.click(link)
     expect(window.location.hash).toBe('#/question-journey/6')
@@ -114,7 +114,7 @@ describe('레슨 화면', () => {
     expect(screen.getByRole('button', { name: '재생' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('바뀐 단계를 낭독 영역이 알린다', async () => {
+  it('바뀐 단계를 스크린 리더용 알림 영역에서 알린다', async () => {
     await open('#/question-journey/3')
     expect(screen.getByText('10단계 중 3단계: 모델은 질문만 받지 않아요')).toHaveAttribute('aria-live', 'polite')
   })
@@ -155,7 +155,7 @@ describe('레슨 화면', () => {
     expect(saved.last).toEqual({ id: 'why-it-makes-things-up', step: 11 })
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
-    expect(screen.getAllByText('다음: 낱말이 숫자가 되는 법').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('다음: 단어가 숫자가 되는 법').length).toBeGreaterThan(0)
   })
 
   it('5강의 마지막 단계: 완료로 적고, 마지막 버튼은 다음 레슨(6강) 제목이다', async () => {
@@ -163,7 +163,7 @@ describe('레슨 화면', () => {
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['words-as-numbers'])
     expect(saved.last).toEqual({ id: 'words-as-numbers', step: 11 })
-    expect(screen.getAllByText('다음: 앞뒤를 보는 법').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('다음: 문맥을 읽는 법').length).toBeGreaterThan(0)
   })
 
   it('6강의 마지막 단계: 완료로 적고, 마지막 버튼은 다음 레슨(7강) 제목이다', async () => {
@@ -241,7 +241,7 @@ describe('레슨 화면', () => {
     expect(saved.last).toEqual({ id: 'teaching-by-example', step: 10 })
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
-    expect(screen.getAllByText('다음: 생각할 자리 주기').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('다음: 생각할 시간 주기').length).toBeGreaterThan(0)
   })
 
   it('11강의 마지막 버튼은 영어에서 "Next: Giving it room to think"', async () => {
@@ -297,11 +297,11 @@ describe('레슨 화면', () => {
     const goals = screen.getByRole('heading', { name: '목표' }).parentElement!
     expect(goals.querySelectorAll('.goal.is-done')).toHaveLength(5)
     expect(screen.getAllByText('다음: 도구 쓰기').length).toBeGreaterThan(0)
-    // 길을 고르지 않았으면 누구나 길 — 04의 만드는 사람 레슨을 건너뛰고 05의 15강으로 간다
+    // 과정을 고르지 않았으면 누구나 과정으로 보므로 04의 개발자 레슨을 건너뛰고 05의 15강으로 간다
     for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/tool-use/1')
   })
 
-  it('14강의 마지막 버튼: 누구나 길은 도구 쓰기, 만드는 사람 길은 04의 문서 쪼개기', async () => {
+  it('14강의 마지막 버튼: 누구나 과정은 도구 쓰기, 개발자 과정은 04의 문서 쪼개기', async () => {
     const { unmount } = await open('#/checking-answers/10', 'ko', 'everyone')
     for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/tool-use/1')
     unmount()
@@ -310,12 +310,12 @@ describe('레슨 화면', () => {
     for (const where of ['panel', 'bar']) expect(document.querySelector(`[data-nav="${where}-next"]`)).toHaveAttribute('href', '#/chunking/1')
   })
 
-  it('14강의 마지막 버튼은 만드는 사람 길의 영어에서 "Next: Splitting documents"', async () => {
+  it('14강의 마지막 버튼은 개발자 과정의 영어에서 "Next: Splitting documents"', async () => {
     await open('#/checking-answers/10', 'en', 'builder')
     expect(screen.getAllByText('Next: Splitting documents').length).toBeGreaterThan(0)
   })
 
-  it('문서 쪼개기의 마지막 단계: 완료로 적고, 만드는 사람 길은 04의 벡터 검색, 다른 길은 05의 도구 쓰기', async () => {
+  it('문서 쪼개기의 마지막 단계: 완료로 적고, 개발자 과정은 04의 벡터 검색, 다른 과정은 05의 도구 쓰기', async () => {
     for (const [track, title, href] of [
       ['builder', '다음: 벡터 검색', '#/vector-search/1'],
       ['everyone', '다음: 도구 쓰기', '#/tool-use/1'],
@@ -334,9 +334,9 @@ describe('레슨 화면', () => {
     }
   })
 
-  it('벡터 검색의 마지막 단계: 완료로 적고, 만드는 사람 길은 04의 섞어 찾고 다시 줄 세우기, 다른 길은 05의 도구 쓰기', async () => {
+  it('벡터 검색의 마지막 단계: 완료로 적고, 개발자 과정은 04의 하이브리드 검색과 재순위화, 다른 과정은 05의 도구 쓰기', async () => {
     for (const [track, title, href] of [
-      ['builder', '다음: 섞어 찾고 다시 줄 세우기', '#/hybrid-rerank/1'],
+      ['builder', '다음: 하이브리드 검색과 재순위화', '#/hybrid-rerank/1'],
       ['everyone', '다음: 도구 쓰기', '#/tool-use/1'],
       [null, '다음: 도구 쓰기', '#/tool-use/1'],
     ] as const) {
@@ -351,9 +351,9 @@ describe('레슨 화면', () => {
     }
   })
 
-  it('섞어 찾고 다시 줄 세우기의 마지막 단계: 완료로 적고, 만드는 사람 길은 04의 RAG 한 바퀴, 다른 길은 05의 도구 쓰기', async () => {
+  it('하이브리드 검색과 재순위화의 마지막 단계: 완료로 적고, 개발자 과정은 04의 RAG 전체 흐름, 다른 과정은 05의 도구 쓰기', async () => {
     for (const [track, title, href] of [
-      ['builder', '다음: RAG 한 바퀴', '#/rag-end-to-end/1'],
+      ['builder', '다음: RAG 전체 흐름', '#/rag-end-to-end/1'],
       ['everyone', '다음: 도구 쓰기', '#/tool-use/1'],
       [null, '다음: 도구 쓰기', '#/tool-use/1'],
     ] as const) {
@@ -368,7 +368,7 @@ describe('레슨 화면', () => {
     }
   })
 
-  it('RAG 한 바퀴의 마지막 단계: 완료로 적고, 04가 끝나 마지막 버튼은 어느 길에서나 05의 도구 쓰기', async () => {
+  it('RAG 전체 흐름의 마지막 단계: 완료로 적고, 04가 끝나 마지막 버튼은 어느 과정에서나 05의 도구 쓰기', async () => {
     for (const track of ['builder', 'everyone', null] as const) {
       window.localStorage.clear()
       const { unmount } = await open('#/rag-end-to-end/10', 'ko', track)
@@ -381,12 +381,12 @@ describe('레슨 화면', () => {
     }
   })
 
-  it('21강의 마지막 버튼은 만드는 사람 길의 영어에서 "Next: RAG end to end"', async () => {
+  it('21강의 마지막 버튼은 개발자 과정의 영어에서 "Next: RAG end to end"', async () => {
     await open('#/hybrid-rerank/10', 'en', 'builder')
     expect(screen.getAllByText('Next: RAG end to end').length).toBeGreaterThan(0)
   })
 
-  it('20강의 마지막 버튼은 만드는 사람 길의 영어에서 "Next: Hybrid search and reranking"', async () => {
+  it('20강의 마지막 버튼은 개발자 과정의 영어에서 "Next: Hybrid search and reranking"', async () => {
     await open('#/vector-search/10', 'en', 'builder')
     expect(screen.getAllByText('Next: Hybrid search and reranking').length).toBeGreaterThan(0)
   })
@@ -444,7 +444,7 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('Next: How much to hand over').length).toBeGreaterThan(0)
   })
 
-  it('18강의 마지막 단계: 완료로 적고, 누구나 길은 여기서 끝나 마지막 버튼은 첫 화면으로 가는 "첫 화면"', async () => {
+  it('18강의 마지막 단계: 완료로 적고, 누구나 과정은 여기서 끝나 마지막 버튼은 첫 화면으로 가는 "첫 화면"', async () => {
     await open('#/how-much-to-trust/10')
     const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!)
     expect(saved.completed).toEqual(['how-much-to-trust'])
@@ -460,7 +460,7 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText('Home').length).toBeGreaterThan(0)
   })
 
-  it('18강 9단계: 확인 문 위치를 고르면 칩 · 띠 · 표가 바뀌고, 수를 조용히(polite) 알린다', async () => {
+  it('18강 9단계: 확인 단계 위치를 고르면 칩, 띠, 표가 바뀌고 수를 조용히(polite) 알린다', async () => {
     const user = userEvent.setup()
     await open('#/how-much-to-trust/9')
     const segmentsOf = () => [...document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')].map((g) => g.getAttribute('data-segment'))
@@ -475,8 +475,8 @@ describe('레슨 화면', () => {
     expect(metric('사람 확인')).toBe('0개')
     expect(metric('잘못된 환불')).toBe('1번')
     expect(panelText()).toContain('나감')
-    expect(live()).toBe('확인 문: 없음. 한 주에 사람이 본 요청서 0개, 상담원이 쓰는 시간 0시간, 잘못 나간 환불 1번.')
-    // 모든 도구 앞: 상담원이 살피지 못한 채 누르기 쉬워 잘못된 환불은 —, 표는 "멈춤(살핀다면)"
+    expect(live()).toBe('확인 단계: 없음. 한 주에 사람이 본 도구 호출 0개, 상담원이 쓰는 시간 0시간, 잘못 나간 환불 1번.')
+    // 모든 도구 앞에 두면 상담원이 살피지 못한 채 누르기 쉬우므로 잘못된 환불은 값이 없고(—), 표는 "멈춤(살핀다면)"이다
     await user.click(screen.getByRole('radio', { name: '모든 도구 앞' }))
     expect(segmentsOf()).not.toContain('answer')
     expect(metric('사람 확인')).toBe('220개')
@@ -484,11 +484,11 @@ describe('레슨 화면', () => {
     expect(metric('잘못된 환불')).toBe('—')
     expect(panelText()).toContain('다섯 모두')
     expect(panelText()).toContain('12분쯤')
-    expect(panelText()).toContain('멈춤(살핀다면)')
-    expect(live()).toBe('확인 문: 모든 도구 앞. 한 주에 사람이 본 요청서 220개, 상담원이 쓰는 시간 44시간, 잘못 나간 환불은 상담원이 살피는지에 달려요.')
+    expect(panelText()).toContain('멈춤(잘 살피면)')
+    expect(live()).toBe('확인 단계: 모든 도구 앞. 한 주에 사람이 본 도구 호출 220개, 상담원이 쓰는 시간 44시간, 잘못 나간 환불은 상담원이 제대로 살피는지에 달려 있어요.')
   })
 
-  it('17강 9단계: 가리기를 끄면 칩 · 띠 표시 · 표가 바뀌고, 조용히(polite) 알린다', async () => {
+  it('17강 9단계: 가리기를 끄면 칩, 띠 표시, 표가 바뀌고 조용히(polite) 알린다', async () => {
     const user = userEvent.setup()
     await open('#/what-not-to-share/9')
     expect(document.querySelector('[data-entity="window"] > .entity-motion [data-mask="window:phone"]')).not.toBeNull()
@@ -498,7 +498,7 @@ describe('레슨 화면', () => {
     expect(screen.getAllByText(/가리기 끔\. 가린 항목 0개/).length).toBeGreaterThan(0)
   })
 
-  it('16강 9단계: 최대 왕복을 고르면 칩 · 띠 · 표가 바뀌고, 수를 조용히(polite) 알린다', async () => {
+  it('16강 9단계: 최대 왕복을 고르면 칩, 띠, 표가 바뀌고 수를 조용히(polite) 알린다', async () => {
     const user = userEvent.setup()
     await open('#/what-is-an-agent/9')
     await user.click(screen.getByRole('radio', { name: '2번' }))
@@ -509,7 +509,7 @@ describe('레슨 화면', () => {
     expect(document.querySelector('[data-live="control"]')!.textContent).toContain('최대 왕복 2번. 왕복 2번, 기다림 2.1초, 끝남 한도.')
   })
 
-  it('15강 주소로 바로 열면 그 단계가 나오고, 진도에 마지막 자리로 적힌다. 띠에 요청서 · 도구 결과 칸, 도구 상자는 하나', async () => {
+  it('15강 주소로 바로 열면 그 단계가 나오고, 진도에 마지막 자리로 적힌다. 띠에 도구 호출과 도구 결과 구간이 있고 도구 상자는 하나다', async () => {
     await open('#/tool-use/6')
     expect(screen.getByText(/10단계 중 6단계/)).toBeInTheDocument()
     expect(JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!).last).toEqual({ id: 'tool-use', step: 6 })
@@ -525,8 +525,8 @@ describe('레슨 화면', () => {
     await user.click(both)
     const segments = [...document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')].map((g) => g.getAttribute('data-segment'))
     expect(segments).toEqual(expect.arrayContaining(['call-order', 'call-stock', 'result-order', 'result-stock']))
-    expect(metric('요청서')).toBe('2개')
-    expect(document.querySelector('[data-live="control"]')!.textContent).toBe('질문 도착 + 재고. 요청서 2개, 왕복 2번, 기다림 3.0초.')
+    expect(metric('도구 호출')).toBe('2개')
+    expect(document.querySelector('[data-live="control"]')!.textContent).toBe('질문 도착 + 재고. 도구 호출 2개, 왕복 2번, 기다림 3.0초.')
   })
 
   it('14강 주소로 바로 열면 그 단계가 나오고, 진도에 마지막 자리로 적힌다. 판은 칸 20개, 6단계는 걸린 칸 여섯에 점', async () => {
@@ -534,7 +534,7 @@ describe('레슨 화면', () => {
     expect(screen.getByText(/10단계 중 6단계/)).toBeInTheDocument()
     expect(JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!).last).toEqual({ id: 'checking-answers', step: 6 })
     expect(document.querySelectorAll('[data-entity="board"] .board-flag')).toHaveLength(6)
-    // 모델이 아닌 카드 물건(자료 · 맞춰 보기)의 지붕 아이콘은 역할 색을 받는다 — 역할 색 묶음 밖에 그려 선 색이 비어 보이지 않던 곳
+    // 모델이 아닌 카드 물건(자료, 출처 대조)의 지붕 아이콘은 역할 색을 받는다. 예전에는 역할 색 묶음 밖에 그려 선 색이 없어 보이지 않았다
     expect(document.querySelector('[data-entity="material"] .iso-flat-icon')!.closest('.ramp-system')).not.toBeNull()
     expect(document.querySelector('[data-entity="matcher"] .iso-flat-icon')!.closest('.ramp-data')).not.toBeNull()
   })
@@ -543,7 +543,7 @@ describe('레슨 화면', () => {
     await open('#/long-material/9')
     expect(screen.getByText(/10단계 중 9단계/)).toBeInTheDocument()
     expect(JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!).last).toEqual({ id: 'long-material', step: 9 })
-    // 이름표 셋 · 자료마다 머리글과 자료 · 지시 둘 · 질문 · 옮겨 쓴 문장 · 답
+    // 이름표 셋, 자료마다 머리글과 자료, 지시 둘, 질문, 인용한 문장, 답
     const segments = [...document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')].map((g) => g.getAttribute('data-segment'))
     expect(segments.filter((s) => !s?.startsWith('tag-'))).toEqual([
       'header-notes', 'notes', 'header-faq', 'faq', 'header-products', 'products', 'header-notices', 'notices', 'header-reviews', 'reviews',
@@ -591,7 +591,7 @@ describe('레슨 화면', () => {
     await open('#/room-to-think/8')
     expect(screen.getByText(/10단계 중 8단계/)).toBeInTheDocument()
     expect(JSON.parse(window.localStorage.getItem(PROGRESS_KEY)!).last).toEqual({ id: 'room-to-think', step: 8 })
-    // 이름표 셋 · 배송 규칙 · 답 먼저 지시 · 질문 · 답 · 풀이
+    // 이름표 셋, 배송 규칙, 답 먼저 지시, 질문, 답, 풀이
     const segments = [...document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')].map((g) => g.getAttribute('data-segment'))
     expect(segments.filter((s) => !s?.startsWith('tag-'))).toEqual(['rules', 'cue-answerFirst', 'question', 'answer', 'reasoning'])
   })
@@ -641,7 +641,7 @@ describe('레슨 화면', () => {
     expect(document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')).toHaveLength(5)
   })
 
-  it('11강 7단계: 예시 수를 고르면 띠·판·칩이 함께 바뀌고, 세 수와 부탁 길이를 조용히(polite) 알린다', async () => {
+  it('11강 7단계: 예시 수를 고르면 띠·판·칩이 함께 바뀌고, 세 수와 프롬프트 길이를 조용히(polite) 알린다', async () => {
     await open('#/teaching-by-example/7')
     const live = () => document.querySelector('[data-live="control"]')
     const segments = () => [...document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')].map((g) => g.getAttribute('data-segment'))
@@ -651,19 +651,19 @@ describe('레슨 화면', () => {
     expect(live()!.textContent).toBe('')
     expect(screen.getByRole('radio', { name: '3개' })).toBeChecked()
     expect(metric('맞은 카드')).toBe('9 / 10')
-    expect(metric('부탁')).toBe('210토큰')
+    expect(metric('프롬프트')).toBe('210토큰')
     const cases: [string, string, string, string, number][] = [
-      ['0개', '4 / 10', '60토큰', '예시 0개. 맞은 카드 4 / 10, 형식이 다른 카드 6, 내용이 틀린 카드 0. 부탁 60토큰.', 0],
-      ['1개', '6 / 10', '110토큰', '예시 1개. 맞은 카드 6 / 10, 형식이 다른 카드 1, 내용이 틀린 카드 3. 부탁 110토큰.', 1],
-      ['2개', '8 / 10', '160토큰', '예시 2개. 맞은 카드 8 / 10, 형식이 다른 카드 0, 내용이 틀린 카드 2. 부탁 160토큰.', 2],
-      ['5개', '9 / 10', '310토큰', '예시 5개. 맞은 카드 9 / 10, 형식이 다른 카드 0, 내용이 틀린 카드 1. 부탁 310토큰.', 5],
-      ['3개', '9 / 10', '210토큰', '예시 3개. 맞은 카드 9 / 10, 형식이 다른 카드 0, 내용이 틀린 카드 1. 부탁 210토큰.', 3],
+      ['0개', '4 / 10', '60토큰', '예시 0개. 맞은 카드 4 / 10, 형식이 다른 카드 6, 내용이 틀린 카드 0. 프롬프트 60토큰.', 0],
+      ['1개', '6 / 10', '110토큰', '예시 1개. 맞은 카드 6 / 10, 형식이 다른 카드 1, 내용이 틀린 카드 3. 프롬프트 110토큰.', 1],
+      ['2개', '8 / 10', '160토큰', '예시 2개. 맞은 카드 8 / 10, 형식이 다른 카드 0, 내용이 틀린 카드 2. 프롬프트 160토큰.', 2],
+      ['5개', '9 / 10', '310토큰', '예시 5개. 맞은 카드 9 / 10, 형식이 다른 카드 0, 내용이 틀린 카드 1. 프롬프트 310토큰.', 5],
+      ['3개', '9 / 10', '210토큰', '예시 3개. 맞은 카드 9 / 10, 형식이 다른 카드 0, 내용이 틀린 카드 1. 프롬프트 210토큰.', 3],
     ]
     for (const [label, right, request, said, n] of cases) {
       fireEvent.click(screen.getByRole('radio', { name: label }))
       expect(metric('예시')).toBe(label)
       expect(metric('맞은 카드')).toBe(right)
-      expect(metric('부탁')).toBe(request)
+      expect(metric('프롬프트')).toBe(request)
       expect(live()!.textContent).toBe(said)
       expect(segments().filter((s) => s?.startsWith('ex-'))).toHaveLength(n)
       expect(results()).toHaveLength(10)
@@ -677,10 +677,10 @@ describe('레슨 화면', () => {
     expect(document.querySelector('[data-live="control"]')!.textContent).toBe('1 example. Cards right 6 / 10, wrong format 1, wrong content 3. Request 110 tokens.')
   })
 
-  it('4강 9단계의 고르기가 띠·시험 질문 판·칩을 함께 바꾼다', async () => {
+  it('4강 9단계의 고르기가 띠·테스트 질문 판·칩을 함께 바꾼다', async () => {
     await open('#/why-it-makes-things-up/9')
     const board = () => document.querySelector('[data-entity="board"]')!
-    // 띠의 구간(새 꼴만 — 옛 꼴은 잠깐 겹쳐 사라지는 thing-crossfade에 따로 그려진다)
+    // 띠의 구간은 새 모양만 센다. 옛 모양은 잠깐 겹쳐 사라지는 thing-crossfade에 따로 그려진다
     const segments = () => [...document.querySelectorAll('[data-entity="window"] > .entity-motion [data-segment]')].map((g) => g.getAttribute('data-segment'))
     const stage = () => screen.getByRole('img').textContent
     const results = () => [...board().querySelectorAll('[data-cell]')].map((c) => c.getAttribute('data-result'))
@@ -702,7 +702,7 @@ describe('레슨 화면', () => {
       fireEvent.click(screen.getByRole('radio', { name: label }))
       expect(metric('근거 있는 답')).toBe(grounded)
       expect(metric('지어낸 답')).toBe(madeUp)
-      // 칩과 판이 같은 수를 말한다
+      // 칩과 판의 수가 같다
       expect(results().filter((r) => r === 'grounded')).toHaveLength(g)
       expect(results().filter((r) => r === 'unknown')).toHaveLength(u)
       expect(results().filter((r) => r === 'made-up')).toHaveLength(m)
@@ -718,18 +718,18 @@ describe('레슨 화면', () => {
     fireEvent.click(screen.getByRole('radio', { name: '+ 규칙' }))
     expect(segments()).toEqual(['notes', 'events', 'rule', 'question'])
     expect(stage()).toContain('988')
-    // 그림에는 막대·말풍선이 없다(판이 결과를 말한다)
+    // 결과는 판에서 보이므로 그림에는 막대·말풍선이 없다
     expect(document.querySelector('[data-entity="next"]')).toBeNull()
     expect(document.querySelector('[data-entity="answer"]')).toBeNull()
   })
 
-  it('3강 6단계의 무작위 정도 막대가 1등 후보 칩과 셈판을 바꾼다', async () => {
+  it('3강 6단계의 무작위성 막대가 1등 후보 칩과 집계표를 바꾼다', async () => {
     await open('#/why-answers-differ/6')
-    expect(metric('무작위 정도')).toBe('1.0')
+    expect(metric('무작위성')).toBe('1.0')
     expect(metric('1등 후보')).toBe('"받은" 46%')
-    const slider = screen.getByRole('slider', { name: /무작위 정도/ })
+    const slider = screen.getByRole('slider', { name: /무작위성/ })
     fireEvent.change(slider, { target: { value: '0' } })
-    expect(metric('무작위 정도')).toBe('0')
+    expect(metric('무작위성')).toBe('0')
     expect(metric('1등 후보')).toBe('"받은" 100%')
     expect(document.querySelector('[data-entity="tally"]')?.textContent).toContain('100번')
     fireEvent.change(slider, { target: { value: '0.5' } })
@@ -737,7 +737,7 @@ describe('레슨 화면', () => {
     expect(document.querySelector('[data-entity="tally"]')?.textContent).toContain('74번')
   })
 
-  it('4강 9단계: 고르기를 바꾸면 세 수를 조용히(polite) 알린다 — 처음 열 때는 비어 있고, 다른 레슨의 조절에는 이 영역이 없다', async () => {
+  it('4강 9단계: 고르기를 바꾸면 세 수를 조용히(polite) 알린다. 처음 열 때는 비어 있고, 다른 레슨의 조절에는 이 영역이 없다', async () => {
     const first = await open('#/why-it-makes-things-up/9')
     const live = () => document.querySelector('[data-live="control"]')
     expect(live()).toHaveAttribute('aria-live', 'polite')
@@ -752,24 +752,24 @@ describe('레슨 화면', () => {
     expect(document.querySelector('[data-live="control"]')).toBeNull()
   })
 
-  it('5강 9단계: 낱말을 고르면 칩이 바뀌고 가까운 셋을 조용히(polite) 알린다 — 처음 열 때는 비어 있다', async () => {
+  it('5강 9단계: 단어를 고르면 칩이 바뀌고 가까운 셋을 조용히(polite) 알린다. 처음 열 때는 비어 있다', async () => {
     await open('#/words-as-numbers/9')
     const live = () => document.querySelector('[data-live="control"]')
     expect(live()).toHaveAttribute('aria-live', 'polite')
     expect(live()).toHaveClass('sr-only')
     expect(live()!.textContent).toBe('')
     expect(screen.getByRole('radio', { name: '반품' })).toBeChecked()
-    expect(metric('가까운 낱말')).toContain('환불')
+    expect(metric('가까운 단어')).toContain('환불')
     fireEvent.click(screen.getByRole('radio', { name: '택배' }))
-    expect(live()!.textContent).toBe('"택배"에서 가까운 낱말: 배송 0.8 · 도착 1.1 · 무료 3.5')
-    expect(metric('보는 낱말')).toContain('택배')
-    expect(metric('가까운 낱말')).toContain('배송')
+    expect(live()!.textContent).toBe('"택배"에서 가까운 단어: 배송 0.8 · 도착 1.1 · 무료 3.5')
+    expect(metric('보는 단어')).toContain('택배')
+    expect(metric('가까운 단어')).toContain('배송')
     expect(metric('거리')).toBe('0.8')
     fireEvent.click(screen.getByRole('radio', { name: '할인' }))
-    expect(live()!.textContent).toBe('"할인"에서 가까운 낱말: 쿠폰 0.8 · 유료 2.7 · 무료 3.2')
+    expect(live()!.textContent).toBe('"할인"에서 가까운 단어: 쿠폰 0.8 · 유료 2.7 · 무료 3.2')
   })
 
-  it('6강 9단계: 보는 낱말을 고르면 칩이 바뀌고 연결과 세기를 조용히(polite) 알린다 — 처음 열 때는 비어 있다', async () => {
+  it('6강 9단계: 보는 단어를 고르면 칩이 바뀌고 연결과 강도를 조용히(polite) 알린다. 처음 열 때는 비어 있다', async () => {
     await open('#/looking-around/9')
     const live = () => document.querySelector('[data-live="control"]')
     expect(live()).toHaveAttribute('aria-live', 'polite')
@@ -779,7 +779,7 @@ describe('레슨 화면', () => {
     expect(metric('가장 센 연결')).toContain('양말을')
     fireEvent.click(screen.getByRole('radio', { name: '왔어요' }))
     expect(live()!.textContent).toBe('"왔어요"에서 가는 연결: 운동화랑 10% · 양말을 12% · 주문했는데 14% · 운동화만 52% · 왔어요 12% · 가장 센 연결: 운동화만 52%')
-    expect(metric('보는 낱말')).toContain('왔어요')
+    expect(metric('보는 단어')).toContain('왔어요')
     expect(metric('가장 센 연결')).toBe('"운동화만" 52%')
     fireEvent.click(screen.getByRole('radio', { name: '언제 와요' }))
     expect(metric('가장 센 연결')).toBe('"그건" 38%')
@@ -808,7 +808,7 @@ describe('레슨 화면', () => {
     expect(live()!.textContent).toContain('중간 모델: 층 수 32')
   })
 
-  it('6강 9단계: 고르기 위의 화살표는 다음 낱말을 고르고, 단계를 넘기지 않는다', async () => {
+  it('6강 9단계: 고르기 위의 화살표는 다음 단어를 고르고, 단계를 넘기지 않는다', async () => {
     const user = userEvent.setup()
     await open('#/looking-around/9')
     const first = screen.getByRole('radio', { name: '그건' })
@@ -822,7 +822,7 @@ describe('레슨 화면', () => {
     expect(first).toBeChecked()
   })
 
-  it('5강 9단계: 고르기 위의 화살표는 다음 낱말을 고르고, 단계를 넘기지 않는다', async () => {
+  it('5강 9단계: 고르기 위의 화살표는 다음 단어를 고르고, 단계를 넘기지 않는다', async () => {
     const user = userEvent.setup()
     await open('#/words-as-numbers/9')
     const first = screen.getByRole('radio', { name: '반품' })
@@ -858,14 +858,14 @@ describe('레슨 화면', () => {
     fireEvent.change(slider, { target: { value: '1' } })
     expect(metric('전체')).toBe('0.8초')
     expect(metric('첫 글자까지')).toBe('0.4초')
-    expect(screen.getByText('한 문장 · 20조각')).toBeInTheDocument()
+    expect(screen.getByText('한 문장 · 20토큰')).toBeInTheDocument()
     const svg = screen.getByRole('img', { name: '"환불 규정 전부 알려 주세요"라고 하면' })
-    expect(svg.textContent).toContain('챗봇 · 20조각')
+    expect(svg.textContent).toContain('챗봇 · 20토큰')
   })
 
   it('무대는 단계 제목을 이름으로 가진 그림이다', async () => {
     await open('#/question-journey/6')
-    expect(screen.getByRole('img', { name: '고른 조각을 끝에 붙이고 되풀이해요' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '고른 토큰을 끝에 붙이고 되풀이해요' })).toBeInTheDocument()
   })
 
   it('범위 밖 단계는 끝 단계로 고친다', async () => {
@@ -884,7 +884,7 @@ describe('레슨 화면', () => {
   })
 })
 
-describe('3차 — 다시 재생·칩 줄·불러오기', () => {
+describe('3차: 다시 재생·칩 줄·불러오기', () => {
   it('다시 재생(R)은 멈춤을 풀고 처음부터 흐르게 한다', async () => {
     await open('#/question-journey/4')
     fireEvent.keyDown(window, { key: ' ', code: 'Space' })
@@ -896,7 +896,7 @@ describe('3차 — 다시 재생·칩 줄·불러오기', () => {
     expect(screen.getByRole('button', { name: '멈춤' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('넘치는 지표 칩 줄에 포커스가 있으면 화살표는 단계를 넘기지 않는다(줄을 넘긴다)', async () => {
+  it('넘치는 지표 칩 줄에 포커스가 있으면 화살표는 단계를 넘기지 않고 줄을 스크롤한다', async () => {
     await open('#/question-journey/4')
     const row = screen.getByRole('list', { name: '지표' })
     // jsdom은 넘침을 재지 못해 넘치는 줄의 표시를 직접 단다
@@ -915,7 +915,7 @@ describe('3차 — 다시 재생·칩 줄·불러오기', () => {
     render(<App />)
     expect(document.querySelector('.lesson-loading')).toBeNull()
     expect(screen.queryByText('레슨을 불러오는 중이에요…')).toBeNull()
-    // 빈 자리도 본문(main)이다 — 건너뛰기 링크가 갈 곳
+    // 건너뛰기 링크가 갈 곳이 있어야 하므로 빈 자리도 본문(main)이다
     expect(document.querySelector('main#main')).not.toBeNull()
     expect(await screen.findByRole('img', {}, { timeout: 3000 })).toBeInTheDocument()
   })
@@ -932,46 +932,46 @@ describe('첫 화면', () => {
     const map = screen.getByRole('heading', { name: '전체 레슨' }).closest('section')!
     expect(map.querySelectorAll('.map-module')).toHaveLength(9)
     expect(within(map).queryAllByText('준비 중')).toHaveLength(0)
-    expect(within(map).getByRole('link', { name: '질문 하나의 여행' })).toHaveAttribute('href', '#/question-journey/1')
+    expect(within(map).getByRole('link', { name: '질문이 답이 되기까지' })).toHaveAttribute('href', '#/question-journey/1')
     expect(within(map).getByRole('link', { name: '토큰과 기억의 한계' })).toHaveAttribute('href', '#/tokens-and-memory/1')
     expect(within(map).getByRole('link', { name: '왜 매번 답이 다른가' })).toHaveAttribute('href', '#/why-answers-differ/1')
     expect(within(map).getByRole('link', { name: '왜 지어내는가' })).toHaveAttribute('href', '#/why-it-makes-things-up/1')
-    expect(within(map).getByRole('link', { name: '낱말이 숫자가 되는 법' })).toHaveAttribute('href', '#/words-as-numbers/1')
-    expect(within(map).getByRole('link', { name: '앞뒤를 보는 법' })).toHaveAttribute('href', '#/looking-around/1')
+    expect(within(map).getByRole('link', { name: '단어가 숫자가 되는 법' })).toHaveAttribute('href', '#/words-as-numbers/1')
+    expect(within(map).getByRole('link', { name: '문맥을 읽는 법' })).toHaveAttribute('href', '#/looking-around/1')
     expect(within(map).getByRole('link', { name: '층을 쌓으면' })).toHaveAttribute('href', '#/stacking-layers/1')
     expect(within(map).getByRole('link', { name: '어디서 배웠나' })).toHaveAttribute('href', '#/where-it-learned/1')
     expect(within(map).getByRole('link', { name: '모델이 받는 글의 구조' })).toHaveAttribute('href', '#/what-the-model-receives/1')
     expect(within(map).getByRole('link', { name: '구체적으로 말하기' })).toHaveAttribute('href', '#/being-specific/1')
     expect(within(map).getByRole('link', { name: '예시로 가르치기' })).toHaveAttribute('href', '#/teaching-by-example/1')
-    expect(within(map).getByRole('link', { name: '생각할 자리 주기' })).toHaveAttribute('href', '#/room-to-think/1')
+    expect(within(map).getByRole('link', { name: '생각할 시간 주기' })).toHaveAttribute('href', '#/room-to-think/1')
     expect(within(map).getByRole('link', { name: '긴 자료 다루기' })).toHaveAttribute('href', '#/long-material/1')
-    expect(within(map).getByRole('link', { name: 'RAG 한 바퀴' })).toHaveAttribute('href', '#/rag-end-to-end/1')
+    expect(within(map).getByRole('link', { name: 'RAG 전체 흐름' })).toHaveAttribute('href', '#/rag-end-to-end/1')
     expect(within(map).getByRole('link', { name: '답 확인하기' })).toHaveAttribute('href', '#/checking-answers/1')
     expect(within(map).getByRole('link', { name: '문서 쪼개기' })).toHaveAttribute('href', '#/chunking/1')
     expect(within(map).getByRole('link', { name: '벡터 검색' })).toHaveAttribute('href', '#/vector-search/1')
-    expect(within(map).getByRole('link', { name: '섞어 찾고 다시 줄 세우기' })).toHaveAttribute('href', '#/hybrid-rerank/1')
+    expect(within(map).getByRole('link', { name: '하이브리드 검색과 재순위화' })).toHaveAttribute('href', '#/hybrid-rerank/1')
     expect(within(map).getByRole('link', { name: '도구 쓰기' })).toHaveAttribute('href', '#/tool-use/1')
     expect(within(map).getByRole('link', { name: '어디까지 맡길까' })).toHaveAttribute('href', '#/how-much-to-trust/1')
     expect(within(map).getByRole('link', { name: 'MCP' })).toHaveAttribute('href', '#/mcp/1')
     expect(within(map).getByRole('link', { name: '기억과 압축' })).toHaveAttribute('href', '#/memory-compaction/1')
-    expect(within(map).getByRole('link', { name: '나눠 맡기기와 멈춤' })).toHaveAttribute('href', '#/delegation-and-pausing/1')
+    expect(within(map).getByRole('link', { name: '위임과 일시 중지' })).toHaveAttribute('href', '#/delegation-and-pausing/1')
     expect(within(map).getByRole('link', { name: '평가 세트 만들기' })).toHaveAttribute('href', '#/building-evals/1')
     expect(within(map).getByRole('link', { name: '채점 방법' })).toHaveAttribute('href', '#/grading/1')
-    expect(within(map).getByRole('link', { name: '회귀와 실패 읽기' })).toHaveAttribute('href', '#/regressions/1')
-    expect(within(map).getByRole('link', { name: '냅킨 계산' })).toHaveAttribute('href', '#/napkin-math/1')
+    expect(within(map).getByRole('link', { name: '회귀와 실패 분석' })).toHaveAttribute('href', '#/regressions/1')
+    expect(within(map).getByRole('link', { name: '어림 계산' })).toHaveAttribute('href', '#/napkin-math/1')
     expect(within(map).getByRole('link', { name: '스트리밍' })).toHaveAttribute('href', '#/streaming/1')
     expect(within(map).getByRole('link', { name: '프롬프트 캐시' })).toHaveAttribute('href', '#/prompt-cache/1')
     expect(within(map).getByRole('link', { name: '모델 고르기' })).toHaveAttribute('href', '#/choosing-models/1')
-    expect(within(map).getByRole('link', { name: '한도·재시도·관측' })).toHaveAttribute('href', '#/limits-retries-observability/1')
+    expect(within(map).getByRole('link', { name: '한도·재시도·모니터링' })).toHaveAttribute('href', '#/limits-retries-observability/1')
     expect(within(map).getByRole('link', { name: '프롬프트 인젝션' })).toHaveAttribute('href', '#/prompt-injection/1')
     expect(within(map).getByRole('link', { name: '가드레일과 권한' })).toHaveAttribute('href', '#/guardrails-permissions/1')
-    expect(within(map).getByRole('link', { name: '요구에서 설계로' })).toHaveAttribute('href', '#/requirements-to-design/1')
+    expect(within(map).getByRole('link', { name: '요구 사항에서 설계로' })).toHaveAttribute('href', '#/requirements-to-design/1')
     expect(within(map).getByRole('link', { name: '고객 응대 챗봇 설계' })).toHaveAttribute('href', '#/support-bot/1')
     expect(within(map).getByRole('link', { name: '문서 질의응답 설계' })).toHaveAttribute('href', '#/document-qa/1')
     expect(within(map).getByRole('link', { name: '코딩 에이전트 설계' })).toHaveAttribute('href', '#/coding-agent/1')
   })
 
-  it('길을 고르면 저장되고, 고른 길 밖의 레슨이 옅어진다', async () => {
+  it('과정을 고르면 저장되고, 선택한 과정 밖의 레슨이 옅어진다', async () => {
     const user = userEvent.setup()
     await open('#/')
     await user.click(screen.getByRole('radio', { name: /누구나/ }))
@@ -999,7 +999,7 @@ describe('첫 화면', () => {
   })
 })
 
-describe('레슨 사이 옮기기', () => {
+describe('레슨 전환', () => {
   it('목록에서 다른 레슨을 누르면(불러 둔 레슨) 그 자리에서 바뀌고, 불러오는 중 자리가 없다', async () => {
     const user = userEvent.setup()
     await loadLesson('tokens-and-memory')
@@ -1057,10 +1057,10 @@ describe('레슨 사이 옮기기', () => {
       await new Promise((r) => window.addEventListener('hashchange', r, { once: true }))
     })
     expect(window.location.hash).toBe('#/question-journey/4')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('질문 하나의 여행')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('질문이 답이 되기까지')
     expect(screen.getByText(/10단계 중 4단계/)).toHaveAttribute('aria-live', 'polite')
     // 처음 연 레슨으로 돌아와도 알린다
-    expect(document.querySelector('[data-live="lesson"]')).toHaveTextContent('질문 하나의 여행')
+    expect(document.querySelector('[data-live="lesson"]')).toHaveTextContent('질문이 답이 되기까지')
   })
 
   it('전환 움직임은 새 화면이 들어오는 동안만 붙고, 단계 넘기기에는 다시 붙지 않는다', async () => {
@@ -1077,7 +1077,7 @@ describe('레슨 사이 옮기기', () => {
     expect(app).not.toHaveAttribute('data-entering')
   })
 
-  it('레슨이 들어오는 중에 단계를 넘기면 전환 움직임을 바로 뗀다(새 단계의 설명 글이 들어오는 움직임을 다시 하지 않게)', async () => {
+  it('레슨이 들어오는 중에 단계를 넘기면 새 단계의 설명 글이 들어오는 움직임을 다시 하지 않도록 전환 움직임을 바로 뗀다', async () => {
     const user = userEvent.setup()
     await loadLesson('tokens-and-memory')
     await open('#/question-journey/4')
@@ -1091,7 +1091,7 @@ describe('레슨 사이 옮기기', () => {
     expect(app).not.toHaveAttribute('data-entering')
   })
 
-  it('포인터로 누르면 키보드 포커스 기억을 지운다 — 한참 뒤의 뒤로 가기가 다음 버튼으로 포커스를 옮기지 않는다', async () => {
+  it('포인터로 누르면 키보드 포커스 기억을 지워서, 한참 뒤에 뒤로 가도 다음 버튼으로 포커스를 옮기지 않는다', async () => {
     await loadLesson('tokens-and-memory')
     await open('#/question-journey/4')
     document.querySelector<HTMLElement>('[data-nav="panel-next"]')!.focus()
@@ -1105,7 +1105,7 @@ describe('레슨 사이 옮기기', () => {
     expect(document.activeElement).toBe(document.body)
   })
 
-  it('돌려준 포커스가 그 자리에 있는 동안은 기억이 이어진다 — 이어서 뒤로 가기를 해도 같은 버튼으로 돌려준다', async () => {
+  it('돌려준 포커스가 그 자리에 있는 동안은 기억이 이어져서, 이어서 뒤로 가기를 해도 같은 버튼으로 돌려준다', async () => {
     const user = userEvent.setup()
     await loadLesson('tokens-and-memory')
     await open('#/question-journey/10')
@@ -1116,11 +1116,11 @@ describe('레슨 사이 옮기기', () => {
       window.history.back()
       await new Promise((r) => window.addEventListener('hashchange', r, { once: true }))
     })
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('질문 하나의 여행')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('질문이 답이 되기까지')
     expect(document.activeElement).toBe(document.querySelector('[data-nav="panel-next"]'))
   })
 
-  it('돌려준 뒤 포커스가 아무 데도 없게 빠지면 기억을 지운다 — 다음 전환은 그 기억으로 포커스를 옮기지 않는다', async () => {
+  it('돌려준 뒤 포커스가 어디에도 남지 않으면 기억을 지워서, 다음 전환은 그 기억으로 포커스를 옮기지 않는다', async () => {
     const user = userEvent.setup()
     await loadLesson('tokens-and-memory')
     await open('#/question-journey/10')
@@ -1133,11 +1133,11 @@ describe('레슨 사이 옮기기', () => {
       window.history.back()
       await new Promise((r) => window.addEventListener('hashchange', r, { once: true }))
     })
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('질문 하나의 여행')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('질문이 답이 되기까지')
     expect(document.activeElement).toBe(document.body)
   })
 
-  it('StrictMode(개발)에서도 레슨을 열거나 옮길 때 좁은 화면이 무대로 스크롤하지 않는다(단계를 넘길 때만) — 배포판과 같게', async () => {
+  it('StrictMode(개발)에서도 배포판과 같이, 레슨을 열거나 옮길 때는 좁은 화면이 무대로 스크롤하지 않고 단계를 넘길 때만 스크롤한다', async () => {
     const realMatch = window.matchMedia
     const realScroll = window.scrollTo
     window.matchMedia = ((query: string) => ({

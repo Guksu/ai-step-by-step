@@ -1,4 +1,4 @@
-// 16강의 수(설계 docs/lessons/16-what-is-an-agent.md 3절). 토큰 수 · 왕복마다 읽은 글 · 읽은 양 · 띠 · 기다림 · 날짜를 표와 견준다
+// 16강의 수(설계 docs/lessons/16-what-is-an-agent.md 3절). 토큰 수, 왕복마다 읽은 글, 읽은 양, 띠, 기다림, 날짜를 표와 비교한다
 import { describe, expect, it } from 'vitest'
 import {
   AGENT_TOKENS,
@@ -21,13 +21,13 @@ import { TOOL_TOKENS, TOOLS } from './tools'
 
 const run = (plan: keyof typeof PLANS, limit = 99) => runLimited({ plan: PLANS[plan], limit })
 
-describe('16강 — 에이전트의 수', () => {
-  it('토큰 수(두 언어 같다): 15강의 이름표 · 안내 · 오늘 날짜 · 요청서에 도구 설명 180 · 질문 30 · 답 50', () => {
+describe('16강: 에이전트의 수', () => {
+  it('토큰 수(두 언어 같다): 15강의 이름표 · 안내 · 오늘 날짜 · 도구 호출에 도구 설명 180 · 질문 30 · 답 50', () => {
     expect(AGENT_TOKENS).toMatchObject({ tag: TOOL_TOKENS.tag, notes: TOOL_TOKENS.notes, today: TOOL_TOKENS.today, call: TOOL_TOKENS.call, question: 30, answer: 50 })
     expect(AGENT_TOKENS.descriptions).toBe(180)
     expect(AGENT_TOKENS.results).toEqual({ order: 40, exchange: 30, stock: 30, none: 15 })
     expect(Object.keys(AGENT_TOOLS)).toEqual(['order', 'exchange', 'stock'])
-    // 주문 조회 · 재고 조회는 15강의 도구 그대로(설명 토큰 · 실행 초), 교환 확인은 새 도구
+    // 주문 조회와 재고 조회는 15강의 도구 그대로(설명 토큰, 실행 초)이고 교환 확인은 새 도구다
     expect([AGENT_TOOLS.order.run, AGENT_TOOLS.exchange.run, AGENT_TOOLS.stock.run]).toEqual([TOOLS.order.run, 0.3, TOOLS.stock.run])
     expect(AGENT_TOOLS.order.name).toEqual(TOOLS.order.name)
     expect(AGENT_TOOLS.stock.name).toEqual(TOOLS.stock.name)
@@ -48,13 +48,13 @@ describe('16강 — 에이전트의 수', () => {
     expect(r.executed).toBe(3)
   })
 
-  it('최대 왕복에서 자르면: 2번 924 · 515 · 2.1초, 3번 1,475 · 571 · 3.2초(마지막 요청서는 실행 안 함), 4번부터 답', () => {
+  it('최대 왕복에서 자르면: 2번 924 · 515 · 2.1초, 3번 1,475 · 571 · 3.2초(마지막 도구 호출은 실행 안 함), 4번부터 답', () => {
     expect([2, 3].map((l) => { const r = run('oneByOne', l); return [r.trips, r.readTotal, r.stripTotal, r.wait, r.endedBy, r.calls, r.executed] })).toEqual([
       [2, 924, 515, 2.1, 'limit', 2, 1],
       [3, 1475, 571, 3.2, 'limit', 3, 2],
     ])
     for (const l of [4, 5, 10]) expect(run('oneByOne', l)).toEqual(run('oneByOne'))
-    // 한도에서 멈추면 정해 둔 글이 바로 뜬다 — 첫 글자까지 = 기다림
+    // 한도에서 멈추면 정해 둔 글이 바로 뜨므로 첫 글자까지의 시간이 곧 기다림이다
     expect(run('oneByOne', 2).firstWords).toBe(2.1)
   })
 
@@ -94,7 +94,7 @@ describe('16강 — 에이전트의 수', () => {
     expect([run('delivery').trips, run('delivery').wait, run('delivery').readTotal, run('delivery').stripTotal]).toEqual([2, 2.3, 904, 515])
   })
 
-  it('기다림 = 0.4 × 왕복 + (요청서 + 답) ÷ 50 + 도구 실행(함께 실행하면 긴 쪽)', () => {
+  it('기다림 = 0.4 × 왕복 + (도구 호출 + 답) ÷ 50 + 도구 실행(함께 실행하면 긴 쪽)', () => {
     expect([FIRST_WAIT, WRITE_SPEED]).toEqual([0.4, 50])
     const r = run('oneByOne')
     expect(r.wait).toBeCloseTo(FIRST_WAIT * 4 + (3 * AGENT_TOKENS.call + AGENT_TOKENS.answer) / WRITE_SPEED + 0.5 + 0.3 + 0.3, 5)
@@ -109,7 +109,7 @@ describe('16강 — 에이전트의 수', () => {
     expect(EXCHANGE.deadline - STORY_DATE.day).toBe(1)
   })
 
-  it('요청서의 값은 앞 도구 결과에서 온다: 받은 날 12월 5일, 사이즈 250 + 5 = 255. 답의 날짜 · 수는 도구 결과와 같다', () => {
+  it('도구 호출의 값은 앞 도구 결과에서 온다: 받은 날 12월 5일, 사이즈 250 + 5 = 255. 답의 날짜 · 수는 도구 결과와 같다', () => {
     expect(SIZE.bought).toBe(250)
     expect(SIZE.wanted).toBe(255)
     expect(RESULT_TEXT.order.ko).toContain(`운동화 ${SIZE.bought}`)

@@ -1,7 +1,7 @@
-// 장면 → 화면 배치(docs/design.md 5.1~5.2).
+// 장면을 화면에 배치한다(docs/design.md 5.1~5.2).
 // - 물건은 바닥 좌표에 서고, 레슨 전체에 한 번 정한 맞춤(ox·oy·k)으로 화면에 옮긴다
 // - 떠 있는 카드와 띠의 범례는 화면 격자 칸에 놓는다
-// - 선은 바닥 위의 꺾은선이고, 물건 뒤로 지나는 구간(가려진 구간)을 미리 잰다 — 패킷도 거기서 숨는다
+// - 선은 바닥 위의 꺾은선이다. 물건 뒤로 지나는 구간(가려진 구간)에서는 패킷도 숨으므로 그 구간을 미리 잰다
 // 무대의 viewBox는 그려지는 픽셀 크기와 같으므로 여기서 낸 숫자가 곧 화면의 px이다.
 import {
   boxesOverlap,
@@ -52,13 +52,13 @@ export const GRID: Record<Mode, { cols: number; rows: number }> = {
   tall: { cols: 6, rows: 10 },
 }
 
-/** 이 폭부터 넓은 배치. 무대 높이를 정하는 CSS 컨테이너 쿼리와 같은 선이다 */
+/** 이 폭부터 넓은 배치다. 무대 높이를 정하는 CSS 컨테이너 쿼리와 같은 값이다 */
 export const WIDE_MIN = 600
 /** 카드가 무대 가장자리에서 떨어지는 거리 */
 export const PAD = 12
 /** 이보다 좁은 세로 배치(320 화면)는 맞춤의 여백을 줄인다 */
 export const TIGHT_BELOW = 340
-/** 알약(이름표·선 라벨)의 높이와 좌우 여백 */
+/** 라벨(물건 이름과 선 이름)의 높이와 좌우 여백 */
 export const PILL = { h: 28, padX: 14, gap: 12 }
 
 export const modeFor = (width: number): Mode => (width >= WIDE_MIN ? 'wide' : 'tall')
@@ -77,13 +77,13 @@ export const THING = {
   device: { slab: { w: 100, d: 100, h: 10 }, body: { x: 34, y: 32, w: 16, d: 66, h: 112 } },
   store: { r: 50, h: 80 },
   strip: { d: 50, h: 26, wide: 340, tall: 260, minSeg: 48 },
-  // 낱말 지도(5강): 넓고 낮은 판. 한 변의 길이는 레슨이 배치마다 정한다(size)
+  // 단어 지도(5강): 넓고 낮은 판. 한 변의 길이는 레슨이 배치마다 정한다(size)
   map: { h: MAP.h },
-  // 낱말 줄(6강): 칸마다 낮은 받침. 칸 줄의 발자국은 낱말 수와 칸 사이(step)에서 나온다
+  // 단어 줄(6강): 칸마다 낮은 받침. 칸 줄의 밑면은 단어 수와 칸 사이(step)에서 나온다
   row: { h: ROW.h },
-  // 층 더미(7강): 판을 쌓은 기둥. 높이는 층 수에서 나온다
+  // 층을 쌓은 기둥(7강). 높이는 층 수에서 나온다
   stack: { w: STACK.w, d: STACK.d },
-  // 떨어진 낱장(8강 9단계): 얇고(x) 넓고(y) 높게 선 종이 한 장
+  // 따로 놓인 종이(8강 9단계): 얇고(x) 넓고(y) 높게 선 종이 한 장
   sheet: { t: 8, w: 72, h: 92 },
 } as const
 
@@ -91,7 +91,7 @@ export type Foot = { x0: number; y0: number; x1: number; y1: number }
 
 export type { StripPart }
 
-/** 창이 있는 띠의 나머지 꼴(바닥 x, 절대 좌표). 바닥(foot)은 창 길이이고, 넘친 조각과 밀려난 구간은 그 밖에 놓인다 */
+/** 창이 있는 띠의 나머지 부분(바닥 x, 절대 좌표). 바닥(foot)은 창 길이이고, 넘친 부분과 밀려난 구간은 그 밖에 놓인다 */
 export type StripExtras = { room?: Span; over?: Span; dropped: DroppedPart[]; dropCapped: boolean; contentEnd: number }
 
 export type ThingGeom = {
@@ -100,7 +100,7 @@ export type ThingGeom = {
   solids: Solid[]
   /** 띠의 구간(바닥 x). 밀려난 구간은 들지 않는다 */
   parts?: StripPart[]
-  /** 창이 있는 띠만: 남은 자리·넘친 조각·밀려난 구간 */
+  /** 창이 있는 띠만: 남은 자리·넘친 부분·밀려난 구간 */
   strip?: StripExtras
   /** 청크 괄호의 바닥 범위(N1, 띠 자리만큼 옮긴 x). 괄호가 있는 띠만 */
   spans?: SpanRange[]
@@ -110,13 +110,13 @@ export type ThingGeom = {
 
 export { sizeOf }
 
-/** 띠의 청크 괄호(N1): 몸(solids)이 아니다 — 선의 가림은 그대로이고, 맞춤과 라벨 피하기만 괄호를 본다 */
+/** 띠의 청크 괄호(N1). 몸(solids)이 아니라서 선의 가림에는 영향이 없고, 맞춤과 라벨 피하기에서만 괄호를 본다 */
 const stripSpans = ({ entity, parts, mode }: { entity: StripEntity; parts: StripPart[]; mode: Mode }) =>
   entity.spans?.length && !entity.ghost ? { spans: spanRanges({ spans: entity.spans, parts, mode }) } : {}
 
-/** 띠 구간의 길이: 비율대로 나누되 아주 작은 구간은 최소 길이를 더 준다(질문 9조각도 보이게) */
+/** 띠 구간의 길이. 비율대로 나누되, 질문 9토큰처럼 아주 작은 구간도 보이도록 최소 길이를 더 준다 */
 export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang: Lang; length: number }): StripPart[] => {
-  // 창이 있는 띠는 따로 잰다(strip.ts). 아래는 창이 없는 띠(1강) — 띠 전체가 내용이다
+  // 창이 있는 띠는 따로 잰다(strip.ts). 아래는 띠 전체가 내용인, 창이 없는 띠(1강)를 재는 부분이다
   if (entity.capacity) return capacityLayout({ entity, lang, length }).parts
   // 9강의 띠(이름표 구간·빈 칸)도 strip.ts가 잰다
   if (entity.tagged) return taggedLayout({ entity, lang, length })
@@ -124,8 +124,8 @@ export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang
   const min = THING.strip.minSeg
   const sum = Math.max(1, segs.reduce((a, s) => a + s.size, 0))
   const room = length
-  // 작은 구간(몫이 최소 길이의 1.5배보다 작은 것)은 최소 길이 + 몫의 1/3을 받는다 — 아주 작아도 보이고, 수가 늘면 함께 자란다
-  // (경계에서 이어진다: 몫이 1.5배일 때 1.5배). 나머지 큰 구간이 남은 길이를 비율대로 나눈다
+  // 작은 구간(비율대로 나눈 길이가 최소 길이의 1.5배보다 짧은 것)은 최소 길이 + 비율 길이의 1/3을 받는다. 그래서 아주 작아도 보이고, 수가 늘면 함께 자란다
+  // (비율 길이가 1.5배인 경계에서 두 식의 값이 1.5배로 같아 끊기지 않는다). 나머지 큰 구간은 남은 길이를 비율대로 나눈다
   const share = segs.map((s) => (s.size / sum) * room)
   const small = share.map((v) => v < min * 1.5)
   const smallW = share.reduce((a, v, i) => a + (small[i] ? min + v / 3 : 0), 0)
@@ -133,7 +133,7 @@ export const stripParts = ({ entity, lang, length }: { entity: StripEntity; lang
   const w = segs.map((s, i) => (small[i] ? min + share[i] / 3 : (s.size / bigSum) * Math.max(0, room - smallW)))
   let x = 0
   return segs.map((s, i) => {
-    // 표시(mark)는 창이 없는 띠에도 붙을 수 있다(3강: 쇼핑몰 안내의 "환불 7일"). 옅은 면(tone)도 — 4강 규칙 구간
+    // 표시(mark)와 옅은 면(tone)은 창이 없는 띠에도 붙을 수 있다(3강 쇼핑몰 안내의 "환불 7일", 4강의 규칙 구간)
     const part = { id: s.id, x0: x, x1: x + w[i], role: s.role, label: s.label[lang], size: s.size, ...(s.mark ? { mark: s.mark[lang] } : {}), ...(s.mark && s.markAccent ? { markAccent: true as const } : {}), ...(s.mark && s.markSide ? { markSide: s.markSide } : {}), ...(s.tone ? { tone: s.tone } : {}) }
     x += w[i]
     return part
@@ -146,9 +146,9 @@ export const stripLength = ({ entity, mode, lang }: { entity: StripEntity; mode:
   return pickMode(entity.width, mode) ?? THING.strip[mode]
 }
 
-/** 카드 몸 겹치기(N7): 뒤 몸 하나가 비켜 서는 바닥 거리 */
+/** 카드 몸 겹치기(N7): 뒤에 있는 몸을 하나마다 밀어 놓는 바닥 거리 */
 export const CARD_STACK = { step: 10, tallMax: 2 } as const
-/** 이 배치에서 그릴 몸의 수(좁은 배치는 2까지) */
+/** 이 배치에서 그릴 몸의 수(좁은 배치는 2개까지) */
 export const cardStackOf = (e: { stack?: 2 | 3 }, mode: Mode) => Math.min(e.stack ?? 1, mode === 'tall' ? CARD_STACK.tallMax : 3)
 
 export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: Mode; lang: Lang }): ThingGeom => {
@@ -159,7 +159,7 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
     case 'card': {
       const { w, d, h } = THING.card
       const foot = { x0: x, y0: y, x1: x + w, y1: y + d }
-      // 겹친 몸(N7 stack)은 뒤 것부터 앞 것 순서로 — 실루엣이 맞춤 · 겹침 · 선 가림에 그대로 들어간다. 발자국은 앞 몸(이름 알약 · 그림자 자리)
+      // 겹친 몸(N7 stack)은 뒤에서 앞 순서로 넣는다. 실루엣이 맞춤, 겹침, 선 가림에 그대로 들어간다. 이름 라벨과 그림자 자리를 정하는 밑면은 앞 몸의 것이다
       const n = cardStackOf(entity, mode)
       const bodies = Array.from({ length: n }, (_, i) => {
         const back = (n - 1 - i) * CARD_STACK.step
@@ -196,7 +196,7 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
         dropCapped: c.dropCapped,
         contentEnd: c.contentEnd + x,
       }
-      // 창을 아직 보이지 않는 단계는 바닥이 구간 끝까지다(빈 칸을 그리지 않는다)
+      // 창을 아직 보이지 않는 단계에서는 바닥이 구간 끝까지다(빈 칸을 그리지 않는다)
       const foot = { x0: x, y0: y, x1: x + (entity.hideRoom ? c.contentEnd : length), y1: y + d }
       const band = (span: { x0: number; x1: number }) => solid({ x0: span.x0, y0: y, x1: span.x1, y1: y + d }, 0, h)
       const solids = ghost ? [] : [solid(foot, 0, h), ...(extras.over ? [band(extras.over)] : []), ...extras.dropped.map(band)]
@@ -209,14 +209,14 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       return { foot, solids: ghost ? [] : [solid(foot, 0, h)], h }
     }
     case 'row': {
-      // 발자국은 칸 줄 전체를 담는 정사각형이고(이름 알약·그리는 순서가 쓴다), 몸은 칸 하나하나의 받침이다
+      // 밑면은 칸 줄 전체를 담는 정사각형이고(이름 라벨과 그리는 순서를 정할 때 쓴다), 몸은 칸 하나하나의 받침이다
       const size = rowSide(entity, mode)
       const { h } = THING.row
       const foot = { x0: x, y0: y, x1: x + size, y1: y + size }
       return { foot, solids: rowTiles({ entity, foot, mode }).map((t) => solid(t, 0, h)), h }
     }
     case 'stack': {
-      // 글 더미(8강)는 발자국과 낱장 사이가 다르다(stackDims). 7강의 층 더미는 THING.stack 그대로
+      // 학습 데이터(8강)는 밑면과 종이 사이가 다르다(stackDims). 7강의 층을 쌓은 기둥은 THING.stack 그대로다
       const { w, d, pitch } = stackDims(entity)
       const foot = { x0: x, y0: y, x1: x + w, y1: y + d }
       return { foot, solids: ghost ? [] : stackSolids({ entity, foot }), h: stackTop({ layers: entity.layers, pitch }) }
@@ -227,7 +227,7 @@ export const thingGeom = ({ entity, mode, lang }: { entity: ThingEntity; mode: M
       return { foot, solids: ghost ? [] : [solid(foot, 0, h)], h }
     }
     case 'zone': {
-      // 바닥 영역(N6)은 몸이 없다 — 선을 가리지 않고, 다른 물건이 그 안에 선다
+      // 바닥 영역(N6)은 다른 물건이 그 안에 서므로 몸을 두지 않는다. 그래서 선도 가리지 않는다
       const [w, d] = pickMode(entity.size, mode) ?? [0, 0]
       return { foot: { x0: x, y0: y, x1: x + w, y1: y + d }, solids: [], h: 0 }
     }
@@ -246,7 +246,7 @@ const solidOutline = (s: Solid, fit: Fit): Point[] => {
     const P = (x: number, y: number, z: number) => project({ x, y, z }, fit)
     return [P(s.x0, s.y0, s.z1), P(s.x1, s.y0, s.z1), P(s.x1, s.y0, s.z0), P(s.x1, s.y1, s.z0), P(s.x0, s.y1, s.z0), P(s.x0, s.y1, s.z1)]
   }
-  // 원기둥: 위·아래 타원을 감싸는 사각형(넉넉하게)
+  // 원기둥은 위·아래 타원을 감싸는 사각형으로 넉넉하게 잡는다
   const c = cylinderShape(s, fit)
   return [
     { x: c.top.x - c.rx, y: c.top.y - c.ry },
@@ -262,13 +262,13 @@ export const thingOutlines = (g: ThingGeom, fit: Fit): Point[][] => {
   return [solidOutline({ kind: 'box', ...g.foot, z0: 0, z1: g.h }, fit)]
 }
 
-/** 이름 알약이 매달리는 점: 바닥의 앞 꼭짓점(화면에서 가장 낮은 곳). 그 아래에 두면 자기 몸과 겹치지 않는다 */
+/** 이름 라벨이 매달리는 점. 자기 몸과 겹치지 않도록 바닥의 앞 꼭짓점(화면에서 가장 낮은 곳) 아래에 둔다 */
 const pillAnchor = (g: ThingGeom): Point => ({ x: g.foot.x1, y: g.foot.y1 })
 
 /**
- * 이름 알약의 자리(단위 좌표의 매달리는 점 + 그 점에서 알약 윗변까지의 px). 보통은 바닥 앞 꼭짓점 아래.
- * 층 더미(7강)는 맨 위 뒤 꼭짓점(화면에서 가장 높은 곳) 위에 단다 — 기둥이 높아 발치가 띠·선·휴대폰이 모이는 자리라서,
- * 이름이 그 사이에 끼면 선을 덮는다. 더미가 둘이면 높이가 달라 두 이름이 저절로 다른 높이에 선다
+ * 이름 라벨의 자리(단위 좌표의 매달리는 점 + 그 점에서 라벨 윗변까지의 px). 보통은 바닥 앞 꼭짓점 아래다.
+ * 층을 쌓은 기둥(7강)은 높아서 아래쪽에 띠, 선, 휴대폰이 모이고, 이름이 그 사이에 끼면 선을 덮는다. 그래서 맨 위 뒤 꼭짓점(화면에서 가장 높은 곳)
+ * 위에 단다. 기둥이 둘이면 높이가 달라서 두 이름도 저절로 다른 높이에 놓인다
  */
 const pillPlace = (e: ThingEntity, g: ThingGeom): { at: P3; dy: number } => {
   if (e.kind === 'stack') return { at: { x: g.foot.x0, y: g.foot.y0, z: g.h }, dy: -PILL.gap - PILL.h }
@@ -278,10 +278,10 @@ const pillPlace = (e: ThingEntity, g: ThingGeom): { at: P3; dy: number } => {
 // ── 구간 표시(mark) ───────────────────────────────────────
 
 /**
- * 구간 위에 뜬 작은 알약(높이 24, 글자 12)과 지붕 가운데를 가리키는 짧은 세로 선.
- * 알약은 가리키는 점에서 왼쪽으로 lead만큼에서 시작해 오른쪽으로 뻗는다 — 띠는 화면에서 오른쪽 아래로 내려가므로
- * 오른쪽 위가 비어 있다. 왼쪽 위로는 앞 구간의 지붕이 올라오므로 rise만큼 띄운다(자기 띠와 겹치지 않게).
- * 구간의 markSide가 left인 배치에서는 거꾸로, 가리키는 점에서 오른쪽으로 lead만큼에서 끝나 왼쪽으로 뻗는다(7강 — 띠 오른쪽에 카드 열이 있다)
+ * 구간 위에 뜬 작은 라벨(높이 24, 글자 12)과 지붕 가운데를 가리키는 짧은 세로 선.
+ * 띠는 화면에서 오른쪽 아래로 내려가 오른쪽 위가 비므로, 라벨은 가리키는 점에서 왼쪽으로 lead만큼 떨어진 곳에서 시작해 오른쪽으로 뻗는다.
+ * 왼쪽 위로는 앞 구간의 지붕이 올라오므로 자기 띠와 겹치지 않도록 rise만큼 띄운다.
+ * 7강처럼 띠 오른쪽에 카드 열이 있어 구간의 markSide를 left로 둔 배치에서는 거꾸로, 가리키는 점에서 오른쪽으로 lead만큼 떨어진 곳에서 끝나 왼쪽으로 뻗는다
  */
 export const MARK = { h: 24, padX: 10, rise: 32, lead: 10, row: 30 } as const
 
@@ -296,19 +296,19 @@ export type MarkLayout = {
   dropped: boolean
   /** 강조 색 테두리(markAccent) */
   accent?: true
-  /** 밀려난 구간: 띠 안의 떠난 자리에서 지금 자리까지의 화면 거리 — 빠져나오는 움직임이 여기서 출발한다 */
+  /** 밀려난 구간: 띠 안의 원래 자리에서 지금 자리까지의 화면 거리. 빠져나오는 움직임이 원래 자리에서 출발한다 */
   from?: { dx: number; dy: number }
 }
 
 export const markWidth = (text: string) => textWidth({ text, size: FONT_SMALL, bold: true }) + MARK.padX * 2
 
-/** lift: 줄 위에 띄운 알약(markRow 1~3)의 더 올라간 거리(px, 줄마다 MARK.row) — 세로 선이 그만큼 길다 */
+/** lift: 줄 위로 띄운 라벨(markRow 1~3)이 더 올라간 거리(px, 줄마다 MARK.row). 세로 선도 그만큼 길다 */
 type MarkSource = { seg: string; text: string; role: Role; roof: Required<P3>; dropped: boolean; home?: number; x0: number; accent?: true; left?: true; lift?: number }
 
 const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
   const cy = (g.foot.y0 + g.foot.y1) / 2
   const roof = (p: StripPart) => ({ x: (p.x0 + p.x1) / 2, y: cy, z: g.h })
-  // 청크 괄호(N1)가 있으면 표시의 0줄이 괄호 묶음 위에서 시작한다 — 괄호가 접혀도(12px 셈) 같은 높이라 표시가 맞춤 k에 따라 흔들리지 않는다
+  // 청크 괄호(N1)가 있으면 표시의 0줄이 괄호 묶음 위에서 시작한다. 괄호가 접혀도(12px 기준) 높이가 같아서 맞춤 k가 달라져도 표시의 높이는 바뀌지 않는다
   const over = spansHeight(g.spans ?? [])
   const liftOf = (p: StripPart) => (pickMode(p.markRow, mode) ?? 0) * MARK.row + over
   const kept = (g.parts ?? [])
@@ -329,8 +329,8 @@ const markSources = (g: ThingGeom, mode: Mode): MarkSource[] => {
 }
 
 /**
- * 밀려난 더미의 양 알약("밀려남 2,040"). 더미가 상한에 걸려 실제 비율보다 짧을 때만 — 그때는 길이가 양을 말하지 못하므로
- * 글로 붙인다. 표시 알약과 같은 줄, 그 오른쪽에 둔다(표시가 없으면 더미 가운데 위). 더미의 왼쪽·아래에 두면 좁은 배치에서
+ * 밀려난 더미의 토큰 수 라벨("밀려남 2,040"). 더미가 상한에 걸려 실제 비율보다 짧으면 길이로는 양을 알 수 없으므로 그때만
+ * 글로 붙인다. 표시 라벨과 같은 줄, 그 오른쪽에 둔다(표시가 없으면 더미 가운데 위). 더미의 왼쪽이나 아래에 두면 좁은 배치에서
  * 그림이 넓어지거나 띠 시작과 겹친다
  */
 export const DROP_TAG = { gap: 6 } as const
@@ -350,8 +350,8 @@ const dropTagSource = ({ g, lang }: { g: ThingGeom; lang: Lang }) => {
 }
 
 /**
- * 이름 알약의 글자. 좁은 배치에서는 짧은 이름이 있으면 그것(3강: 휴대폰 둘의 "A"·"B" — 긴 알약이 이웃 휴대폰을 덮지 않게).
- * 층 더미가 shortBelow를 두면 그보다 좁은 넓은 무대에서도 짧은 이름(8강 글 더미)
+ * 이름 라벨의 글자. 좁은 배치에서는 짧은 이름이 있으면 그것을 쓴다(3강: 휴대폰 둘의 "A"와 "B". 긴 라벨은 이웃 휴대폰을 덮는다).
+ * 층을 쌓은 기둥에 shortBelow가 있으면 넓은 배치라도 무대가 그보다 좁을 때 짧은 이름을 쓴다(8강 학습 데이터)
  */
 const thingLabel = ({ e, lang, mode, width }: { e: ThingEntity; lang: Lang; mode: Mode; width: number }): string | undefined => {
   if (e.kind === 'strip') return undefined
@@ -365,16 +365,16 @@ export const pillWidth = (text: string) => textWidth({ text, size: FONT, bold: t
 // ── 배지(N7) ──────────────────────────────────────────────
 
 /**
- * 몸에 붙는 작은 알약. h·글자는 구간 표시(MARK)보다 조금 작다 — 이름 알약(28)보다 낮아 이름과 갈린다.
- * roof: 지붕의 뒤 꼭짓점(x0, y0, h — 화면에서 가장 높은 곳) 위 gap에 가운데 맞춤. 처음에는 오른쪽 모서리 위에 두었으나, 화면 가로 한 줄로
- * 선 카드들(영역 안의 도구 · 서버 둘)에서 오른쪽 이웃 카드를 덮었다. 뒤 꼭짓점 위는 어느 이웃이든 비어 있다.
- * under: 이름 알약 아래 gap, 가운데 맞춤. 여럿이면 row씩 내려간다(쌓기 꼴은 이름 알약이 지붕 위라 알약 위로 올라간다)
+ * 몸에 붙는 작은 라벨. 이름과 구별되도록 이름 라벨(28)보다 낮게 그리고, 높이(h)와 글자도 구간 표시(MARK)보다 조금 작다.
+ * roof: 지붕의 뒤 꼭짓점(x0, y0, h. 화면에서 가장 높은 곳) 위로 gap만큼 띄우고 가운데를 맞춘다. 처음에는 오른쪽 모서리 위에 두었으나, 화면 가로 한 줄로
+ * 선 카드들(영역 안의 도구, 서버 둘)에서 오른쪽 이웃 카드를 덮었다. 뒤 꼭짓점 위는 어느 이웃에게도 가리지 않는다.
+ * under: 이름 라벨 아래로 gap만큼 띄우고 가운데를 맞춘다. 여럿이면 row씩 내려간다(층을 쌓은 기둥은 이름 라벨이 지붕 위에 있으므로 라벨 위로 올라간다)
  */
 export const BADGE = { h: 22, padX: 9, gap: 6, row: 26 } as const
 
 export type BadgeLayout = { box: Box; text: string; place: 'roof' | 'under'; tone?: Tone; mono?: true }
 
-/** 물건의 배지 — 카드의 덧말(sub) · 꼬리표(tags)도 under 배지로 읽는다(N7: 몸에 붙는 작은 글자를 한 길로) */
+/** 물건의 배지. 몸에 붙는 작은 글자를 한 가지 방식으로 다루려고 카드의 부제(sub)와 태그(tags)도 under 배지로 읽는다(N7) */
 export const badgesOf = (e: Entity): (Badge & { place: 'roof' | 'under' })[] => [
   ...(e.badges ?? []).map((b) => ({ ...b, place: b.place ?? ('roof' as const) })),
   ...(e.kind === 'card' && e.sub ? [{ text: e.sub, place: 'under' as const }] : []),
@@ -383,11 +383,11 @@ export const badgesOf = (e: Entity): (Badge & { place: 'roof' | 'under' })[] => 
 
 export const badgeWidth = ({ text, mono }: { text: string; mono?: boolean }) => textWidth({ text, size: FONT_SMALL, bold: true, mono: !!mono }) + BADGE.padX * 2
 
-/** 배지 하나의 매달리는 점(바닥 + 높이)과 그 점에서의 dx(왼쪽 끝) · dy(윗변). under의 dx는 가운데 맞춤이라 w/2를 뺀다 */
+/** 배지 하나가 매달리는 점(바닥 + 높이)과 그 점에서의 dx(왼쪽 끝), dy(윗변). under는 가운데를 맞추므로 dx에서 w/2를 뺀다 */
 const badgePlace = ({ e, g, place, nth }: { e: ThingEntity; g: ThingGeom; place: 'roof' | 'under'; nth: number }) => {
   if (place === 'roof') return { at: { x: g.foot.x0, y: g.foot.y0, z: g.h }, dx: 0, dy: -(BADGE.gap + BADGE.h), center: true }
   const p = pillPlace(e, g)
-  // 쌓기 꼴(stack)은 이름 알약이 지붕 위에 뜬다 — 그 아래는 몸이라 under 배지는 알약 위로 쌓는다
+  // 층을 쌓은 기둥(stack)은 이름 라벨이 지붕 위에 떠 있고 그 아래가 몸이므로 under 배지는 라벨 위로 쌓는다
   if (e.kind === 'stack') return { at: p.at, dx: 0, dy: p.dy - BADGE.gap - BADGE.h - nth * BADGE.row, center: true }
   return { at: p.at, dx: 0, dy: p.dy + PILL.h + BADGE.gap + nth * BADGE.row, center: true }
 }
@@ -452,14 +452,14 @@ const resolve = ({ g, anchor, toward, arriving }: { g: ThingGeom; anchor: Anchor
     if (part) return { side: 'bottom', p: { x: part.x0 + (part.x1 - part.x0) * (anchor.at ?? 0.5), y: g.foot.y1 }, fixed: true }
     return { side: 'bottom', p: null, fixed: false }
   }
-  // 지붕 자리는 다리 선에서만 뜻이 있다. 바닥 선에서는 상대 쪽 변으로 본다
+  // 지붕 자리는 다리 선에서만 의미가 있다. 바닥 선에서는 상대 쪽 변으로 본다
   if (typeof anchor === 'object' && 'roof' in anchor) return { side: facingSide({ f: g.foot, toward, arriving }), p: null, fixed: false }
   if (typeof anchor === 'object') return { side: anchor.side, p: sidePoint(g.foot, anchor.side, anchor.at), fixed: true }
   const side = anchor === 'auto' ? facingSide({ f: g.foot, toward, arriving }) : anchor
   return { side, p: null, fixed: false }
 }
 
-/** 변 위의 자리: 곧은 선이 되면 상대 끝의 옆 좌표에 맞추고, 아니면 가운데 */
+/** 변 위의 자리. 곧은 선이 될 수 있으면 상대 끝의 옆 좌표에 맞추고, 아니면 가운데에 둔다 */
 const settle = ({ g, r, other, straight }: { g: ThingGeom; r: Resolved; other: Point | null; straight: boolean }): Point => {
   if (r.p) return r.p
   const mid = sidePoint(g.foot, r.side, 0.5)
@@ -475,9 +475,9 @@ const settle = ({ g, r, other, straight }: { g: ThingGeom; r: Resolved; other: P
 const roofPoint = ({ g, anchor }: { g: ThingGeom; anchor: Anchor | undefined }): Required<P3> => {
   const f = g.foot
   const cy = (f.y0 + f.y1) / 2
-  // 창이 있는 띠의 지붕 자리는 내용(구간) 위에서 잰다 — 남은 자리는 빈 칸이라 거기서 읽기가 나가면 안 된다
+  // 창이 있는 띠의 지붕 자리는 내용(구간) 위에서 잰다. 남은 자리는 빈 칸이라 거기서 읽기가 나가면 안 된다
   const end = g.strip ? g.strip.contentEnd : f.x1
-  // across: 지붕의 깊이(y) 자리(0 뒤 ~ 1 앞). 없으면 가운데 — 낱말 지도처럼 넓은 판에서 점이 없는 곳에 내려앉게
+  // across: 지붕의 깊이(y) 자리(0은 뒤, 1은 앞). 없으면 가운데다. 단어 지도처럼 넓은 판에서 점이 없는 곳에 내려앉게 할 때 쓴다
   if (anchor && typeof anchor === 'object' && 'roof' in anchor)
     return { x: f.x0 + (end - f.x0) * anchor.roof, y: anchor.across === undefined ? cy : f.y0 + (f.y1 - f.y0) * anchor.across, z: g.h }
   const parts = g.parts ?? []
@@ -491,10 +491,10 @@ const roofPoint = ({ g, anchor }: { g: ThingGeom; anchor: Anchor | undefined }):
 }
 
 /**
- * 다리 선의 네 점: 출발 지붕 → 곧게 위로 → 건너가기 → 곧게 아래로 도착 지붕.
+ * 다리 선의 네 점. 출발 지붕에서 곧게 올라가 건너간 뒤 도착 지붕으로 곧게 내려온다.
  * 끝은 도착 물건의 둥근 테두리(stop, 바닥 단위)만큼 위에서 멈춘다
  */
-/** 그 배치에서 다리 선이면 오르는 높이, 바닥 선이면 undefined */
+/** 그 배치에서 다리 선이면 올라가는 높이, 바닥 선이면 undefined */
 export const bridgeOver = (link: Link, mode: Mode): number | undefined => {
   if (link.over === undefined) return undefined
   const v = pickMode(link.over, mode)
@@ -532,14 +532,14 @@ export const linkFloor = ({ link, from, to, mode }: { link: Link; from: ThingGeo
   }
 }
 
-/** 물건의 외곽선이 바닥 변보다 바깥으로 부푼 너비(px) — Thing.tsx의 부풀리는 선과 같은 계산 */
+/** 물건의 외곽선이 바닥 변보다 바깥으로 부푼 너비(px). Thing.tsx의 부풀리는 선과 같은 방식으로 계산한다 */
 export const outlineBulge = ({ entity, k }: { entity: ThingEntity; k: number }) => {
   const r = entity.kind === 'card' ? 9 : entity.kind === 'device' || entity.kind === 'map' || entity.kind === 'row' ? 8 : entity.kind === 'strip' ? 5 : 0
   if (r === 0) return 3
   return (Math.max(3, (r * k) / 0.74) + 3.2) / 2 + 1
 }
 
-/** 꺾은선의 끝을 by만큼 앞당긴다(마지막 마디 위에서) */
+/** 꺾은선의 끝을 by만큼 앞당긴다(마지막 선분 위에서) */
 const pullBack = ({ pts, by }: { pts: Point[]; by: number }) => {
   const n = pts.length
   if (n < 2 || by <= 0) return pts
@@ -559,21 +559,21 @@ export type ThingLayout = {
   geom: ThingGeom
   /** 화면 실루엣들 */
   outlines: Point[][]
-  /** 그리는 순서의 열쇠: 앞 모서리의 x + y */
+  /** 그리는 순서를 정하는 값: 앞 모서리의 x + y */
   depth: number
-  /** 이름 알약(화면). 띠는 범례 카드가 이름을 맡는다 */
+  /** 이름 라벨(화면). 띠는 범례 카드가 이름을 맡는다 */
   pill?: { box: Box; text: string }
-  /** 띠 구간의 표시 알약 */
+  /** 띠 구간의 표시 라벨 */
   marks?: MarkLayout[]
-  /** 밀려난 더미의 양 알약(더미가 상한에 걸렸을 때) */
+  /** 밀려난 더미의 토큰 수 라벨(더미가 상한에 걸렸을 때) */
   dropTag?: { box: Box; text: string }
   /** 띠의 청크 괄호(N1) */
   spans?: SpanLayout
-  /** 낱말 지도의 점·거리 선·이름(5강) */
+  /** 단어 지도의 점·거리 선·이름(5강) */
   map?: MapLayout
-  /** 낱말 줄의 칸·이름·연결(6강) */
+  /** 단어 줄의 칸·이름·연결(6강) */
   row?: RowLayout
-  /** 층 더미의 판·괄호·올라가기(7강) */
+  /** 층을 쌓은 기둥의 판·괄호·올라가기(7강) */
   stack?: StackLayout
   /** 배지(N7) */
   badges?: BadgeLayout[]
@@ -684,8 +684,8 @@ const layoutCard = ({
 export const CARD_GAP = 8
 
 /**
- * 한 장면의 카드들. 격자 칸에 놓은 뒤, 같은 세로 줄에서 겹치는 카드는 아래 것을 밀어 내리고(위에서부터),
- * 무대 아래로 넘친 것은 위로 당긴다(아래에서부터). 글 길이가 언어·폭마다 달라도 카드끼리 겹치지 않는다
+ * 한 장면의 카드들. 글 길이가 언어와 폭마다 달라도 카드끼리 겹치지 않도록, 격자 칸에 놓은 뒤 같은 세로 줄에서 겹치는 카드는
+ * 아래 것을 밀어 내리고(위에서부터), 무대 아래로 넘친 것은 위로 당긴다(아래에서부터)
  */
 export const layoutCards = ({
   scene,
@@ -725,11 +725,11 @@ const LANGS: Lang[] = ['ko', 'en']
 
 /**
  * 레슨의 모든 장면(단계·조작 값)을 합쳐 무대에 맞춘다. 두 언어의 카드를 함께 피하므로
- * 단계를 넘겨도, 언어를 바꿔도 그림이 흔들리지 않는다.
+ * 단계를 넘기거나 언어를 바꿔도 그림이 움직이지 않는다.
  */
 /**
- * 맞춤에 넣는 그림 조각과 피할 카드(이름을 붙여 둔다 — 테스트와 진단이 쓴다).
- * 카드는 같은 장면의 그림만 피하면 된다(groups) — 10단계의 정산표가 6단계의 선을 피할 까닭은 없다
+ * 맞춤에 넣는 그림 조각과 피할 카드. 테스트와 진단에서 쓰려고 이름을 붙여 둔다.
+ * 카드는 같은 장면의 그림만 피하면 된다(groups). 10단계의 요약표가 6단계의 선을 피할 이유는 없다
  */
 export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: number; height: number }) => {
   const mode = modeFor(width)
@@ -759,17 +759,17 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
       const widest = Math.max(...LANGS.map((l) => thingLabel({ e, lang: l, mode, width }) ?? '').map((t) => (t ? pillWidth(t) : 0)))
       const place = pillPlace(e, g)
       if (widest > 0) mine.add(add(`pill:${id}`, { kind: 'rect', at: unitProject(place.at), dx: -widest / 2, dy: place.dy, w: widest, h: PILL.h }))
-      // 배지(N7) — 두 언어 가운데 넓은 쪽
+      // 배지(N7)는 두 언어 가운데 넓은 쪽으로 잰다
       if (!e.ghost)
         badgeSources({ e, g }).forEach(({ b, at, dx, dy, center }, i) => {
           const w = Math.max(...LANGS.map((l) => badgeWidth({ text: b.text[l], mono: b.mono })))
           mine.add(add(`badge:${id}:${i}`, { kind: 'rect', at: unitProject(at), dx: center ? -w / 2 : dx, dy, w, h: BADGE.h }))
         })
-      // 낱말 줄의 이름(px 크기)과 연결 곡선 — 판보다 밖으로 나가므로 맞춤에 넣는다
+      // 단어 줄의 이름(px 크기)과 연결 곡선은 판보다 밖으로 나가므로 맞춤에 넣는다
       if (e.kind === 'row' && !e.ghost) for (const r of rowFitShapes({ entity: e, foot: g.foot, mode })) mine.add(add(`${id}:${r.name}`, r.shape))
-      // 층 더미의 괄호 이름(px 크기) — 기둥 오른쪽 밖으로 나가므로 맞춤에 넣는다
+      // 층을 쌓은 기둥의 괄호 이름(px 크기)은 기둥 오른쪽 밖으로 나가므로 맞춤에 넣는다
       if (e.kind === 'stack' && !e.ghost) for (const r of stackFitShapes({ entity: e, foot: g.foot })) mine.add(add(`${id}:${r.name}`, r.shape))
-      // 표시 알약(두 언어 가운데 넓은 쪽)과 세로 선 — 언어마다 구간 길이가 조금 달라도 무대 안에 들게
+      // 언어마다 구간 길이가 조금 달라도 무대 안에 들어가도록 표시 라벨(두 언어 가운데 넓은 쪽)과 세로 선도 맞춤에 넣는다
       if (e.kind === 'strip' && !e.ghost) {
         for (const lang of LANGS) {
           const gl = thingGeom({ entity: e, mode, lang })
@@ -801,14 +801,14 @@ export const fitInputs = ({ scenes, width, height }: { scenes: Scene[]; width: n
 
 /**
  * 레슨의 모든 장면(단계·조작 값)을 합쳐 무대에 맞춘다. 두 언어의 카드를 함께 피하므로
- * 단계를 넘겨도, 언어를 바꿔도 그림이 흔들리지 않는다.
+ * 단계를 넘기거나 언어를 바꿔도 그림이 움직이지 않는다.
  */
 export const fitScenes = ({ scenes, width, height }: { scenes: Scene[]; width: number; height: number }): Fit & { ok: boolean } => {
   const { shapes, groups } = fitInputs({ scenes, width, height })
   return fitDrawing({
     width,
     height,
-    // 320 화면(무대 폭 340 미만)에서는 여백을 12로 줄인다 — 24면 그림을 0.5배보다 작게 줄여야 한다
+    // 320 화면(무대 폭 340 미만)에서 여백이 24면 그림을 0.5배보다 작게 줄여야 하므로 여백을 12로 줄인다
     margin: width < TIGHT_BELOW ? 12 : 24,
     shapes: shapes.map((s) => s.shape),
     cards: [],
@@ -818,7 +818,7 @@ export const fitScenes = ({ scenes, width, height }: { scenes: Scene[]; width: n
 
 // ── 선 라벨 ───────────────────────────────────────────────
 
-/** tall에서 이보다 짧은 선은 라벨을 생략한다(설명 칸의 "바뀐 것"이 같은 말을 한다) */
+/** tall에서 이보다 짧은 선은 라벨을 생략한다(설명 칸의 "달라진 점"에 같은 말이 있다) */
 export const LABEL_MIN_TALL = 60
 
 const T_CANDIDATES = [0.5, 0.38, 0.62, 0.26, 0.74, 0.15, 0.85]
@@ -838,13 +838,13 @@ const distToPolyline = (p: Point, pts: Point[]) => {
 }
 
 /**
- * 선 옆에 라벨 알약을 둔다. 물건·카드·알약·다른 선을 피하고, 자기 선에 가장 가까워야 한다(어느 선의 이름인지 헷갈리지 않게).
- * 맞는 자리가 없으면 null — 겹친 라벨보다 없는 라벨이 낫다(설명 칸의 "바뀐 것"이 같은 말을 한다)
+ * 선 옆에 이름 라벨을 둔다. 어느 선의 이름인지 헷갈리지 않도록 물건, 카드, 다른 라벨, 다른 선을 피하고 자기 선에 가장 가까운 자리를 고른다.
+ * 겹친 라벨보다는 라벨이 없는 편이 나으므로 맞는 자리가 없으면 null이다(설명 칸의 "달라진 점"에 같은 말이 있다)
  */
 /** 바짝 붙인 선 이름(Link.labelSnug)과 선 사이의 보이는 틈 */
 const SNUG_GAP = 6
 
-/** 두 선분 사이의 가장 짧은 거리(서로 건너지 않는 경우 — 끝점과 상대 선분의 거리 가운데 가장 짧은 것, 건너면 0) */
+/** 두 선분 사이의 가장 짧은 거리. 서로 건너면 0이고, 아니면 끝점과 상대 선분의 거리 가운데 가장 짧은 것이다 */
 const segmentDistance = ({ a, b, c, d }: { a: Point; b: Point; c: Point; d: Point }) => {
   const toSeg = ({ p, s, e }: { p: Point; s: Point; e: Point }) => {
     const L = (e.x - s.x) ** 2 + (e.y - s.y) ** 2
@@ -874,7 +874,7 @@ const placeLabel = ({
   others: Point[][]
   width: number
   height: number
-  /** 알약 꼴(양끝 반원)로 틈을 잰다 — Link.labelSnug */
+  /** 라벨의 실제 모양(양끝 반원)으로 틈을 잰다(Link.labelSnug) */
   snug?: boolean
 }): Box | null => {
   const w = pillWidth(text)
@@ -885,7 +885,7 @@ const placeLabel = ({
     .sort((p, q) => q.len - p.len)
   const inside = (b: Box) => b.x >= 6 && b.y >= 6 && b.x + b.w <= width - 6 && b.y + b.h <= height - 6
   const all = [link.pts, ...others]
-  // 바짝 붙일 때 제 선은 알약 꼴로 본다 — 상자로 보면 상자 모서리가 선에 걸려 바짝 붙은 자리를 모두 버린다
+  // 상자로 보면 상자 모서리가 선에 걸려 바짝 붙은 자리를 모두 버리게 되므로, 바짝 붙일 때 자기 선과의 틈은 라벨의 실제 모양으로 잰다
   const pillGap = (b: Box) => {
     const r = b.h / 2
     const a = { x: b.x + r, y: b.y + r }
@@ -904,7 +904,7 @@ const placeLabel = ({
     if (s.len < 1) continue
     const nx = -(s.b.y - s.a.y) / s.len
     const ny = (s.b.x - s.a.x) / s.len
-    // 기본: 알약을 감싼 상자가 선에서 6 떨어진다. 바짝: 알약 꼴(가운데 선분 ± 반지름)이 선에서 SNUG_GAP 떨어진다
+    // 기본은 라벨을 감싼 상자가 선에서 6 떨어진다. 바짝 붙일 때는 라벨의 실제 모양(가운데 선분 ± 반지름)이 선에서 SNUG_GAP 떨어진다
     const away = snug ? (Math.abs(nx) * (w - h)) / 2 + h / 2 + SNUG_GAP : (Math.abs(nx) * w + Math.abs(ny) * h) / 2 + 6
     for (const extra of [0, 10]) for (const t of T_CANDIDATES) for (const side of [1, -1]) {
       const cx = s.a.x + (s.b.x - s.a.x) * t + nx * (away + extra) * side
@@ -939,8 +939,8 @@ const layoutMarks = ({ geom, fit, width, mode }: { geom: ThingGeom; fit: Fit; wi
 // ── 청크 괄호(N1) ─────────────────────────────────────────
 
 /**
- * 괄호 하나의 화면 꼴. roofA · roofB: 두 끝의 띠 지붕(가운데 줄), a · b: 그 위로 띄운 판의 두 끝(판은 바닥 x축과 나란하다).
- * label: 판 위 가운데의 이름(넓은 배치이고 괄호가 읽힐 때만)
+ * 괄호 하나의 화면 모양. roofA·roofB는 두 끝의 띠 지붕(가운데 줄), a·b는 그 위로 띄운 판의 두 끝이다(판은 바닥 x축과 나란하다).
+ * label은 판 위 가운데의 이름이다(넓은 배치이고 괄호가 읽힐 때만)
  */
 export type SpanBar = {
   id: string
@@ -948,7 +948,7 @@ export type SpanBar = {
   x1: number
   row: 0 | 1
   tone?: 'bad'
-  /** 시작 · 끝 금이 끊긴 자리(cuts)에 선다 — 빨간 금은 이 끝에만(괄호의 tone이 아니라 금의 자리로 정한다) */
+  /** 시작 선과 끝 선이 끊긴 자리(cuts)에 있는지. 빨간 선은 이 끝에만 그린다(괄호의 tone이 아니라 선의 자리로 정한다) */
   cutA?: true
   cutB?: true
   roofA: Point
@@ -959,22 +959,22 @@ export type SpanBar = {
 }
 /**
  * collapsed: 12px보다 짧은 괄호가 있어 모두를 옅은 판 하나(괄호 전체 범위)로 접었다.
- * cuts: 끊긴 자리(tone 'bad' 괄호의 끝) — 접혀도 남는 빨간 톱니.
- * overlaps: 좁은 배치(한 줄)에서 두 괄호가 겹친 바닥 범위와 그 판 위의 두 점 — 판이 포개지면 한 선으로 읽혀 겹친 몫을 따로 칠한다.
- *   화면에서 OVERLAP_MIN_PX보다 짧으면 겹친 범위의 가운데를 중심으로 늘린다(50토큰 겹침이 좁은 무대에서 2~4px이라 보이지 않았다). key: 괄호 짝의 차례
+ * cuts: 끊긴 자리(tone 'bad' 괄호의 끝). 접혀도 빨간 톱니로 남는다.
+ * overlaps: 좁은 배치(한 줄)에서 두 괄호가 겹친 바닥 범위와 그 판 위의 두 점. 판이 포개지면 한 선으로 보이므로 겹친 부분을 따로 칠한다.
+ *   화면에서 OVERLAP_MIN_PX보다 짧으면 겹친 범위의 가운데를 중심으로 늘린다(50토큰 겹침이 좁은 무대에서 2~4px이라 보이지 않았다). key는 괄호 짝의 차례
  */
 export type SpanLayout = { collapsed: boolean; bars: SpanBar[]; cuts: { x: number; at: Point }[]; overlaps: { key: string; x0: number; x1: number; a: Point; b: Point }[] }
 
 /** 괄호 판이 지붕에서 뜬 높이(px): 0줄 rise, 1줄 rise + row */
 const spanRise = (row: 0 | 1) => SPANS.rise + row * SPANS.row
-/** 좁은 배치의 겹친 몫을 칠하는 가장 짧은 화면 길이(px) */
+/** 좁은 배치에서 겹친 부분을 칠하는 가장 짧은 화면 길이(px) */
 const OVERLAP_MIN_PX = 8
 /** 괄호 이름의 글자 높이를 포함한 칸(px) */
 const SPAN_LABEL_H = 16
 
 /**
- * 괄호가 서는 지붕 점: 띠 지붕의 뒤 모서리(y0). 가운데 줄에서 띄우면 지붕 뒤쪽(화면에서 위)이 괄호 판에 닿는다 —
- * 표시 알약의 세로 선은 지붕 가운데에서 오르므로 괄호 판 앞을 지나간다
+ * 괄호를 세우는 지붕 점. 가운데 줄에서 띄우면 지붕 뒤쪽(화면에서 위)이 괄호 판에 닿으므로 띠 지붕의 뒤 모서리(y0)에서 띄운다.
+ * 표시 라벨의 세로 선은 지붕 가운데에서 올라가므로 괄호 판 앞을 지나간다
  */
 const spanRoof = (g: ThingGeom, x: number) => ({ x, y: g.foot.y0, z: g.h })
 
@@ -982,14 +982,14 @@ const layoutSpans = ({ geom, fit, mode, lang, entity }: { geom: ThingGeom; fit: 
   const ranges = geom.spans
   if (!ranges?.length) return undefined
   const collapsed = !spansReadable({ ranges, k: fit.k })
-  // 괄호 묶음의 맨 위(지붕에서 px) — 이름의 밑줄 자리
+  // 괄호 묶음의 맨 위(지붕에서 px). 이름의 밑줄 자리로 쓴다
   const top = spansHeight(ranges)
-  // 이웃한 괄호의 둥근 끝이 맞붙어 한 줄로 읽히지 않게 양 끝을 화면에서 SPANS.inset px씩 안으로(바닥 x 1은 화면 k px).
-  // 다른 괄호 안에 떨어진 끝(겹친 청크)은 들이지 않는다 — 들이면 겹친 몫(50토큰이면 몇 px)이 지워져 맞붙은 괄호처럼 보인다
+  // 이웃한 괄호의 둥근 끝이 맞붙어 한 줄로 보이지 않도록 양 끝을 화면에서 SPANS.inset px씩 안으로 들인다(바닥 x 1은 화면 k px).
+  // 다른 괄호 안에 떨어진 끝(겹친 청크)은 들이지 않는다. 들이면 겹친 부분(50토큰이면 몇 px)이 지워져 맞붙은 괄호처럼 보인다
   const inside = (x: number, self: string) => ranges.some((o) => o.id !== self && o.x0 < x - 1e-9 && x + 1e-9 < o.x1)
   const inset = (r: Pick<SpanRange, 'x0' | 'x1'>) => Math.min(SPANS.inset / fit.k, (r.x1 - r.x0) / 4)
-  // 끊긴 자리: tone 'bad' 괄호의 끝. 금 하나하나는 제 x가 이 자리일 때만 빨강 — 끊긴 괄호의 시작(문서 처음 · 겹친 앞자리)은 보통 금이고,
-  // 끊긴 자리에서 시작하는 다음 괄호의 시작 금은 빨강이다
+  // 끊긴 자리: tone 'bad' 괄호의 끝. 끝 선은 자기 x가 이 자리일 때만 빨갛다. 그래서 끊긴 괄호의 시작(문서 처음이거나 앞 괄호와 겹친 자리)은 보통 선이고,
+  // 끊긴 자리에서 시작하는 다음 괄호의 시작 선은 빨갛다
   const cutXs = ranges.filter((r) => r.tone === 'bad').map((r) => r.x1)
   const isCut = (x: number) => cutXs.some((c) => Math.abs(c - x) < 1e-6)
   const bar = (r: Pick<SpanRange, 'x0' | 'x1' | 'row' | 'tone'> & { id: string }, withLabel: boolean): SpanBar => {
@@ -999,7 +999,7 @@ const layoutSpans = ({ geom, fit, mode, lang, entity }: { geom: ThingGeom; fit: 
     const a = { x: roofA.x, y: roofA.y - up }
     const b = { x: roofB.x, y: roofB.y - up }
     const src = withLabel ? entity.spans?.find((s) => s.id === r.id)?.label : undefined
-    // 이름은 괄호 묶음의 맨 위 줄보다 위 — 0줄 괄호의 이름이 1줄 괄호 판에 걸리지 않게
+    // 0줄 괄호의 이름이 1줄 괄호 판에 걸리지 않도록 이름은 괄호 묶음의 맨 위 줄보다 위에 둔다
     const mid = project(spanRoof(geom, (r.x0 + r.x1) / 2), fit)
     return {
       id: r.id,
@@ -1022,7 +1022,7 @@ const layoutSpans = ({ geom, fit, mode, lang, entity }: { geom: ThingGeom; fit: 
     const x1 = Math.max(...ranges.map((r) => r.x1))
     return { collapsed, bars: [bar({ id: 'all', x0, x1, row: 0 }, false)], cuts, overlaps: [] }
   }
-  // 좁은 배치는 괄호가 한 줄이라 겹친 판이 포개져 한 선이 된다 — 겹친 바닥 범위를 따로 칠한다(넓은 배치는 두 줄로 번갈아 보인다)
+  // 좁은 배치는 괄호가 한 줄이라 겹친 판이 포개져 한 선으로 보이므로 겹친 바닥 범위를 따로 칠한다(넓은 배치는 두 줄로 번갈아 놓여 구별된다)
   const overlaps =
     mode === 'tall'
       ? ranges.flatMap((r, i) =>
@@ -1030,7 +1030,7 @@ const layoutSpans = ({ geom, fit, mode, lang, entity }: { geom: ThingGeom; fit: 
             const lo = Math.max(r.x0, o.x0)
             const hi = Math.min(r.x1, o.x1)
             if (hi - lo <= 1e-9) return []
-            // 바닥 x 1은 화면 k px — 짧으면 가운데를 중심으로 OVERLAP_MIN_PX까지
+            // 바닥 x 1은 화면 k px이다. 짧으면 가운데를 중심으로 OVERLAP_MIN_PX까지 늘린다
             const half = Math.max(hi - lo, OVERLAP_MIN_PX / fit.k) / 2
             const mid = (lo + hi) / 2
             const [x0, x1] = hi - lo >= OVERLAP_MIN_PX / fit.k ? [lo, hi] : [mid - half, mid + half]
@@ -1044,7 +1044,7 @@ const layoutSpans = ({ geom, fit, mode, lang, entity }: { geom: ThingGeom; fit: 
   return { collapsed, bars: ranges.map((r) => bar(r, mode === 'wide')), cuts, overlaps }
 }
 
-/** 맞춤에 넣는 괄호 조각: 괄호 두 끝의 판 ~ 지붕 칸, 넓은 배치의 이름 칸(두 언어 중 넓은 쪽) */
+/** 맞춤에 넣는 괄호 조각: 괄호 두 끝의 판에서 지붕까지의 칸, 넓은 배치의 이름 칸(두 언어 가운데 넓은 쪽) */
 const spanFitShapes = ({ id, e, g, mode }: { id: string; e: StripEntity; g: ThingGeom; mode: Mode }) => {
   const out: { name: string; shape: FitShape }[] = []
   for (const r of g.spans ?? []) {
@@ -1088,7 +1088,7 @@ export const layoutScene = ({
   width: number
   height: number
   fit: Fit
-  /** 말풍선 id → 보일 조각 수(흐름의 도착으로 늘어나는 말풍선) */
+  /** 말풍선 id → 보일 토큰 수(흐름의 도착으로 늘어나는 말풍선) */
   shown?: Record<string, number | undefined>
 }): SceneLayout => {
   const mode = modeFor(width)
@@ -1106,7 +1106,7 @@ export const layoutScene = ({
       entity: e,
       geom,
       outlines: thingOutlines(geom, fit),
-      // 바닥 영역(N6)은 늘 맨 아래 — 다른 물건이 그 안에 서므로 깊이와 상관없이 먼저 그린다
+      // 바닥 영역(N6)은 다른 물건이 그 안에 서므로 깊이와 상관없이 맨 먼저(가장 아래에) 그린다
       depth: e.kind === 'zone' ? -1e6 + geom.foot.x1 + geom.foot.y1 : geom.foot.x1 + geom.foot.y1,
       ...(!e.ghost && badgesOf(e).length ? { badges: layoutBadges({ e, g: geom, fit, lang }) } : {}),
       pill: text ? { box: { x: anchor.x - pw / 2, y: anchor.y + place.dy, w: pw, h: PILL.h }, text } : undefined,
@@ -1120,8 +1120,8 @@ export const layoutScene = ({
   const cards: Record<string, CardLayout> = {}
   for (const c of layoutCards({ scene, lang, mode, width, height, shown })) cards[c.id] = c
 
-  // 낱말 줄의 자리 표시(점선)는 선을 가리지 않는다 — 칸 모양의 윤곽을 그리려고 몸을 지닐 뿐이다.
-  // 다른 부품의 자리 표시는 1~5강처럼 그대로 둔다(2강의 띠 자리 표시가 선의 가림을 바꾸면 그림이 1px씩 달라진다)
+  // 단어 줄의 자리 표시(점선)는 칸 모양의 윤곽을 그리려고 몸을 지닐 뿐이라 선을 가리지 않는다.
+  // 다른 요소의 자리 표시는 1~5강처럼 그대로 둔다(2강의 띠 자리 표시가 선의 가림을 바꾸면 그림이 1px씩 달라진다)
   const solids = Object.values(things)
     .filter((t) => !(t.entity.ghost && t.entity.kind === 'row'))
     .flatMap((t) => t.geom.solids)
@@ -1139,7 +1139,7 @@ export const layoutScene = ({
     }
     const routed = linkFloor({ link, from: from.geom, to: to.geom, mode })
     const { fromSide, toSide } = routed
-    // 물건은 둥근 모서리를 내려고 외곽선을 굵게 부풀려 그린다. 화살촉 끝이 그 부푼 테두리에 닿게 그만큼 앞에서 멈춘다
+    // 물건은 둥근 모서리를 내려고 외곽선을 굵게 부풀려 그린다. 화살촉 끝이 그 부푼 테두리에 닿도록 그만큼 앞에서 멈춘다
     const floor = pullBack({ pts: routed.pts, by: outlineBulge({ entity: to.entity, k: fit.k }) / fit.k })
     const pts = floor.map((p) => project(p, fit))
     const cum = cumulative(pts)
@@ -1149,8 +1149,8 @@ export const layoutScene = ({
     links[id] = { id, floor, pts, cum, length, hidden, visible: length > 0 ? 1 - covered / length : 0, fromSide, toSide, over: false }
   }
 
-  // 라벨은 물건·카드·이름 알약·다른 라벨·선을 피한다.
-  // 낱말 지도의 판은 바닥처럼 넓고 낮은 면이라 선 이름이 판 위의 빈 곳에 놓여도 된다 — 판 위의 점과 (거리를 단) 이름만 피한다
+  // 라벨은 물건, 카드, 이름 라벨, 다른 라벨, 선을 피한다.
+  // 단어 지도의 판은 바닥처럼 넓고 낮은 면이라 선 이름이 판 위의 빈 곳에 놓여도 된다. 그래서 판 위의 점과 (거리를 단) 이름만 피한다
   const polys = Object.values(things)
     .filter((t) => t.entity.kind !== 'map' && t.entity.kind !== 'zone')
     .flatMap((t) => t.outlines)
@@ -1162,7 +1162,7 @@ export const layoutScene = ({
     ...Object.values(things).flatMap((t) => (t.dropTag ? [t.dropTag.box] : [])),
     ...Object.values(things).flatMap((t) => (t.spans?.bars ?? []).flatMap((b) => spanLabelBox(b) ?? [])),
   ]
-  // 낱말 줄(6강): 칸·이름·연결은 정해진 자리다(옮기지 않는다). 다른 라벨과 지도의 이름이 그 이름을 피한다
+  // 단어 줄(6강)의 칸, 이름, 연결은 자리가 정해져 있어 옮기지 않는다. 다른 라벨과 지도의 이름이 단어 줄의 이름을 피한다
   const rowLines: Point[][] = []
   for (const t of Object.values(things)) {
     if (t.entity.kind !== 'row' || t.entity.ghost) continue
@@ -1170,14 +1170,14 @@ export const layoutScene = ({
     boxes.push(...rowFlats(t.row).map((f) => f.box))
     rowLines.push(...t.row.arcs.map((a) => a.pts))
   }
-  // 층 더미(7강): 판·괄호 이름은 정해진 자리다. 다른 라벨이 괄호 이름을 피한다
+  // 층을 쌓은 기둥(7강)의 판과 괄호 이름은 자리가 정해져 있다. 다른 라벨이 괄호 이름을 피한다
   for (const t of Object.values(things)) {
     if (t.entity.kind !== 'stack' || t.entity.ghost) continue
     t.stack = layoutStack({ entity: t.entity, foot: t.geom.foot, fit, lang })
     boxes.push(...stackFlats(t.stack).map((f) => f.box))
   }
-  // 낱말 지도의 이름: 판 밖의 물건·카드·알약·선을 피한다. 물건은 앞뒤 모두 피한다 —
-  // 앞에 선 물건은 이름을 가리고, 뒤에 선 물건(좁은 배치의 모델) 몸 위에 얹힌 이름은 어느 물건의 것인지 헷갈린다
+  // 단어 지도의 이름은 판 밖의 물건, 카드, 라벨, 선을 피한다. 앞에 선 물건은 이름을 가리고, 뒤에 선 물건(좁은 배치의 모델) 몸 위에
+  // 얹힌 이름은 어느 물건의 것인지 헷갈리므로 물건은 앞뒤 모두 피한다
   for (const t of Object.values(things)) {
     if (t.entity.kind !== 'map' || t.entity.ghost) continue
     const front = Object.values(things).filter((o) => o.id !== t.id)
@@ -1200,7 +1200,7 @@ export const layoutScene = ({
     const longest = Math.max(...l.pts.slice(1).map((p, i) => Math.hypot(p.x - l.pts[i].x, p.y - l.pts[i].y)))
     if (mode === 'tall' && longest < LABEL_MIN_TALL) continue
     const others = [...Object.values(links).filter((o) => o.id !== l.id).map((o) => o.pts), ...rowLines]
-    // 긴 이름이 들 자리가 없으면 짧은 이름으로 한 번 더 찾는다 — 짧은 이름이 없는 선은 예전처럼 이름 없이
+    // 긴 이름이 들어갈 자리가 없으면 짧은 이름으로 한 번 더 찾는다. 짧은 이름이 없는 선은 예전처럼 이름 없이 그린다
     const tries = [link.label[lang], ...(link.shortLabel ? [link.shortLabel[lang]] : [])]
     for (const text of tries) {
       const box = placeLabel({ link: l, text, polys, boxes, others, width, height, snug: !!link.labelSnug })
@@ -1213,7 +1213,7 @@ export const layoutScene = ({
   return { mode, width, height, fit, things, cards, links, order }
 }
 
-/** 그 배치에서 그리는 장면: only가 다른 배치인 부품과 그 부품에 닿는 선·흐름을 뺀다 */
+/** 그 배치에서 그리는 장면: only가 다른 배치인 요소와 그 요소에 닿는 선·흐름을 뺀다 */
 export const sceneFor = (scene: Scene, mode: Mode): Scene => {
   const hidden = Object.entries(scene.entities).filter(([, e]) => e.only && e.only !== mode).map(([id]) => id)
   if (!hidden.length) return scene
@@ -1222,7 +1222,7 @@ export const sceneFor = (scene: Scene, mode: Mode): Scene => {
   return { ...scene, entities, links, flows: scene.flows.filter((f) => f.route.every((r) => r in links)) }
 }
 
-/** 장면의 모든 부품 id(물건·카드) */
+/** 장면의 모든 요소 id(물건·카드) */
 export const entityIds = (scene: Scene) => Object.keys(scene.entities)
 
 export type { Entity }

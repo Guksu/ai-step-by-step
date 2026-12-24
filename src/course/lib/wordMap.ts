@@ -1,19 +1,19 @@
-// 낱말 지도(5강). 모델이 토큰마다 가진 숫자 목록을 두 숫자로 줄여 그린 견본 지도다.
-// 좌표만 데이터로 두고 거리는 여기서 계산한다 — 무대의 점·거리 알약, 지표 칩, 본문의 거리가 모두 이 파일에서 나와 서로 어긋날 수 없다.
-// 숫자는 견본이다(설계 docs/lessons/05-words-as-numbers.md 3절). 지도의 가로·세로에는 이름이 없다.
+// 단어 지도(5강). 모델이 토큰마다 가진 숫자 목록을 숫자 두 개로 줄여 그린 예시 지도다.
+// 좌표만 데이터로 두고 거리는 여기서 계산한다. 무대의 점과 거리 글자, 지표 칩, 본문의 거리가 모두 이 파일에서 나오므로 서로 어긋날 수 없다.
+// 숫자는 예시다(설계 docs/lessons/05-words-as-numbers.md 3절). 지도의 가로·세로에는 이름이 없다.
 import type { Text } from '../../engine/types'
 
 export const WORD_IDS = ['refund', 'return', 'exchange', 'delivery', 'parcel', 'arrive', 'sneakers', 'shoes', 'sandals', 'coupon', 'discount', 'free', 'paid'] as const
 export type WordId = (typeof WORD_IDS)[number]
 
-/** 묶음은 본문만 말한다(그림에는 묶음 이름·묶음 색을 그리지 않는다). 순서는 5단계에 점이 나타나는 순서 */
+/** 묶음은 본문에서만 말한다(그림에는 묶음 이름·묶음 색을 그리지 않는다). 순서는 5단계에 점이 나타나는 순서다 */
 export type WordGroup = 'back' | 'ship' | 'goods' | 'price'
 
 export type MapWord = { id: WordId; label: Text; x: number; y: number; group: WordGroup }
 
 const w = (id: WordId, ko: string, en: string, x: number, y: number, group: WordGroup): MapWord => ({ id, label: { ko, en }, x, y, group })
 
-/** 13개 낱말. 묶음 순서(돌려받기 · 배송 · 상품 · 가격)로 적는다 */
+/** 13개 단어. 묶음 순서(환불, 배송, 상품, 가격)로 적는다 */
 export const WORDS: MapWord[] = [
   w('refund', '환불', 'refund', 2.0, 7.4, 'back'),
   w('return', '반품', 'return', 2.5, 7.8, 'back'),
@@ -32,24 +32,24 @@ export const WORDS: MapWord[] = [
 
 export const wordOf = (id: WordId): MapWord => {
   const found = WORDS.find((x) => x.id === id)
-  if (!found) throw new Error(`낱말 지도에 없는 낱말: ${id}`)
+  if (!found) throw new Error(`단어 지도에 없는 단어: ${id}`)
   return found
 }
 
-/** 반올림하기 전의 직선거리 — 가까운 순서는 이 값으로 정한다(0.84와 0.85가 둘 다 0.8로 보여도 순서는 갈린다) */
+/** 반올림하기 전의 직선거리. 가까운 순서는 이 값으로 정한다(0.84와 0.85가 둘 다 0.8로 보여도 순서는 갈린다) */
 const rawDistance = (a: WordId, b: WordId) => {
   const p = wordOf(a)
   const q = wordOf(b)
   return Math.hypot(p.x - q.x, p.y - q.y)
 }
 
-/** 두 낱말 사이의 거리(소수 한 자리). 단위는 없다 — 견본 지도 위의 길이다 */
+/** 두 단어 사이의 거리(소수 한 자리). 예시 지도 위의 길이라 단위는 없다 */
 export const distance = (a: WordId, b: WordId) => Math.round(rawDistance(a, b) * 10) / 10
 
 /** 거리 글자: 늘 소수 한 자리("4.0") */
 export const distanceText = (d: number) => d.toFixed(1)
 
-/** 가까운 낱말 count개(자기 자신은 빼고, 가까운 것부터) */
+/** 가까운 단어 count개(자기 자신은 빼고, 가까운 것부터) */
 export const nearest = ({ id, count }: { id: WordId; count: number }): { id: WordId; d: number }[] =>
   WORDS.filter((x) => x.id !== id)
     .map((x) => ({ id: x.id, raw: rawDistance(id, x.id) }))

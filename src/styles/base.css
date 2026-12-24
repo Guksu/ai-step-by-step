@@ -114,7 +114,7 @@ main:focus {
   top: var(--space-2);
 }
 
-/* 버튼 — 주 버튼은 강조색 면 하나, 나머지는 윤곽선·글자 버튼 */
+/* 버튼: 주 버튼은 강조색 면 하나, 나머지는 윤곽선·글자 버튼 */
 .button {
   display: inline-flex;
   align-items: center;

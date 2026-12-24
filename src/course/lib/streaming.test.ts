@@ -1,11 +1,11 @@
-// 31강의 셈. 표는 docs/lessons/31-streaming.md 3절. 1강 · 15강과 이어지는 수가 갈라지지 않는지도 본다
+// 31강의 숫자. 표는 docs/lessons/31-streaming.md 3절. 1강, 15강과 이어지는 수가 어긋나지 않는지도 본다
 import { describe, expect, it } from 'vitest'
 import { ANSWER_LENGTHS } from './shop'
 import { CUT, LENGTH_STEPS, LONG, READ_SPEED, showAt, SPEED_RATIO, STOP, tokensBy, TOOL_TRIP } from './streaming'
 import { CASES, firstWordsOf, waitOf } from './tools'
 
-describe('스트리밍 — 셈', () => {
-  it('긴 답 430토큰: 한꺼번에는 9.0초, 흘려보내면 0.4초. 전체는 같다', () => {
+describe('스트리밍: 숫자', () => {
+  it('긴 답 430토큰: 한꺼번에 보내면 9.0초, 스트리밍하면 0.4초. 전체는 같다', () => {
     expect(LONG).toBe(430)
     expect(showAt({ tokens: LONG, mode: 'whole' })).toEqual({ first: 9, total: 9 })
     expect(showAt({ tokens: LONG, mode: 'stream' })).toEqual({ first: 0.4, total: 9 })
@@ -16,7 +16,7 @@ describe('스트리밍 — 셈', () => {
     expect(showAt({ tokens: LONG, mode: 'checked' })).toEqual({ first: 9.2, total: 9.2 })
   })
 
-  it('답 길이 다섯은 1강과 같다. 한꺼번에 보낼 때 첫 글자가 뜨는 때', () => {
+  it('답 길이 다섯 가지는 1강과 같다. 한꺼번에 보낼 때 첫 글자가 뜨는 때', () => {
     expect(LENGTH_STEPS).toEqual(ANSWER_LENGTHS.map((l) => l.pieces))
     expect(LENGTH_STEPS.map((tokens) => showAt({ tokens, mode: 'whole' }).first)).toEqual([0.8, 1.2, 2.8, 5.4, 9])
     for (const tokens of LENGTH_STEPS) expect(showAt({ tokens, mode: 'stream' }).first).toBe(0.4)
@@ -33,7 +33,7 @@ describe('스트리밍 — 셈', () => {
     expect(tokensBy(0.3)).toBe(0)
   })
 
-  it('도구를 쓰는 질문은 15강과 같은 1.7초 · 2.3초, 쓴 토큰은 도구 호출 20 + 답 30', () => {
+  it('도구를 쓰는 질문은 15강과 같은 1.7초와 2.3초, 쓴 토큰은 도구 호출 20 + 답 30', () => {
     expect(TOOL_TRIP).toEqual({ call: 0.8, first: firstWordsOf(CASES.order), total: waitOf(CASES.order), written: 50 })
     expect([TOOL_TRIP.first, TOOL_TRIP.total]).toEqual([1.7, 2.3])
   })

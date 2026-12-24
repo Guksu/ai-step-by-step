@@ -1,27 +1,27 @@
 // 패킷 시뮬레이션. 화면을 모르는 순수 함수라 시간을 마음대로 돌려 볼 수 있다.
 // Stage가 requestAnimationFrame마다 부르고, 위치는 선의 기하로 바꿔 그린다.
 //
-// 모양이 뜻과 맞아야 한다: 한꺼번에 일어나는 일(읽기)은 burst — 촘촘한 한 묶음이 한 번 지나간다.
-// 하나씩 이어지는 일(쓰기)은 stream. 양이 많다는 것은 묶음의 길이로 보이고, 속도는 늘 같다.
+// 움직임의 모양이 뜻과 맞아야 한다. 한꺼번에 일어나는 일(읽기)은 burst라서 촘촘한 한 묶음이 한 번 지나가고,
+// 하나씩 이어지는 일(쓰기)은 stream이다. 양이 많으면 묶음이 길어지고, 속도는 늘 같다.
 import type { Flow, FlowState, Packet, PacketEvent, PacketKind, PacketState } from './types'
 
 /** 기본 속도(초당 px) */
 export const BASE_SPEED = 140
-/** 프레임 간격의 상한. 탭을 떠났다 돌아와도 패킷이 한 번에 멀리 튀지 않게 자른다 */
+/** 프레임 간격의 상한. 탭을 떠났다 돌아왔을 때 패킷이 한 번에 멀리 튀지 않도록 자른다 */
 export const DT_MAX = 0.05
-/** 선 끝에서 다음 선으로 넘어갈 때 숨는 시간 — 부품을 "통과"하는 느낌 */
+/** 선 끝에서 다음 선으로 넘어갈 때 숨는 시간. 요소를 "통과"하는 것처럼 보인다 */
 export const CROSS_WAIT = 0.16
 /** burst의 기본 간격(px) */
 export const BURST_GAP = 10
-/** 도착 고리를 그리는 stream의 최대 빈도(초당) — 그보다 잦으면 고리가 깜빡임이 된다 */
+/** 도착 고리를 그리는 stream의 최대 빈도(초당). 그보다 잦으면 고리가 깜빡이는 것처럼 보인다 */
 export const RING_MAX_RATE = 2
-/** 한 장면에 패킷이 끝없이 쌓이지 않게 하는 상한 */
+/** 한 장면에 패킷이 끝없이 쌓이지 않도록 두는 상한 */
 export const MAX_PACKETS = 400
 
-// 부동소수 누적 오차(0.1 × 10 = 0.9999…) 때문에 "1이 넘었다"를 조금 너그럽게 본다
+// 부동소수점 누적 오차(0.1 × 10 = 0.9999…)가 있으므로 "1이 넘었다"를 조금 너그럽게 본다
 const EPS = 1e-9
 
-/** 종류별 속도 배수. 조각(token)은 한 바퀴(끝에 붙이기 → 다시 읽기)를 도는 동안 기다리지 않게 조금 빠르다 */
+/** 종류별 속도 배수. 토큰은 한 바퀴(끝에 붙이기 → 다시 읽기)를 도는 동안 오래 기다리지 않도록 조금 빠르다 */
 export const KIND_SPEED: Record<PacketKind, number> = {
   prompt: 1,
   token: 1.6,
@@ -72,12 +72,12 @@ const burstPackets = ({ flow, nextId, head }: { flow: Flow; nextId: number; head
 /** after의 묶음 id들(하나면 하나짜리 목록) */
 export const afterIds = (flow: Flow): string[] => (flow.after === undefined ? [] : Array.isArray(flow.after) ? flow.after : [flow.after])
 
-/** 시작을 기다리는 흐름(after·delay·follow)은 미리 채우지 않는다 — 그 흐름의 뜻이 "나중에"다 */
+/** 시작을 기다리는 흐름(after·delay·follow)은 "나중에" 나타나야 하므로 미리 채우지 않는다 */
 const gated = (flow: Flow) => flow.after !== undefined || (flow.delay ?? 0) > 0 || flow.follow !== undefined
 
 /**
  * 아직 시작하지 않은 흐름을 시작한다.
- * stream은 선을 따라 미리 채워 둔다 — 빈 선에서 1초 넘게 기다리지 않게. max가 있으면 그 수까지만.
+ * stream은 빈 선을 1초 넘게 보고 있지 않도록 선을 따라 미리 채워 둔다. max가 있으면 그 수까지만 채운다.
  * burst는 출발점 뒤에 줄을 세운다. 멈춘 상태라면 선 위(머리가 선의 70%)에 보이게 둔다.
  */
 export const prefillFlows = ({
@@ -124,7 +124,7 @@ export const prefillFlows = ({
   return next
 }
 
-/** 경로 끝에서 실패하는가. failAt(정해진 차례)이 있으면 그것만 보고 random을 부르지 않는다 */
+/** 경로 끝에서 실패하는지 본다. failAt(정해진 차례)이 있으면 그것만 보고 random을 부르지 않는다 */
 const failsHere = ({ flow, p, random }: { flow: Flow; p: Packet; random: () => number }) =>
   flow.failAt !== undefined ? p.seq !== undefined && flow.failAt.includes(p.seq) : flow.fail !== undefined && random() < flow.fail
 
@@ -180,7 +180,7 @@ export const stepPackets = ({
 
     if (routeEnd && failsHere({ flow, p, random })) {
       events.push({ type: 'fail', link: linkId, back: false, ring, flow: flow.id, end: true })
-      // N12: 튕겨 돌아온다 — 끝에서 bad로 바뀌어 경로를 거꾸로 간다(돌아와 닿으면 사라진다)
+      // N12: 끝에서 bad로 바뀌어 경로를 거꾸로 돌아온다(돌아와 닿으면 사라진다)
       if (flow.failBounce) {
         p.back = true
         p.kind = 'bad'
@@ -205,25 +205,25 @@ export const stepPackets = ({
       packets.push(p)
       continue
     }
-    // N12: 튕겨 돌아온 실패 패킷은 출발점에 도착 고리를 그리지 않는다 — 실패 고리 뒤에 "닿았다" 고리가 또 뜨면 성공처럼 보인다
+    // N12: 실패 고리 뒤에 도착 고리가 또 뜨면 성공처럼 보이므로, 돌아온 실패 패킷은 출발점에 도착 고리를 그리지 않는다
     const bounced = flow.failBounce && p.back && p.kind === 'bad'
     events.push({ type: 'arrive', link: linkId, back: p.back, ring: bounced ? false : ring, flow: flow.id, end: true })
   }
 
-  // 새 패킷은 이동이 끝난 뒤에 만든다 — 만들어진 프레임에는 출발점에 있다.
+  // 새 패킷은 이동이 끝난 뒤에 만들므로, 만들어진 프레임에는 출발점에 있다.
   // follow 흐름은 따르는 흐름이 이번 프레임에 낸 수를 읽으므로 뒤에 돈다
   const flowStates: Record<string, FlowState> = {}
   for (const [id, fs] of Object.entries(state.flows)) flowStates[id] = { ...fs, emitted: 0 }
   let nextId = state.nextId
   const inFlight = (id: string) => packets.reduce((n, p) => n + (p.flow === id ? 1 : 0), 0)
 
-  // 묶음이 다 지나갔는지(after가 읽는다). 그려지지 않은 선(이 배치에 없는 물건의 선)의 묶음은 지나간 것으로 본다 —
-  // 그 묶음을 기다리는 흐름이 멈추지 않게(15강: 좁은 배치에는 휴대폰이 없어 질문 묶음이 없다)
+  // 묶음이 다 지나갔는지 본다(after가 읽는다). 그려지지 않은 선(이 배치에 없는 물건의 선)의 묶음은, 그 묶음을 기다리는 흐름이
+  // 멈추지 않도록 지나간 것으로 본다(15강: 좁은 배치에는 휴대폰이 없어 질문 묶음이 없다)
   for (const flow of flows) {
     const fs = flowStates[flow.id]
     if (flow.mode === 'burst' && lengths[flow.route[0]] === undefined && !fs?.done) flowStates[flow.id] = { acc: 0, started: true, sent: true, emitted: 0, done: true }
-    // 묶음을 내보낸(sent) 뒤 날아가는 패킷이 없을 때만 끝 — 늦추는 동안(started인데 아직 내보내지 않음)에 끝으로 보면
-    // 묶음이 한 번도 나가지 않았다(15강 도구 결과 · 5강 번호로 꺼내기)
+    // 묶음을 내보낸(sent) 뒤 날아가는 패킷이 없을 때만 끝난 것으로 본다. 지연 시간 동안(started이지만 아직 내보내지 않음) 끝난 것으로 보면
+    // 묶음이 한 번도 나가지 않았다(15강 도구 결과, 5강 번호로 꺼내기)
     else if (flow.mode === 'burst' && fs?.sent && !fs.done && inFlight(flow.id) === 0) flowStates[flow.id] = { ...fs, done: true }
   }
 
@@ -237,7 +237,7 @@ export const stepPackets = ({
       flowStates[flow.id] = { acc: 0, started: false, emitted: 0 }
       continue
     }
-    // 늦춤: 문이 열린 순간부터 delay초
+    // 지연: 시작 조건이 풀린 순간부터 delay초
     const wait = fs.started ? (fs.wait ?? 0) : (flow.delay ?? 0)
     if (wait > EPS) {
       flowStates[flow.id] = { ...fs, acc: 0, started: true, wait: wait - step, emitted: 0 }

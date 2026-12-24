@@ -1,4 +1,4 @@
-// localStorage 읽기·쓰기. 사생활 보호 창·막힌 저장소·미리보기에서는 접근만 해도 던질 수 있어 늘 감싼다.
+// localStorage 읽기·쓰기. 사생활 보호 창·막힌 저장소·미리보기에서는 접근만 해도 예외가 날 수 있어 늘 try로 감싼다.
 
 export type KeyValue = Pick<Storage, 'getItem' | 'setItem'>
 

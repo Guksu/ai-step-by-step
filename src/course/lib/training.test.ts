@@ -28,18 +28,18 @@ import {
 } from './training'
 import { numbersOf } from './layers'
 
-// 8강의 숫자(설계 docs/lessons/08-where-it-learned.md 3절). 본문·칩·그림·7단계 알림·정산표가 이 파일 하나를 쓴다
+// 8강의 숫자(설계 docs/lessons/08-where-it-learned.md 3절). 본문·칩·그림·7단계 스크린 리더 안내·요약표가 모두 이 파일의 값을 쓴다
 
 const row = (at: Parameters<typeof candidatesAt>[0], lang: 'ko' | 'en') => candidatesAt(at).map((c) => `${c.label[lang]} ${c.pct[lang]}`)
 
-describe('읽은 글', () => {
-  it('15,000,000,000,000토큰 — 본문 "약 15조 토큰" / "about 15 trillion tokens", 칩 "15조 토큰" / "15T tokens"', () => {
+describe('학습 데이터의 양', () => {
+  it('15,000,000,000,000토큰: 본문 "약 15조 토큰" / "about 15 trillion tokens", 칩 "15조 토큰" / "15T tokens"', () => {
     expect(TEXT_READ).toBe(15e12)
     expect(readProse).toEqual({ ko: '약 15조 토큰', en: 'about 15 trillion tokens' })
     expect(readChip(TEXT_READ)).toEqual({ ko: '15조 토큰', en: '15T tokens' })
   })
 
-  it('배운 정도마다 읽은 글: 0 · 1,500억 · 1.5조 · 15조(영어 0 · 150B · 1.5T · 15T)', () => {
+  it('학습 진행률마다 읽은 글: 0 · 1,500억 · 1.5조 · 15조(영어 0 · 150B · 1.5T · 15T)', () => {
     expect(LEARNED).toEqual([0, 1, 10, 100])
     expect(LEARNED.map((l) => tokenAmount({ n: readAt(l), lang: 'ko' }))).toEqual(['0', '1,500억', '1.5조', '15조'])
     expect(LEARNED.map((l) => tokenAmount({ n: readAt(l), lang: 'en' }))).toEqual(['0', '150B', '1.5T', '15T'])
@@ -48,7 +48,7 @@ describe('읽은 글', () => {
 })
 
 describe('날짜와 두 질문', () => {
-  it('배운 시점 3월, 공지 12월 5일, 오늘 12월 8일 — 공지는 배운 시점 뒤, 오늘 앞', () => {
+  it('학습 시점 3월, 공지 12월 5일, 오늘 12월 8일. 공지는 학습 시점보다 뒤, 오늘보다 앞이다', () => {
     expect(DATES.cutoff).toEqual({ ko: '3월', en: 'March' })
     expect(DATES.notice.ko).toBe('12월 5일')
     expect(DATES.today.ko).toBe('12월 8일')
@@ -108,13 +108,13 @@ describe('연습 문제와 후보', () => {
     expect(LEARNED.map((l) => candidatesAt(l)[0].answer === true)).toEqual([false, false, true, true])
   })
 
-  it('정답의 가능성은 배울수록 오른다(1 → 5 → 31 → 62, 영어 1 → 5 → 34 → 71)', () => {
+  it('정답의 확률은 배울수록 오른다(1 → 5 → 31 → 62, 영어 1 → 5 → 34 → 71)', () => {
     expect(LEARNED.map((at) => answerPct({ at, lang: 'ko' }))).toEqual([1, 5, 31, 62])
     expect(LEARNED.map((at) => answerPct({ at, lang: 'en' }))).toEqual([1, 5, 34, 71])
   })
 })
 
-describe('틀린 정도 곡선', () => {
+describe('오차 곡선', () => {
   it('설계 3절: 0 · 1 · 2 · 5 · 10 · 20 · 50 · 100% → 100 · 45 · 38 · 32 · 27 · 23 · 20 · 18', () => {
     expect(CURVE.map((p) => p.read)).toEqual([0, 1, 2, 5, 10, 20, 50, 100])
     expect(CURVE.map((p) => p.error)).toEqual([100, 45, 38, 32, 27, 23, 20, 18])
@@ -126,20 +126,20 @@ describe('틀린 정도 곡선', () => {
     expect(CURVE[CURVE.length - 1].error).toBeGreaterThan(0)
   })
 
-  it('만져 보기의 네 자리는 곡선 위의 점이고, 그 자리의 틀린 정도는 100 · 45 · 27 · 18', () => {
+  it('직접 해 보기의 네 자리는 곡선 위의 점이고, 그 자리의 오차는 100 · 45 · 27 · 18', () => {
     expect(LEARNED.map(curveIndex)).toEqual([0, 1, 4, 7])
     expect(LEARNED.map(errorAt)).toEqual([100, 45, 27, 18])
   })
 })
 
-describe('글 더미', () => {
-  it('읽은 부분의 낱장: 0 → 0, 1% → 1장(보이게), 10% → 2장, 100% → 모두', () => {
+describe('학습 데이터를 그린 종이', () => {
+  it('읽은 부분의 종이: 0 → 0장, 1% → 1장(적어도 한 장), 10% → 2장, 100% → 모두', () => {
     expect(LEARNED.map(litSheets)).toEqual([0, 1, 2, SHEETS])
   })
 })
 
-describe('만드는 사람에게의 수', () => {
-  it('낱장 한 장은 7,500억 토큰(750B), 배우는 데 든 계산은 6 × 644억 × 15조 ≈ 5.8 × 10²⁴, 숫자 하나에 약 233토큰', () => {
+describe('개발자 노트의 수', () => {
+  it('종이 한 장은 7,500억 토큰(750B), 학습에 든 계산은 6 × 644억 × 15조 ≈ 5.8 × 10²⁴, 숫자 하나에 약 233토큰', () => {
     expect(tokenAmount({ n: SHEET_TOKENS, lang: 'ko' })).toBe('7,500억')
     expect(tokenAmount({ n: SHEET_TOKENS, lang: 'en', long: true })).toBe('750 billion')
     expect(TRAIN_COMPUTE).toBe(6 * numbersOf('big') * TEXT_READ)

@@ -1,5 +1,5 @@
-// MCP(05의 만드는 사람 레슨)의 글 규칙과 숫자. 설계는 docs/lessons/24-mcp.md, 글 규칙은 docs/writing.md 7.26절.
-// 레슨 공통 검사(두 언어 · 배치 · 바뀐 것 · 대조 · 조사 · 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
+// MCP(도구와 에이전트 모듈의 개발자 레슨)의 글 규칙과 숫자. 설계는 docs/lessons/24-mcp.md, 글 규칙은 docs/writing.md 7.26절.
+// 레슨 공통 검사(두 언어, 배치, 달라진 점, 대조, 조사, 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
 import { describe, expect, it } from 'vitest'
 import { fitScenes, layoutScene } from '../../engine/layout'
 import type { CardEntity, PanelEntity, StripEntity, Text, ZoneEntity } from '../../engine/types'
@@ -13,7 +13,7 @@ const lesson = mcp
 const step = (n: number) => lesson.steps[n - 1]
 const plain = (t: string) => t.replace(/<[^>]+>/g, '')
 const bodyOf = (n: number, lang: 'ko' | 'en' = 'ko') => step(n).body.map((b) => plain(b[lang])).join(' ')
-/** 본문 · 콜아웃(만드는 사람에게 상자 · 바뀐 것은 빼고) */
+/** 본문과 콜아웃(개발자 노트 상자와 달라진 점은 뺀다) */
 const proseText = (lang: 'ko' | 'en') => lesson.steps.flatMap((s) => [...s.body, ...(s.callout ? [s.callout.text] : [])]).map((t) => plain(t[lang]))
 const IDS = ['servers', 'tools', 'desc']
 type Chip = { value: Text | string; tone?: string } | null
@@ -29,8 +29,8 @@ const segSum = (s: StripEntity) => s.segments.reduce((a, g) => a + (typeof g.siz
 const descOf = (s: StripEntity) => s.segments.find((g) => g.id === 'desc')!.size
 const SERVER_CARDS = ['orders', 'stock', 'more', 'suppliers', 'reviews']
 
-describe('MCP — 숫자와 장면', () => {
-  it('단계 꼬리표와 목표: 만드는 사람 길, 10단계, 목표는 2 · 3 · 5 · 7 · 8단계', () => {
+describe('MCP: 숫자와 장면', () => {
+  it('단계 라벨과 목표: 개발자 과정, 10단계, 목표는 2 · 3 · 5 · 7 · 8단계', () => {
     expect(lesson.steps.map((s) => s.chapter)).toEqual(['problem', 'problem', 'technique', 'insight', 'technique', 'tradeoff', 'problem', 'solution', 'insight', 'recap'])
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('mcp')!.ready).toBe(true)
@@ -38,7 +38,7 @@ describe('MCP — 숫자와 장면', () => {
     expect(lesson.goals.map((g) => g.step)).toEqual([2, 3, 5, 7, 8])
   })
 
-  it('지표 칩 = lib 셈(설계 4절): 손으로 이은 1 · 2단계는 서버 0개, 7단계 나빠짐 · 8단계 좋아짐', () => {
+  it('지표 칩 = lib 계산(설계 4절): 직접 연결한 1 · 2단계는 서버 0개, 7단계 나빠짐 · 8단계 좋아짐', () => {
     expect(lesson.steps.map((s) => chipsOf(s.metrics))).toEqual([
       ['0개', '3개', '180'],
       ['0개', '6개', '360'],
@@ -78,7 +78,7 @@ describe('MCP — 숫자와 장면', () => {
         ['=', desc.toLocaleString('en-US')],
       ])
       expect(view.announce!.ko).toBe(`서버 ${n}개. 도구 ${n * 3}개, 설명 토큰 ${desc.toLocaleString('en-US')}.`)
-      // 서버 카드: 1은 주문 서버만, 2는 재고 서버, 4 · 8은 다른 서버 카드(배지 서버 ×3 · ×7)
+      // 서버 카드: 1은 주문 서버만, 2는 재고 서버까지, 4와 8은 다른 서버 카드(배지 서버 ×3, ×7)
       const servers = Object.keys(view.scene.entities).filter((k) => SERVER_CARDS.includes(k))
       expect(servers, `${n}`).toEqual(n === 1 ? ['orders'] : n === 2 ? ['orders', 'stock'] : ['orders', 'more'])
       if (n >= 4) expect((view.scene.entities.more as CardEntity).badges![0].text.ko).toBe(`서버 ×${n - 1}`)
@@ -111,7 +111,7 @@ describe('MCP — 숫자와 장면', () => {
     expect(step(4).scene.entities.swap.at.wide).toEqual(step(5).scene.entities.orders.at.wide)
   })
 
-  it('서버 카드: 배지 도구 ×3은 이름 아래, 재고 서버는 넓은 배치에만. 7 · 9단계 좁은 배치는 요청서가 가는 서버만', () => {
+  it('서버 카드: 배지 도구 ×3은 이름 아래, 재고 서버는 넓은 배치에만. 7 · 9단계 좁은 배치는 도구 호출이 가는 서버만', () => {
     for (const s of lesson.steps)
       for (const [id, e] of Object.entries(s.scene.entities))
         if (SERVER_CARDS.includes(id)) expect((e as CardEntity).badges![0], id).toMatchObject({ place: 'under', mono: true })
@@ -131,7 +131,7 @@ describe('MCP — 숫자와 장면', () => {
       expect(links.map(([, l]) => l.from), `${n}`).toEqual(['orders', 'stock'])
       for (const [, l] of links) expect(l.toAnchor).toMatchObject({ segment: 'desc' })
       expect(links.map(([, l]) => l.label?.ko ?? null)).toEqual(['도구 목록', null])
-      // 목록은 서버 차례로(둘째는 첫째 뒤)
+      // 목록은 서버 차례로 온다(둘째는 첫째 뒤)
       const flows = step(n).scene.flows
       expect(flows[1].after).toBe(flows[0].id)
     }
@@ -142,7 +142,7 @@ describe('MCP — 숫자와 장면', () => {
     lesson.steps.forEach((s, i) => expect(Object.keys(s.scene.entities).filter((k) => heavy.includes(k)), `${i + 1}`).toHaveLength(i === 3 ? 0 : 1))
   })
 
-  it('7단계 필드 카드: 요청서 20개 가운데 주문 조회 18 · 발주 조회 2(틀림), 잘못 고르기는 서버 8에서만', () => {
+  it('7단계 필드 카드: 도구 호출 20개 가운데 주문 조회 18 · 발주 조회 2(틀림), 잘못 고르기는 서버 8에서만', () => {
     const picks = step(7).scene.entities.picks as PanelEntity
     expect(picks.form).toBe(true)
     expect(picks.lines.map((l) => [l.label.ko, l.value.ko, l.status])).toEqual([
@@ -152,7 +152,7 @@ describe('MCP — 숫자와 장면', () => {
     expect([1, 2, 4, 8].map((n) => wrongPicksOf({ servers: n }))).toEqual([0, 0, 0, 2])
   })
 
-  it('9단계 문서 카드: 박힌 문장에 빨간 밑줄, 본문이 그 문장을 옮긴다', () => {
+  it('9단계 문서 카드: 섞인 문장에 빨간 밑줄을 긋고, 본문이 그 문장을 인용한다', () => {
     const doc = step(9).scene.entities.doc as { marks: { text: Text; tone: string }[] }
     expect(doc.marks).toHaveLength(1)
     expect(doc.marks[0].tone).toBe('bad')
@@ -163,14 +163,14 @@ describe('MCP — 숫자와 장면', () => {
   it('본문의 수는 계산과 같다', () => {
     expect(bodyOf(1)).toContain(`${LESSON_24.TOTAL.trip1}토큰`)
     expect(bodyOf(5)).toContain(`${LESSON_24.TOTAL.trip2}토큰`)
-    expect(bodyOf(6)).toContain('180 · 360 · 720 · 1,440')
-    expect(bodyOf(6)).toContain('419 · 599 · 959 · 1,679')
+    expect(bodyOf(6)).toContain('180, 360, 720, 1,440')
+    expect(bodyOf(6)).toContain('419, 599, 959, 1,679')
     expect(bodyOf(7)).toContain('1,745토큰')
     expect(bodyOf(9)).toContain('540토큰')
     expect(bodyOf(10)).toContain('1,440토큰')
   })
 
-  it('다음 레슨: 마지막 콜아웃은 만드는 사람 길의 다음 준비된 레슨', () => {
+  it('다음 레슨: 마지막 콜아웃은 개발자 과정의 다음 준비된 레슨', () => {
     expect(step(10).callout!.kind).toBe('next')
     expect(step(10).callout!.text.ko).toContain(LESSON_24.NEXT_READY!.title.ko)
     for (let n = 1; n <= 9; n++) expect(bodyOf(n), `${n}`).not.toContain('다음 레슨')
@@ -188,11 +188,11 @@ describe('MCP — 숫자와 장면', () => {
   })
 })
 
-describe('MCP — 글', () => {
+describe('MCP: 글', () => {
   it('"MCP"는 3단계에서 처음 풀이한다(1 · 2단계 본문에 없다), 영어 풀이 이름은 한 번', () => {
     expect(bodyOf(1)).not.toContain('MCP')
     expect(bodyOf(2)).not.toContain('MCP')
-    expect(bodyOf(3)).toMatch(/^MCP는 도구를 앱에 잇는 약속이에요/)
+    expect(bodyOf(3)).toMatch(/^MCP는 앱에 도구를 연결하는 방식을 정한 표준이에요/)
     const full = lesson.steps.flatMap((s) => s.body.filter((b) => b.en.includes('Model Context Protocol')))
     expect(full).toHaveLength(1)
     for (const t of proseText('ko')) expect(t).not.toContain('Model Context Protocol')
@@ -204,19 +204,20 @@ describe('MCP — 글', () => {
   })
 
   it('의인화하지 않는다: 서버 · 모델이 알다 · 이해하다 · 판단하다를 쓰지 않는다', () => {
-    // 본문 · 콜아웃에 제목 · 목표까지 본다("모델은 MCP를 모르고"도 막는다)
+    // 본문과 콜아웃에 제목과 목표까지 본다("모델은 MCP를 모르고"도 막는다)
     const ko = [...proseText('ko'), ...lesson.steps.map((st) => st.title.ko), ...lesson.goals.map((g) => g.text.ko)]
     for (const t of ko) expect(t, t).not.toMatch(/(모델|서버)(이|은|는|가) [^.]{0,10}(이해|판단|알아|알고|모르)/)
     for (const t of proseText('en')) expect(t, t).not.toMatch(/(model|server) (understands|knows|decides|judges)/i)
   })
 
-  it('요청서 · 도구 호출(7.20): 본문은 1단계에서 한 번 "요청서, 곧 도구 호출(tool call)", 그 뒤 "도구 호출". 5단계가 그림의 요청서와 잇는다', () => {
-    expect(bodyOf(1)).toContain('요청서, 곧 도구 호출(tool call)')
-    const prose = proseText('ko').join(' ')
-    expect(prose.match(/요청서, 곧 도구 호출/g)).toHaveLength(1)
-    // 그 밖의 "요청서"는 그림(무대의 이름)을 가리키는 5단계 한 곳뿐
-    expect(prose.replace('요청서, 곧 도구 호출', '').match(/요청서/g)).toHaveLength(1)
-    expect(bodyOf(5)).toContain('그림의 요청서가 그것')
+  it('"도구 호출(tool call)"은 1단계에서 한 번만 영어를 붙이고, 5단계가 그림의 도구 호출을 가리킨다', () => {
+    expect(bodyOf(1)).toContain('도구 호출(tool call)')
+    expect(proseText('ko').join(' ').match(/tool call/g)).toHaveLength(1)
+    expect(bodyOf(5)).toContain('그림의 도구 호출은')
+  })
+
+  it('옛말을 쓰지 않는다: 잇다 · 이은 서버 · 손으로 잇기는 "연결"로, 틀은 "스키마"로, 칸은 "부분"으로 쓴다', () => {
+    for (const t of proseText('ko')) expect(t, t).not.toMatch(/이은 서버|손으로 이|서버[에를만] ?이[어으을]|넣을 값의 틀|(설정|결과|챗봇|고객) 칸/)
   })
 
   it('"N강"을 쓰지 않는다', () => {

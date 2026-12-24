@@ -15,7 +15,7 @@ import {
 } from './layers'
 
 // 7강의 숫자(설계 docs/lessons/07-stacking-layers.md 3절). 층 수·목록 길이·맞힌 비율·쓰는 속도·후보는 데이터이고,
-// 숫자 수와 토큰 하나의 계산은 여기서 계산한다 — 본문·칩·그림·9단계 알림·정산표가 이 파일 하나를 쓴다
+// 숫자 개수와 토큰당 계산 횟수는 여기서 계산한다. 본문·칩·그림·9단계 스크린 리더 안내·요약표가 모두 이 파일의 값을 쓴다
 
 describe('모델 셋', () => {
   it('설계 3절의 표: 층 수 12 · 32 · 80, 목록 길이 768 · 4,096 · 8,192', () => {
@@ -30,7 +30,7 @@ describe('모델 셋', () => {
     expect(MODEL_IDS.map((id) => MODELS[id].speed)).toEqual([150, 80, 50])
   })
 
-  it('층이 많을수록 맞힌 비율은 오르고 쓰는 속도는 내려간다(9단계 본문이 말하는 방향)', () => {
+  it('층이 많을수록 맞힌 비율은 오르고 쓰는 속도는 내려간다(9단계 본문과 같은 방향)', () => {
     const [s, m, b] = MODEL_IDS.map((id) => MODELS[id])
     expect(s.correct < m.correct && m.correct < b.correct).toBe(true)
     expect(s.speed > m.speed && m.speed > b.speed).toBe(true)
@@ -39,12 +39,12 @@ describe('모델 셋', () => {
   })
 })
 
-describe('숫자 수와 토큰 하나의 계산', () => {
-  it('숫자 수 = 12 × 층 수 × 목록 길이²: 84,934,656 · 6,442,450,944 · 64,424,509,440', () => {
+describe('숫자 개수와 토큰당 계산 횟수', () => {
+  it('숫자 개수 = 12 × 층 수 × 목록 길이²: 84,934,656 · 6,442,450,944 · 64,424,509,440', () => {
     expect(MODEL_IDS.map(numbersOf)).toEqual([84_934_656, 6_442_450_944, 64_424_509_440])
   })
 
-  it('토큰 하나의 계산 = 2 × 숫자 수', () => {
+  it('토큰당 계산 횟수 = 2 × 숫자 개수', () => {
     for (const id of MODEL_IDS) expect(computeOf(id)).toBe(2 * numbersOf(id))
   })
 
@@ -58,7 +58,7 @@ describe('숫자 수와 토큰 하나의 계산', () => {
     expect(MODEL_IDS.map((id) => computeText(id).en)).toEqual(['about 170 million', 'about 13 billion', 'about 130 billion'])
   })
 
-  it('큰 모델의 숫자 수는 작은 모델의 700배가 넘는다 — 층 수(6.7배)보다 훨씬 빨리 는다', () => {
+  it('큰 모델의 숫자 개수는 작은 모델의 700배가 넘는다(층 수는 6.7배)', () => {
     expect(numbersOf('big') / numbersOf('small')).toBeGreaterThan(700)
     expect(MODELS.big.layers / MODELS.small.layers).toBeLessThan(7)
   })
@@ -85,8 +85,8 @@ describe('첫 토큰 후보', () => {
   })
 })
 
-describe('층 묶음과 모은 것', () => {
-  it('큰 모델 1–20 · 21–60 · 61–80, 작은 모델 1–4 · 5–8 · 9–12 — 빈틈 없이 맨 위 층까지', () => {
+describe('층 묶음과 모은 정보', () => {
+  it('큰 모델 1–20 · 21–60 · 61–80, 작은 모델 1–4 · 5–8 · 9–12: 맨 위 층까지 빈틈없이 이어진다', () => {
     expect(groupsOf('big').map((g) => [g.from, g.to])).toEqual([
       [1, 20],
       [21, 60],
@@ -110,14 +110,14 @@ describe('층 묶음과 모은 것', () => {
     expect(groupsOf('small').map((g) => g.name.en)).toEqual(['Lower · 1–4', 'Middle · 5–8', 'Upper · 9–12'])
   })
 
-  it('모은 것: 아래는 두 모델이 같고, 가운데·위가 다르다(큰 모델은 두 날짜를 잇고 작은 모델은 잇지 못한다)', () => {
+  it('모은 정보: 아래는 두 모델이 같고, 가운데와 위가 다르다(큰 모델은 두 날짜를 연결하고 작은 모델은 연결하지 못한다)', () => {
     expect(GATHER.small.lower).toEqual(GATHER.big.lower)
     expect(GATHER.big.middle.detail.ko).toContain('11월 28일')
     expect(GATHER.big.middle.detail.ko).toContain('12월 3일')
     expect(GATHER.small.middle.detail.ko).not.toContain('12월 3일')
     expect(GATHER.big.upper.detail.ko).toContain('"네"')
     expect(GATHER.small.upper.detail.ko).toContain('"아니요"')
-    // 표는 "?" 토큰의 목록이 다룬 것: 아래 층에서는 "?" 곁의 낱말을 묶는다(날짜를 하나로 묶는 일은 날짜 토큰들의 일이라 적지 않는다)
+    // 표에는 "?" 토큰이 모은 정보를 적는다. 아래 층에서는 "?" 곁의 단어를 묶는다(날짜는 날짜 토큰들끼리 묶이므로 적지 않는다)
     expect(GATHER.big.lower.detail.ko).toContain('반품할 수 있나요')
     expect(GATHER.big.lower.detail.en).toContain('return them today')
     for (const lang of ['ko', 'en'] as const) expect(GATHER.big.lower.detail[lang]).not.toMatch(/11월 28일|November 28/)

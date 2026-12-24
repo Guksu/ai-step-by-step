@@ -1,4 +1,4 @@
-// 미리 불러오기 — 이 파일은 모듈을 새로 읽으므로(파일마다 따로) 아무 레슨도 불러 두지 않은 채 시작한다
+// 미리 불러오기. 테스트 파일마다 모듈을 새로 읽으므로 이 파일은 아무 레슨도 불러 두지 않은 채 시작한다
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import * as lessons from '../course/lessons'

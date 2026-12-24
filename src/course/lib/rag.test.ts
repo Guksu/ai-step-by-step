@@ -1,4 +1,4 @@
-// 22강 lib — 경우 셋의 청크 · 토큰 · 시간이 21강의 검색과 1강의 견본에서 오는지(설계 3 · 12절)
+// 22강 lib: 경우 셋의 청크, 토큰, 시간이 21강의 검색과 1강의 예시에서 오는지 확인한다(설계 3절, 12절)
 import { describe, expect, it } from 'vitest'
 import { CITE, WHY_NAME } from './checking'
 import { HEADER_TOKENS, INSTRUCTION_TOKENS } from './chunks'
@@ -30,7 +30,7 @@ import { fetchedTokens, NAMED, VECTOR_EVAL } from './vectors'
 
 const dot = (id: string) => NAMED.find((d) => d.id === id)!
 
-describe('22강 lib — 경우 셋', () => {
+describe('22강 lib: 경우 셋', () => {
   it('가져온 청크는 21강 runPipeline의 final 앞 n개다', () => {
     expect(ragRun('full').fetched).toEqual(['A', 'D', 'C'])
     expect(ragRun('noRerank').fetched).toEqual(['B', 'C', 'A'])
@@ -39,7 +39,7 @@ describe('22강 lib — 경우 셋', () => {
     expect(ragRun('more').fetched).toEqual(runPipeline({ q: 'wide', parts: partsOf('both') }).final.slice(0, FETCH_MORE))
   })
 
-  it('찾은 비율 · 답에 쓴 청크(필요한 청크는 겨울 신발 질문의 A · D)', () => {
+  it('재현율 · 답에 쓴 청크(필요한 청크는 겨울 신발 질문의 A · D)', () => {
     expect(NEEDED).toEqual(VECTOR_EVAL[0].needed)
     expect(CASE_IDS.map((id) => ragRun(id).recall)).toEqual([1, 0.5, 1])
     expect(CASE_IDS.map((id) => ragRun(id).usedNeeded)).toEqual([2, 1, 1])
@@ -82,7 +82,7 @@ describe('22강 lib — 경우 셋', () => {
     for (const id of CASE_IDS) expect(Number.isInteger(ragRun(id).total)).toBe(true)
   })
 
-  it('7 · 8단계: 전체 · 답 · 답에 쓴 청크가 같고 찾은 비율만 다르다', () => {
+  it('7 · 8단계: 전체 · 답 · 답에 쓴 청크가 같고 재현율만 다르다', () => {
     const a = ragRun('noRerank')
     const b = ragRun('more')
     expect([a.total, a.answer, a.usedNeeded]).toEqual([b.total, b.answer, b.usedNeeded])
@@ -97,7 +97,7 @@ describe('22강 lib — 경우 셋', () => {
     expect(f.ms.write - n.ms.write).toBe(600)
   })
 
-  it('시간 줄: 줄 넷, 막대는 앞 막대 끝에서 시작하고 마지막 끝 = 전체 ≤ SPAN, 막대 글자 = 길이', () => {
+  it('타임라인: 줄 넷, 막대는 앞 막대 끝에서 시작하고 마지막 끝 = 전체 ≤ SPAN, 막대 글자 = 길이', () => {
     for (const id of CASE_IDS) {
       const rows = timelineRows({ id })
       expect(rows.map((r) => r.id)).toEqual([...TL_ROWS])
@@ -116,18 +116,18 @@ describe('22강 lib — 경우 셋', () => {
     expect(timelineRows({ id: 'full', mark: true })[3].mark?.at).toBe(1050)
   })
 
-  it('낱말: 마지막 말에는 winter가 없고 다듬은 질문에는 있다', () => {
+  it('단어: 마지막 말에는 winter가 없고 다듬은 질문에는 있다', () => {
     expect(RAW_TERMS).not.toContain('winter')
     expect(QUESTION_TERMS.wide).toContain('winter')
     expect(REWRITTEN).toEqual(VECTOR_EVAL[0].ask)
   })
 
-  it('꼬리표: 14강 citeName 꼴("상품: 이름"), 대괄호 안 빈칸은 U+00A0', () => {
+  it('출처 표시: 14강 citeName 형식("상품: 이름"), 대괄호 안 빈칸은 U+00A0', () => {
     expect(ragCite('A')).toEqual({ ko: '[상품: 스노 부츠]', en: '[Product: Snow boots]' })
     expect(ragCite('D').ko).toBe('[상품: 패딩 슬립온]')
   })
 
-  it('답: 맞는 답은 꼬리표 둘(A · D), 빠진 답은 한 문장 · 꼬리표 하나(A), 토큰 40 · 20', () => {
+  it('답: 맞는 답은 출처 표시 둘(A · D), 빠진 답은 한 문장 · 출처 표시 하나(A), 토큰 40 · 20', () => {
     expect(RAG_ANSWER_TOKENS).toEqual({ right: 40, missing: 20 })
     expect(RAG_ANSWER.right.cites).toEqual(['A', 'D'])
     expect(RAG_ANSWER.missing.cites).toEqual(['A'])
@@ -140,7 +140,7 @@ describe('22강 lib — 경우 셋', () => {
     expect(ragRun('more').used).toEqual(RAG_ANSWER.missing.cites)
   })
 
-  it('9단계 표의 열쇠가 14강 틀린 까닭 다섯과 같다', () => {
+  it('9단계 표의 키가 14강 틀린 이유 다섯과 같다', () => {
     expect(Object.keys(WHY_PART).sort()).toEqual(Object.keys(WHY_NAME).sort())
   })
 })

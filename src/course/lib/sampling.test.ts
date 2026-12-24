@@ -5,7 +5,7 @@ const FIRST = [0.46, 0.18, 0.14, 0.12, 0.1]
 const DIGIT = [0.97, 0.015, 0.01, 0.005]
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 
-describe('reshape — 새 가능성 ∝ (원래 가능성)^(1 / 무작위 정도)', () => {
+describe('reshape: 새 확률 ∝ (원래 확률)^(1 / 무작위성)', () => {
   it('1.0이면 그대로, 합은 1', () => {
     const p = reshape({ probs: FIRST, randomness: 1 })
     p.forEach((v, i) => expect(v).toBeCloseTo(FIRST[i], 10))
@@ -33,7 +33,7 @@ describe('reshape — 새 가능성 ∝ (원래 가능성)^(1 / 무작위 정도
   })
 })
 
-describe('roundPercents — 정수 %(또는 step)로 반올림하고, 합이 100이 아니면 가장 큰 값을 맞춘다', () => {
+describe('roundPercents: 정수 %(또는 step)로 반올림하고, 합이 100이 아니면 가장 큰 값을 맞춘다', () => {
   it('첫 토큰: 0.5 → 74·11·7·5·3, 1.0 → 46·18·14·12·10, 1.5 → 37·19·16·15·13', () => {
     expect(roundPercents({ values: reshape({ probs: FIRST, randomness: 0.5 }) })).toEqual([74, 11, 7, 5, 3])
     expect(roundPercents({ values: reshape({ probs: FIRST, randomness: 1 }) })).toEqual([46, 18, 14, 12, 10])
@@ -53,7 +53,7 @@ describe('roundPercents — 정수 %(또는 step)로 반올림하고, 합이 100
   })
 })
 
-describe('percentText — 반올림이 0·100이 되었어도 실제로 0·100이 아니면 "거의"', () => {
+describe('percentText: 반올림이 0·100이 되었어도 실제로 0·100이 아니면 "거의"', () => {
   it('글자', () => {
     expect(percentText({ value: 0.9996, rounded: 100 })).toEqual({ ko: '거의 100%', en: 'almost 100%' })
     expect(percentText({ value: 0.0004, rounded: 0 })).toEqual({ ko: '거의 0%', en: 'almost 0%' })
@@ -63,7 +63,7 @@ describe('percentText — 반올림이 0·100이 되었어도 실제로 0·100�
   })
 })
 
-describe('keepTop — 위에서부터 더해 기준(90%)에 들어간 후보만 남긴다', () => {
+describe('keepTop: 위에서부터 더해 기준(90%)에 들어간 후보만 남긴다', () => {
   it('"7" 하나로 90%를 넘으면 "7"만', () => {
     expect(keepTop({ percents: [97, 1.5, 1, 0.5], until: 90 })).toEqual([true, false, false, false])
   })
@@ -78,7 +78,7 @@ describe('keepTop — 위에서부터 더해 기준(90%)에 들어간 후보만 
   })
 })
 
-describe('tally — 100번 물으면(기대값): 횟수 = 가능성 % × 100번 ÷ 100', () => {
+describe('tally: 100번 물으면(기대값): 횟수 = 확률 % × 100번 ÷ 100', () => {
   it('정수 %면 횟수는 그 수와 같고 합은 100', () => {
     expect(tally({ percents: [74, 11, 7, 5, 3] })).toEqual([74, 11, 7, 5, 3])
     expect(tally({ percents: [100, 0, 0, 0, 0] })).toEqual([100, 0, 0, 0, 0])

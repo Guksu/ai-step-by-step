@@ -8,7 +8,7 @@ const T = (ko: string, en: string) => ({ ko, en })
 const at = { wide: [8, 3] as [number, number], tall: [0.1, 7] as [number, number] }
 const plain: BarsEntity = {
   kind: 'bars',
-  title: T('다음 조각 후보', 'Next token options'),
+  title: T('다음 토큰 후보', 'Next token options'),
   items: [
     { label: T('받은', 'You'), p: 0.46 },
     { label: T('상품', 'Yes'), p: 0.18 },
@@ -36,8 +36,8 @@ const body = (e: BarsEntity, mode: 'wide' | 'tall' = 'wide') => {
   return b
 }
 
-describe('후보 막대 — 1·2강의 꼴은 그대로, 3강의 꼴(rich)은 따로', () => {
-  it('1·2강의 카드는 rich가 아니다(예전 치수·요소 그대로)', () => {
+describe('후보 막대: 1·2강의 형태는 그대로, 3강의 형태(rich)는 따로', () => {
+  it('1·2강의 카드는 rich가 아니다(예전 치수와 요소 그대로)', () => {
     const b = body(plain)
     expect(b.rich).toBeUndefined()
     const { container } = render(<svg><Bars entity={plain} body={b} lang="ko" /></svg>)
@@ -46,14 +46,14 @@ describe('후보 막대 — 1·2강의 꼴은 그대로, 3강의 꼴(rich)은 �
     expect(container.querySelector('.bar.is-picked .bar-pct')?.textContent).toBe('46%')
   })
 
-  it('scale whole: 막대 길이는 실제 몫(100%가 꽉 찬다), 0이면 길이 0', () => {
+  it('scale whole: 막대 길이는 실제 비율이고(100%가 꽉 찬다), 0이면 길이도 0이다', () => {
     const e = rich({ items: [{ label: T('a', 'a'), p: 0.5 }, { label: T('b', 'b'), p: 0 }], picks: undefined })
     const { container } = render(<svg><Bars entity={e} body={body(e)} lang="ko" /></svg>)
     const scales = [...container.querySelectorAll('.bar-fill:not(.bar-fill-strong)')].map((el) => Number(el.getAttribute('data-scale')))
     expect(scales).toEqual([0.5, 0])
   })
 
-  it('글자 값(text)을 % 대신 쓰고, 잘린 후보는 "빠짐"과 금이 있다', () => {
+  it('글자 값(text)을 % 대신 쓰고, 잘린 후보에는 "빠짐"과 선이 있다', () => {
     const e = rich()
     const { container } = render(<svg><Bars entity={e} body={body(e)} lang="ko" /></svg>)
     expect([...container.querySelectorAll('.bar-pct.bar-text-plain')].map((t) => t.textContent)).toEqual(['97%', '1.5%', '1%'])
@@ -62,7 +62,7 @@ describe('후보 막대 — 1·2강의 꼴은 그대로, 3강의 꼴(rich)은 �
     expect(container.querySelector('.bar-cutline')).not.toBeNull()
   })
 
-  it('뽑기 띠의 자리는 고른 줄이다(CSS 자리 = 멈춘 자리). 오가다 멈추는 띠의 줄은 멈춘 뒤에 짙어진다(--land)', () => {
+  it('뽑기 띠의 자리는 고른 줄이다(CSS 자리와 멈춘 자리가 같다). 오가다 멈추는 띠의 줄은 멈춘 뒤에 짙어진다(--land)', () => {
     const e = rich({ picks: [{ index: 1, spin: true }], items: rich().items.map((it) => ({ ...it, cut: undefined })) })
     const b = body(e)
     const { container } = render(<svg><Bars entity={e} body={b} lang="ko" /></svg>)
@@ -73,14 +73,14 @@ describe('후보 막대 — 1·2강의 꼴은 그대로, 3강의 꼴(rich)은 �
     expect(landing.style.getPropertyValue('--land')).toBe('1560ms')
   })
 
-  it('동작 줄이기: 띠는 고른 줄에 그대로 있고, 그 줄은 처음부터 짙다(--land 없음)', () => {
+  it('동작 줄이기를 켜면 띠는 고른 줄에 그대로 있고, 그 줄은 처음부터 짙다(--land 없음)', () => {
     const e = rich({ picks: [{ index: 1, spin: true }] })
     const { container } = render(<svg><Bars entity={e} body={body(e)} lang="ko" reducedMotion /></svg>)
     expect(container.querySelector('.bar.is-landing')).toBeNull()
     expect(container.querySelector('.bar.is-picked')?.getAttribute('data-bar')).toBe('1')
   })
 
-  it('누구의 뽑기인지(A·B) 동그라미, 그 자리만큼 카드가 넓어진다', () => {
+  it('누구의 뽑기인지(A·B) 동그라미로 표시하고, 그 자리만큼 카드가 넓어진다', () => {
     const without = body(rich({ picks: [{ index: 0 }] }))
     const withWho = body(rich({ picks: [{ index: 0, who: T('A', 'A') }] }))
     expect(withWho.w).toBeGreaterThanOrEqual(without.w)
@@ -89,7 +89,7 @@ describe('후보 막대 — 1·2강의 꼴은 그대로, 3강의 꼴(rich)은 �
     expect([...container.querySelectorAll('.pick-badge-text')].map((t) => t.textContent)).toEqual(['A', 'B'])
   })
 
-  it('셈판(ticks): 채운 부분만 열 칸으로 나눈다 — 46번은 금 4개, 0번은 금 없이 빈 칸', () => {
+  it('집계표(ticks): 채운 부분만 열 칸으로 나눈다. 46번은 구분선이 4개, 0번은 구분선 없이 빈 칸이다', () => {
     const e = rich({
       size: undefined,
       ticks: 10,
@@ -105,7 +105,7 @@ describe('후보 막대 — 1·2강의 꼴은 그대로, 3강의 꼴(rich)은 �
     expect(rows[1].querySelectorAll('.bar-tick')).toHaveLength(0)
   })
 
-  it('100%가 꽉 차는 막대의 바닥은 1px — 좁은 카드(막대 36px)에서도 5%·3%, 4%·2.5%가 갈린다', () => {
+  it('100%가 꽉 차는 막대의 최소 길이는 1px이라, 좁은 카드(막대 36px)에서도 5%와 3%, 4%와 2.5%가 구별된다', () => {
     const e = rich({ picks: undefined, items: [0.05, 0.03, 0.04, 0.025, 0.001].map((p, i) => ({ label: T(`${i}`, `${i}`), p })) })
     const b = body(e, 'tall')
     const { container } = render(<svg><Bars entity={e} body={b} lang="ko" /></svg>)
@@ -123,18 +123,18 @@ describe('후보 막대 — 1·2강의 꼴은 그대로, 3강의 꼴(rich)은 �
     expect(container.querySelectorAll('.bar.is-bad')).toHaveLength(1)
   })
 
-  it('큰 카드는 값 칸·맨 오른쪽 칸을 늘 비워 둬서, 뽑기 띠·100%가 있어도 없어도 폭이 같다', () => {
+  it('큰 카드는 값 칸과 맨 오른쪽 칸을 늘 비워 두므로, 뽑기 띠나 100%가 있어도 없어도 폭이 같다', () => {
     const a = body(rich({ picks: undefined, items: [{ label: T('받은', 'You'), p: 0.46, text: T('46%', '46%') }] }))
     const c = body(rich({ picks: [{ index: 0, who: T('A', 'A') }], items: [{ label: T('받은', 'You'), p: 1, text: T('100%', '100%') }] }))
     expect(a.w).toBe(c.w)
   })
 
-  it('좁은 배치의 큰 카드는 무대의 반쯤이다(옆 칸에 셈판·말풍선이 나란히 놓인다)', () => {
+  it('좁은 배치의 큰 카드는 무대의 반쯤이다(옆 칸에 집계표·말풍선이 나란히 놓인다)', () => {
     expect(body(rich({ cut: undefined } as Partial<B>), 'tall').w).toBeLessThanOrEqual(185)
   })
 })
 
-describe('뽑기 움직임 — 남은 줄만, 멈춤을 따른다', () => {
+describe('뽑기 움직임: 남은 줄만 지나고, 멈춤을 따른다', () => {
   const calls: { frames: Keyframe[]; anim: { pause: ReturnType<typeof vi.fn>; play: ReturnType<typeof vi.fn> } }[] = []
   beforeEach(() => {
     calls.length = 0
@@ -151,7 +151,7 @@ describe('뽑기 움직임 — 남은 줄만, 멈춤을 따른다', () => {
     delete (Element.prototype as unknown as { animate?: unknown }).animate
   })
 
-  it('잘라 낸 뒤에는 남은 줄만 지난다 — 남은 줄이 하나면 오가지 않고 그 줄에 나타난다(불투명도)', () => {
+  it('잘라 낸 뒤에는 남은 줄만 지난다. 남은 줄이 하나면 오가지 않고 그 줄에 나타난다(불투명도)', () => {
     const e = rich({ picks: [{ index: 0, spin: true }] })
     render(<svg><Bars entity={e} body={body(e)} lang="ko" /></svg>)
     expect(calls).toHaveLength(1)
@@ -171,7 +171,7 @@ describe('뽑기 움직임 — 남은 줄만, 멈춤을 따른다', () => {
     expect(calls[0].anim.play).toHaveBeenCalled()
   })
 
-  it('오가는 동안 테두리는 감춘다(멈춘 뒤에 나타나는 선) — 띠 면만 글자 뒤에', () => {
+  it('오가는 동안 테두리는 감추고(멈춘 뒤에 나타나는 선이다), 띠 면만 글자 뒤에 둔다', () => {
     const e = rich({ picks: [{ index: 1, spin: true }], items: rich().items.map((it) => ({ ...it, cut: undefined })) })
     const { container } = render(<svg><Bars entity={e} body={body(e)} lang="ko" /></svg>)
     expect(container.querySelector('.pick-band.is-spinning .pick-band-line')).not.toBeNull()

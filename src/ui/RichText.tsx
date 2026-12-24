@@ -1,5 +1,5 @@
 // 레슨 본문의 작은 HTML을 허용 목록으로 걸러 React 요소로 그린다.
-// dangerouslySetInnerHTML을 쓰지 않는다 — 허용한 네 태그 밖의 것은 모두 글자로 남는다.
+// dangerouslySetInnerHTML을 쓰지 않는다. 허용한 네 태그 밖의 것은 모두 글자로 남는다.
 import { Fragment, type ReactNode } from 'react'
 
 type Tag = 'b' | 'em' | 'code' | 'term'

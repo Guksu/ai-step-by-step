@@ -1,12 +1,12 @@
-// 레슨 사이 옮기기의 규칙(순수 함수). 화면 틀(App·hooks)이 이 규칙대로 움직인다.
+// 레슨 전환의 규칙(순수 함수). 화면 틀(App·hooks)이 이 규칙대로 움직인다.
 //
 // 레슨 데이터는 레슨마다 따로 불러온다(첫 화면을 가볍게). 그래서 옮겨 갈 레슨이 아직 없을 수 있다.
-// 그때 "불러오는 중" 자리를 보이지 않는다 — 앞 화면을 그대로 두고, 새 레슨이 오면 그때 바꾼다.
+// 그때 "불러오는 중" 자리를 보이지 않고 앞 화면을 그대로 두었다가, 새 레슨이 오면 그때 바꾼다.
 // 평소에는 첫 화면이 그려진 뒤 한가할 때 준비된 레슨을 모두 미리 불러 두어서 기다릴 일이 없다.
 import type { Lesson } from '../course/types'
 import type { Route } from '../state/route'
 
-/** 화면에 실제로 보이는 것. 주소(route)와 잠깐 다를 수 있다 — 새 레슨을 기다리는 동안 */
+/** 화면에 실제로 보이는 것. 새 레슨을 기다리는 동안은 주소(route)와 잠깐 다를 수 있다 */
 export type Shown = { view: 'home'; missing?: string } | { view: 'lesson'; lesson: Lesson; step: number }
 
 /** 불러오기가 이만큼 넘게 걸릴 때만 작은 표시를 보인다. 그 전에는 아무것도 바꾸지 않는다 */
@@ -15,7 +15,7 @@ export const SLOW_MS = 400
 /** 전환 움직임이 모두 끝나는 때(가장 늦은 설명 칸 넷째 줄: 220ms 기다림 + 360ms) 뒤. 이때 전환 표시를 뗀다 */
 export const ENTER_MS = 700
 
-/** 받지 못한 레슨은 여기서 고르지 않는다 — 훅이 부르는 쪽(App)에 알리고, App이 알림과 함께 첫 화면으로 보낸다 */
+/** 받지 못한 레슨은 여기서 고르지 않는다. 훅이 부르는 쪽(App)에 알리고, App이 알림과 함께 첫 화면으로 보낸다 */
 export const pickShown = ({
   route,
   cached,
@@ -38,7 +38,7 @@ export const pickShown = ({
 export const slowDelay = ({ hasPrev, sinceStart }: { hasPrev: boolean; sinceStart: number }) =>
   hasPrev ? SLOW_MS : Math.max(0, SLOW_MS - sinceStart)
 
-/** 화면이 바뀌었는지 가르는 열쇠. 같은 레슨의 단계만 바뀌면 같다 — 그건 단계 넘기기이지 전환이 아니다 */
+/** 화면이 바뀌었는지 구분하는 키. 같은 레슨의 단계만 바뀌면 단계 넘기기이지 전환이 아니므로 키가 같다 */
 export const shownKey = (s: Shown | null) => (s === null ? 'none' : s.view === 'home' ? 'home' : `lesson:${s.lesson.id}`)
 
 export const sameShown = (a: Shown | null, b: Shown | null) => {
@@ -47,7 +47,7 @@ export const sameShown = (a: Shown | null, b: Shown | null) => {
   return a.lesson === b.lesson && a.step === b.step
 }
 
-/** 미리 불러올 차례: 지금 레슨 다음 것부터(마지막 단계의 "다음 레슨"이 가장 먼저 쓰인다), 끝에 닿으면 앞의 것 */
+/** 미리 불러오는 순서: 지금 레슨 다음 것부터(마지막 단계의 "다음 레슨"이 가장 먼저 쓰인다), 끝에 닿으면 앞의 것 */
 export const prefetchOrder = ({ current, ids }: { current: string | null; ids: string[] }) => {
   const i = current === null ? -1 : ids.indexOf(current)
   if (i < 0) return [...ids]
@@ -55,9 +55,9 @@ export const prefetchOrder = ({ current, ids }: { current: string | null; ids: s
 }
 
 /**
- * 한가할 때마다 하나씩 불러온다. 앞의 것이 끝나야 다음 한가한 때를 잡는다 — 한꺼번에 내려받아
- * 사용자가 누른 것(마우스를 올린 링크)이 줄 뒤에서 기다리지 않게. 실패는 조용히 넘긴다(누를 때 다시 부른다).
- * 돌려주는 함수로 멈춘다
+ * 한가할 때마다 하나씩 불러온다. 한꺼번에 내려받으면 사용자가 누른 것(마우스를 올린 링크)이 줄 뒤에서 기다리게 되므로
+ * 앞의 것이 끝나야 다음 한가한 때를 잡는다. 실패는 조용히 넘긴다(누를 때 다시 부른다).
+ * 돌려받은 함수를 부르면 멈춘다
  */
 export const schedulePrefetch = ({
   ids,

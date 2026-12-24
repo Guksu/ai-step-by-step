@@ -24,7 +24,7 @@ const open = (hash: string) => {
 }
 
 describe('레슨을 불러오지 못하면', () => {
-  it('알림과 함께 첫 화면으로 가고 주소도 #/로 고친다 — 같은 레슨을 다시 누르면 다시 불러온다', async () => {
+  it('알림과 함께 첫 화면으로 가고 주소도 #/로 고친다. 같은 레슨을 다시 누르면 다시 불러온다', async () => {
     const user = userEvent.setup()
     failing.add('tokens-and-memory')
     open('#/question-journey/4')

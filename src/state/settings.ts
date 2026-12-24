@@ -1,4 +1,4 @@
-// 설정: 언어, 테마(null이면 시스템 설정을 따른다), 고른 길(null이면 아직 안 골랐다).
+// 설정: 언어, 테마(null이면 시스템 설정을 따른다), 선택한 과정(null이면 아직 안 골랐다).
 import type { Lang } from '../engine/types'
 import type { Track } from '../course/types'
 import { readJSON, writeJSON, type KeyValue } from './storage'

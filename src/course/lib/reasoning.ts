@@ -1,33 +1,33 @@
-// 12강 — 생각할 자리 주기. 숫자는 견본이고 설계(docs/lessons/12-room-to-think.md) 3절의 표에서 온다.
-// 12월 11일 금요일 오후 3시, 제주에 사는 고객이 배송 날짜를 묻는다. 쇼핑몰 안내(설정 칸)에 배송 규칙 셋이 있고,
-// 챗봇은 바로 14일 월요일이라고 답했다(맞는 답은 16일 수요일). 시험 질문 열 개 가운데 바로 답하면 다섯, 풀이를 먼저 쓰면 아홉이 맞는다.
-// 본문 · 칩 · 띠 · 판 · 말풍선 · 후보 막대 · 읽어 줄 글이 모두 여기서 센다. 맞힌 질문의 수는 판의 칸에서 센다(따로 적지 않는다).
-// 맞는 답의 날짜는 손으로 적지 않고 배송 규칙대로 센 값과 테스트가 견준다 — 규칙과 답이 몰래 어긋나지 않게
+// 12강: 생각할 시간 주기. 숫자는 예시이고 설계(docs/lessons/12-room-to-think.md) 3절의 표에서 온다.
+// 12월 11일 금요일 오후 3시, 제주에 사는 고객이 배송 날짜를 묻는다. 쇼핑몰 안내(설정 부분)에 배송 규칙 셋이 있고,
+// 챗봇은 바로 14일 월요일이라고 답했다(맞는 답은 16일 수요일). 테스트 질문 열 개 가운데 바로 답하면 다섯, 풀이를 먼저 쓰면 아홉이 맞는다.
+// 본문, 칩, 띠, 판, 말풍선, 후보 막대, 스크린 리더용 글이 모두 여기 값을 쓴다. 맞힌 질문의 수는 판의 칸에서 센다(따로 적지 않는다).
+// 규칙과 답이 모르는 사이에 어긋나지 않도록, 맞는 답의 날짜는 손으로 적지 않고 테스트가 배송 규칙대로 계산한 값과 비교한다
 import type { Text } from '../../engine/types'
 import { FIRST_WAIT, WRITE_SPEED } from './shop'
 
 // ── 토큰 수 ───────────────────────────────────────────────
 
-/** 영어 시각("2 p.m.")의 띄어쓰기 — 줄 끝에서 수와 p.m.이 갈리지 않게 줄바꿈하지 않는 띄어쓰기로 잇는다 */
+/** 영어 시각("2 p.m.")의 띄어쓰기. 줄 끝에서 수와 p.m.이 갈리지 않도록 줄바꿈하지 않는 공백으로 잇는다 */
 export const PM = (h: number) => `${h}\u00a0p.m.`
 export const AM = (h: number) => `${h}\u00a0a.m.`
 
-/** 띠의 구간(두 언어 같은 수). 6단계는 단계가 하나인 질문이라 풀이 30 · 답 15 */
+/** 띠의 구간(두 언어 같은 수). 6단계는 단계가 하나인 질문이라 풀이 30, 답 15 */
 export const REASONING_TOKENS = { rules: 60, question: 20, reasoning: 80, answer: 20, shortReasoning: 30, shortAnswer: 15 } as const
 
 export type CueId = 'steps' | 'answerFirst' | 'split'
 
-/** 설정 칸에 더하는 지시 셋(4 · 8 · 9단계) */
+/** 설정 부분에 더하는 지시 셋(4, 8, 9단계) */
 export const CUES: Record<CueId, { text: Text; tokens: number }> = {
   steps: { text: { ko: '답하기 전에 단계별로 풀이를 써요.', en: 'Before answering, write out the steps.' }, tokens: 15 },
   answerFirst: { text: { ko: '답을 먼저 쓰고, 그 뒤에 풀이를 써요.', en: 'Write the answer first, then the steps.' }, tokens: 15 },
   split: { text: { ko: '풀이를 먼저 쓰고 답은 따로 써요. 고객에게는 답만 보여요.', en: 'Write the steps first and the answer separately. The customer sees only the answer.' }, tokens: 20 },
 }
 
-/** 설정 칸의 배송 규칙(쇼핑몰 안내의 일부) */
+/** 설정 부분의 배송 규칙(쇼핑몰 안내의 일부) */
 export const SHIPPING_RULES: readonly Text[] = [
   {
-    ko: '오후 2시까지 주문하면 그날 보내고, 그 뒤 주문은 다음 영업일에 보내요. 토요일 · 일요일에는 보내지 않아요.',
+    ko: '오후 2시까지 주문하면 그날 보내고, 그 뒤 주문은 다음 영업일에 보내요. 토요일과 일요일에는 보내지 않아요.',
     en: `Orders placed by ${PM(2)} ship the same day; later orders ship the next business day. Nothing ships on Saturday or Sunday.`,
   },
   { ko: '보낸 다음 날 도착해요. 일요일에는 배달하지 않아요.', en: "Orders arrive the day after they ship. There's no delivery on Sunday." },
@@ -49,7 +49,7 @@ export const WAITS = {
 
 // ── 흐름 ──────────────────────────────────────────────────
 
-/** 쓰기 패킷 하나가 나르는 토큰 수 — 챗봇 칸의 풀이 80이 16조각, 답 20이 4조각으로 찬다(토큰 수의 비 4 : 1. 그림의 길이는 띠의 나눔을 따라 넓은 배치 3.2 : 1, 390 화면 1.7 : 1쯤) */
+/** 쓰기 패킷 하나가 나르는 토큰 수. 챗봇 부분의 풀이 80이 16조각, 답 20이 4조각으로 찬다(토큰 수의 비 4 : 1. 그림의 길이는 띠가 구간을 나누는 방식에 따라 넓은 배치 3.2 : 1, 390 화면 1.7 : 1쯤) */
 export const PACKET_TOKENS = 5
 export const packetsOf = (tokens: number) => Math.round(tokens / PACKET_TOKENS)
 
@@ -77,15 +77,15 @@ const LONG_DAYS: readonly Text[] = [
   { ko: '금요일', en: 'Friday' },
   { ko: '토요일', en: 'Saturday' },
 ]
-/** 12월 그날의 요일(짧은 이름 · 긴 이름) */
+/** 12월 그날의 요일(짧은 이름, 긴 이름) */
 export const dayName = (day: number): Text => SHORT_DAYS[weekday(day)]
 export const dayLong = (day: number): Text => LONG_DAYS[weekday(day)]
 
 export type Order = { day: number; hour: number; jeju: boolean }
 
 /**
- * 배송 규칙 셋대로 센 도착일(12월의 날). 시각은 정각으로 본다 — 오후 2시(14)까지가 그날 출고.
- * skipSunday: 10번 질문의 풀이처럼 일요일 규칙을 빠뜨린 셈
+ * 배송 규칙 셋대로 계산한 도착일(12월의 날). 시각은 정각으로 보고, 오후 2시(14)까지를 그날 출고로 친다.
+ * skipSunday: 10번 질문의 풀이처럼 일요일 규칙을 빠뜨린 계산
  */
 export const arrivalDay = ({ day, hour, jeju, skipSunday = false }: Order & { skipSunday?: boolean }) => {
   const business = (d: number) => weekday(d) >= 1 && weekday(d) <= 5
@@ -99,7 +99,7 @@ export const arrivalDay = ({ day, hour, jeju, skipSunday = false }: Order & { sk
   return arrive
 }
 
-// ── 시험 질문 열 개 ───────────────────────────────────────
+// ── 테스트 질문 열 개 ───────────────────────────────────────
 
 export type AnswerMode = 'direct' | 'reasoned' | 'answerFirst'
 export type StepCount = 'one' | 'two' | 'many'
@@ -109,7 +109,7 @@ export type Outcome = 'right' | number
 export type DateQuestion = {
   /** 판의 칸 이름 */
   label: Text
-  /** 답에 이르기까지 거칠 셈의 수 */
+  /** 답을 내기까지 거쳐야 할 단계의 수 */
   steps: StepCount
   ask?: Text
   /** 맞는 답(글) */
@@ -124,15 +124,15 @@ export type DateQuestion = {
 /** 이야기의 질문과 답(7번 질문) */
 export const STORY = {
   ask: { ko: '제주에 사는데, 지금 주문하면 언제 받아요?', en: 'I live in Jeju. If I order now, when will it arrive?' },
-  // 영어도 날짜를 요일 앞에 — "December" 다음의 날짜 토큰이 답을 정한다(3단계 본문)
+  // "December" 다음의 날짜 토큰이 답을 정하므로(3단계 본문) 영어도 날짜를 요일 앞에 둔다
   wrong: { ko: '12월 14일 월요일에 받아요.', en: "It'll arrive December 14, a Monday." },
-  // 설계 3절의 풀이를 말풍선에 들게 줄였다(좁은 배치에서 답까지 네 줄) — 셈의 세 걸음(2시 지남 → 월 14일 보냄 → 화 15일 도착, 제주 하루 더)은 그대로
+  // 설계 3절의 풀이를 말풍선에 들도록 줄였다(좁은 배치에서 답까지 네 줄). 계산의 세 단계(2시 지남 → 월 14일 보냄 → 화 15일 도착, 제주 하루 더)는 그대로다
   reasoning: {
     ko: '금요일 오후 3시라 2시가 지났어요. 월요일 14일에 보내고 화요일 15일에 도착해요. 제주는 하루 더 걸려요.',
     en: `It's ${PM(3)} Friday, past the ${PM(2)} cutoff, so it ships Monday the 14th and arrives Tuesday the 15th. Jeju takes one extra day.`,
   },
   right: { ko: '12월 16일 수요일에 받아요.', en: "It'll arrive December 16, a Wednesday." },
-  // 8단계: 답을 먼저 쓰고 풀이를 뒤에 — 답은 바로 쓴 답과 같고, 뒤의 풀이는 월요일에 보낸다고 해 답과 어긋난다
+  // 8단계: 답을 먼저 쓰고 풀이를 뒤에 쓴다. 답은 바로 쓴 답과 같고, 뒤의 풀이는 월요일에 보낸다고 해 답과 어긋난다
   answerFirst: {
     ko: '12월 14일 월요일에 받아요.\n금요일 오후 3시라 2시가 지났어요. 그래서 월요일 14일에 보내요.',
     en: `It'll arrive December 14, a Monday.\nIt's ${PM(3)} Friday, past the ${PM(2)} cutoff, so it ships Monday the 14th.`,
@@ -150,7 +150,7 @@ export const SHORT = {
     ko: '교환을 어디서 신청하는지 묻는 질문이에요. 안내에는 주문 내역에서 신청한다고 적혀 있어요.',
     en: 'This asks where to request an exchange. The shop notes say to request it from the order history.',
   },
-  // 영어 답은 "one"으로 받는다 — 풀이 줄이 길어져 326 무대에서 줄이 늘지 않게
+  // 풀이 줄이 길어져 326 무대에서 줄이 늘지 않도록 영어 답은 "one"으로 받는다
   answer: { ko: '주문 내역에서 교환을 신청할 수 있어요.', en: 'You can request one from your order history.' },
 } as const satisfies Record<string, Text>
 

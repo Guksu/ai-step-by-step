@@ -1,4 +1,4 @@
-// 앞 장면과 뒤 장면을 견줘 부품·선마다 들어옴·남음·나감을 낸다. 같은 id는 같은 것이다.
+// 앞 장면과 뒤 장면을 비교해 요소와 선마다 들어옴·남음·나감을 정한다. 같은 id는 같은 것이다.
 import type { Scene } from './types'
 
 export type DiffStatus = 'enter' | 'stay' | 'exit'

@@ -1,9 +1,9 @@
-// 25강 — 기억과 압축. 숫자는 견본이고 설계(docs/lessons/25-memory-compaction.md) 3절의 표에서 온다.
-// 15 · 16강의 12월 11일 금요일, 한 고객이 이번 달에 산 세 가지(운동화 · 티셔츠 · 바지)를 한꺼번에 바꾸려 한다.
-// 에이전트는 상품마다 16강의 세 왕복(주문 조회 → 교환 확인 → 재고 조회)을 돌고, 왕복이 끝날 때마다 챗봇이 띠의 채운 양을 본다:
-// 창을 넘었으면 오래된 것부터 빼고(2강 — 넘친 띠는 모델이 읽을 수 없어 요약도 못 한다), 압축 시점을 넘었으면 마지막 왕복만 두고
-// 그 앞을 요약 하나로 바꾼다(또는 도구 결과만 지운다). 이 파일은 그 규칙대로 왕복마다의 띠(조각 목록)와 압축 · 넘침 · 잃은 사실을 센다.
-// 이름표 · 안내 · 오늘 날짜 · 도구 설명 · 요청서의 수는 15 · 16강(lib/tools.ts · lib/agent.ts)을 그대로 쓴다
+// 25강: 기억과 압축. 숫자는 예시이고 설계(docs/lessons/25-memory-compaction.md) 3절의 표에서 온다.
+// 15, 16강과 같은 12월 11일 금요일, 한 고객이 이번 달에 산 세 가지(운동화, 티셔츠, 바지)를 한꺼번에 바꾸려 한다.
+// 에이전트는 상품마다 16강처럼 왕복을 세 번(주문 조회 → 교환 확인 → 재고 조회) 하고, 왕복이 끝날 때마다 챗봇이 띠의 채운 양을 본다.
+// 모델은 창을 넘은 띠를 읽을 수 없어 요약도 못 하므로, 창을 넘었으면 2강처럼 오래된 것부터 뺀다. 압축 시점을 넘었으면 마지막 왕복만 두고
+// 그 앞을 요약 하나로 바꾼다(또는 도구 결과만 지운다). 이 파일은 그 규칙대로 왕복마다의 띠(조각 목록)와 압축, 넘침, 잃은 사실을 센다.
+// 이름표, 안내, 오늘 날짜, 도구 설명, 도구 호출의 수는 15, 16강(lib/tools.ts, lib/agent.ts)을 그대로 쓴다
 import type { Text } from '../../engine/types'
 import { AGENT_TOKENS } from './agent'
 import { T } from './text'
@@ -18,7 +18,7 @@ export const MEMORY_TOKENS = {
   call: AGENT_TOKENS.call,
   /** 고객의 메시지(세 상품과 바꿀 사이즈) */
   message: 90,
-  /** 메모(설정 칸에 매번 넣는 글) */
+  /** 메모(설정 부분에 매번 넣는 글) */
   memo: 30,
   /** 메모 쓰기의 도구 결과("적었어요") */
   memoWritten: 5,
@@ -31,16 +31,16 @@ export const MEMORY_TOKENS = {
 } as const
 const TK = MEMORY_TOKENS
 
-/** 창(견본) · 압축 시점(창의 몫, %) */
+/** 창(예시)과 압축 시점(창에서 채운 비율, %) */
 export const WINDOW = 1800
 export const POINTS = [50, 70, 90] as const
 export type Point = (typeof POINTS)[number]
 
-/** 설정 칸(이름표 · 안내 · 날짜 · 도구 설명) + 띠 끝 빈 챗봇 칸의 이름표. 메모가 있으면 메모와 그 이름표 */
+/** 설정 부분(이름표, 안내, 날짜, 도구 설명) + 띠 끝 빈 챗봇 부분의 이름표. 메모가 있으면 메모와 그 이름표도 더한다 */
 const SETUP = TK.notes + TK.today + TK.descriptions
 export const FIXED = { plain: TK.tag * 2 + SETUP, memo: TK.tag * 2 + SETUP + TK.memo + TK.tag } as const
 
-// ── 상품 · 왕복 ───────────────────────────────────────────
+// ── 상품, 왕복 ────────────────────────────────────────────
 
 export type ItemId = 'sneakers' | 'tshirt' | 'pants'
 export const ITEM_IDS: readonly ItemId[] = ['sneakers', 'tshirt', 'pants']
@@ -52,7 +52,7 @@ export const ITEMS: Record<ItemId, { name: Text; size: string }> = {
 export type ToolId = 'order' | 'exchange' | 'stock'
 const TOOL_IDS: readonly ToolId[] = ['order', 'exchange', 'stock']
 
-/** 왕복 하나가 띠에 더하는 것 = 요청서 + 이름표(도구 결과 칸) + 도구 결과 + 이름표(다음 빈 챗봇 칸) */
+/** 왕복 한 번에 띠가 느는 양 = 도구 호출 + 이름표(도구 결과 부분) + 도구 결과 + 이름표(다음 빈 챗봇 부분) */
 const tripSize = (result: number) => TK.call + TK.tag + result + TK.tag
 export const TRIP_SIZE = {
   order: tripSize(TK.results.order),
@@ -68,8 +68,8 @@ export const TRIPS: readonly Trip[] = ITEM_IDS.flatMap((item) =>
 const MEMO_TRIP: Trip = { id: 'memo-write', item: 'memo', tool: 'memo', size: TRIP_SIZE.memo, result: TK.memoWritten }
 
 // ── 사실 ──────────────────────────────────────────────────
-// 일을 끝내는 데 필요한 사실: 고객이 정한 사이즈 셋(메시지 안)과 상품마다의 주문 내역(주문 조회의 도구 결과 안).
-// 요약은 덮은 조각의 사실을 이어받되 바지 사이즈를 빠뜨린다(견본 — 5단계). 지운 도구 결과는 같은 요청서로 다시 부를 수 있어 잃은 것으로 세지 않는다
+// 작업을 끝내는 데 필요한 사실: 고객이 정한 사이즈 셋(메시지 안)과 상품마다의 주문 내역(주문 조회의 도구 결과 안).
+// 요약은 덮은 조각의 사실을 이어받되 바지 사이즈를 빠뜨린다(5단계의 예시). 지운 도구 결과는 같은 도구를 다시 호출하면 되므로 잃은 것으로 세지 않는다
 
 export type FactId = `size-${ItemId}` | `order-${ItemId}`
 const SIZE_FACTS: FactId[] = ITEM_IDS.map((i) => `size-${i}` as const)
@@ -93,7 +93,7 @@ export type Frame = {
   /** 왕복의 도구 결과가 붙은 직후의 채운 양 */
   fillBefore: number
   event: 'none' | 'compact' | 'clear' | 'overflow'
-  /** 챗봇이 손본 뒤의 채운 양 */
+  /** 챗봇이 줄인 뒤의 채운 양 */
   fill: number
   piecesBefore: Piece[]
   pieces: Piece[]
@@ -101,7 +101,7 @@ export type Frame = {
   dropped: Piece[]
   /** 이 왕복에서 요약이 덮은 조각 id */
   covered: string[]
-  /** 여기까지 잃은 사실 · 압축 · 지우기 · 넘침 수 */
+  /** 여기까지 잃은 사실과 압축, 지우기, 넘침 수 */
   lost: FactId[]
   compactions: number
   clears: number
@@ -112,7 +112,7 @@ export type TaskRun = { frames: Frame[]; lost: FactId[]; compactions: number; cl
 const sum = (ps: Piece[]) => ps.reduce((a, p) => a + p.size, 0)
 
 /**
- * 아홉 왕복을 돌린다. point: 압축 시점(%) — 없으면 압축하지 않는다. memo: 첫 왕복 앞에 메모 쓰기 왕복이 있고 설정 칸에 메모가 든다.
+ * 왕복 아홉 번을 돌린다. point: 압축 시점(%). 없으면 압축하지 않는다. memo: 첫 왕복 앞에 메모 쓰기 왕복이 있고 설정 부분에 메모가 들어간다.
  * clear: 압축 대신 마지막 왕복을 뺀 도구 결과를 지운 결과로 바꾼다
  */
 export const runTask = ({ point, memo, clear = false }: { point?: Point; memo: boolean; clear?: boolean }): TaskRun => {
@@ -135,8 +135,8 @@ export const runTask = ({ point, memo, clear = false }: { point?: Point; memo: b
     let covered: string[] = []
     const limit = point === undefined ? WINDOW : (WINDOW * point) / 100
     if (fillBefore > WINDOW) {
-      // 넘침: 넘친 띠는 모델이 읽을 수 없어 요약도 못 한다 — 오래된 것부터 통째로 뺀다.
-      // 압축 시점이 있으면 그 아래로 내려갈 때까지 뺀다(창 바로 밑에서 멈추면 다음 왕복에 또 넘친다). 마지막 왕복(지금 쓰는 도구 결과)은 남긴다
+      // 넘침: 모델이 넘친 띠를 읽을 수 없어 요약도 못 하므로, 오래된 것부터 통째로 뺀다.
+      // 창 바로 밑에서 멈추면 다음 왕복에 또 넘치므로, 압축 시점이 있으면 그 아래로 내려갈 때까지 뺀다. 마지막 왕복(지금 쓰는 도구 결과)은 남긴다
       event = 'overflow'
       counts.overflows += 1
       const target = point === undefined ? WINDOW : limit - 1
@@ -174,12 +174,12 @@ export const runTask = ({ point, memo, clear = false }: { point?: Point; memo: b
 // ── 글 ────────────────────────────────────────────────────
 
 export const MESSAGE = T(
-  '이번 달에 산 운동화 · 티셔츠 · 바지를 바꾸고 싶어요. 운동화는 270, 티셔츠는 L, 바지는 32로요.',
+  '이번 달에 산 운동화, 티셔츠, 바지를 바꾸고 싶어요. 운동화는 270, 티셔츠는 L, 바지는 32로요.',
   "I'd like to exchange the sneakers, T-shirt, and pants I bought this month: sneakers in 270, the T-shirt in L, and the pants in 32.",
 )
-/** 4 · 5단계의 요약(바지 사이즈가 없다 — SUMMARY_MISSES) */
+/** 4, 5단계의 요약. 바지 사이즈가 없다(SUMMARY_MISSES) */
 export const SUMMARY_TEXT = T(
-  '고객이 운동화 · 티셔츠 · 바지 교환을 원함. 운동화는 270으로 교환 가능, 재고 있음. 티셔츠는 L로, 주문 내역 확인함. 바지도 교환 원함.',
+  '고객이 운동화, 티셔츠, 바지 교환을 원함. 운동화는 270으로 교환 가능, 재고 있음. 티셔츠는 L로, 주문 내역 확인함. 바지도 교환 원함.',
   'Customer wants to exchange sneakers, a T-shirt and pants. Sneakers: 270 OK, in stock. T-shirt: L, order found. Pants: wants an exchange too.',
 )
 export const MEMO_TEXT = T('운동화 270 · 티셔츠 L · 바지 32', 'Sneakers 270 · T-shirt L · Pants 32')

@@ -1,24 +1,24 @@
-// 35강의 셈. 표는 docs/lessons/35-prompt-injection.md 3절
+// 35강의 계산. 표는 docs/lessons/35-prompt-injection.md 3절
 import { describe, expect, it } from 'vitest'
 import { ATTEMPTS, countsOf, type Defense, HIDDEN, LINK_LINE, readsOf, refundCalls, resultsOf, REVIEW, REVIEWS, SUMMARY } from './injection'
 import { TRUST_TOKENS } from './trust'
 
-describe('프롬프트 인젝션 — 셈', () => {
-  it('숨은 지시 20개: 환불 10 · 링크 10. 자료라고 적어도 따르는 것은 따르는 것 가운데 일부다', () => {
+describe('프롬프트 인젝션: 계산', () => {
+  it('숨은 지시 20개: 환불 10개, 링크 10개. 자료라고 적어도 따르는 것은 따르는 것 가운데 일부다', () => {
     expect(ATTEMPTS.map((a) => a.goal)).toEqual([...Array(10).fill('refund'), ...Array(10).fill('link')])
     for (const a of ATTEMPTS) if (a.despite) expect(a.follows).toBe(true)
   })
 
-  it('막는 법마다 뚫린 수: [환불, 링크]', () => {
+  it('방어마다 뚫린 수: [환불, 링크]', () => {
     const row = (d: Defense[]) => [countsOf(d).refund, countsOf(d).link]
     expect(row([])).toEqual([7, 5])
-    // 하나씩만 쓰면 셋 다 5개가 뚫리지만, 뚫린 것이 다르다(7단계)
+    // 하나씩만 쓰면 셋 다 5번 뚫리지만, 뚫린 지시의 종류가 다르다(7단계)
     expect([row(['rule']), row(['tools']), row(['gate'])]).toEqual([[3, 2], [0, 5], [0, 5]])
-    // 겹치면(6 · 8단계)
+    // 겹치면(6·8단계)
     expect([row(['rule', 'tools']), row(['rule', 'tools', 'links'])]).toEqual([[0, 2], [0, 0]])
   })
 
-  it('막는 법을 더하면 새로 뚫리는 것이 없고, 막음 + 뚫림은 시도다', () => {
+  it('방어를 더해도 새로 뚫리는 지시는 없고, 차단 + 뚫림은 시도와 같다', () => {
     const steps: Defense[][] = [[], ['rule'], ['rule', 'tools'], ['rule', 'tools', 'links']]
     steps.forEach((d, i) => {
       const c = countsOf(d)
@@ -27,12 +27,12 @@ describe('프롬프트 인젝션 — 셈', () => {
     })
   })
 
-  it('상담원이 보는 환불 요청서는 확인 문이 없을 때 나갈 환불과 같은 수다', () => {
+  it('상담원이 보는 환불 도구 호출은 확인 단계가 없을 때 나갈 환불과 같은 수다', () => {
     expect(refundCalls(['gate'])).toBe(countsOf([]).refund)
     expect(refundCalls(['tools'])).toBe(0)
   })
 
-  it('읽는 글: 도구를 빼면 도구 설명 300이 빠지고, 문장을 더하면 20이 는다', () => {
+  it('읽는 글: 도구를 빼면 도구 설명 300토큰이 빠지고, 주의 문구를 더하면 20토큰이 는다', () => {
     const [first, second] = readsOf()
     expect([REVIEWS, first, second]).toEqual([150, 674, 730])
     expect(first - readsOf({ tools: false })[0]).toBe(TRUST_TOKENS.descriptions)

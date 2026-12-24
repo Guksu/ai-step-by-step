@@ -1,5 +1,5 @@
-// N1(docs/builder-engine.md 3절): 띠의 청크 괄호 · 덮개 셋 · 창 띠의 dense · dropped · movedFrom.
-// 1 ~ 18강은 이 값들을 쓰지 않는다 — 없으면 지금 그대로인 것은 배치 해시 테스트가 지킨다
+// N1(docs/builder-engine.md 3절): 띠의 청크 괄호, 덮개 셋, 창 띠의 dense·dropped·movedFrom.
+// 1~18강은 이 값들을 쓰지 않는다. 값이 없으면 지금 그대로인 것은 배치 해시 테스트가 확인한다
 import { describe, expect, it } from 'vitest'
 import { CAP, capacityLayout, DENSE, legendEntries, segOverlay, SPANS, spanRanges, spansHeight, spansReadable, TAGGED } from './strip'
 import type { StripEntity, StripSegment, StripSpan } from './types'
@@ -21,7 +21,7 @@ describe('청크 괄호(spans)', () => {
   const parts = capacityLayout({ entity: strip(doc, { capacity: 2000, hideRoom: true }), lang: 'ko', length: L }).parts
   const at = (id: string) => parts.find((p) => p.id === id)!
 
-  it('괄호의 바닥 범위는 시작 · 끝 구간의 경계이고, fromAt · toAt은 구간 안의 자리다', () => {
+  it('괄호의 바닥 범위는 시작 구간과 끝 구간의 경계이고, fromAt과 toAt은 구간 안의 자리다', () => {
     const spans: StripSpan[] = [
       { id: 'a', from: 'p1', to: 'p2' },
       { id: 'b', from: 'p2', to: 'p3', fromAt: 0.5, toAt: 0.25, row: 1, tone: 'bad', label: T('청크 2', 'Chunk 2') },
@@ -43,13 +43,13 @@ describe('청크 괄호(spans)', () => {
     expect(r.map((x) => x.row)).toEqual([0, 0])
   })
 
-  it('괄호 묶음의 높이: 없으면 0, 한 줄 18, 두 줄 32 — 표시 알약이 그만큼 더 뜬다', () => {
+  it('괄호 묶음의 높이는 없으면 0, 한 줄이면 18, 두 줄이면 32다. 표시 라벨이 그만큼 더 뜬다', () => {
     expect(spansHeight([])).toBe(0)
     expect(spansHeight([{ row: 0 }, { row: 0 }])).toBe(18)
     expect(spansHeight([{ row: 0 }, { row: 1 }])).toBe(32)
   })
 
-  it('괄호는 많아야 10개 — 넘으면 오류(괄호 20개는 좁은 무대에서 읽히지 않는다)', () => {
+  it('괄호는 많아야 10개이고, 넘으면 오류다(괄호 20개는 좁은 무대에서 읽히지 않는다)', () => {
     const many = (n: number): StripSpan[] => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, from: 'p1', to: 'p1' }))
     expect(SPANS.max).toBe(10)
     expect(() => spanRanges({ spans: many(10), parts })).not.toThrow()
@@ -69,15 +69,15 @@ describe('청크 괄호(spans)', () => {
   })
 })
 
-describe('덮개 셋(overlay · overlayAfter)', () => {
-  it('overlay를 덮개로 읽고, overlayAfter는 기다릴 흐름이다. 17강의 masked · maskAfter는 그대로 mask', () => {
+describe('덮개 셋(overlay, overlayAfter)', () => {
+  it('overlay를 덮개로 읽고, overlayAfter는 기다릴 흐름이다. 17강의 masked와 maskAfter는 그대로 mask다', () => {
     expect(segOverlay({ overlay: 'cache', overlayAfter: 'ask' })).toEqual({ pattern: 'cache', after: 'ask' })
     expect(segOverlay({ overlay: 'poison' })).toEqual({ pattern: 'poison' })
     expect(segOverlay({ masked: true, maskAfter: 'ask' })).toEqual({ pattern: 'mask', after: 'ask' })
     expect(segOverlay({})).toBeNull()
   })
 
-  it('이름표 띠의 구간에 덮개가 실리고, 범례는 덮개마다 다른 줄 · 다른 견본이다', () => {
+  it('이름표 띠의 구간에 덮개가 실리고, 범례는 덮개마다 줄과 예시가 다르다', () => {
     const e = strip([seg('notes', 600, { role: 'system', overlay: 'cache' }), seg('date', 10, { role: 'system' }), seg('review', 200, { overlay: 'poison' }), seg('old', 300, { role: 'model', overlay: 'summary' }), seg('notes2', 600, { role: 'system' })])
     const parts = capacityLayout({ entity: { ...e, capacity: 4000 }, lang: 'ko', length: L }).parts
     expect(parts.find((p) => p.id === 'notes')!.overlay).toEqual({ pattern: 'cache' })
@@ -86,7 +86,7 @@ describe('덮개 셋(overlay · overlayAfter)', () => {
   })
 })
 
-describe('창 띠(capacity + tagged)의 dense · dropped · movedFrom', () => {
+describe('창 띠(capacity + tagged)의 dense, dropped, movedFrom', () => {
   const tags = (n: number) => Array.from({ length: n }, (_, i) => seg(`tag${i}`, 3, { role: i % 2 ? 'model' : 'user', tag: true }))
   const turns = [...tags(1), seg('ask1', 30, { role: 'user' }), ...tags(1).map((s) => ({ ...s, id: 't2' })), seg('ans1', 40, { role: 'model' }), seg('ask2', 20, { role: 'user' })]
 
@@ -102,7 +102,7 @@ describe('창 띠(capacity + tagged)의 dense · dropped · movedFrom', () => {
     expect(len(dense, 'ask2')).toBeLessThan(len(plain, 'ask2'))
   })
 
-  it('밀려난 구간은 띠에서 빠져 시작점 앞(−x)에 놓이고, 길이와 떠난 자리(home)는 빼기 전 띠에서 잰다', () => {
+  it('밀려난 구간은 띠에서 빠져 시작점 앞(−x)에 놓이고, 길이와 원래 자리(home)는 빼기 전 띠에서 잰다', () => {
     const all = strip(turns, { capacity: 1000 })
     const before = capacityLayout({ entity: all, lang: 'ko', length: L })
     const gone = strip(turns.map((s) => (s.id === 'ask1' ? { ...s, dropped: true as const } : s)), { capacity: 1000 })
@@ -114,11 +114,11 @@ describe('창 띠(capacity + tagged)의 dense · dropped · movedFrom', () => {
     expect(c.dropped[0].x1 - c.dropped[0].x0).toBeCloseTo(was.x1 - was.x0, 6)
     expect(c.dropped[0].x1).toBeCloseTo(-CAP.dropGap, 6)
     expect(c.dropCapped).toBe(false)
-    // 범례 끝에 밀려남 한 줄(합)
+    // 범례 끝에 밀려남 한 줄(합)이 온다
     expect(legendEntries({ entity: gone, lang: 'ko' }).at(-1)).toMatchObject({ label: '밀려남', value: '30', swatch: 'dropped' })
   })
 
-  it('밀려난 것이 많으면 더미는 상한까지만(2강과 같은 규칙)', () => {
+  it('밀려난 것이 많으면 더미는 상한까지만 그린다(2강과 같은 규칙)', () => {
     const big = strip([seg('a', 600), seg('b', 300, { dropped: true }), seg('c', 300, { dropped: true }), seg('d', 50)], { capacity: 1300 })
     const c = capacityLayout({ entity: big, lang: 'ko', length: L })
     const total = c.dropped.reduce((a, p) => a + (p.x1 - p.x0), 0)
@@ -126,7 +126,7 @@ describe('창 띠(capacity + tagged)의 dense · dropped · movedFrom', () => {
     expect(c.dropCapped).toBe(true)
   })
 
-  it('옮겨 온 구간(movedFrom)이 창 띠의 구간에 실린다 — 요약 하나로 여럿이 모인다', () => {
+  it('옮겨 온 구간(movedFrom)이 창 띠의 구간에 실린다. 요약 하나로 여럿이 모인다', () => {
     const e = strip([seg('summary', 120, { role: 'model', overlay: 'summary', movedFrom: ['ans1', 'ask1'] }), seg('ask2', 20, { role: 'user' })], { capacity: 1000 })
     const p = capacityLayout({ entity: e, lang: 'ko', length: L }).parts.find((x) => x.id === 'summary')!
     expect(p.movedFrom).toEqual(['ans1', 'ask1'])

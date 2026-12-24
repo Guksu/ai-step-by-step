@@ -1,5 +1,5 @@
-// 한도·재시도·관측(07의 마지막)의 글 규칙과 숫자. 설계는 docs/lessons/34-limits-retries-observability.md, 글 규칙은 docs/writing.md 7.36절.
-// 레슨 공통 검사(두 언어 · 배치 · 바뀐 것 · 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
+// 한도·재시도·모니터링(운영 모듈의 마지막)의 글 규칙과 숫자. 설계는 docs/lessons/34-limits-retries-observability.md, 글 규칙은 docs/writing.md 7.36절.
+// 레슨 공통 검사(두 언어, 배치, 달라진 점, 돈)는 lessons.test.ts에서 하고, 여기서는 이 레슨만의 규칙을 본다
 import { describe, expect, it } from 'vitest'
 import { fitScenes, layoutScene } from '../../engine/layout'
 import type { BarsEntity, BubbleEntity, PanelEntity, Scene, TimelineEntity } from '../../engine/types'
@@ -13,7 +13,7 @@ import { DOT, LESSON_34, limitsRetriesObservability as lesson, rateView } from '
 const step = (n: number) => lesson.steps[n - 1]
 const plain = (t: string) => t.replace(/<[^>]+>/g, '')
 const bodyOf = (n: number, lang: 'ko' | 'en' = 'ko') => step(n).body.map((b) => plain(b[lang])).join(' ')
-/** 본문 · 콜아웃 · 제목 · 목표(만드는 사람에게 상자 · 바뀐 것은 빼고) */
+/** 본문, 콜아웃, 제목, 목표(개발자 노트와 달라진 점은 뺀다) */
 const proseText = (lang: 'ko' | 'en') =>
   [...lesson.steps.flatMap((s) => [s.title, ...s.body, ...(s.callout ? [s.callout.text] : [])]), ...lesson.goals.map((g) => g.text)].map((t) => plain(t[lang]))
 const chipOf = (m: Metrics) =>
@@ -26,8 +26,8 @@ const inStage = (n: number) => ['phone', 'bot', 'main', 'backup'].filter((id) =>
 /** 흐름마다 [선, 점의 수, 돌아오는 점의 수] */
 const dots = (s: Scene) => s.flows.map((f) => [f.route[0], f.count, f.failAt?.length ?? 0])
 
-describe('한도·재시도·관측 — 숫자와 장면', () => {
-  it('만드는 사람 길, 10단계, 목표는 2 · 4 · 5 · 7 · 9단계', () => {
+describe('한도·재시도·모니터링: 숫자와 장면', () => {
+  it('개발자 과정, 10단계, 목표는 2·4·5·7·9단계', () => {
     expect(lesson.steps.map((s) => s.chapter)).toEqual(['problem', 'setup', 'problem', 'technique', 'insight', 'solution', 'tradeoff', 'problem', 'solution', 'recap'])
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('limits-retries-observability')).toMatchObject({ ready: true, steps: lesson.steps.length })
@@ -35,7 +35,7 @@ describe('한도·재시도·관측 — 숫자와 장면', () => {
     expect(LESSON_34.NEXT_READY?.id).toBe('what-not-to-share')
   })
 
-  it('지표 칩(설계 4절). 시간은 뜻을 푸는 5단계부터 나오고, 질문 하나를 보는 9단계는 비운다', () => {
+  it('지표 칩(설계 4절). 시간은 뜻을 설명하는 5단계부터 나오고, 질문 하나를 보는 9단계는 비운다', () => {
     const backup = ['300번', '0번', '100%', '1.2초']
     expect(lesson.steps.map((s) => chipOf(s.metrics))).toEqual([
       ['300번', '0번', '50%', null],
@@ -53,7 +53,7 @@ describe('한도·재시도·관측 — 숫자와 장면', () => {
     expect(bad).toEqual(['1 rate', '2 rate', '3 rejected', '3 rate', '5 late', '7 rate'])
   })
 
-  it('대신할 모델은 6단계부터 서고, 한도 배지는 2단계부터 붙는다', () => {
+  it('대체 모델은 6단계부터 서고, 한도 배지는 2단계부터 붙는다', () => {
     expect(lesson.steps.map((_, i) => inStage(i + 1).join(' '))).toEqual([...Array(5).fill('phone bot main'), ...Array(5).fill('phone bot main backup')])
     expect(lesson.steps.map((s) => s.scene.entities.main.badges?.length ?? 0)).toEqual([0, ...Array(9).fill(1)])
     expect(step(6).scene.entities.backup.badges).toEqual(step(6).scene.entities.main.badges)
@@ -81,7 +81,7 @@ describe('한도·재시도·관측 — 숫자와 장면', () => {
     }
   })
 
-  it('7단계 만져 보기: 처음 값은 단계의 그림과 같고, 두 한도를 합친 10개를 넘으면 답을 받는 몫이 내려간다', () => {
+  it('7단계 직접 해 보기: 처음 값은 단계의 그림과 같고, 두 한도를 합친 10개를 넘으면 답을 받는 비율이 내려간다', () => {
     expect(chipOf(rateView(2).metrics)).toEqual(chipOf(step(7).metrics))
     expect(RATES.map((_, i) => chipOf(rateView(i).metrics)[2])).toEqual(['100%', '100%', '70%', '54%'])
     for (const [i] of RATES.entries()) {
@@ -96,7 +96,7 @@ describe('한도·재시도·관측 — 숫자와 장면', () => {
     WAITS.slice(1).forEach((w, i) => expect(w).toBe(WAITS[i] * 2))
   })
 
-  it('8단계 문의의 밑줄은 글 안에 있고, 9단계 시간 줄은 빠진 글자가 없다', () => {
+  it('8단계 문의의 밑줄은 글 안에 있고, 9단계 타임라인은 빠진 글자가 없다', () => {
     const doc = card<BubbleEntity>(8, 'complaint')
     for (const lang of LANGS) for (const m of doc.marks!) expect((doc.text as Record<string, string>)[lang]).toContain((m.text as Record<string, string>)[lang])
     expect(card<TimelineEntity>(9, 'trace').rows.map((r) => r.bars.length)).toEqual([2, 2, 1])
@@ -109,7 +109,7 @@ describe('한도·재시도·관측 — 숫자와 장면', () => {
     }
   })
 
-  it('넓은 무대에서 챗봇 → 대신할 모델은 상자 뒤로 꺾이지 않는 곧은 선이다', () => {
+  it('넓은 무대에서 챗봇 → 대체 모델은 상자 뒤로 꺾이지 않는 곧은 선이다', () => {
     for (const [width, height] of SIZES.filter(([w]) => w >= 600)) {
       const fit = fitScenes({ scenes: lessonScenes(lesson), width, height })
       expect(layoutScene({ scene: step(6).scene, lang: 'ko', width, height, fit }).links.backup.floor, `${width}`).toHaveLength(2)
@@ -117,17 +117,17 @@ describe('한도·재시도·관측 — 숫자와 장면', () => {
   })
 })
 
-describe('한도·재시도·관측 — 글', () => {
-  it('숫자가 견본이라고 1단계에서 말한다', () => {
-    expect(bodyOf(1)).toContain('견본')
+describe('한도·재시도·모니터링: 글', () => {
+  it('숫자가 예시라고 1단계에서 말한다', () => {
+    expect(bodyOf(1)).toContain('예시')
     expect(bodyOf(1, 'en')).toContain('examples')
   })
 
-  it('한도 · 재시도 · 관측은 뜻을 말하는 단계(2 · 3 · 9)부터 쓴다', () => {
+  it('한도, 재시도, 모니터링은 뜻을 설명하는 단계(2·3·9)부터 쓴다', () => {
     const terms: [number, RegExp, RegExp][] = [
       [2, /한도/, /\blimits?\b/i],
       [3, /재시도/, /\bretr(y|ies|ying)\b/i],
-      [9, /관측/, /observability/i],
+      [9, /모니터링/, /observability/i],
     ]
     for (const [from, ko, en] of terms) {
       for (let n = 1; n < from; n += 1) {
@@ -140,7 +140,7 @@ describe('한도·재시도·관측 — 글', () => {
     }
   })
 
-  it('본문에는 p95 · 백오프 · 지터 · 트레이스 · 429 같은 말을 쓰지 않는다(만드는 사람에게 상자에만)', () => {
+  it('본문에는 p95, 백오프, 지터, 트레이스, 429 같은 말을 쓰지 않는다(개발자 노트에만 쓴다)', () => {
     for (const lang of LANGS) for (const t of proseText(lang)) expect(t).not.toMatch(/\b(p95|p50|API|HTTP|429|backoff|jitter|trace|span)\b|백오프|지터|트레이스|스팬|트래픽|피크/)
   })
 

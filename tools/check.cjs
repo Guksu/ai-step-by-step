@@ -1,11 +1,11 @@
 // 레슨 하나의 브라우저 확인(배치·글자 크기·이름·axe·콘솔 오류·동작 줄이기).
 // node check.cjs <빌드> --lesson <id> [--quick] [--widths ..] [--langs ..] [--themes ..] [--no-axe] [--no-motion] [--workers 4] [--out 폴더] [--wait 1200]
 //   --quick: 폭 320·390·1024·1440 × ko·en × 밝은 테마. 기본(전체): 8폭 × ko·en × 밝음·어두움.
-//   ① 멈춘 그림(동작 줄이기 + 가짜 시계로 끝까지): 단계마다(조작 값 포함) 넘침·최소 글자·무대 밖·겹침·화살촉·글 넘침·괄호 이름,
+//   ① 멈춘 그림(동작 줄이기를 켜고 가짜 시계를 끝까지 돌림): 단계마다(조작 값 포함) 넘침·최소 글자·무대 밖·겹침·화살촉·글 넘침·괄호 이름,
 //     선 이름(가장 넓은 폭과 같은 배치 방식인데 빠진 것), axe, 무한 반복·긴 움직임(동작 줄이기에서), 움직이는 패킷
 //   ② 움직이는 그림(보통 움직임, 실제 시간, 단계마다 --wait ms): 콘솔 오류·넘침·무대 밖·최소 글자
-// 빌드: 작업 트리(dist/가 있는 곳) 또는 dist 폴더. 단계 수는 그 빌드의 modules.ts에서.
-// --dev: 작업 트리의 개발 서버(vite)로 견본 무대(#/_parts/sample/…)를 돈다. --all 또는 --lessons chunks,doc(견본 id). 단계 수는 견본 목록에서
+// 빌드: 작업 트리(dist/가 있는 곳) 또는 dist 폴더. 단계 수는 그 빌드의 modules.ts에서 읽는다.
+// --dev: 작업 트리의 개발 서버(vite)로 예시 무대(#/_parts/sample/…)를 확인한다. --all 또는 --lessons chunks,doc(예시 id). 단계 수는 예시 목록에서 읽는다
 const fs = require('fs')
 const path = require('path')
 const L = require('./lib.cjs')
@@ -29,7 +29,7 @@ const WAIT = +(args.wait ?? 1200)
 const axePath = [build.root && path.join(build.root, 'node_modules', 'axe-core', 'axe.min.js'), path.join(__dirname, '..', 'tools-wt', 'node_modules', 'axe-core', 'axe.min.js')].find((p) => p && fs.existsSync(p))
 const AXE = !args['no-axe'] && axePath ? fs.readFileSync(axePath, 'utf8') : null
 
-// ── 재기(앞선 레슨 확인 check12의 일반판) ───────────────
+// ── 재기(앞선 레슨 확인 스크립트 check12를 일반화한 것) ───────────────
 const measure = (page) =>
   page.evaluate(() => {
     const doc = document.documentElement
@@ -63,7 +63,7 @@ const measure = (page) =>
         const y = f.r.top + (f.r.height * j) / 4
         for (const el of document.elementsFromPoint(x, y)) {
           if (!svg.contains(el) || el.closest('.stack-slab.is-off') || el.closest('.stage-packets')) continue
-          // 바닥 영역(N6)은 몸이 아니다 — 그 안에 선 물건의 알약이 영역 위에 놓이는 것이 정상이다
+          // 바닥 영역(N6)은 몸이 아니므로 그 안에 선 물건의 라벨이 영역 위에 놓이는 것이 정상이다
           const thing = el.closest('.thing:not(.kind-zone)')
           if (thing && !thing.classList.contains('is-ghost') && !el.closest('.thing-crossfade') && !el.closest('.stack-bracket')) overlaps.add(`${f.id}×${thing.dataset.entity}`)
           if (el.closest('.stack-bracket')) overlaps.add(`${f.id}×bracket`)
@@ -126,7 +126,7 @@ const measure = (page) =>
 /** 동작 줄이기에서 보인 움직임(settle이 끝내기 전에 적어 둔 것)을 읽고 비운다 */
 const motionSeen = (page) => page.evaluate(() => { const s = [...(window.__motionSeen || [])]; window.__motionSeen = new Set(); return s })
 
-/** axe — 가짜 시계가 멈춰 있으면 axe의 타이머가 돌지 않아, 도는 동안 시계를 조금씩 민다 */
+/** axe를 돌린다. 가짜 시계가 멈춰 있으면 axe의 타이머가 돌지 않으므로, 도는 동안 시계를 조금씩 앞으로 보낸다 */
 const runAxe = async (page) => {
   await page.addScriptTag({ content: AXE })
   let done = false
@@ -182,7 +182,7 @@ const runAxe = async (page) => {
     row.minFontPage = Math.min(...Object.values(row.steps).map((x) => x.minFontPage))
     row.overflowX = Math.max(0, ...Object.values(row.steps).map((x) => x.overflowX))
     report.matrix.push(row)
-    console.log(`${lesson.id} ${w} ${lang} ${theme}: 넘침 ${row.overflowX} · 글자 ${row.minFont}/${row.minFontPage} · 문제 ${row.problems.length} · axe ${row.axe.length} · 오류 ${errors.length}${row.problems.length ? ' — ' + row.problems.slice(0, 3).join(' | ') : ''}`)
+    console.log(`${lesson.id} ${w} ${lang} ${theme}: 넘침 ${row.overflowX} · 글자 ${row.minFont}/${row.minFontPage} · 문제 ${row.problems.length} · axe ${row.axe.length} · 오류 ${errors.length}${row.problems.length ? ': ' + row.problems.slice(0, 3).join(' | ') : ''}`)
     await ctx.close()
   })
 
@@ -217,7 +217,7 @@ const runAxe = async (page) => {
         }
       } catch (e) { row.problems.push(`실행 오류: ${e.message.split('\n')[0]}`) }
       report.motion.push(row)
-      console.log(`[움직임] ${lesson.id} ${w} ${lang}: 문제 ${row.problems.length} · 오류 ${errors.length}${errors.length ? ' — ' + errors.slice(0, 2).join(' | ') : ''}`)
+      console.log(`[움직임] ${lesson.id} ${w} ${lang}: 문제 ${row.problems.length} · 오류 ${errors.length}${errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''}`)
       await ctx.close()
     })
   }
@@ -228,7 +228,7 @@ const runAxe = async (page) => {
   sortRows(report.matrix); sortRows(report.motion)
   const bad = report.matrix.filter((r) => r.problems.length || r.axe.length || r.errors.length).length + report.motion.filter((r) => r.problems.length || r.errors.length).length
   const md = [
-    `# 브라우저 확인 — ${report.lessons.join(', ')} (${quick ? '빠른' : '전체'})`,
+    `# 브라우저 확인: ${report.lessons.join(', ')} (${quick ? '빠른' : '전체'})`,
     ``,
     `- 빌드: ${build.dist}`,
     `- 멈춘 그림: 폭 ${widths.join('·')} × ${langs.join('·')} × ${themes.join('·')} (동작 줄이기, 조작 값 포함)${AXE ? ' + axe' : ''}`,
@@ -242,7 +242,7 @@ const runAxe = async (page) => {
     ...(report.motion.length ? ['| 움직임: 레슨 | 폭 | 언어 | 문제 | 콘솔 오류 |', '|---|---|---|---|---|', ...report.motion.map((r) => `| ${r.lesson} | ${r.width} | ${r.lang} | ${r.problems.length} | ${r.errors.length} |`), ''] : []),
     `## 자세히`,
     ``,
-    `(참고) 선 이름: 가장 넓은 폭과 같은 배치 방식인데 이름 알약이 없는 선. 자리가 모자라 일부러 빼는 경우가 많아 실패로 세지 않는다 — 꼭 있어야 하는 이름인지 보고 판단한다.`,
+    `(참고) 선 이름: 가장 넓은 폭과 같은 배치 방식인데 이름 라벨이 없는 선. 자리가 모자라 일부러 빼는 경우가 많아 실패로 세지 않는다. 꼭 있어야 하는 이름인지 보고 판단한다.`,
     ``,
     ...[...report.matrix, ...report.motion]
       .filter((r) => r.problems.length || r.axe?.length || r.errors.length || r.notes?.length).flatMap((r) => [

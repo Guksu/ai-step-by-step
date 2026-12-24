@@ -1,9 +1,9 @@
-// 바뀐 파일로 영향받을 수 있는 레슨을 고른다(보수적으로 — 모르면 전부).
+// 바뀐 파일로 영향받을 수 있는 레슨을 고른다. 판단할 수 없으면 모든 레슨을 고른다.
 // node affected.cjs [--repo 저장소] <기준>[..<대상>] [--ids] [--json] [--no-runtime]
 //   <기준>만 주면 기준 ↔ 지금 작업 트리(커밋하지 않은 변경과 새 파일 포함). 예: main, main..HEAD, HEAD~3..HEAD
 //   --ids: diff.cjs에 그대로 넘길 인자만 찍는다(--lessons a,b 또는 --all 또는 --none)
-//   --no-runtime: 엔진 부품 → 레슨 지도를 만들 때 레슨 데이터를 실제로 불러오지 않는다(그러면 엔진 변경은 전부)
-// git은 읽기만 한다(diff·show·ls-files). 저장소에 아무것도 쓰지 않는다(vite 캐시도 임시 폴더로).
+//   --no-runtime: 엔진 요소를 어느 레슨이 쓰는지 찾을 때 레슨 데이터를 실제로 불러오지 않는다(그러면 엔진 변경은 모든 레슨을 고른다)
+// git은 읽기만 한다(diff·show·ls-files). 저장소에 아무것도 쓰지 않는다(vite 캐시도 임시 폴더에 둔다).
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
@@ -56,7 +56,7 @@ const hunks = (file) => {
     const [o, oc, n, nc] = [+m[1], m[2] === undefined ? 1 : +m[2], +m[3], m[4] === undefined ? 1 : +m[4]]
     for (let k = 0; k < oc; k++) oldLines.push(o + k)
     for (let k = 0; k < nc; k++) newLines.push(n + k)
-    // 지운 줄만 있는 덩어리: 새 파일에서는 그 자리(n) 앞뒤 선언이 바뀐 것으로
+    // 지운 줄만 있는 덩어리는 새 파일의 그 자리(n) 앞뒤 선언이 바뀐 것으로 본다
     if (nc === 0) newLines.push(Math.max(1, n))
   }
   return { oldLines, newLines, raw: text }
@@ -102,7 +102,7 @@ const changedNames = (file) => {
   return { names: exported, privateNames: [...runtime].filter((n) => !exported.has(n)), typeOnlyNames: [...hit].filter((n) => !runtime.has(n)), header, isNew: oldText === null, isGone: newText === null }
 }
 
-// ── 레슨 데이터에서 엔진 부품 쓰임 지도(실제로 불러와서) ──────
+// ── 레슨마다 쓰는 엔진 요소(레슨 데이터를 실제로 불러와서) ──────
 const runtimeFeatures = async () => {
   const viteEntry = [path.join(repo, 'node_modules', 'vite'), path.join(__dirname, '..', 'tools-wt', 'node_modules', 'vite')].find((p) => fs.existsSync(p))
   if (!viteEntry) throw new Error('vite를 찾지 못했다')
@@ -140,10 +140,10 @@ const runtimeFeatures = async () => {
   }
 }
 
-// 엔진 파일 → 그 부품을 쓰는 레슨을 고르는 조건. 여기 없는 엔진 파일은 전부
+// 엔진 파일 → 그 요소를 쓰는 레슨을 고르는 조건. 여기 없는 엔진 파일이 바뀌면 모든 레슨을 고른다
 const ENGINE_FEATURE = {
   'src/engine/entities/Bars.tsx': ['막대(bars)', (f) => f.kinds.has('bars')],
-  'src/engine/entities/Blank.tsx': ['빈 칸(blank)', (f) => f.kinds.has('blank')],
+  'src/engine/entities/Blank.tsx': ['빈칸(blank)', (f) => f.kinds.has('blank')],
   'src/engine/entities/Board.tsx': ['판(board)', (f) => f.kinds.has('board')],
   'src/engine/entities/Bubble.tsx': ['말풍선(bubble)', (f) => f.kinds.has('bubble')],
   'src/engine/entities/Curve.tsx': ['곡선(curve)', (f) => f.kinds.has('curve')],
@@ -153,8 +153,8 @@ const ENGINE_FEATURE = {
   'src/engine/entities/Packet.tsx': ['패킷(flows)', (f) => f.flows],
   'src/engine/strip.ts': ['띠(strip)', (f) => f.kinds.has('strip')],
   'src/engine/mapLayout.ts': ['지도(map)', (f) => f.kinds.has('map')],
-  'src/engine/rowLayout.ts': ['낱말 줄(row)', (f) => f.kinds.has('row')],
-  'src/engine/stackLayout.ts': ['층 더미(stack)', (f) => f.kinds.has('stack')],
+  'src/engine/rowLayout.ts': ['단어 줄(row)', (f) => f.kinds.has('row')],
+  'src/engine/stackLayout.ts': ['층을 쌓은 기둥(stack)', (f) => f.kinds.has('stack')],
   'src/engine/packets.ts': ['패킷(flows)', (f) => f.flows],
 }
 
@@ -191,39 +191,39 @@ const ENGINE_FEATURE = {
       const ids = [...raw.matchAll(/^[+-].*L\(\s*'([^']+)'/gm)].map((m) => m[1])
       for (const id of new Set(ids)) {
         if (lessonIds.includes(id)) add(id, '모듈 목록(modules.ts)의 그 레슨 줄')
-        // 앞 레슨의 마지막 단계에 "다음: …" 단추가 있다
+        // 앞 레슨의 마지막 단계에 "다음: …" 버튼이 있다
         const i = lessonIds.indexOf(id)
-        if (i > 0) add(lessonIds[i - 1], `다음 레슨(${id})의 이름·준비 상태가 마지막 단계의 "다음" 단추에 나온다`)
+        if (i > 0) add(lessonIds[i - 1], `다음 레슨(${id})의 이름·준비 상태가 마지막 단계의 "다음" 버튼에 나온다`)
       }
       if (!ids.length) allWhy.push('modules.ts(레슨 줄이 아닌 곳)')
-      notes.push('modules.ts가 바뀌면 옆 목록(사이드바)·첫 화면은 모든 레슨에서 바뀐다 — 비교할 때 --mask .sidebar')
+      notes.push('modules.ts가 바뀌면 옆 목록(사이드바)·첫 화면은 모든 레슨에서 바뀐다. 비교할 때 --mask .sidebar를 쓴다')
       continue
     }
     if (f.startsWith('src/course/lib/')) {
       if (f === 'src/course/lib/index.ts') { allWhy.push(`${f}(다시 내보내기 목록)`); continue }
       const c = changedNames(f)
-      if (c.isNew) { notes.push(`${f}: 새 파일 — 쓰는 레슨만`) }
+      if (c.isNew) { notes.push(`${f}: 새 파일이라 쓰는 레슨만 고른다`) }
       libChanged.set(f, c)
       continue
     }
     if (f === 'src/course/types.ts' || f === 'src/engine/types.ts') {
       const c = changedNames(f)
       if (c.names.size) allWhy.push(`${f}(런타임 값 ${[...c.names].join(', ')})`)
-      else notes.push(`${f}: 타입만 바뀜(${c.typeOnlyNames.join(', ') || '머리말'}) — 그림에는 영향 없음, 빌드가 확인한다`)
+      else notes.push(`${f}: 타입만 바뀜(${c.typeOnlyNames.join(', ') || '머리말'}). 그림에는 영향이 없고 빌드에서 확인한다`)
       continue
     }
     if (ENGINE_FEATURE[f]) {
       const [name, pred] = ENGINE_FEATURE[f]
-      if (!features) { allWhy.push(`${f}(엔진 — 쓰임 지도 없음)`); continue }
+      if (!features) { allWhy.push(`${f}(엔진, 어느 레슨이 쓰는지 알 수 없음)`); continue }
       const ids = Object.entries(features).filter(([, ft]) => pred(ft)).map(([id]) => id)
-      for (const id of ids) add(id, `${f} — ${name}을 쓴다`)
+      for (const id of ids) add(id, `${f}: ${name}을 쓴다`)
       if (!ids.length) notes.push(`${f}: ${name}을 쓰는 준비된 레슨이 없다`)
       continue
     }
     allWhy.push(`${f}(${f.startsWith('src/engine/') ? '엔진 공통' : f.startsWith('src/styles/') ? '스타일' : f.startsWith('src/ui/') ? '화면 틀' : '공통'})`)
   }
 
-  // lib 이름이 다른 lib 파일로 번진다(그 이름을 쓰는 선언이 다시 바뀐 이름이 된다), 그다음 레슨 파일
+  // 바뀐 lib 이름을 쓰는 다른 lib 선언도 바뀐 이름으로 본다. 더 늘지 않을 때까지 되풀이한 뒤 레슨 파일을 본다
   if (libChanged.size) {
     const libDir = path.join(repo, 'src', 'course', 'lib')
     const libFiles = fs.readdirSync(libDir).filter((n) => n.endsWith('.ts') && !n.endsWith('.test.ts') && n !== 'index.ts').map((n) => `src/course/lib/${n}`)
@@ -261,7 +261,7 @@ const ENGINE_FEATURE = {
   if (args.json) { console.log(JSON.stringify({ range, changed, all, allWhy, lessons: picked, reasons: Object.fromEntries([...hits].map(([k, v]) => [k, [...v]])), notes, ignored }, null, 1)); return }
   if (args.ids) { console.log(all ? '--all' : picked.length ? `--lessons ${picked.join(',')}` : '--none'); return }
   console.log(`범위: ${range}${head ? '' : ' ↔ 작업 트리'} · 바뀐 파일 ${changed.length}개`)
-  if (all) console.log(`\n전부(${lessonIds.length}개 레슨) — 까닭:\n  ${allWhy.join('\n  ')}`)
+  if (all) console.log(`\n전부(${lessonIds.length}개 레슨). 이유:\n  ${allWhy.join('\n  ')}`)
   if (hits.size) {
     console.log(`\n${all ? '그중 직접 걸린 레슨' : '영향받을 수 있는 레슨'}:`)
     for (const id of lessonIds) if (hits.has(id)) console.log(`  ${id}\n    - ${[...hits.get(id)].join('\n    - ')}`)

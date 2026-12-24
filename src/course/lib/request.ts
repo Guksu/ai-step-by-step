@@ -1,27 +1,27 @@
-// 10강 — 구체적으로 말하기. 숫자는 견본이고 설계(docs/lessons/10-being-specific.md) 3절의 표에서 온다.
-// 운영자가 모델에게 쓴 부탁은 조각(부탁 한 줄 · 사실 · 목적 · 읽는 사람 · 형식 · 8단계의 가게 이야기)으로 이어진다.
-// 본문·칩·띠 제목·범례·말풍선·정산표가 모두 여기서 센다 — 두 언어의 토큰 수는 같다(1강처럼 맞췄다).
-// 날짜는 8강의 DATES를 그대로 쓰고, 다시 보내기 시작하는 날만 더한다.
+// 10강: 구체적으로 말하기. 숫자는 예시이고 설계(docs/lessons/10-being-specific.md) 3절의 표에서 온다.
+// 운영자가 모델에게 쓴 프롬프트는 여러 조각(부탁 한 줄, 사실, 목적, 읽는 사람, 형식, 8단계의 가게 이야기)을 이어 붙인 글이다.
+// 본문·칩·띠 제목·범례·말풍선·요약표의 수는 모두 여기서 계산한다. 두 언어의 토큰 수는 1강처럼 같게 맞췄다.
+// 날짜는 8강의 DATES를 그대로 쓰고, 배송을 다시 시작하는 날만 더한다.
 import type { Text } from '../../engine/types'
 import { DATES } from './training'
 
 /** 운영자가 안내문을 부탁한 날(8강의 오늘 12월 8일 다음 날) */
 export const ASKED_ON = { ko: '12월 9일', en: 'December 9' } as const
 
-/** 연말 마감 뒤 주문을 다시 보내기 시작하는 날 */
+/** 연말 마감 뒤에 들어온 주문을 보내기 시작하는 날 */
 export const RESTART = { ko: '1월 2일', en: 'January 2', short: 'Jan 2' } as const
 
-/** 첫 부탁에 빠져 있던 네 가지(띠의 빈자리 차례) */
+/** 첫 프롬프트에서 빠진 네 가지 정보(띠에 놓이는 차례) */
 export const PIECES = ['facts', 'goal', 'reader', 'format'] as const
 export type RequestPiece = (typeof PIECES)[number]
 
-/** 조각마다의 토큰 수 */
+/** 조각별 토큰 수 */
 export const PIECE_TOKENS = { ask: 9, facts: 24, goal: 14, reader: 13, format: 15, story: 300 } as const
 
-/** 가게 이야기가 시작되는 해(8단계 답의 셋째 문장이 이 해를 옮긴다) */
+/** 가게를 시작한 해(8단계 답의 셋째 문장에도 이 해가 나온다) */
 export const STORY_YEAR = 2015
 
-/** 부탁의 조각 글 */
+/** 프롬프트를 이루는 조각의 글 */
 export const REQUEST: Record<'ask' | RequestPiece | 'story', Text> = {
   ask: { ko: '연말 배송 안내문 잘 써 줘요.', en: 'Write a good holiday shipping notice.' },
   facts: {
@@ -37,18 +37,18 @@ export const REQUEST: Record<'ask' | RequestPiece | 'story', Text> = {
   },
 }
 
-/** 부탁 하나: 네 가지 가운데 넣은 것, 가게 이야기를 붙였는지 */
+/** 프롬프트 하나: 네 가지 가운데 넣은 것과 가게 이야기를 붙였는지 */
 export type RequestPlan = { pieces: readonly RequestPiece[]; story?: boolean }
 
-/** 부탁 길이(토큰): 부탁 한 줄 + 넣은 조각 + 가게 이야기 */
+/** 프롬프트 길이(토큰): 부탁 한 줄 + 넣은 조각 + 가게 이야기 */
 export const requestLength = ({ pieces, story = false }: RequestPlan) =>
   PIECE_TOKENS.ask + pieces.reduce((a, p) => a + PIECE_TOKENS[p], 0) + (story ? PIECE_TOKENS.story : 0)
-/** 준 정보: 네 가지 가운데 부탁에 든 수 */
+/** 칩 "넣은 정보": 네 가지 가운데 프롬프트에 넣은 수 */
 export const infoGiven = ({ pieces }: RequestPlan) => pieces.length
-/** 다시 물음(견본): 빈자리 하나에 한 번, 가게 이야기가 답에 끼어들면 한 번 더 */
+/** 칩 "수정 요청"(예시 값): 빠진 정보 하나에 한 번, 가게 이야기가 답에 끼어들면 한 번 더 */
 export const reAsks = ({ pieces, story = false }: RequestPlan) => PIECES.length - pieces.length + (story ? 1 : 0)
 
-/** 단계마다의 부탁: 1~3단계 · 4단계(사실) · 5단계(목적 · 읽는 사람) · 6단계(형식) · 8단계(가게 이야기) */
+/** 단계별 프롬프트: 1~3단계, 4단계(사실), 5단계(목적, 읽는 사람), 6단계(형식), 8단계(가게 이야기) */
 export const STAGES: RequestPlan[] = [
   { pieces: [] },
   { pieces: ['facts'] },
@@ -61,7 +61,7 @@ export const STAGES: RequestPlan[] = [
 
 export type Answer = { text: Text; sentences: number; tokens: number }
 
-/** A 부탁만 · B + 사실 · C + 목적 · 읽는 사람 · D 네 가지 모두 · E + 가게 이야기 */
+/** A는 부탁만 보냈을 때의 답이다. B는 사실, C는 목적과 읽는 사람, D는 형식까지 네 가지 모두, E는 가게 이야기까지 넣었을 때의 답이다 */
 export const ANSWERS: Record<'A' | 'B' | 'C' | 'D' | 'E', Answer> = {
   A: {
     text: {
@@ -105,7 +105,7 @@ export const ANSWERS: Record<'A' | 'B' | 'C' | 'D' | 'E', Answer> = {
   },
 }
 
-/** E의 셋째 문장 — 가게 이야기가 답에 끼어든 자리(8단계 말풍선의 표시) */
+/** E의 셋째 문장. 가게 이야기가 답에 끼어든 문장이라 8단계 말풍선에서 표시한다 */
 export const STORY_SENTENCE: Text = {
   ko: `${STORY_YEAR}년부터 함께해 주셔서 고마워요.`,
   en: `Thank you for being with us since ${STORY_YEAR}.`,
@@ -115,7 +115,7 @@ export const STORY_SENTENCE: Text = {
 export const OMIT = ['none', ...PIECES] as const
 export type OmitId = (typeof OMIT)[number]
 
-/** 하나를 뺀 부탁의 답. 없음 = D, 형식을 빼면 = C. 사실 · 목적 · 읽는 사람을 뺀 답의 토큰 수(28 · 34 · 40)는 이 레슨이 정한 견본이다 */
+/** 하나를 뺀 프롬프트의 답. 아무것도 빼지 않으면 D, 형식을 빼면 C다. 사실, 목적, 읽는 사람을 뺀 답의 토큰 수(28, 34, 40)는 이 레슨에서 정한 예시 값이다 */
 export const OMIT_ANSWERS: Record<OmitId, Answer> = {
   none: ANSWERS.D,
   facts: {
@@ -145,7 +145,7 @@ export const OMIT_ANSWERS: Record<OmitId, Answer> = {
   format: ANSWERS.C,
 }
 
-/** 1단계: 운영자가 다시 물은 말 넷(빠진 네 가지와 차례가 같다) */
+/** 1단계: 운영자의 수정 요청 넷(빠진 네 가지와 차례가 같다) */
 export const RE_ASK_LINES: Record<RequestPiece, Text> = {
   facts: { ko: '날짜가 틀렸어요, 19일이에요', en: "Wrong date, it's the 19th" },
   goal: { ko: '주문하라는 말이 없어요', en: 'It never tells them to order' },
@@ -153,9 +153,9 @@ export const RE_ASK_LINES: Record<RequestPiece, Text> = {
   format: { ko: '너무 길어요', en: 'Too long' },
 }
 
-// ── 3단계: 부탁만 받았을 때 답의 첫 낱말 후보 ──────────────
+// ── 3단계: 부탁 한 줄만 받았을 때 답의 첫 단어 후보 ────────
 
-/** 언어마다 후보가 다르다(같은 자리의 가능성이 다르다). 그 밖은 막대에 그리지 않는다 */
+/** 언어마다 후보와 확률이 다르다. 나머지 후보는 막대로 그리지 않는다 */
 export const FIRST_WORDS: { label: Text; pct: { ko: number; en: number } }[] = [
   { label: { ko: '고객님께', en: 'Dear' }, pct: { ko: 41, en: 44 } },
   { label: { ko: '안녕하세요', en: 'Hello' }, pct: { ko: 26, en: 22 } },
@@ -173,7 +173,7 @@ export const ASK_FIRST = {
   tokens: 20,
 }
 
-/** 모델이 돌려준 질문 셋과 그 질문이 짚은 빈자리(목적은 짚지 않는다) */
+/** 모델의 질문 셋과 그 질문이 묻는 빠진 정보(목적은 묻지 않는다) */
 export const QUESTIONS: { gap: RequestPiece; text: Text }[] = [
   { gap: 'facts', text: { ko: '연내 도착 주문 마감이 언제예요?', en: "What's the order cutoff for delivery this year?" } },
   { gap: 'reader', text: { ko: '누가 어디서 읽어요?', en: "Who'll read it, and where?" } },

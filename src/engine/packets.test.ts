@@ -11,7 +11,7 @@ import {
 } from './packets'
 import type { Flow, PacketEvent, PacketState } from './types'
 
-const never = () => 1 // random() >= 1 이면 실패 판정이 늘 빗나간다
+const never = () => 1 // random() >= 1이면 실패 판정에 걸리는 일이 없다
 const always = () => 0
 
 const run = ({
@@ -65,7 +65,7 @@ describe('stream', () => {
     expect(state.packets.filter((p) => p.flow === 'y')).toHaveLength(4)
   })
 
-  it('dt는 0.05초로 자른다 — 탭을 떠났다 와도 패킷이 튀지 않는다', () => {
+  it('탭을 떠났다 와도 패킷이 튀지 않도록 dt를 0.05초로 자른다', () => {
     const flows = [stream({ rate: 20, kind: 'prompt' })]
     const { state } = run({ flows, lengths: { a: 10000 }, steps: 1, dt: 5 })
     expect(state.packets).toHaveLength(1)
@@ -106,7 +106,7 @@ describe('burst', () => {
     expect(later.state.nextId).toBe(state.nextId)
   })
 
-  it('묶음은 지나가고 끝난다. 고리는 마지막 패킷의 도착에만', () => {
+  it('묶음은 지나가고 끝난다. 고리는 마지막 패킷이 도착할 때만 그린다', () => {
     const { state, events } = run({ flows: [burst({ count: 5 })], lengths: { a: 50 }, steps: 40 })
     expect(state.packets).toHaveLength(0)
     expect(events).toHaveLength(5)
@@ -114,7 +114,7 @@ describe('burst', () => {
     expect(events[events.length - 1].ring).toBe(true)
   })
 
-  it('양이 많으면 묶음이 길어진다 — 속도는 같다', () => {
+  it('양이 많으면 묶음이 길어지고 속도는 같다', () => {
     const lengths = { a: 100 }
     const finish = (count: number) => {
       let s = emptyPacketState()
@@ -134,7 +134,7 @@ describe('burst', () => {
   })
 })
 
-describe('선 건너기·왕복·머묾·실패', () => {
+describe('선 건너기, 왕복, 끝에서 머물기, 실패', () => {
   it('선 건너기: 끝에 닿으면 숨었다가 다음 선의 처음에서 나온다', () => {
     const { state: s0, still } = one(stream({ route: ['a', 'b'], kind: 'prompt' }), { a: 7, b: 1000 })
     const { state, events } = run({ flows: still, lengths: { a: 7, b: 1000 }, steps: 1, state: s0 })
@@ -172,7 +172,7 @@ describe('선 건너기·왕복·머묾·실패', () => {
     ])
   })
 
-  it('머묾: hold만큼 끝에서 머문 뒤에 돌아온다', () => {
+  it('머물기: hold만큼 끝에서 머문 뒤에 돌아온다', () => {
     const { state: s0, still } = one(stream({ kind: 'call', bounce: true, hold: 0.2 }), { a: 3 })
     const turned = run({ flows: still, lengths: { a: 3 }, steps: 1, state: s0 })
     const p = turned.state.packets[0]
@@ -194,7 +194,7 @@ describe('선 건너기·왕복·머묾·실패', () => {
   })
 })
 
-describe('단계 사이 — syncFlows', () => {
+describe('단계 사이: syncFlows', () => {
   it('id와 내용이 같은 흐름의 패킷은 이어 가고, 바뀌거나 없어진 흐름의 패킷만 지운다', () => {
     const a = stream({ id: 'keep', route: ['a'], rate: 4 })
     const b = stream({ id: 'change', route: ['b'], rate: 4 })
@@ -228,7 +228,7 @@ describe('prefillFlows', () => {
     expect(s2).toEqual(s1)
   })
 
-  it('멈춘 채 단계에 들어오면 burst를 선 위에 보이게 둔다', () => {
+  it('멈춘 채 단계에 들어오면 burst를 선 위에 놓아 보이게 한다', () => {
     const s = prefillFlows({ state: emptyPacketState(), flows: [burst({ count: 5 })], lengths: { a: 200 }, paused: true })
     expect(s.packets).toHaveLength(5)
     expect(s.packets.some((p) => p.dist > 0 && p.dist < 200)).toBe(true)
@@ -240,7 +240,7 @@ describe('prefillFlows', () => {
   })
 })
 
-describe('after·delay — 먼저 읽고 그다음 쓴다', () => {
+describe('after와 delay: 먼저 읽고 그다음 쓴다', () => {
   const read = burst({ id: 'read', count: 4, gap: 10 })
   const write = stream({ id: 'write', route: ['w'], rate: 20, after: 'read' })
   const lengths = { a: 40, w: 10000 }
@@ -267,7 +267,7 @@ describe('after·delay — 먼저 읽고 그다음 쓴다', () => {
     expect(s.packets.filter((p) => p.flow === 'write')).toHaveLength(0)
   })
 
-  it('delay는 시작을 그만큼 늦춘다(after가 있으면 그 뒤로부터)', () => {
+  it('delay는 시작을 그만큼 늦춘다(after가 있으면 그 뒤부터 잰다)', () => {
     const late = stream({ id: 'late', route: ['w'], rate: 20, delay: 0.5 })
     const early = run({ flows: [late], lengths, steps: 9 }) // 0.45초
     expect(early.state.packets).toHaveLength(0)
@@ -275,7 +275,7 @@ describe('after·delay — 먼저 읽고 그다음 쓴다', () => {
     expect(after.state.packets.length).toBeGreaterThan(0)
   })
 
-  it('after + delay인 burst는 늦춤 뒤 count개를 낸다 — 늦추는 동안 "다 지나갔다"로 끝나지 않는다(15강: 실행 뒤 도구 결과)', () => {
+  it('after와 delay가 있는 burst는 지연 시간 뒤에 count개를 낸다. 늦추는 동안 "다 지나갔다"로 끝나지 않는다(15강: 실행 뒤 도구 결과)', () => {
     const run1 = burst({ id: 'run', route: ['r'], count: 1, gap: 10 })
     const result = burst({ id: 'result', route: ['q'], count: 4, gap: 10, after: 'run', delay: 0.5 })
     const next = stream({ id: 'next', route: ['w'], rate: 20, after: 'result' })
@@ -296,7 +296,7 @@ describe('after·delay — 먼저 읽고 그다음 쓴다', () => {
     expect(firstNext).toBeGreaterThanOrEqual(resultGone)
   })
 
-  it('delay인 burst(after 없이)도 늦춤 뒤 count개를 낸다(5강의 번호로 꺼내기)', () => {
+  it('after 없이 delay만 있는 burst도 지연 시간 뒤에 count개를 낸다(5강의 번호로 꺼내기)', () => {
     const late = burst({ id: 'late', count: 3, gap: 10, delay: 0.3 })
     const early = run({ flows: [late], lengths: { a: 400 }, steps: 5 })
     expect(early.state.packets).toHaveLength(0)
@@ -323,7 +323,7 @@ describe('after·delay — 먼저 읽고 그다음 쓴다', () => {
     expect(prefillFlows({ state: emptyPacketState(), flows: [both], lengths: lens, paused: false }).packets).toHaveLength(0)
   })
 
-  it('그려지지 않은 선(이 배치에 없는 물건의 선)의 묶음은 다 지나간 것으로 본다 — 그 뒤 흐름이 멈추지 않게(15강: 좁은 배치에 휴대폰이 없다)', () => {
+  it('그려지지 않은 선(이 배치에 없는 물건의 선)의 묶음은 그 뒤 흐름이 멈추지 않도록 다 지나간 것으로 본다(15강: 좁은 배치에 휴대폰이 없다)', () => {
     const ask = burst({ id: 'ask', route: ['gone'], count: 3, gap: 10 })
     const read = burst({ id: 'read', route: ['a'], count: 2, gap: 10, after: 'ask' })
     const { state } = run({ flows: [ask, read], lengths: { a: 40 }, steps: 2 })
@@ -340,7 +340,7 @@ describe('after·delay — 먼저 읽고 그다음 쓴다', () => {
   })
 })
 
-describe('max·follow — 한 바퀴에 한 조각', () => {
+describe('max와 follow: 한 바퀴에 토큰 하나', () => {
   it('max: 1이면 앞 패킷이 경로를 다 돈 뒤에야 다음이 나간다', () => {
     const loop = stream({ id: 'loop', route: ['a', 'b'], rate: 50, max: 1 })
     const lengths = { a: 30, b: 30 }
@@ -360,7 +360,7 @@ describe('max·follow — 한 바퀴에 한 조각', () => {
     expect(made).toBeGreaterThan(3)
   })
 
-  it('follow 흐름은 따르는 흐름이 하나 낼 때마다 하나를 낸다 — rate와 상관없다', () => {
+  it('follow 흐름은 rate와 상관없이, 따르는 흐름이 하나 낼 때마다 하나를 낸다', () => {
     const loop = stream({ id: 'loop', route: ['a'], rate: 50, max: 1 })
     const write = stream({ id: 'write', route: ['w'], follow: 'loop', rate: undefined })
     const lengths = { a: 35, w: 10000 }
@@ -378,11 +378,11 @@ describe('max·follow — 한 바퀴에 한 조각', () => {
   })
 })
 
-describe('N12 정해진 실패 — failAt · failBounce', () => {
+describe('N12 정해진 실패: failAt과 failBounce', () => {
   const lengths = { a: 30 }
   const drain = (flows: Flow[], random: () => number = never) => run({ flows, lengths, steps: 400, random })
 
-  it('failAt의 차례(0부터)인 패킷만 실패한다 — 나머지는 도착한다', () => {
+  it('failAt의 차례(0부터)인 패킷만 실패하고 나머지는 도착한다', () => {
     const { events } = drain([burst({ count: 5, failAt: [1, 3] })])
     expect(events.filter((e) => e.type === 'fail')).toHaveLength(2)
     expect(events.filter((e) => e.type === 'arrive' && e.end)).toHaveLength(3)
@@ -412,7 +412,7 @@ describe('N12 정해진 실패 — failAt · failBounce', () => {
     expect(ends.slice(0, 4).map((e) => e.type)).toEqual(['fail', 'arrive', 'fail', 'arrive'])
   })
 
-  it('follow 흐름도 낸 차례를 센다 — 따르는 흐름의 둘째 패킷만 실패', () => {
+  it('follow 흐름도 낸 차례를 세어, 따르는 흐름의 둘째 패킷만 실패한다', () => {
     const loop = stream({ id: 'loop', route: ['a'], rate: 50, max: 1 })
     const write = stream({ id: 'write', route: ['w'], follow: 'loop', rate: undefined, failAt: [1] })
     const { events } = run({ flows: [loop, write], lengths: { a: 35, w: 5 }, steps: 200 })
@@ -440,7 +440,7 @@ describe('N12 정해진 실패 — failAt · failBounce', () => {
     expect(back[0].ring).toBe(false)
   })
 
-  it('failBounce로 돌아오는 동안은 묶음이 다 지나간 것이 아니다 — after 흐름은 돌아온 뒤에 연다', () => {
+  it('failBounce로 돌아오는 동안은 묶음이 다 지나간 것이 아니므로 after 흐름은 돌아온 뒤에 시작한다', () => {
     const put = burst({ id: 'put', count: 1, kind: 'call', failAt: [0], failBounce: true })
     const back = burst({ id: 'back', route: ['c'], count: 1, after: 'put' })
     const flows = [put, back]
@@ -454,7 +454,7 @@ describe('N12 정해진 실패 — failAt · failBounce', () => {
       if (failedAt < 0 && r.events.some((e) => e.type === 'fail')) failedAt = i
       if (openedAt < 0 && s.packets.some((p) => p.flow === 'back')) openedAt = i
     }
-    // 30px를 가고(약 0.21초) 다시 30px를 돌아온 뒤에야 열린다
+    // 30px를 가고(약 0.21초) 다시 30px를 돌아온 뒤에야 시작한다
     expect(failedAt).toBeGreaterThan(0)
     expect(openedAt).toBeGreaterThan(failedAt + 3)
   })

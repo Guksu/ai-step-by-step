@@ -20,26 +20,26 @@ import {
   type FocusId,
 } from './attention'
 
-// 6강의 숫자(설계 docs/lessons/06-looking-around.md 3절). 세기만 데이터이고 섞인 자리·거리·연결 수는 계산한다 —
-// 본문·칩·그림·알리는 글·정산표가 이 파일 하나를 쓴다
+// 6강의 숫자(설계 docs/lessons/06-looking-around.md 3절). 강도만 데이터이고 섞인 자리·거리·연결 수는 계산한다.
+// 본문·칩·그림·스크린 리더 안내·요약표가 모두 이 파일의 값을 쓴다
 
-describe('낱말 줄', () => {
-  it('질문을 일곱 낱말로 나눈다(두 언어), 보는 낱말 "그건"은 6번째, "them?"은 7번째', () => {
+describe('단어 줄', () => {
+  it('질문을 일곱 단어로 나눈다(두 언어), 보는 단어 "그건"은 6번째, "them?"은 7번째', () => {
     expect(ROW.ko).toEqual(['운동화랑', '양말을', '주문했는데', '운동화만', '왔어요', '그건', '언제 와요?'])
     expect(ROW.en).toEqual(['I ordered', 'sneakers', 'and socks,', 'but only the sneakers', 'came.', 'When do I get', 'them?'])
     expect(focusIndex({ id: 'them', lang: 'ko' })).toBe(5)
     expect(focusIndex({ id: 'them', lang: 'en' })).toBe(6)
   })
 
-  it('9단계의 보는 낱말 넷: 그건 · 왔어요 · 운동화만 · 언제 와요? / them · came · only the sneakers · When do I get', () => {
+  it('9단계의 보는 단어 넷: 그건 · 왔어요 · 운동화만 · 언제 와요? / them · came · only the sneakers · When do I get', () => {
     expect(FOCUS_IDS).toEqual(['them', 'came', 'only', 'when'])
     expect(FOCUS_IDS.map((id) => ROW.ko[focusIndex({ id, lang: 'ko' })])).toEqual(['그건', '왔어요', '운동화만', '언제 와요?'])
     expect(FOCUS_IDS.map((id) => ROW.en[focusIndex({ id, lang: 'en' })])).toEqual(['them?', 'came.', 'but only the sneakers', 'When do I get'])
   })
 })
 
-describe('세기', () => {
-  it('설계 3절의 표: 보는 낱말마다 앞의 낱말과 자기를 보는 세기(%)', () => {
+describe('강도', () => {
+  it('설계 3절의 표: 보는 단어마다 앞의 단어와 자기를 보는 강도(%)', () => {
     const table: Record<FocusId, { ko: number[]; en: number[] }> = {
       them: { ko: [9, 46, 7, 18, 14, 6], en: [6, 9, 44, 18, 11, 6, 6] },
       came: { ko: [10, 12, 14, 52, 12], en: [14, 10, 12, 52, 12] },
@@ -49,7 +49,7 @@ describe('세기', () => {
     for (const id of FOCUS_IDS) for (const lang of ['ko', 'en'] as const) expect(strengthsOf({ id, lang })).toEqual(table[id][lang])
   })
 
-  it('한 낱말이 보는 세기를 모두 더하면 100이고, 세기의 수는 보는 낱말까지의 낱말 수다(뒤의 낱말은 보지 않는다)', () => {
+  it('한 단어가 보는 강도를 모두 더하면 100이고, 강도의 수는 보는 단어까지의 단어 수다(뒤의 단어는 보지 않는다)', () => {
     for (const id of FOCUS_IDS)
       for (const lang of ['ko', 'en'] as const) {
         const s = strengthsOf({ id, lang })
@@ -69,7 +69,7 @@ describe('세기', () => {
     expect(strongestOf({ id: 'when', lang: 'en' })).toEqual({ index: 4, word: 'came.', pct: 30 })
   })
 
-  it('"그건"이 "운동화만"보다 "양말을"을 세게 본다 — 가까이 있는 말이 센 것이 아니다', () => {
+  it('"그건"은 더 가까이 있는 "운동화만"보다 "양말을"을 세게 본다', () => {
     const s = strengthsOf({ id: 'them', lang: 'ko' })
     const f = focusIndex({ id: 'them', lang: 'ko' })
     expect(s[1]).toBeGreaterThan(s[3])
@@ -77,13 +77,13 @@ describe('세기', () => {
     expect(f - 3).toBeLessThan(f - 1)
   })
 
-  it('세기 글자는 "46%"처럼', () => {
+  it('강도 글자는 "46%"처럼 쓴다', () => {
     expect(pctText(46)).toBe('46%')
   })
 })
 
 describe('섞은 자리(5단계)', () => {
-  it('지도의 낱말 9개와 좌표(설계 3절)', () => {
+  it('지도의 단어 9개와 좌표(설계 3절)', () => {
     expect(MAP_WORDS.map((w) => [w.id, w.label.ko, w.label.en, w.x, w.y])).toEqual([
       ['sneakers', '운동화', 'sneakers', 2.4, 3.0],
       ['socks', '양말', 'socks', 4.6, 3.4],
@@ -97,13 +97,13 @@ describe('섞은 자리(5단계)', () => {
     ])
   })
 
-  it('줄의 낱말 → 지도 낱말', () => {
+  it('줄의 단어 → 지도 단어', () => {
     expect(ROW_TO_MAP.ko).toEqual(['sneakers', 'socks', 'order', 'sneakers', 'come', 'them', null])
     expect(ROW_TO_MAP.en).toEqual(['order', 'sneakers', 'socks', 'sneakers', 'come', 'get', 'them'])
     expect(mapWordOf('socks').label.ko).toBe('양말')
   })
 
-  it('섞은 자리는 본 낱말 자리의 세기 평균: 한국어 (4.62, 3.94), 영어 (4.65, 4.01)', () => {
+  it('섞은 자리는 본 단어 자리의 강도 평균: 한국어 (4.62, 3.94), 영어 (4.65, 4.01)', () => {
     const ko = mixedSpot('ko')
     const en = mixedSpot('en')
     expect(ko.x).toBeCloseTo(4.62, 2)
@@ -133,7 +133,7 @@ describe('섞은 자리(5단계)', () => {
 })
 
 describe('당기는 선(5단계)', () => {
-  it('섞인 지도 낱말마다 세기를 더한다(같은 낱말이 두 번 나오면 합친다), 자기("그건")는 빼고 센 것부터', () => {
+  it('섞인 지도 단어마다 강도를 더한다(같은 단어가 두 번 나오면 합친다), 자기("그건")는 빼고 센 것부터', () => {
     expect(mixedPulls('ko')).toEqual([
       { id: 'socks', pct: 46 },
       { id: 'sneakers', pct: 27 },
@@ -150,8 +150,8 @@ describe('당기는 선(5단계)', () => {
   })
 })
 
-describe('같은 말, 다른 세기(7단계)', () => {
-  it('두 줄: 보는 낱말 "배가" / "case."와 세기(합 100)', () => {
+describe('같은 말, 다른 강도(7단계)', () => {
+  it('두 줄: 보는 단어 "배가" / "case."와 강도(합 100)', () => {
     expect(CONTEXT_ROWS.a.words).toEqual({ ko: ['과일', '세트에', '배가', '빠졌어요'], en: ['Phone', 'cracked.', 'Need a new', 'case.'] })
     expect(CONTEXT_ROWS.b.words).toEqual({ ko: ['많이', '먹어서', '배가', '아파요'], en: ['Out of', 'water.', 'Ordered a', 'case.'] })
     expect(CONTEXT_ROWS.a.focus).toEqual({ ko: 2, en: 3 })
@@ -168,7 +168,7 @@ describe('같은 말, 다른 세기(7단계)', () => {
 })
 
 describe('연결 수(10단계)', () => {
-  it('낱말이 n개면 연결은 n(n+1)/2개(앞의 낱말과 자기 자신): 7 → 28 · 14 → 105 · 28 → 406 · 827 → 342,378', () => {
+  it('단어가 n개면 연결은 n(n+1)/2개(앞의 단어와 자기 자신): 7 → 28 · 14 → 105 · 28 → 406 · 827 → 342,378', () => {
     expect(linkCount(7)).toBe(28)
     expect(LINK_TABLE).toEqual([
       { words: 7, links: 28 },

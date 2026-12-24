@@ -1,5 +1,5 @@
-// 레슨 시험이 함께 쓰는 도우미. 만드는 사람 레슨이 붙으면 시험 파일을 길별로 나누는데, 나뉜 파일이 같은 무대 크기·
-// 배치 점검·글 모으기를 써야 기준이 하나로 남는다(lessons.test.ts에서 그대로 옮겼다 — 동작은 바꾸지 않았다)
+// 레슨 테스트가 함께 쓰는 도우미. 개발자 레슨이 늘어나면서 테스트 파일을 과정별로 나누는데, 나뉜 파일이 같은 무대 크기,
+// 배치 점검, 글 모으기를 써야 기준이 하나로 남는다(동작은 바꾸지 않고 lessons.test.ts에서 그대로 옮겼다)
 import { boxesOverlap, polygonHitsBox, polygonsOverlap, segmentHitsBox, type Box, type Point } from '../engine/iso'
 import { isHiddenAt, outlineBulge, pointAlong, spanLabelBox, type SceneLayout } from '../engine/layout'
 import { boxToPoint, labelInk, mapFlats } from '../engine/mapLayout'
@@ -10,12 +10,12 @@ import { controlValues } from '../course/lib'
 import type { Step } from '../course/types'
 
 export const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힣]/
-/** 모든 레슨·무대·언어를 한꺼번에 놓아 보는 시험의 시간 한도(5강의 낱말 지도는 좁은 배치에서 이름 자리 찾기에 수십 ms가 든다) */
+/** 모든 레슨·무대·언어를 한꺼번에 놓아 보는 테스트의 시간 한도(5강의 단어 지도는 좁은 배치에서 이름 자리 찾기에 수십 ms가 든다) */
 export const SLOW = 30000
 
 export type Found = { path: string; ko: string; en: string }
 
-/** 객체를 돌며 { ko, en } 꼴의 글을 모두 모은다 */
+/** 객체를 돌며 { ko, en } 형태의 글을 모두 모은다 */
 export const collectTexts = (value: unknown, path = ''): Found[] => {
   if (!value || typeof value !== 'object') return []
   const obj = value as Record<string, unknown>
@@ -84,17 +84,17 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
     ...things.filter((t) => t.pill).map((t) => [`pill:${t.id}`, t.pill!.box] as [string, Box]),
     // 배지(N7)
     ...things.flatMap((t) => (t.badges ?? []).map((b, i) => [`badge:${t.id}:${i}`, b.box] as [string, Box])),
-    // 띠 구간의 표시 알약(2강)
+    // 띠 구간의 표시 라벨(2강)
     ...things.flatMap((t) => (t.marks ?? []).map((m) => [`mark:${t.id}:${m.seg}`, m.box] as [string, Box])),
-    // 밀려난 더미의 양 알약(2강 9단계)
+    // 밀려난 더미의 양 라벨(2강 9단계)
     ...things.filter((t) => t.dropTag).map((t) => [`droptag:${t.id}`, t.dropTag!.box] as [string, Box]),
-    // 청크 괄호의 이름(N1 — 넓은 배치만). 괄호 판 · 금은 아래에서 무대 안인지만 본다
+    // 청크 괄호의 이름(N1, 넓은 배치만). 괄호의 판과 양 끝 선은 아래에서 무대 안에 있는지만 본다
     ...things.flatMap((t) => (t.spans?.bars ?? []).flatMap((b) => (b.label ? [[`span:${t.id}:${b.id}`, spanLabelBox(b)!] as [string, Box]] : []))),
-    // 낱말 지도(5강)의 이름(거리를 단 이름 포함) — 다른 카드·알약과 겹치지 않는다
+    // 단어 지도(5강)의 이름(거리를 단 이름 포함). 다른 카드·라벨과 겹치지 않아야 한다
     ...things.filter((t) => t.map).flatMap((t) => mapFlats(t.map!).map((f) => [f.id, f.box] as [string, Box])),
-    // 낱말 줄(6강)의 이름(세기 글자 포함)
+    // 단어 줄(6강)의 이름(강도 글자 포함)
     ...things.filter((t) => t.row).flatMap((t) => rowFlats(t.row!).map((f) => [`${t.id}:${f.id}`, f.box] as [string, Box])),
-    // 층 더미(7강)의 판 번호·괄호 이름
+    // 층을 쌓은 기둥(7강)의 판 번호·괄호 이름
     ...things.filter((t) => t.stack).flatMap((t) => stackFlats(t.stack!).map((f) => [`${t.id}:${f.id}`, f.box] as [string, Box])),
     ...Object.values(l.links)
       .filter((g) => g.label)
@@ -103,8 +103,8 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
   for (const [id, b] of flats) {
     if (b.x < 0 || b.y < 0 || b.x + b.w > width + 0.5 || b.y + b.h > height + 0.5) problems.push(`${where}: ${id} 무대 밖`)
   }
-  // 바닥 영역(N6)은 몸이 아니다 — 다른 물건이 그 안에 서고, 선 · 알약이 그 위를 지나도 된다. 대신 안에 선다고 적은 물건은 바닥 범위 안,
-  // 적지 않은 물건은 화면에서 영역과 닿지 않는다(안에 선 것처럼 보이지 않게)
+  // 바닥 영역(N6)은 몸이 아니므로 다른 물건이 그 안에 서고, 선과 라벨이 그 위를 지나도 된다. 대신 안에 선다고 적은 물건은 바닥 범위
+  // 안에 있어야 하고, 적지 않은 물건은 안에 선 것처럼 보이지 않도록 화면에서 영역과 닿지 않아야 한다
   const isZone = (t: (typeof things)[number]) => t.entity.kind === 'zone'
   for (const z of things.filter(isZone)) {
     const inside = new Set(z.entity.kind === 'zone' ? (z.entity.inside ?? []) : [])
@@ -124,11 +124,11 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
     if (isZone(t)) continue
     for (const b of t.spans?.bars ?? []) for (const p of [b.a, b.b]) if (p.x < 0 || p.y - 2 < 0 || p.x > width || p.y > height) problems.push(`${where}: ${t.id} 괄호 ${b.id} 무대 밖`)
     // 지도의 이름은 지도 판 윗면 위에 놓이는 것이라 그 판과의 겹침은 세지 않는다(다른 물건과는 센다)
-    // 낱말 줄의 이름은 제 칸 바로 왼쪽에 붙는다(제 줄의 칸 윤곽과 닿는 것은 세지 않는다)
+    // 단어 줄의 이름은 제 칸 바로 왼쪽에 붙는다(제 줄의 칸 윤곽과 닿는 것은 세지 않는다)
     const own = (id: string) => (t.entity.kind === 'map' && /^maplabel:/.test(id)) || (t.entity.kind === 'row' && id.startsWith(`${t.id}:rowlabel:`))
     for (const [id, b] of flats) if (!own(id) && t.outlines.some((o) => polygonHitsBox(o, b))) problems.push(`${where}: ${id} × 물건 ${t.id}`)
     if (t.row) {
-      // 연결 곡선을 카드·알약·이름이 덮지 않는다(제 줄의 이름은 곡선과 반대쪽이라 함께 보아도 닿지 않는다)
+      // 연결 곡선을 카드·라벨·이름이 덮지 않는다(제 줄의 이름은 곡선과 반대쪽이라 함께 보아도 닿지 않는다)
       for (const a of t.row.arcs)
         for (const [id, box] of flats)
           for (let i = 1; i < a.pts.length; i += 1)
@@ -175,7 +175,7 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
     }
     if (g.visible < 0.6) problems.push(`${where}: 선 ${g.id}가 ${Math.round(g.visible * 100)}%만 보인다`)
     if (!g.over && !['bottom', 'right'].includes(g.toSide)) problems.push(`${where}: 선 ${g.id}의 화살촉이 보이지 않는 변(${g.toSide})에 닿는다`)
-    // 화살촉(끝 12px)은 물건에도, 카드·알약에도 가리지 않는다
+    // 화살촉(끝 12px)은 물건에도, 카드·라벨에도 가리지 않는다
     for (let d = g.length - ARROW; d <= g.length; d += 2) {
       if (isHiddenAt(g, d)) {
         problems.push(`${where}: 선 ${g.id}의 화살촉이 물건에 가린다`)
@@ -185,14 +185,14 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
     const a = pointAlong({ link: g, dist: g.length - ARROW })
     const b = g.pts[g.pts.length - 1]
     for (const [id, box] of flats) if (segmentHitsBox({ a, b, box, inset: -2 })) problems.push(`${where}: 선 ${g.id}의 화살촉을 ${id}가 가린다`)
-    // 선은 양 끝이 아닌 물건 위로 그어지거나 그 물건을 스치지 않는다 — 물건은 둥근 모서리로 외곽선을 부풀려 그리므로(outlineBulge), 숨지 않은
-    // 선의 점이 윤곽에서 (부푼 너비 + 2)px 안에 들면 화면에서 선이 그 물건의 지붕 · 앞면 위나 모서리에 붙어 보인다(14강 좁은 배치 8단계: 자료 →
-    // 맞춰 보기 바닥 선이 모델 윤곽에서 6.8px 밖을 지나, 화면에서는 모델 지붕 모서리를 가로질렀다). 바닥 검사는 바닥 좌표만 보고, 옆면 검사는
-    // 양 끝 물건만 보므로 셋째 물건은 여기서 본다
+    // 선은 양 끝이 아닌 물건 위로 그어지거나 그 물건을 스치지 않아야 한다. 물건은 둥근 모서리로 외곽선을 부풀려 그리므로(outlineBulge), 숨지 않은
+    // 선의 점이 윤곽에서 (부푼 너비 + 2)px 안에 들면 화면에서 선이 그 물건의 지붕·앞면 위나 모서리에 붙어 보인다. 14강 좁은 배치 8단계에서
+    // 자료 → 출처 대조 바닥 선이 모델 윤곽에서 6.8px 밖을 지나, 화면에서는 모델 지붕 모서리를 가로질렀다. 바닥 검사는 바닥 좌표만 보고,
+    // 옆면 검사는 양 끝 물건만 보므로 셋째 물건은 여기서 본다
     for (const t of things) {
       if (t.id === link.from || t.id === link.to || t.entity.ghost || isZone(t) || NEAR_OK.has(`${lessonId}:${g.id}:${t.id}`)) continue
       for (let d = 0; d <= g.length; d += 2) {
-        // 물건 뒤로 숨는 구간의 어귀는 윤곽에 닿는 것이 맞다(선이 물건 뒤로 들어간다) — 어귀 앞뒤 BEHIND_EDGE px는 보지 않는다
+        // 선이 물건 뒤로 들어가는 자리에서는 윤곽에 닿는 것이 맞으므로, 숨는 구간의 앞뒤 BEHIND_EDGE px는 보지 않는다
         if (g.hidden.some(([a, b]) => d > a - BEHIND_EDGE && d < b + BEHIND_EDGE)) continue
         const p = pointAlong({ link: g, dist: d })
         if (t.outlines.some((o) => gapToOutline(o, p) < outlineBulge({ entity: t.entity, k: l.fit.k }) + 2)) {
@@ -201,8 +201,8 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
         }
       }
     }
-    // 선은 제 양 끝 물건의 옆면을 가로지르지 않는다 — 지붕에서 나온 선이 앞쪽 아래의 물건으로 내려가면 제 물건의 지붕 그림과 앞면 위로
-    // 그어진다(14강 6 · 8단계 자료 → 맞춰 보기). 바닥 검사는 양 끝 물건을 빼므로 화면에서 따로 본다. 끝에서 8px 안, 변에서 2px 안,
+    // 선은 제 양 끝 물건의 옆면을 가로지르지 않아야 한다. 지붕에서 나온 선이 앞쪽 아래의 물건으로 내려가면 제 물건의 지붕 그림과 앞면 위로
+    // 그어진다(14강 6·8단계 자료 → 출처 대조). 바닥 검사는 양 끝 물건을 빼므로 화면에서 따로 본다. 끝에서 8px 안, 변에서 2px 안,
     // 물건 뒤로 숨는 구간은 세지 않는다. 띠는 지붕이 길게 이어져 제 구간에서 오르는 선이 다른 구간 위를 지나는 것이 정상이라 뺀다
     for (const end of ['from', 'to'] as const) {
       const t = l.things[link[end]]
@@ -216,12 +216,12 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
         }
       }
     }
-    // 카드·알약이 선을 덮지 않는다(자기 라벨은 선 옆에 붙는다)
+    // 카드·라벨이 선을 덮지 않는다(선의 이름은 자기 선 옆에 붙으므로 뺀다)
     for (const [id, box] of flats) {
       if (id === `label:${g.id}`) continue
       for (let i = 1; i < g.pts.length; i += 1) if (segmentHitsBox({ a: g.pts[i - 1], b: g.pts[i], box, inset: 1 })) problems.push(`${where}: ${id}가 선 ${g.id}를 덮는다`)
     }
-    // 라벨은 자기 선에 가장 가깝다(어느 선의 이름인지 헷갈리지 않게)
+    // 어느 선의 이름인지 헷갈리지 않도록 라벨은 자기 선에 가장 가까워야 한다
     if (g.label) {
       const c = { x: g.label.box.x + g.label.box.w / 2, y: g.label.box.y + g.label.box.h / 2 }
       const own = distToPolyline(c, g.pts)
@@ -242,19 +242,19 @@ export const problemsOf = ({ l, scene, where, lessonId }: { l: SceneLayout; scen
 }
 
 /**
- * 옆면 가로지르기 검사에서 빼는 선(레슨:선:끝). 5강 좁은 배치의 번호로 꺼내기는 모델 지붕 끝(0.95)에서 앞쪽 판으로 건너가며 모델의 앞 모서리를
- * 30px 남짓 지난다 — 이 검사가 생기기 전에 확정한 그림이라 그대로 두고 리드에게 알린다
+ * 옆면 가로지르기 검사에서 빼는 선(레슨:선:끝). 5강 좁은 배치의 번호로 꺼내기 선은 모델 지붕 끝(0.95)에서 앞쪽 판으로 건너가며 모델의 앞 모서리를
+ * 30px 남짓 지난다. 이 검사가 생기기 전에 확정한 그림이라 그대로 둔다
  */
 export const SIDE_CROSS_OK = new Set(['words-as-numbers:lookup:from'])
 
-/** 셋째 물건 가까이 지나도 되는 선(레슨:선:물건) — 1강 좁은 배치 6단계의 질문 선은 모델의 왼쪽 아래 변을 따라 나란히 지난다
+/** 셋째 물건 가까이 지나도 되는 선(레슨:선:물건). 1강 좁은 배치 6단계의 질문 선은 모델의 왼쪽 아래 변을 따라 나란히 지난다
  * (선이 변과 나란해 가로지르지 않고, 승인된 그림이라 그대로 둔다) */
 export const NEAR_OK = new Set(['question-journey:ask:model'])
 
-/** 선이 물건 뒤로 숨는 구간의 어귀에서 윤곽 검사를 쉬는 길이(px) — 어귀에서는 선이 윤곽에 닿아야 숨는다 */
+/** 선이 물건 뒤로 숨는 구간의 앞뒤에서 윤곽 검사를 건너뛰는 길이(px). 선은 윤곽에 닿으며 숨기 때문이다 */
 export const BEHIND_EDGE = 16
 
-/** 점에서 볼록 다각형까지의 화면 거리(안이면 0) — 변을 밀어낸 다각형은 꼭짓점에서 거리를 부풀리므로 모서리 가까이는 실제 거리로 잰다 */
+/** 점에서 볼록 다각형까지의 화면 거리(안이면 0). 변을 밀어낸 다각형은 꼭짓점에서 거리를 부풀리므로 모서리 가까이는 실제 거리로 잰다 */
 export const gapToOutline = (poly: Point[], p: Point) => {
   if (deepInside(poly, p, 0)) return 0
   return Math.min(
@@ -285,5 +285,5 @@ export const deepInside = (poly: Point[], p: Point, d: number) => {
   })
 }
 
-/** 상자 실루엣(뒤 위 · 오른쪽 위 · 오른쪽 아래 · 앞 아래 · 왼쪽 아래 · 왼쪽 위)에서 지붕 네 꼭짓점. 앞 위 꼭짓점은 앞 아래를 기둥 높이만큼 올린 곳 */
+/** 상자 실루엣(뒤 위, 오른쪽 위, 오른쪽 아래, 앞 아래, 왼쪽 아래, 왼쪽 위)에서 지붕 네 꼭짓점. 앞 위 꼭짓점은 앞 아래를 기둥 높이만큼 올린 곳 */
 export const roofOf = (o: Point[]): Point[] => [o[0], o[1], { x: o[3].x + o[1].x - o[2].x, y: o[3].y + o[1].y - o[2].y }, o[5]]

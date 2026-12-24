@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { distance, distanceText, nearest, WORD_IDS, wordOf, WORDS, type WordId } from './wordMap'
 
-// 5강의 낱말 지도. 좌표만 데이터로 두고 거리는 계산한다 — 무대·칩·본문의 모든 거리가 여기서 나온다(설계 3절)
+// 5강의 단어 지도. 좌표만 데이터로 두고 거리는 계산한다. 무대·칩·본문의 모든 거리가 여기서 나온다(설계 3절)
 
-describe('낱말 지도의 데이터', () => {
-  it('낱말 13개, 두 언어 이름과 좌표(0~10)', () => {
+describe('단어 지도의 데이터', () => {
+  it('단어 13개, 두 언어 이름과 좌표(0~10)', () => {
     expect(WORDS).toHaveLength(13)
     expect(new Set(WORD_IDS).size).toBe(13)
     for (const w of WORDS) {
@@ -17,7 +17,7 @@ describe('낱말 지도의 데이터', () => {
     }
   })
 
-  it('설계 3절의 표와 같은 이름·좌표, 묶음 순서(돌려받기 · 배송 · 상품 · 가격)', () => {
+  it('설계 3절의 표와 같은 이름·좌표, 묶음 순서(환불, 배송, 상품, 가격)', () => {
     const table: [WordId, string, string, number, number][] = [
       ['refund', '환불', 'refund', 2.0, 7.4],
       ['return', '반품', 'return', 2.5, 7.8],
@@ -38,7 +38,7 @@ describe('낱말 지도의 데이터', () => {
   })
 })
 
-describe('거리 — 좌표의 직선거리를 소수 한 자리로', () => {
+describe('거리: 좌표의 직선거리를 소수 한 자리로', () => {
   it('설계 3절의 가까운 셋', () => {
     const near = (id: WordId) => nearest({ id, count: 3 }).map((n) => [wordOf(n.id).label.ko, n.d])
     expect(near('return')).toEqual([
@@ -104,7 +104,7 @@ describe('거리 — 좌표의 직선거리를 소수 한 자리로', () => {
       expect(wordOf(c.id).group).not.toBe(g)
       expect(c.d).toBeGreaterThan(b.d * 3)
     }
-    // 할인: 쿠폰 0.8 다음은 같은 가격 묶음의 유료 2.7 · 무료 3.2 — 둘째부터 멀어진다(본문이 그렇게 말한다)
+    // 할인: 쿠폰 0.8 다음은 같은 가격 묶음의 유료 2.7, 무료 3.2다. 둘째부터 멀어진다(본문에서 그렇게 말한다)
     const [a, b, c] = nearest({ id: 'discount', count: 3 })
     expect([a.id, b.id, c.id]).toEqual(['coupon', 'paid', 'free'])
     expect(b.d).toBeGreaterThan(a.d * 3)
