@@ -1,9 +1,9 @@
-// 26강 — 나눠 맡기기와 멈춤. 숫자는 견본이고 설계(docs/lessons/26-delegation-and-pausing.md) 3절의 표에서 온다.
+// 26강: 위임과 일시 중지. 숫자는 예시이고 설계(docs/lessons/26-delegation-and-pausing.md) 3절의 표에서 온다.
 // 같은 쇼핑몰 챗봇에 고객이 눈길에 좋은 겨울 신발을 묻는다. 후보 넷(11강의 겨울 새 상품)의 리뷰 모음은 600토큰씩이라
-// 혼자 넷을 한 번에 읽으면 창(25강의 1,800)을 넘는다. 지휘 에이전트는 상품을 보조 에이전트들에게 고르게 나눠 맡기고,
-// 보조 에이전트는 제 창에서 맡은 리뷰를 한 왕복에 한꺼번에 찾아 읽은 뒤 요약(상품 하나에 60)을 돌려준다.
-// 기다림은 16강의 셈 그대로: 모델 부르기마다 첫 글자 0.4초 + 쓴 토큰 ÷ 50, 도구는 저마다의 시간.
-// 시간은 0.1초 단위의 정수로 셈해 소수 오차를 막는다
+// 혼자 넷을 한 번에 읽으면 창(25강의 1,800)을 넘는다. 메인 에이전트는 상품을 서브 에이전트들에게 고르게 나눠 맡기고,
+// 서브 에이전트는 각자의 창에서 맡은 리뷰를 한 왕복에 한꺼번에 찾아 읽은 뒤 요약(상품 하나에 60)을 돌려준다.
+// 기다림은 16강처럼 계산한다. 모델을 호출할 때마다 첫 글자 0.4초 + 쓴 토큰 ÷ 50이 들고, 도구마다 실행 시간이 따로 든다.
+// 소수 오차가 나지 않도록 시간은 0.1초 단위의 정수로 계산한다
 import type { Text } from '../../engine/types'
 import { AGENT_TOKENS } from './agent'
 import { WINDOW } from './memory'
@@ -18,15 +18,15 @@ export const DELEGATION_TOKENS = {
   tag: AGENT_TOKENS.tag,
   notes: AGENT_TOKENS.notes,
   today: AGENT_TOKENS.today,
-  /** 지휘 에이전트의 도구 설명(16강 그대로 — 리뷰 찾기와 맡기기를 바꿔 단다) */
+  /** 메인 에이전트의 도구 설명(토큰 수는 16강 그대로이고, 리뷰 찾기와 맡기기로 바꿔 단다) */
   descriptions: AGENT_TOKENS.descriptions,
   question: 40,
-  /** 리뷰 찾기 도구 호출 · 맡기기 도구 호출(맡긴 글)은 둘 다 20 */
+  /** 리뷰 찾기 도구 호출과 맡기기 도구 호출(작업 지시)은 둘 다 20 */
   call: AGENT_TOKENS.call,
   handoff: 20,
   /** 상품 하나의 리뷰 모음 */
   review: 600,
-  /** 보조 에이전트의 안내 · 리뷰 찾기 설명(날짜는 지휘와 같다) */
+  /** 서브 에이전트의 안내와 리뷰 찾기 설명(날짜는 메인 에이전트와 같다) */
   helperNotes: 130,
   helperDescriptions: 50,
   /** 요약은 상품 하나에 60 */
@@ -35,7 +35,7 @@ export const DELEGATION_TOKENS = {
 } as const
 const TK = DELEGATION_TOKENS
 
-/** 이름표 셋(설정 · 질문 또는 맡긴 글 · 빈 챗봇 칸) + 설정 + 질문 */
+/** 이름표 셋(설정, 질문 또는 작업 지시, 빈 챗봇 부분) + 설정 + 질문 또는 작업 지시 */
 export const LEAD_FIRST = 3 * TK.tag + TK.notes + TK.today + TK.descriptions + TK.question
 export const HELPER_FIRST = 3 * TK.tag + TK.helperNotes + TK.today + TK.helperDescriptions + TK.handoff
 
@@ -63,14 +63,14 @@ export type HelperCount = (typeof HELPER_COUNTS)[number]
 const TENTH = 10
 const first = FIRST_WAIT * TENTH
 const write = (tokens: number) => (tokens * TENTH) / WRITE_SPEED
-/** 모델 부르기 하나: 첫 글자 + 쓰기 */
+/** 모델 호출 한 번: 첫 글자 + 쓰기 */
 const call = (tokens: number) => first + write(tokens)
 /** 리뷰 찾기 도구가 도는 시간 */
 export const REVIEW_RUN = 0.6
 const reviewRun = REVIEW_RUN * TENTH
 const sec = (tenths: number) => Math.round(tenths) / TENTH
 
-/** 보조 에이전트 하나가 상품 m개를 맡을 때: 리뷰 찾기 m개를 한 번에 씀 → 도구 → 요약 */
+/** 서브 에이전트 하나가 상품 m개를 맡을 때: 리뷰 찾기 m개를 한 번에 씀 → 도구 → 요약 */
 const helperSteps = (m: number) => {
   const calls = call(TK.call * m)
   const run = reviewRun
@@ -99,10 +99,10 @@ export const runSolo = () => {
 export type TimelineBarData = { id: string; from: number; to: number; role: 'model' | 'tool' }
 export type TimelineRowData = { id: string; bars: TimelineBarData[] }
 
-/** 시간 줄의 끝(초) — 조절 값마다 같은 눈금이라 막대 길이를 견줄 수 있다 */
+/** 타임라인의 끝(초). 조절 값이 달라도 막대 길이를 비교할 수 있도록 같은 눈금을 쓴다 */
 export const SPAN = 11
 
-/** 보조 에이전트 k에게 상품 넷을 고르게 나눠 맡긴다(4 ÷ k개씩) */
+/** 서브 에이전트 k에게 상품 넷을 고르게 나눠 맡긴다(4 ÷ k개씩) */
 export const runDelegated = ({ helpers }: { helpers: HelperCount }) => {
   const k = helpers
   const each = PRODUCT_IDS.length / k
@@ -139,7 +139,7 @@ export const runDelegated = ({ helpers }: { helpers: HelperCount }) => {
     helpers: k,
     each,
     leadCalls,
-    /** 요약이 다 붙은 지휘 띠(답 전) */
+    /** 요약이 다 붙은 메인 에이전트의 띠(답 전) */
     lead,
     helper: { calls: helperCalls, read: helperRead, peak: helperPeak },
     fullest: Math.max(lead, helperPeak),
@@ -151,7 +151,7 @@ export const runDelegated = ({ helpers }: { helpers: HelperCount }) => {
 
 // ── 멈춤 ──────────────────────────────────────────────────
 
-/** 8단계의 도구 셋: 누가 갖나, 바꾸는 도구인가, 되돌릴 수 있나, 확인 문에서 멈추나 */
+/** 8단계의 도구 셋: 누가 갖나, 바꾸는 도구인가, 되돌릴 수 있나, 확인 단계에서 멈추나 */
 export const PAUSE_TOOLS = [
   { id: 'review', name: T('리뷰 찾기', 'Find reviews'), who: 'helper', changes: false, undo: true, gate: false },
   { id: 'order', name: T('주문 넣기', 'Place order'), who: 'lead', changes: true, undo: true, gate: false },
@@ -162,7 +162,7 @@ export const PAUSE_TOOLS = [
 
 export const QUESTION = T('눈길에 안 미끄럽고 따뜻한 겨울 신발 추천해 주세요.', "Can you recommend winter shoes that are warm and don't slip on snow?")
 export const HANDOFF_TEXT = T(
-  '스노 부츠 리뷰를 읽고 눈길 미끄럼 · 따뜻함 · 발볼을 세 줄로 알려 줘.',
+  '스노 부츠 리뷰를 읽고 눈길 미끄럼, 따뜻함, 발볼을 세 줄로 알려 줘.',
   'Read the snow boot reviews and report on grip on snow, warmth and fit in three lines.',
 )
 export const SUMMARY_TEXT = T(

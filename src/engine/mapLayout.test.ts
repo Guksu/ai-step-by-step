@@ -5,7 +5,7 @@ import type { MapEntity } from './types'
 
 const T = (ko: string, en: string) => ({ ko, en })
 
-// 빽빽한 무리 넷(5강 지도와 같은 꼴): 무리 안의 점은 서로 0.4~0.9 떨어져 이름 칸보다 가깝다
+// 빽빽한 무리 넷(5강 지도와 같은 모양): 무리 안의 점은 서로 0.4~0.9 떨어져 이름 칸보다 가깝다
 const DOTS = [
   { id: 'a1', label: T('환불', 'refund'), x: 2.0, y: 7.4 },
   { id: 'a2', label: T('반품', 'return'), x: 2.5, y: 7.8 },
@@ -37,7 +37,7 @@ const fit = { ox: 420, oy: 60, k: 0.8 }
 const none = { polys: [], boxes: [], lines: [] }
 const run = (entity: MapEntity, lang: 'ko' | 'en' = 'ko') => layoutMap({ entity, foot, fit, lang, width: 840, height: 400, avoid: none })
 
-describe('낱말 지도의 점 자리', () => {
+describe('단어 지도의 점 자리', () => {
   it('점은 데이터 좌표 그대로다: 두 점의 바닥 거리는 데이터 거리에 같은 비율을 곱한 값이다(가로·세로 같은 비율)', () => {
     const e = map()
     const p = (d: (typeof DOTS)[number]) => mapFloor({ entity: e, foot, x: d.x, y: d.y })
@@ -46,7 +46,7 @@ describe('낱말 지도의 점 자리', () => {
     expect(ratio(6, 12)).toBeCloseTo(ratio(0, 1), 6)
   })
 
-  it('데이터의 y가 크면 판의 뒤쪽(바닥 −y)이다 — 위가 위로 읽힌다', () => {
+  it('위쪽이 위로 읽히도록 데이터의 y가 크면 판의 뒤쪽(바닥 −y)에 놓는다', () => {
     const e = map()
     expect(mapFloor({ entity: e, foot, x: 3, y: 8 }).y).toBeLessThan(mapFloor({ entity: e, foot, x: 3, y: 2 }).y)
   })
@@ -60,7 +60,7 @@ describe('낱말 지도의 점 자리', () => {
   })
 })
 
-describe('낱말 지도의 이름(거리는 이름 뒤에)', () => {
+describe('단어 지도의 이름(거리는 이름 뒤에 온다)', () => {
   const overlaps = (l: ReturnType<typeof run>) => {
     const f = mapFlats(l)
     const out: string[] = []
@@ -79,7 +79,7 @@ describe('낱말 지도의 이름(거리는 이름 뒤에)', () => {
     expect(overlaps(run(e, 'en'))).toEqual([])
   })
 
-  it('세로 배치의 가장 작은 배율(0.54)에서도 거리를 단 이름끼리 겹치지 않는다 — 한 칸씩 밀어서 풀리지 않으면 빠짐없이 찾아본다', () => {
+  it('세로 배치의 가장 작은 배율(0.54)에서도 거리를 단 이름끼리 겹치지 않는다. 한 칸씩 밀어서 풀리지 않으면 빠짐없이 찾아본다', () => {
     const e = map({ focus: 'd2', near: ['d1', 'd4', 'd3'], lines: [{ from: 'd2', to: 'd1', text: '0.8' }, { from: 'd2', to: 'd4', text: '2.7' }, { from: 'd2', to: 'd3', text: '3.2' }] })
     const small = { ox: 150, oy: 40, k: 0.54 }
     for (const lang of ['ko', 'en'] as const) {
@@ -88,20 +88,20 @@ describe('낱말 지도의 이름(거리는 이름 뒤에)', () => {
     }
   })
 
-  it('같은 장면은 늘 같은 자리(다시 그려도 이름이 움직이지 않는다)', () => {
+  it('같은 장면이면 늘 같은 자리다(다시 그려도 이름이 움직이지 않는다)', () => {
     const e = map({ focus: 'a2', near: ['a1', 'a3'], lines: [{ from: 'a2', to: 'a1', text: '0.6' }, { from: 'a2', to: 'a3', text: '1.1' }] })
     expect(JSON.stringify(mapFlats(run(e)))).toBe(JSON.stringify(mapFlats(run(e))))
   })
 
-  it('빈자리가 있으면 이름은 점 바로 옆(첫 후보)에 붙는다', () => {
+  it('빈 곳이 있으면 이름은 점 바로 옆(첫 후보)에 붙는다', () => {
     const l = run(map({ dots: [DOTS[0]] }))
     const d = l.dots[0]
-    // 첫 후보: 점의 오른쪽, 세로 가운데가 같다
+    // 첫 후보는 점의 오른쪽이고, 세로 가운데가 같다
     expect(d.label.y + d.label.h / 2).toBeCloseTo(d.c.y, 6)
     expect(d.label.x).toBeGreaterThan(d.c.x)
   })
 
-  it('거리 선의 끝 낱말은 이름 뒤에 거리를 달고, 그만큼 이름 칸이 넓다. 보는 낱말·다른 낱말에는 거리가 없다', () => {
+  it('거리 선의 끝 단어는 이름 뒤에 거리를 달고, 그만큼 이름 칸이 넓다. 보는 단어와 다른 단어에는 거리가 없다', () => {
     const e = map({ focus: 'a2', near: ['a1', 'a3'], lines: [{ from: 'a2', to: 'a1', text: '0.6' }, { from: 'a2', to: 'a3', text: '1.1' }] })
     const l = run(e)
     const by = (id: string) => l.dots.find((d) => d.id === id)!
@@ -113,7 +113,7 @@ describe('낱말 지도의 이름(거리는 이름 뒤에)', () => {
     expect(by('a1').label.w).toBeGreaterThan(plain.dots.find((d) => d.id === 'a1')!.label.w)
   })
 
-  it('이름은 제 점에 가장 가깝고(다른 점은 1px 넘게 더 멀다), 어느 점도 덮지 않는다(두 언어, 선이 있을 때와 없을 때)', () => {
+  it('이름은 자기 점에 가장 가깝고(다른 점은 1px 넘게 더 멀다), 어느 점도 덮지 않는다(두 언어, 선이 있을 때와 없을 때)', () => {
     const lined = map({ focus: 'd2', near: ['d1', 'd4', 'd3'], lines: [{ from: 'd2', to: 'd1', text: '0.8' }, { from: 'd2', to: 'd4', text: '2.7' }, { from: 'd2', to: 'd3', text: '3.2' }] })
     for (const e of [map(), lined])
       for (const lang of ['ko', 'en'] as const) {
@@ -132,7 +132,7 @@ describe('낱말 지도의 이름(거리는 이름 뒤에)', () => {
 })
 
 describe('이름 자리의 판정', () => {
-  it('nearerDot: 제 점보다 가깝거나 거의 같은 거리(2px 안)의 다른 점을 찾는다', () => {
+  it('nearerDot: 자기 점보다 가깝거나 거의 같은 거리(2px 안)의 다른 점을 찾는다', () => {
     const box = { x: 10, y: 0, w: 40, h: 16 }
     const own = { x: 4, y: 8 }
     expect(nearerDot({ box, own, others: [{ id: 'far', c: { x: 80, y: 8 } }] })).toBeNull()
@@ -140,20 +140,20 @@ describe('이름 자리의 판정', () => {
     expect(nearerDot({ box, own, others: [{ id: 'tie', c: { x: 56, y: 8 } }] })).toBe('tie')
   })
 
-  it('labelTextAnchor: 글자는 이름 칸에서 제 점에 가까운 쪽 끝에 붙는다 — 실제 글자가 어림보다 좁아도 점에서 멀어지지 않는다', () => {
+  it('labelTextAnchor: 글자는 이름 칸에서 자기 점에 가까운 쪽 끝에 붙는다. 실제 글자가 어림보다 좁아도 점에서 멀어지지 않는다', () => {
     const box = { x: 100, y: 0, w: 60, h: 16 }
-    // 점이 칸 왼쪽(이름이 점 오른쪽): 왼쪽 끝부터
+    // 점이 칸 왼쪽(이름이 점 오른쪽)에 있으면 왼쪽 끝에 붙인다
     expect(labelTextAnchor({ box, own: { x: 92, y: 8 } })).toEqual({ x: 102, anchor: 'start' })
-    // 점이 칸 오른쪽(이름이 점 왼쪽): 오른쪽 끝까지
+    // 점이 칸 오른쪽(이름이 점 왼쪽)에 있으면 오른쪽 끝에 붙인다
     expect(labelTextAnchor({ box, own: { x: 168, y: 8 } })).toEqual({ x: 158, anchor: 'end' })
-    // 점 위·아래 가운데: 가운데
+    // 점 위·아래 가운데면 가운데에 둔다
     expect(labelTextAnchor({ box, own: { x: 130, y: 24 } })).toEqual({ x: 130, anchor: 'middle' })
-    // 점 위·아래이되 칸이 한쪽으로 치우침: 점에 가까운 끝
+    // 점 위·아래지만 칸이 한쪽으로 치우쳤으면 점에 가까운 끝에 붙인다
     expect(labelTextAnchor({ box, own: { x: 106, y: 24 } })).toEqual({ x: 102, anchor: 'start' })
     expect(labelTextAnchor({ box, own: { x: 150, y: -8 } })).toEqual({ x: 158, anchor: 'end' })
   })
 
-  it('insideConvex: 꼭짓점이 시계 방향이든 반대 방향이든 안·밖을 같게 판정한다', () => {
+  it('insideConvex: 꼭짓점이 시계 방향이든 반대 방향이든 안팎을 같게 판정한다', () => {
     const cw = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }]
     const ccw = [...cw].reverse()
     for (const poly of [cw, ccw]) {
@@ -166,7 +166,7 @@ describe('이름 자리의 판정', () => {
 })
 
 describe('옮겨 가는 점과 처음 자리(6강)', () => {
-  it('faint 점은 옅게(dim) 그리고 이름이 없다 — 배치 점검의 이름 칸에도 들지 않는다', () => {
+  it('faint 점은 옅게(dim) 그리고 이름이 없다. 배치 점검의 이름 칸에도 들어가지 않는다', () => {
     const l = run(map({ focus: 'd2', faint: ['a1'] }))
     const a1 = l.dots.find((d) => d.id === 'a1')!
     expect(a1.state).toBe('dim')
@@ -185,7 +185,7 @@ describe('옮겨 가는 점과 처음 자리(6강)', () => {
     expect(m.from!.y).toBeCloseTo(a1.c.y - m.c.y, 6)
   })
 
-  it('당기는 선(pulls): 옮겨 간 점에서 섞인 낱말마다 점 가장자리끼리, 세기가 클수록 굵게. 가장 센 것 하나만 strong', () => {
+  it('당기는 선(pulls): 옮겨 간 점에서 섞인 단어마다 점 가장자리끼리 잇고, 강도가 클수록 굵게 긋는다. 가장 센 것 하나만 strong이다', () => {
     const dots = [...DOTS, { id: 'm', label: T('섞은 뒤', 'mixed'), x: 4, y: 5, from: { x: 2.0, y: 7.4 } }]
     const pulls = { from: 'm', to: [{ id: 'b1', pct: { ko: 46, en: 44 } }, { id: 'c1', pct: 27 }, { id: 'd1', pct: { ko: 7, en: 0 } }] }
     const l = run(map({ dots, focus: 'm', faint: ['a1'], pulls }))
@@ -204,7 +204,7 @@ describe('옮겨 가는 점과 처음 자리(6강)', () => {
     expect(run(map({ dots, focus: 'm', faint: ['a1'], pulls }), 'en').pulls).toHaveLength(2)
   })
 
-  it('당기는 선이 있는 두 점 사이의 거리 선은 글자만 남기고 선을 긋지 않는다(굵은 당기는 선과 포개지지 않게)', () => {
+  it('당기는 선이 있는 두 점 사이의 거리 선은 굵은 당기는 선과 포개지지 않도록 글자만 남기고 긋지 않는다', () => {
     const dots = [...DOTS, { id: 'm', label: T('섞은 뒤', 'mixed'), x: 4, y: 5, from: { x: 2.0, y: 7.4 } }]
     const pulls = { from: 'm', to: [{ id: 'b1', pct: 46 }] }
     const l = run(map({ dots, focus: 'm', pulls, lines: [{ from: 'm', to: 'b1', text: '0.9' }] }))

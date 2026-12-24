@@ -1,5 +1,5 @@
-// 구조화 출력(05의 만드는 사람 레슨)의 글 규칙과 숫자. 설계는 docs/lessons/23-structured-output.md, 글 규칙은 docs/writing.md 7.25절.
-// 레슨 공통 검사(두 언어 · 배치 · 바뀐 것 · 대조 · 조사 · 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
+// 구조화 출력(도구와 에이전트 모듈의 개발자 레슨)의 글 규칙과 숫자. 설계는 docs/lessons/23-structured-output.md, 글 규칙은 docs/writing.md 7.25절.
+// 레슨 공통 검사(두 언어, 배치, 달라진 점, 대조, 조사, 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
 import { describe, expect, it } from 'vitest'
 import { fitScenes, layoutScene } from '../../engine/layout'
 import type { BoardEntity, Flow, PanelEntity, StripEntity, Text } from '../../engine/types'
@@ -13,7 +13,7 @@ const lesson = structuredOutput
 const step = (n: number) => lesson.steps[n - 1]
 const plain = (t: string) => t.replace(/<[^>]+>/g, '')
 const bodyOf = (n: number, lang: 'ko' | 'en' = 'ko') => step(n).body.map((b) => plain(b[lang])).join(' ')
-/** 본문 · 콜아웃(만드는 사람에게 상자 · 바뀐 것은 빼고) */
+/** 본문과 콜아웃(개발자 노트 상자와 달라진 점은 뺀다) */
 const proseText = (lang: 'ko' | 'en') => lesson.steps.flatMap((s) => [...s.body, ...(s.callout ? [s.callout.text] : [])]).map((t) => plain(t[lang]))
 const IDS = ['filed', 'wrong', 'retries']
 type Chip = { value: Text | string; tone?: string } | null
@@ -29,8 +29,8 @@ const flow = ({ n, prefix }: { n: number; prefix: string }) => flowsOf(n).find((
 const titleTotal = (s: StripEntity) => Number(/(\d[\d,]*)토큰/.exec(s.title!.ko)?.[1].replace(',', ''))
 const segSum = (s: StripEntity) => s.segments.reduce((a, g) => a + (typeof g.size === 'number' ? g.size : g.size.ko), 0)
 
-describe('구조화 출력 — 숫자와 장면', () => {
-  it('단계 꼬리표와 목표: 만드는 사람 길, 10단계, 목표는 1 · 3 · 5 · 8 · 9단계', () => {
+describe('구조화 출력: 숫자와 장면', () => {
+  it('단계 라벨과 목표: 개발자 과정, 10단계, 목표는 1 · 3 · 5 · 8 · 9단계', () => {
     expect(lesson.steps.map((s) => s.chapter)).toEqual(['problem', 'technique', 'insight', 'technique', 'solution', 'problem', 'solution', 'tradeoff', 'solution', 'recap'])
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('structured-output')!.ready).toBe(true)
@@ -38,7 +38,7 @@ describe('구조화 출력 — 숫자와 장면', () => {
     expect(lesson.goals.map((g) => g.step)).toEqual([1, 3, 5, 8, 9])
   })
 
-  it('지표 칩 = lib 셈(설계 4절)', () => {
+  it('지표 칩 = lib 계산(설계 4절)', () => {
     expect(lesson.steps.map((s) => chipsOf(s.metrics))).toEqual([
       ['0 / 20', null, '0번'],
       ['17 / 20', null, '0번'],
@@ -55,7 +55,7 @@ describe('구조화 출력 — 숫자와 장면', () => {
     expect([filedOf({ stage: 'checked' }), wrongOf({ stage: 'shown' }), retriesOf({ stage: 'checked' })]).toEqual([19, 2, 3])
   })
 
-  it('5단계 만져 보기: 켬 20 / 20(좋아짐) · 끔 17 / 20, 판 · 흐름 id · 알림이 값을 따른다', () => {
+  it('5단계 직접 해 보기: 켬 20 / 20(좋아짐) · 끔 17 / 20, 판 · 흐름 id · 알림이 값을 따른다', () => {
     expect(step(5).control).toMatchObject({ type: 'toggle', id: 'schema', initial: true })
     const on = schemaView(true)
     const off = schemaView(false)
@@ -68,7 +68,7 @@ describe('구조화 출력 — 숫자와 장면', () => {
     expect(ids(on)).not.toBe(ids(off))
     expect(off.scene.flows.find((f) => f.id.startsWith('file'))!.failAt).toEqual([3, 8, 16])
     expect(on.scene.flows.find((f) => f.id.startsWith('file'))!.failAt).toBeUndefined()
-    expect(off.announce!.ko).toBe('틀로 막기 끔. 넣은 신청서 17 / 20.')
+    expect(off.announce!.ko).toBe('스키마 강제 끔. 넣은 신청서 17 / 20.')
     expect(on.announce!.en).toBe('Schema on. 20 of 20 forms filed.')
   })
 
@@ -133,11 +133,11 @@ describe('구조화 출력 — 숫자와 장면', () => {
     expect(LESSON_23.EXTRA_READ).toBe(1211)
     expect(bodyOf(8)).toContain('1,211토큰')
     expect(bodyOf(8)).toContain('385토큰')
-    expect(bodyOf(8)).toContain('1.0초가 2.0초')
+    expect(bodyOf(8)).toContain('1.0초에서 2.0초로')
     expect(bodyOf(8)).toContain('3.0초')
   })
 
-  it('다음 레슨: 마지막 콜아웃은 만드는 사람 길의 다음 준비된 레슨', () => {
+  it('다음 레슨: 마지막 콜아웃은 개발자 과정의 다음 준비된 레슨', () => {
     expect(step(10).callout!.kind).toBe('next')
     expect(step(10).callout!.text.ko).toContain(LESSON_23.NEXT_READY.title.ko)
     for (let n = 1; n <= 9; n++) expect(bodyOf(n), `${n}`).not.toContain('다음 레슨')
@@ -160,19 +160,23 @@ describe('구조화 출력 — 숫자와 장면', () => {
   })
 })
 
-describe('구조화 출력 — 글', () => {
-  it('"스키마"는 4단계 풀이 · 만드는 사람에게 상자에만(본문 한 번)', () => {
-    const hits = lesson.steps.flatMap((s, i) => s.body.filter((b) => b.ko.includes('스키마')).map(() => i + 1))
-    expect(hits).toEqual([4])
-    for (const t of proseText('ko')) expect((t.match(/스키마/g) ?? []).length).toBeLessThanOrEqual(1)
+describe('구조화 출력: 글', () => {
+  it('"스키마"는 4단계 본문에서 처음 풀고, 옛 이름 "틀"은 쓰지 않는다', () => {
+    const hits = lesson.steps.flatMap((s, i) => (s.body.some((b) => b.ko.includes('스키마')) ? [i + 1] : []))
+    expect(hits[0]).toBe(4)
+    expect(bodyOf(4)).toContain('스키마라고 해요')
+    for (const t of proseText('ko')) expect(t, t).not.toMatch(/틀(?![린림렸리])/)
   })
 
-  it('"다시 묻기"(모델에게)와 "고객에게 묻"이 한 문장에 섞이지 않는다', () => {
-    for (const t of proseText('ko')) for (const s of t.split(/(?<=요\.)\s/)) expect(s.includes('다시 묻') && s.includes('고객에게'), s).toBe(false)
+  it('모델에게 다시 요청하는 일은 "재시도" 하나로 쓰고, 고객에게 묻는 일과 한 문장에 섞지 않는다', () => {
+    for (const t of proseText('ko')) {
+      expect(t, t).not.toMatch(/다시 묻/)
+      for (const s of t.split(/(?<=요\.)\s/)) expect(s.includes('재시도') && s.includes('고객에게'), s).toBe(false)
+    }
   })
 
   it('의인화하지 않는다: 모델에 이해 · 지키다 · 따르다 · 판단을 쓰지 않는다', () => {
-    for (const t of proseText('ko')) expect(t, t).not.toMatch(/모델(이|은|는) (틀|형식)[을를]? ?(이해|지키|지켜|따르|따라)|모델(이|은|는) [^.]{0,8}판단/)
+    for (const t of proseText('ko')) expect(t, t).not.toMatch(/모델(이|은|는) (스키마|형식)[을를]? ?(이해|지키|지켜|따르|따라)|모델(이|은|는) [^.]{0,8}판단/)
     for (const t of proseText('en')) expect(t, t).not.toMatch(/model (understands|obeys|follows|decides|judges)/i)
   })
 

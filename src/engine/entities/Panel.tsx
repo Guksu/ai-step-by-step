@@ -1,6 +1,6 @@
-// 정산표: 경우마다 이름과 합계, "읽기 x초 · 쓰기 y초" 글자 줄, 두 부분으로 나뉜 막대를 위아래로 쌓는다.
-// 막대의 길이는 가장 큰 경우에 맞춘다. 앞 부분(읽기)은 짙게 채우고 뒷 부분(쓰기)은 옅은 면 + 짙은 테두리 — 색만이 아니라 채움으로도 갈린다.
-// 좁은 무대에서는 막대를 이름과 합계 사이에 두어 한 경우가 두 줄이 된다(글자 줄이 두 부분의 이름을 말한다)
+// 요약표: 경우마다 이름과 합계, "읽기 x초 · 쓰기 y초" 글자 줄, 두 부분으로 나뉜 막대를 위아래로 쌓는다.
+// 막대의 길이는 가장 큰 경우에 맞춘다. 색뿐 아니라 채움으로도 구별되도록 앞부분(읽기)은 짙게 채우고 뒷부분(쓰기)은 옅은 면에 짙은 테두리를 두른다.
+// 좁은 무대에서는 막대를 이름과 합계 사이에 두어 한 경우가 두 줄이 된다(두 부분의 이름은 글자 줄에 있다)
 import { CARD_R, FONT, FONT_SMALL, PANEL_DOT, PANEL_LEAD, panelDims, SPARK, type PanelLayout } from '../measure'
 import type { Lang, PanelEntity } from '../types'
 import { ResultIcon } from './ResultIcon'
@@ -14,7 +14,7 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
   const barW = inline ? body.w - PANEL.pad * 2 - body.labelW - body.valueW - 20 : body.w - PANEL.pad * 2
   const max = Math.max(...entity.lines.map((l) => (l.split ? l.split[0] + l.split[1] : 0)), 1e-9)
   const linesEnd = top + body.linesH
-  // 작은 막대 그림(3강 9단계)은 줄 아래, 덧말 위에 둔다
+  // 작은 막대 그림(3강 9단계)은 줄 아래, 설명 줄(note) 위에 둔다
   const sparkTop = linesEnd + SPARK.top
   const noteTop = linesEnd + PANEL.noteGap + (entity.spark ? SPARK.top + SPARK.h : 0)
   return (
@@ -44,9 +44,9 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
         return (
           <g key={i} className={line.strong ? 'panel-case is-strong' : 'panel-case'} transform={`translate(0 ${y})`}>
             {line.role && <circle className={`panel-dot ramp-${line.role}`} cx={PANEL.pad + PANEL_DOT.r} cy={9} r={PANEL_DOT.r} />}
-            {/* N8: '='인 계산 줄 위의 가는 금(합을 가른다) */}
+            {/* N8: '='인 계산 줄 위의 가는 선(합계 줄을 구분한다) */}
             {line.op === '=' && <path className="panel-sum-rule" d={`M${PANEL.pad} ${-PANEL.caseGap / 2}H${body.w - PANEL.pad}`} />}
-            {/* N8: 결과 아이콘 — 바뀌면 다시 그려 불투명도로 들어온다(key) */}
+            {/* N8: 결과 아이콘. 바뀌면 key가 달라져 다시 그리고 불투명도로 들어온다 */}
             {line.status && (
               <g key={line.status} className="panel-status" transform={`translate(${PANEL.pad + (line.role ? PANEL_DOT.w : 0) + PANEL_LEAD.icon / 2} 9)`}>
                 <ResultIcon kind={line.status} size={PANEL_LEAD.icon} on />
@@ -76,7 +76,7 @@ export const Panel = ({ entity, body, lang }: { entity: PanelEntity; body: Panel
                 rx={4}
               />
             )}
-            {/* 내린 값은 이름 아래 줄 왼쪽에서 시작한다 — 이름과 짝인 것이 보이게 */}
+            {/* 이름과 짝이라는 것이 보이도록, 내린 값은 이름 아래 줄 왼쪽에서 시작한다 */}
             <text
               className={`card-text panel-value${line.word ? '' : ' mono'}${stacked ? ' is-below' : ''}`}
               x={stacked ? PANEL.pad + (entity.form ? PANEL_LEAD.formPad : 0) : body.w - PANEL.pad - (entity.form ? PANEL_LEAD.formPad : 0)}

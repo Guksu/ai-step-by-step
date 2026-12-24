@@ -1,7 +1,7 @@
-// 두 빌드의 픽셀 비교. 같은 빌드끼리 견주면 0장이 달라야 한다(결정적).
+// 두 빌드의 픽셀 비교. 결과가 늘 같으므로 같은 빌드끼리 비교하면 다른 그림이 0장이어야 한다.
 // node diff.cjs <A> <B> (--all | --lessons a,b) [--widths 320,1440] [--langs ko,en] [--themes light,dark]
 //   [--mask .sidebar] [--no-controls] [--workers 4] [--out 폴더] [--tolerance 0]
-// A·B: 작업 트리(dist/가 있는 곳) 또는 dist 폴더. 레슨 목록·단계 수는 B의 modules.ts에서(없으면 A).
+// A·B: 작업 트리(dist/가 있는 곳) 또는 dist 폴더. 레슨 목록·단계 수는 B의 modules.ts에서 읽는다(없으면 A).
 const fs = require('fs')
 const path = require('path')
 const L = require('./lib.cjs')
@@ -16,11 +16,11 @@ if (args._.length < 2 || args.help) {
   const t0 = Date.now()
   const A = L.resolveBuild(args._[0]), B = L.resolveBuild(args._[1])
   const lessonsB = B.src ? L.readLessons(B.src) : [], lessonsA = A.src ? L.readLessons(A.src) : []
-  // 두 빌드 모두에 있는 레슨만 견준다. 한쪽에만 있거나 단계 수가 다르면 보고서에 적는다(새 레슨은 check.cjs로)
+  // 두 빌드 모두에 있는 레슨만 비교한다. 한쪽에만 있거나 단계 수가 다르면 보고서에 적는다(새 레슨은 check.cjs로 확인한다)
   const inA = new Map(lessonsA.map((l) => [l.id, l.steps]))
   const both = (lessonsB.length ? lessonsB : lessonsA).filter((l) => !lessonsA.length || inA.has(l.id))
   const onlyOne = [...lessonsA.filter((l) => !lessonsB.some((b) => b.id === l.id)).map((l) => `${l.id}(A에만)`), ...lessonsB.filter((l) => lessonsA.length && !inA.has(l.id)).map((l) => `${l.id}(B에만)`)]
-  const stepNotes = both.filter((l) => inA.has(l.id) && inA.get(l.id) !== l.steps).map((l) => `${l.id}: 단계 수 A ${inA.get(l.id)} · B ${l.steps} — 적은 쪽까지만 견준다`)
+  const stepNotes = both.filter((l) => inA.has(l.id) && inA.get(l.id) !== l.steps).map((l) => `${l.id}: 단계 수 A ${inA.get(l.id)} · B ${l.steps}, 적은 쪽까지만 비교한다`)
   const lessons = L.pickLessons(args, both.map((l) => ({ id: l.id, steps: Math.min(l.steps, inA.get(l.id) ?? l.steps) })))
   const widths = L.list(args.widths, L.ALL_WIDTHS).map(Number)
   const langs = L.list(args.langs, ['ko', 'en'])
@@ -109,14 +109,14 @@ if (args._.length < 2 || args.help) {
     `- A: ${A.dist}`,
     `- B: ${B.dist}`,
     `- 레슨 ${lessons.length}개, 폭 ${widths.join('·')}, 언어 ${langs.join('·')}, 테마 ${themes.join('·')}, 조작 값 ${controls ? '포함' : '뺌'}, 가림 ${masks.join(' ') || '없음'}, 허용 오차 ${tolerance}`,
-    ...(onlyOne.length ? [`- 한쪽에만 있는 레슨(견주지 않음): ${onlyOne.join(', ')}`] : []),
+    ...(onlyOne.length ? [`- 한쪽에만 있는 레슨(비교하지 않음): ${onlyOne.join(', ')}`] : []),
     ...stepNotes.map((n) => `- ${n}`),
-    `- 견준 그림 ${shots}장, 다른 그림 ${rows.length}장, 안정되지 않은 찍기 ${unstable}번, 걸린 시간 ${took}`,
+    `- 비교한 그림 ${shots}장, 다른 그림 ${rows.length}장, 안정되지 않은 찍기 ${unstable}번, 걸린 시간 ${took}`,
     ``,
     ...(rows.length ? ['| 레슨 | 단계 | 폭 | 언어 | 테마 | 다른 픽셀 | 영역 | 파일 |', '|---|---|---|---|---|---|---|---|', ...rows.map((r) => `| ${r.lesson} | ${r.step} | ${r.width} | ${r.lang} | ${r.theme} | ${r.pixels === -1 ? r.size : r.pixels} | ${r.box ? `x${r.box.x0}-${r.box.x1} y${r.box.y0}-${r.box.y1}` : r.note || ''} | ${r.files ? `${r.files}-{a,b,diff}.png` : ''} |`)] : ['다른 그림이 없다.']),
   ].join('\n')
   fs.writeFileSync(path.join(out, 'report.md'), md + '\n')
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ a: A.dist, b: B.dist, shots, differing: rows.length, unstable, took, rows }, null, 1))
-  console.log(`\n견준 그림 ${shots}장, 다른 그림 ${rows.length}장, 안정되지 않은 찍기 ${unstable}번, ${took}\n보고서: ${path.join(out, 'report.md')}`)
+  console.log(`\n비교한 그림 ${shots}장, 다른 그림 ${rows.length}장, 안정되지 않은 찍기 ${unstable}번, ${took}\n보고서: ${path.join(out, 'report.md')}`)
   process.exit(rows.length ? 2 : 0)
 })().catch((e) => { console.error(e); process.exit(1) })

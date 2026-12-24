@@ -1,4 +1,4 @@
-// 설명 칸: 단계 번호와 종류, 제목, 본문, 코드 조각·긴 표(만드는 사람 레슨), 콜아웃, 만드는 사람에게(접힘), 바뀐 것, 이전·다음, 키 안내
+// 설명 칸: 단계 번호와 종류, 제목, 본문, 코드 조각·긴 표(개발자 레슨), 콜아웃, 개발자 노트(접힘), 달라진 점, 이전·다음, 키 안내
 import { useId, type ReactNode } from 'react'
 import type { Step } from '../course/types'
 import type { Lang } from '../engine/types'
@@ -39,7 +39,7 @@ export const StepPanel = ({
       {step.snippet && (
         <figure className="snippet">
           {step.snippet.title && <figcaption id={`${idPrefix}-snippet`}>{step.snippet.title[lang]}</figcaption>}
-          {/* 긴 줄은 상자 안에서 넘긴다 — 키보드로도 넘길 수 있게 포커스를 받는다 */}
+          {/* 긴 줄은 상자 안에서 옆으로 스크롤한다. 키보드로도 스크롤할 수 있게 포커스를 받는다 */}
           <pre className="mono" tabIndex={0} aria-labelledby={step.snippet.title ? `${idPrefix}-snippet` : undefined}>
             {step.snippet.text[lang]}
           </pre>

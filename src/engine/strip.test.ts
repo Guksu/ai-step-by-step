@@ -30,7 +30,7 @@ const reserved = seg('reserved', 500, { role: 'model', reserved: true })
 
 const L = 340
 
-describe('stripTotals — 띠의 수', () => {
+describe('stripTotals: 띠의 수', () => {
   it('쓴 양 = 밀려나지 않은 구간의 합(답 자리 포함), 남은 자리 = 창 − 쓴 양', () => {
     const t = stripTotals({ entity: strip([notes, seg('past', 371), question({ ko: 9, en: 11 }), reserved]), lang: 'ko' })
     expect(t).toEqual({ used: 1700, capacity: 4000, room: 2300, over: 0, dropped: 0 })
@@ -50,7 +50,7 @@ describe('stripTotals — 띠의 수', () => {
   })
 })
 
-describe('capacityLayout — 창이 있는 띠의 기하', () => {
+describe('capacityLayout: 창이 있는 띠의 기하', () => {
   const width = (p: { x0: number; x1: number }) => p.x1 - p.x0
 
   it('띠 전체 길이가 창이다: 구간 + 남은 자리 = 띠 길이', () => {
@@ -64,7 +64,7 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     expect(g.contentEnd).toBeCloseTo(g.parts[2].x1)
   })
 
-  it('큰 것끼리는 창 기준 비율이다(남은 자리도 큰 것으로 셈한다)', () => {
+  it('큰 것끼리는 창 기준 비율이다(남은 자리도 큰 것으로 계산한다)', () => {
     const g = capacityLayout({ entity: strip([notes, seg('past', 371), question(9)]), lang: 'ko', length: L })
     expect(width(g.parts[0]) / width(g.room!)).toBeCloseTo(820 / 2800, 2)
   })
@@ -82,7 +82,7 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     expect(g.parts[g.parts.length - 1].x1).toBeCloseTo(L)
   })
 
-  it('넘치면 띠 끝 너머로 넘친 조각이 삐져나온다(작은 수도 보이게 최소 길이)', () => {
+  it('넘치면 넘친 부분이 띠 끝 너머로 나온다(적게 넘쳐도 보이도록 최소 길이를 둔다)', () => {
     const g = capacityLayout({ entity: strip([notes, first, later, question(12), reserved]), lang: 'ko', length: L })
     expect(g.room).toBeUndefined()
     expect(g.over).toBeDefined()
@@ -92,14 +92,14 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     expect(g.parts[g.parts.length - 1].x1).toBeCloseTo(L)
   })
 
-  it('밀려난 구간은 띠에서 빠져 시작점 앞(−x)에 놓이고, 떠난 자리(home)를 안다', () => {
+  it('밀려난 구간은 띠에서 빠져 시작점 앞(−x)에 놓이고, 원래 자리(home)를 안다', () => {
     const g = capacityLayout({ entity: strip([notes, { ...first, dropped: true }, later, question(12), reserved]), lang: 'ko', length: L })
     expect(g.parts.map((p) => p.id)).toEqual(['notes', 'later', 'question', 'reserved'])
     expect(g.dropped.map((p) => p.id)).toEqual(['first'])
     const d = g.dropped[0]
     expect(d.x1).toBeCloseTo(-CAP.dropGap)
     expect(d.x0).toBeLessThan(d.x1)
-    // 떠난 자리는 빼기 전 띠에서 안내 구간의 끝(가장 오래된 대화는 안내 바로 뒤에 있었다)
+    // 원래 자리는 빼기 전 띠에서 안내 구간의 끝이다(가장 오래된 대화는 안내 바로 뒤에 있었다)
     const before = capacityLayout({ entity: strip([notes, first, later, question(12), reserved]), lang: 'ko', length: L })
     expect(d.home).toBeCloseTo(before.parts[0].x1)
     expect(d.mark).toBe('사이즈 270')
@@ -108,7 +108,7 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     expect(g.dropCapped).toBe(false)
   })
 
-  it('밀려난 구간의 길이는 띠 안에 있을 때와 같다(빠져나오는 움직임이 옮기기만 하게)', () => {
+  it('밀려난 구간의 길이는 띠 안에 있을 때와 같다(그래야 빠져나올 때 옮기기만 하면 된다)', () => {
     const inStrip = capacityLayout({ entity: strip([notes, first, later, question(12), reserved]), lang: 'ko', length: L })
     const out = capacityLayout({ entity: strip([notes, { ...first, dropped: true }, later, question(12), reserved]), lang: 'ko', length: L })
     const a = inStrip.parts.find((p) => p.id === 'first')!
@@ -127,7 +127,7 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     expect(out.dropCapped).toBe(false)
   })
 
-  it('밀려난 것이 많아도 띠 앞 자리는 띠 길이의 일부까지만 쓰고, 그때는 상한에 걸렸다고 알린다(양은 글로)', () => {
+  it('밀려난 것이 많아도 띠 앞 자리는 띠 길이의 일부까지만 쓰고, 그때는 상한에 걸렸다고 알린다(토큰 수는 글로 적는다)', () => {
     const g = capacityLayout({
       entity: strip([notes, { ...first, dropped: true }, seg('gone', 1976, { dropped: true }), seg('kept', 640), question(12), reserved], { capacity: 2000 }),
       lang: 'ko',
@@ -138,7 +138,7 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     expect(g.dropped[0].x1).toBeCloseTo(g.dropped[1].x0)
     expect(-g.dropped[0].x0).toBeLessThanOrEqual(CAP.dropGap + L * CAP.dropMax + 0.01)
     expect(g.dropCapped).toBe(true)
-    // 작은 것(처음 주고받기)은 그대로, 큰 것만 줄었다
+    // 작은 것(첫 대화)은 그대로, 큰 것만 줄었다
     expect(g.dropped[0].shrunk).toBeUndefined()
     expect(g.dropped[1].shrunk).toBe(true)
   })
@@ -151,7 +151,7 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     expect(g.dropCapped).toBe(true)
   })
 
-  it('넘친 조각의 길이는 상한(띠 길이의 몫)까지만 — 아주 많이 넘쳐도 띠 끝 너머로 끝없이 늘지 않는다', () => {
+  it('넘친 부분의 길이에는 상한(띠 길이에 대한 비율)이 있어서, 아주 많이 넘쳐도 띠 끝 너머로 끝없이 늘지 않는다', () => {
     const g = capacityLayout({ entity: strip([notes, seg('huge', 9000)], { capacity: 2000 }), lang: 'ko', length: L })
     expect(g.over!.size).toBe(7820)
     expect(width(g.over!)).toBeLessThanOrEqual(L * CAP.overMax + 1e-6)
@@ -172,7 +172,7 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
     expect(allocate({ sizes: [0, 0], total: 1, length: 100, min: 30 })).toEqual([0, 0])
   })
 
-  it('창이 baseCapacity보다 크면 작은 구간의 최소 길이가 줄어든다(바닥은 띠 길이의 3%)', () => {
+  it('창이 baseCapacity보다 크면 작은 구간의 최소 길이가 줄어든다(하한은 띠 길이의 3%)', () => {
     const e = (capacity: number) => strip([notes], { capacity, baseCapacity: 4000 })
     expect(minLength({ entity: e(4000), length: 400 })).toBe(CAP.min)
     expect(minLength({ entity: e(2000), length: 400 })).toBe(CAP.min)
@@ -203,7 +203,7 @@ describe('capacityLayout — 창이 있는 띠의 기하', () => {
   })
 })
 
-describe('legendEntries — 범례 칸', () => {
+describe('legendEntries: 범례 칸', () => {
   const labels = (e: StripEntity, lang: 'ko' | 'en' = 'ko') => legendEntries({ entity: e, lang }).map((x) => `${x.label} ${x.value} ${x.swatch}`)
 
   it('창이 없는 띠는 구간만(1강과 같다)', () => {
@@ -221,7 +221,7 @@ describe('legendEntries — 범례 칸', () => {
   it('딱 차면 남은 자리 0, 넘치면 넘침 N, 밀려나면 밀려남 N(합)', () => {
     expect(labels(strip([notes, first, later, reserved]))).toContain('남은 자리 0 room')
     expect(labels(strip([notes, first, later, question(12), reserved]))).toContain('넘침 12 over')
-    // 옅은 구간(처음 주고받기)은 옅은 칸
+    // 옅은 구간(첫 대화)은 옅은 칸
     expect(labels(strip([notes, first, later, reserved]))).toContain('first 64 light')
     const dropped = labels(strip([notes, { ...first, dropped: true }, { ...later, size: 1200, dropped: true }, question(12), reserved]), 'en')
     expect(dropped).toContain('Dropped 1,264 dropped')
@@ -232,8 +232,8 @@ describe('legendEntries — 범례 칸', () => {
   })
 })
 
-// ── 9강: 이름표 구간 · 빈 칸 · 묶은 범례(tagged) ───────────────
-describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
+// ── 9강: 이름표 구간, 빈 칸, 묶은 범례(tagged) ────────────────
+describe('taggedLayout: 이름표가 붙은 띠(9강)', () => {
   const tag = (id: string, role: StripSegment['role']) => seg(id, 3, { role, tag: true, label: T('이름표', 'Tag') })
   const part = (id: string, size: number, role: StripSegment['role'], label = id, over: Partial<StripSegment> = {}) =>
     seg(id, size, { role, label: T(label, label), ...over })
@@ -255,7 +255,7 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
   ])
   const W = 380
 
-  it('이름표는 수와 상관없이 고정 길이, 빈 칸도 고정 길이, 나머지가 남은 길이를 나눠 띠를 꼭 채운다', () => {
+  it('이름표는 수와 상관없이 고정 길이고, 빈 칸도 고정 길이고, 나머지가 남은 길이를 나눠 띠를 꼭 채운다', () => {
     const parts = taggedLayout({ entity: before, lang: 'ko', length: W })
     const len = (id: string) => {
       const p = parts.find((x) => x.id === id)!
@@ -266,14 +266,14 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     expect(parts[0].x0).toBe(0)
     expect(parts[parts.length - 1].x1).toBeCloseTo(W)
     for (let i = 1; i < parts.length; i += 1) expect(parts[i].x0).toBeCloseTo(parts[i - 1].x1)
-    // 작은 구간은 TAGGED.min + 몫/3, 큰 구간(설정)이 나머지
+    // 작은 구간은 TAGGED.min + share/3을, 큰 구간(설정)이 나머지를 받는다
     const rest = W - TAGGED.tag * 5 - TAGGED.empty
     const total = 800 + 30 + 10 + 24 + 30 + 26
     expect(len('c1')).toBeCloseTo(TAGGED.min + ((10 / total) * rest) / 3)
     expect(len('notes')).toBeGreaterThan(len('rule') * 3)
   })
 
-  it('16강 dense: 이름표 · 작은 구간의 최소 길이만 DENSE로 줄고(빈 칸은 그대로), dense가 없는 띠는 TAGGED 그대로다', () => {
+  it('16강 dense: 이름표와 작은 구간의 최소 길이만 DENSE로 줄고(빈 칸은 그대로), dense가 없는 띠는 TAGGED 그대로다', () => {
     const dense: StripEntity = { ...before, dense: true }
     const parts = taggedLayout({ entity: dense, lang: 'ko', length: W })
     const len = (id: string) => {
@@ -294,7 +294,7 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     expect(short).toBeLessThan(plain)
   })
 
-  it('이름표·빈 칸·옮겨 온 자리·채움이 구간에 실린다(그리기가 쓴다)', () => {
+  it('이름표·빈 칸·옮겨 온 자리·채움이 구간에 실린다(그릴 때 쓴다)', () => {
     const moved = tagged([tag('tag-setup', 'system'), part('notes', 800, 'system'), part('rule', 30, 'system', 'rule', { tone: 'light', movedFrom: ['rule', 'rule2'] }), { ...part('empty', 0, 'model'), empty: true, fill: { flow: 'write', pieces: 6 } }])
     const parts = taggedLayout({ entity: moved, lang: 'ko', length: W })
     expect(parts[0].tag).toBe(true)
@@ -304,7 +304,7 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     expect(parts[3].size).toBe(0)
   })
 
-  it('12강: 크기가 있는 구간도 채움을 실을 수 있다 — 길이는 수에 비례하고, 범례 · 합에 그대로 든다', () => {
+  it('12강: 크기가 있는 구간도 채움을 실을 수 있다. 길이는 수에 비례하고, 범례와 합에 그대로 들어간다', () => {
     const writing = tagged([
       tag('tag-setup', 'system'),
       part('rules', 60, 'system', '배송 규칙'),
@@ -324,7 +324,7 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     expect(stripTotals({ entity: writing, lang: 'ko' }).used).toBe(166)
   })
 
-  it('범례의 이름표 견본: 세 역할(설정 · 고객 · 챗봇)뿐이면 1 ~ 14강 그대로(roles 없음), 다른 역할의 이름표가 있으면 그 역할을 뒤에 덧붙인다(15강의 도구 결과 칸)', () => {
+  it('범례의 이름표 예시: 세 역할(설정, 고객, 챗봇)뿐이면 1~14강 그대로고(roles 없음), 다른 역할의 이름표가 있으면 그 역할을 뒤에 덧붙인다(15강의 도구 결과 부분)', () => {
     const tagRow = (e: StripEntity) => legendEntries({ entity: e, lang: 'ko' }).find((x) => x.swatch === 'tag')!
     expect(tagRow(before).roles).toBeUndefined()
     expect('roles' in tagRow(before)).toBe(false)
@@ -353,27 +353,27 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
     expect(stripTotals({ entity: before, lang: 'ko' }).used).toBe(935)
   })
 
-  it('anchoredLength: 정한 구간이 바라는 바닥 길이가 되는 띠 길이를 찾는다(taggedLayout과 같은 나눔)', () => {
+  it('anchoredLength: 정한 구간이 정해 둔 바닥 길이가 되는 띠 길이를 찾는다(taggedLayout과 같은 방식으로 나눈다)', () => {
     for (const want of [70, 130, 300]) {
       const length = anchoredLength({ entity: before, lang: 'ko', id: 'notes', length: want })
       const notes = taggedLayout({ entity: before, lang: 'ko', length }).find((p) => p.id === 'notes')!
       expect(notes.x1 - notes.x0).toBeCloseTo(want, 1)
     }
-    // 바라는 길이가 길수록 띠도 길다
+    // 정해 둔 길이가 길수록 띠도 길다
     expect(anchoredLength({ entity: before, lang: 'ko', id: 'notes', length: 130 })).toBeGreaterThan(anchoredLength({ entity: before, lang: 'ko', id: 'notes', length: 70 }))
   })
 
-  it('anchoredLength: 없는 구간이나 이름표·빈 칸을 정하면 오류다(띠 길이를 거꾸로 셀 수 없다)', () => {
+  it('anchoredLength: 없는 구간이나 이름표·빈 칸을 정하면 오류다(띠 길이를 거꾸로 구할 수 없다)', () => {
     expect(() => anchoredLength({ entity: before, lang: 'ko', id: 'nope', length: 100 })).toThrow()
     expect(() => anchoredLength({ entity: before, lang: 'ko', id: 'tag-setup', length: 100 })).toThrow()
   })
 
-  it('번갈아 옅은 구간(alternate)은 면이 달라도 이름 · 역할이 같으면 한 줄로 묶고, 범례 칸 면은 첫 구간을 따른다(11강 "예시 50×3")', () => {
+  it('번갈아 옅은 구간(alternate)은 면이 달라도 이름과 역할이 같으면 한 줄로 묶고, 범례 칸 면은 첫 구간을 따른다(11강 "예시 50×3")', () => {
     const ex = (id: string, tone?: 'light') => part(id, 50, 'data', '예시', { alternate: true, ...(tone ? { tone } : {}) })
     const s = tagged([part('format', 30, 'user', '말로 쓴 형식'), ex('e1'), ex('e2', 'light'), ex('e3'), part('info', 30, 'user', '상품 정보', { tone: 'light' })])
     const rows = legendEntries({ entity: s, lang: 'ko' }).map((x) => `${x.label} ${x.value} ${x.swatch}`)
     expect(rows).toEqual(['말로 쓴 형식 30 role', '예시 50×3 role', '상품 정보 30 light'])
-    // alternate가 없으면 9강 그대로 면이 다르면 따로
+    // alternate가 없으면 9강처럼 면이 다른 구간은 따로 적는다
     const plain = tagged([ex('e1'), { ...ex('e2', 'light'), alternate: undefined }])
     expect(legendEntries({ entity: plain, lang: 'ko' })).toHaveLength(2)
   })
@@ -384,14 +384,14 @@ describe('taggedLayout — 이름표가 붙은 띠(9강)', () => {
   })
 })
 
-describe('가운데 빈자리(10강)', () => {
+describe('가운데 빈 칸(10강 부탁에서 빠진 정보)', () => {
   const part = (id: string, size: number, over: Partial<StripSegment> = {}) => seg(id, size, { role: 'user', label: T(id, id), ...over })
   const gap = (id: string) => part(id, 0, { empty: true })
   const tagged = (segments: StripSegment[]): StripEntity => strip(segments, { capacity: undefined, tagged: true })
-  // 부탁 뒤에 빈자리 넷, 그중 둘째·넷째만 찬 꼴
+  // 부탁 뒤에 빈 칸 넷이 있고, 그중 둘째와 넷째만 찬 모양
   const mixed = tagged([part('ask', 9, { label: T('부탁', 'Request') }), part('facts', 24, { label: T('사실', 'Facts'), tone: 'light' }), gap('goal'), part('reader', 13, { label: T('읽는 사람', 'Reader'), tone: 'light' }), gap('format')])
 
-  it('빈자리는 띠 가운데에 있어도 고정 길이이고, 나머지가 남은 길이를 나눠 띠를 꼭 채운다', () => {
+  it('빈 칸은 띠 가운데에 있어도 고정 길이이고, 나머지가 남은 길이를 나눠 띠를 꼭 채운다', () => {
     const parts = taggedLayout({ entity: mixed, lang: 'ko', length: 300 })
     const len = (id: string) => {
       const p = parts.find((x) => x.id === id)!
@@ -404,19 +404,19 @@ describe('가운데 빈자리(10강)', () => {
     for (let i = 1; i < parts.length; i += 1) expect(parts[i].x0).toBeCloseTo(parts[i - 1].x1)
   })
 
-  it('빈자리는 띠의 합에 들지 않는다', () => {
+  it('빈 칸은 띠의 합에 들지 않는다', () => {
     expect(stripTotals({ entity: mixed, lang: 'ko' }).used).toBe(9 + 24 + 13)
   })
 
-  it('범례: 구간 줄 뒤에 빈자리를 모두 묶은 한 줄 "빈자리 · 받지 못함"(낱말 값), 수의 합에는 들지 않는다', () => {
+  it('범례: 구간 줄 뒤에 빈 칸을 모두 묶은 한 줄 "빠진 정보: 받지 못함"(단어 값)이 오고, 수의 합에는 들지 않는다', () => {
     const ko = legendEntries({ entity: mixed, lang: 'ko' })
-    expect(ko.map((x) => `${x.label} ${x.value} ${x.swatch}`)).toEqual(['부탁 9 role', '사실 24 light', '읽는 사람 13 light', '빈자리 받지 못함 gap'])
+    expect(ko.map((x) => `${x.label} ${x.value} ${x.swatch}`)).toEqual(['부탁 9 role', '사실 24 light', '읽는 사람 13 light', '빠진 정보 받지 못함 gap'])
     expect(ko.at(-1)!.word).toBe(true)
     expect(ko.slice(0, -1).every((x) => !x.word)).toBe(true)
     expect(legendEntries({ entity: mixed, lang: 'en' }).at(-1)).toMatchObject({ label: 'Gaps', value: 'not received', swatch: 'gap' })
   })
 
-  it('빈자리가 없으면 그 줄도 없고, legend: false인 빈 칸(9강 빈 챗봇 칸)은 세지 않는다', () => {
+  it('빈 칸이 없으면 그 줄도 없고, legend: false인 빈 칸(9강 빈 챗봇 부분)은 세지 않는다', () => {
     const full = tagged([part('ask', 9), part('facts', 24)])
     expect(legendEntries({ entity: full, lang: 'ko' }).some((x) => x.swatch === 'gap')).toBe(false)
     const ninth = tagged([part('ask', 9), { ...gap('next'), legend: false }])
@@ -425,7 +425,7 @@ describe('가운데 빈자리(10강)', () => {
 })
 
 describe('창이 있는 이름표 띠(13강, capacity + tagged)', () => {
-  // 13강의 꼴: 이름표 · 머리글은 고정 길이, 나머지 구간과 남은 자리가 창 기준으로 길이를 나눈다
+  // 13강의 형태: 이름표와 머리글은 고정 길이고, 나머지 구간과 남은 자리가 창 기준으로 길이를 나눈다
   const L = 400
   const windowed = (segments: StripSegment[], over: Partial<StripEntity> = {}) =>
     strip(segments, { capacity: 100000, baseCapacity: 20000, tagged: true, ...over })
@@ -441,7 +441,7 @@ describe('창이 있는 이름표 띠(13강, capacity + tagged)', () => {
     seg('answer', 20, { role: 'model', fill: { flow: 'say', pieces: 4 }, fadeIn: true, markRow: { wide: 1, tall: 0 } }),
   ]
 
-  it('이름표 · 머리글은 고정 길이, 나머지와 남은 자리가 창 길이를 꼭 채운다', () => {
+  it('이름표와 머리글은 고정 길이고, 나머지와 남은 자리가 창 길이를 꼭 채운다', () => {
     const c = capacityLayout({ entity: windowed(segs), lang: 'ko', length: L })
     const len = (id: string) => {
       const p = c.parts.find((x) => x.id === id)!
@@ -454,7 +454,7 @@ describe('창이 있는 이름표 띠(13강, capacity + tagged)', () => {
     expect(c.room!.x1).toBeCloseTo(L, 6)
     expect(c.room!.size).toBe(100000 - 31078)
     expect(c.contentEnd).toBeCloseTo(c.room!.x0, 6)
-    // 큰 구간의 길이는 수에 비례(상품 + 그 머리글 : 남은 자리 = 30,000 : 68,922 — 머리글은 제 자료의 몫에서 길이를 가져간다)
+    // 큰 구간의 길이는 수에 비례한다(상품 + 그 머리글 : 남은 자리 = 30,000 : 68,922). 머리글의 길이는 뒤따르는 자료의 길이에서 뺀다
     expect((len('products') + TAGGED.header) / (c.room!.x1 - c.room!.x0 + TAGGED.header)).toBeCloseTo(30000 / 68922, 6)
     // 작은 구간은 최소 길이(baseCapacity로 줄인 값)를 받는다
     const min = minLength({ entity: windowed(segs), length: L })
@@ -463,7 +463,7 @@ describe('창이 있는 이름표 띠(13강, capacity + tagged)', () => {
     expect(c.dropped).toEqual([])
   })
 
-  it('머리글은 제 자료의 몫에서 길이를 가져간다 — 머리글이 붙어도 다른 구간은 그대로, 작은 자료의 머리글은 남은 자리에서', () => {
+  it('머리글의 길이는 뒤따르는 자료의 길이에서 빼므로 머리글이 붙어도 다른 구간은 그대로다. 작은 자료의 머리글은 남은 자리에서 뺀다', () => {
     const lens = (list: StripSegment[]) => {
       const c = capacityLayout({ entity: windowed(list), lang: 'ko', length: L })
       const out: Record<string, number> = Object.fromEntries(c.parts.map((p) => [p.id, p.x1 - p.x0]))
@@ -471,17 +471,17 @@ describe('창이 있는 이름표 띠(13강, capacity + tagged)', () => {
     }
     const without = lens(segs.filter((s) => !s.header))
     const withH = lens(segs)
-    // 머리글의 토큰(20 × 2)만큼 남은 자리의 수가 줄어 길이가 0.1px 안쪽으로 달라진다 — 소수 첫째 자리까지 견준다
-    // 큰 자료(상품)는 제 길이에서 머리글만큼 줄고, 머리글 + 자료는 머리글이 없을 때와 같다
+    // 머리글의 토큰(20 × 2)만큼 남은 자리의 수가 줄어 길이가 0.1px 안쪽으로 달라지므로 소수 첫째 자리까지 비교한다
+    // 큰 자료(상품)는 자기 길이에서 머리글만큼 줄고, 머리글 + 자료는 머리글이 없을 때와 같다
     expect(withH['products'] + withH['header-products']).toBeCloseTo(without['products'], 1)
-    // 작은 자료(안내)는 최소 길이 언저리라 줄이지 않는다 — 그 머리글은 남은 자리에서 가져간다
+    // 작은 자료(안내)는 최소 길이에 가까워 줄이지 않으므로, 그 머리글은 남은 자리에서 뺀다
     expect(withH['notes']).toBeCloseTo(without['notes'], 1)
     expect(withH.room).toBeCloseTo(without.room - TAGGED.header, 1)
     // 다른 구간은 한 픽셀도 바뀌지 않는다
     for (const id of ['tag-setup', 'tag-customer', 'question', 'tag-chatbot', 'answer']) expect(withH[id], id).toBeCloseTo(without[id], 1)
   })
 
-  it('이름표 · 머리글 · 채움 · 표시 줄 · 들어오기가 구간에 그대로 실린다', () => {
+  it('이름표, 머리글, 채움, 표시 줄, 들어오기가 구간에 그대로 실린다', () => {
     const parts = capacityLayout({ entity: windowed(segs), lang: 'ko', length: L }).parts
     expect(parts.find((p) => p.id === 'tag-setup')).toMatchObject({ tag: true })
     expect(parts.find((p) => p.id === 'header-notes')).toMatchObject({ header: true })
@@ -490,7 +490,7 @@ describe('창이 있는 이름표 띠(13강, capacity + tagged)', () => {
     expect(marked.find((p) => p.id === 'answer')).toMatchObject({ mark: '답', markRow: { wide: 1, tall: 0 } })
   })
 
-  it('tagged가 아닌 창 띠(2강)는 이 값들을 싣지 않는다 — 1~12강 그대로', () => {
+  it('tagged가 아닌 창 띠(2강)는 이 값들을 싣지 않는다(1~12강 그대로)', () => {
     const plain = strip([seg('a', 100, { fadeIn: true, markRow: { wide: 1, tall: 0 }, mark: T('m', 'm') })])
     const p = capacityLayout({ entity: plain, lang: 'ko', length: L }).parts[0]
     expect(p).not.toHaveProperty('fadeIn')
@@ -509,7 +509,7 @@ describe('창이 있는 이름표 띠(13강, capacity + tagged)', () => {
   })
 })
 
-describe('가린 구간(17강, masked · maskAfter)', () => {
+describe('가린 구간(17강, masked, maskAfter)', () => {
   const tagged = (segments: StripSegment[]): StripEntity => strip(segments, { capacity: undefined, tagged: true })
   const segs = [
     seg('question', 30, { role: 'user' }),
@@ -518,7 +518,7 @@ describe('가린 구간(17강, masked · maskAfter)', () => {
     seg('answer', 40, { role: 'model' }),
   ]
 
-  it('가린 꼴 · 나타나는 흐름이 그리는 구간에 덮개(overlay)로 실린다. 가리지 않은 구간에는 없다', () => {
+  it('가린 모양과 나타나는 흐름이 그리는 구간에 덮개(overlay)로 실린다. 가리지 않은 구간에는 없다', () => {
     const parts = taggedLayout({ entity: tagged(segs), lang: 'ko', length: 300 })
     expect(parts.map((p) => [p.id, p.overlay ?? null])).toEqual([
       ['question', null],
@@ -528,14 +528,14 @@ describe('가린 구간(17강, masked · maskAfter)', () => {
     ])
   })
 
-  it('데이터의 masked · maskAfter는 덮개의 다른 이름이다 — maskAfter만 있으면(masked 없이) 덮개가 없다', () => {
+  it('데이터의 masked와 maskAfter는 덮개의 다른 이름이다. masked 없이 maskAfter만 있으면 덮개가 없다', () => {
     expect(segOverlay(seg('a', 3, { role: 'user', masked: true }))).toEqual({ pattern: 'mask' })
     expect(segOverlay(seg('a', 3, { role: 'user', masked: true, maskAfter: 'ask' }))).toEqual({ pattern: 'mask', after: 'ask' })
     expect(segOverlay(seg('a', 3, { role: 'user', maskAfter: 'ask' }))).toBeNull()
     expect(segOverlay(seg('a', 3, { role: 'user' }))).toBeNull()
   })
 
-  it('범례: 가린 구간은 가린 꼴의 견본(masked)이고, 이름 · 역할이 같으면 한 줄 "3×2"로 묶는다', () => {
+  it('범례: 가린 구간은 예시도 가린 모양(masked)이고, 이름과 역할이 같으면 한 줄 "3×2"로 묶는다', () => {
     const rows = legendEntries({ entity: tagged(segs), lang: 'ko' }).map((e) => `${e.label} ${e.value} ${e.swatch}`)
     expect(rows).toEqual(['question 30 role', '가린 번호 3×2 masked', 'answer 40 role'])
   })

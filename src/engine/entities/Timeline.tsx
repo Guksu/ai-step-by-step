@@ -1,8 +1,8 @@
-// N4 시간 줄 카드: 제목, 줄 이름 열 + 막대 칸, 가로축 눈금, 세로 점선 표시.
-// 움직임은 transform · opacity만(엔진 규칙). 새 막대는 왼쪽에서 scaleX로 차오르고(420ms, 들어온 차례로 60ms씩 늦게, 카드 쌓기가 끝난 뒤),
-// 같은 id의 막대가 단계 사이에 자리 · 길이를 바꾸면 FLIP으로 옮긴다 — 새 자리 · 새 폭으로 그린 뒤 앞 자리 · 앞 폭으로 보이게
-// translateX · scaleX를 걸고 그 변환을 250ms 동안 푼다. 멈춘 그림은 늘 변환 없는 실제 폭이라 반경 3이 그대로다.
-// 동작 줄이기면 다 찬 막대 그대로(차오름 · 옮김 없음). 크기 · 언어가 바뀐 순간(is-snapping)에도 옮기지 않는다
+// N4 타임라인 카드: 제목, 줄 이름 열 + 막대 칸, 가로축 눈금, 세로 점선 표시.
+// 움직임은 transform과 opacity만 쓴다(엔진 규칙). 새 막대는 왼쪽에서 scaleX로 차오른다(420ms, 들어온 차례로 60ms씩 늦게, 카드 쌓기가 끝난 뒤).
+// 같은 id의 막대가 단계 사이에 자리나 길이를 바꾸면 FLIP으로 옮긴다. 새 자리와 새 폭으로 그린 뒤, 앞 자리와 앞 폭으로 보이도록
+// translateX와 scaleX를 걸고 그 변환을 250ms 동안 푼다. 멈춘 그림은 늘 변환 없는 실제 폭이라 반경 3이 그대로다.
+// 동작 줄이기를 켜면 차오르거나 옮기지 않고 다 찬 막대를 그대로 그린다. 크기나 언어가 바뀐 순간(is-snapping)에도 옮기지 않는다
 import { useLayoutEffect, useRef } from 'react'
 import { CARD_R } from '../measure'
 import { TL, type TimelineBarLayout, type TimelineLayout } from '../timeline'
@@ -20,7 +20,7 @@ const BarView = ({ bar, y, order, entering, reducedMotion }: { bar: TimelineBarL
     if (!el || !prev || reducedMotion || entering) return
     if (Math.abs(prev.x - bar.x) < 0.01 && Math.abs(prev.w - bar.w) < 0.01) return
     if (el.closest('.is-snapping')) return
-    // 앞 자리 · 앞 폭으로 보이게 한 뒤(전이 없이) 다음 프레임에 변환을 푼다 — CSS의 transition이 250ms에 걸쳐 새 자리로 옮긴다
+    // 앞 자리와 앞 폭으로 보이게 한 뒤(전환 없이) 다음 프레임에 변환을 푼다. 그러면 CSS의 transition이 250ms에 걸쳐 새 자리로 옮긴다
     el.style.transition = 'none'
     el.style.transform = `translateX(${(prev.x - bar.x).toFixed(2)}px) scaleX(${(prev.w / Math.max(bar.w, 0.01)).toFixed(4)})`
     el.getBoundingClientRect()
@@ -43,10 +43,10 @@ const BarView = ({ bar, y, order, entering, reducedMotion }: { bar: TimelineBarL
 }
 
 export const Timeline = ({ body, reducedMotion = false }: { body: TimelineLayout; reducedMotion?: boolean }) => {
-  // 들어온 막대: 막대 묶음이 바뀐 그 순간의 앞 묶음에 없던 줄.막대 id(카드가 처음 그려지면 모두).
-  // 같은 묶음을 다시 그려도 바뀌지 않는다 — 차오르는 중에 클래스가 빠지면 움직임이 끊긴다(RankBars와 같은 셈)
+  // 들어온 막대는 막대 묶음이 바뀐 그 순간의 앞 묶음에 없던 줄.막대 id다(카드가 처음 그려지면 모두).
+  // 차오르는 중에 클래스가 빠지면 움직임이 끊기므로, 같은 묶음을 다시 그려도 바뀌지 않게 한다(RankBars와 같은 방식)
   const ids = body.rows.flatMap((r) => r.bars.map((b) => `${r.id}.${b.id}`))
-  // 묶음의 지문: id와 자리 · 폭. 같은 막대가 자리만 바꿔도 새 묶음이다(들어온 막대 없음 → 옮김은 FLIP이 맡는다)
+  // 묶음을 구별하는 키: id와 자리·폭. 같은 막대가 자리만 바꿔도 새 묶음이다(들어온 막대는 없고, 옮기는 일은 FLIP이 맡는다)
   const sig = body.rows.flatMap((r) => r.bars.map((b) => `${r.id}.${b.id}@${b.x.toFixed(1)}+${b.w.toFixed(1)}`)).join('\u0000')
   const memo = useRef<{ sig: string; ids: string[]; entering: Set<string> } | null>(null)
   if (memo.current === null) memo.current = { sig, ids, entering: new Set(ids) }
@@ -80,7 +80,7 @@ export const Timeline = ({ body, reducedMotion = false }: { body: TimelineLayout
           ))}
           {row.bars.map((bar) =>
             bar.text ? (
-              // 글자가 바뀌면 새 요소로 — 불투명도로 나타난다(옮겨 가지 않는다)
+              // 글자가 바뀌면 옮겨 가지 않고 새 요소로 그려 불투명도로 나타낸다
               <text
                 key={`${bar.id}:${bar.text}:${bar.textAt}:${bar.textX!.toFixed(1)}`}
                 className={`tl-value mono${bar.textAt === 'in' ? ' is-in' : ''}`}

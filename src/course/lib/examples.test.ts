@@ -22,31 +22,31 @@ import {
 /** 맞음이 아닌 칸의 번호(1부터) */
 const where = (results: readonly string[], kind: string) => results.flatMap((r, i) => (r === kind ? [i + 1] : []))
 
-describe('11강의 수 — 설계 3절의 표', () => {
-  it('조각: 말로 쓴 형식 30 · 예시 50 · 상품 정보 30 · 바꾼 형식 30(두 언어 같은 수)', () => {
+describe('11강의 수: 설계 3절의 표', () => {
+  it('구간별 토큰 수: 말로 쓴 형식 30, 예시 50, 상품 정보 30, 바꾼 형식 30(두 언어 같은 수)', () => {
     expect(EXAMPLE_TOKENS).toEqual({ format: 30, example: 50, info: 30 })
     expect(FORMAT_IN_WORDS.ko).toContain('세 줄로요')
     expect(TWO_LINE_FORMAT.ko).toContain('두 줄로')
     expect(FIRST_INFO.ko.startsWith('털 안감 부츠')).toBe(true)
   })
 
-  it('부탁 길이 = 30 + 50 × 예시 수 + 30: 0 → 60, 1 → 110, 2 → 160, 3 → 210, 5 → 310', () => {
+  it('프롬프트 길이 = 30 + 50 × 예시 수 + 30: 0 → 60, 1 → 110, 2 → 160, 3 → 210, 5 → 310', () => {
     expect(EXAMPLE_COUNTS).toEqual([0, 1, 2, 3, 5])
     expect(EXAMPLE_COUNTS.map(cardRequest)).toEqual([60, 110, 160, 210, 310])
   })
 
-  it('예시 묶음: 하나는 첼시, 둘은 + 방수, 셋은 + 실내 슬리퍼, 다섯은 + 키높이 · 레인 부츠. 까다로운 경우는 슬리퍼 자리에 덧신', () => {
+  it('예시 묶음: 하나는 첼시, 둘은 + 방수, 셋은 + 실내 슬리퍼, 다섯은 + 키높이와 레인 부츠. 까다로운 경우는 슬리퍼 자리에 덧신', () => {
     expect(EXAMPLE_SETS).toEqual({ 0: [], 1: ['chelsea'], 2: ['chelsea', 'rain'], 3: ['chelsea', 'rain', 'slipper'], 5: ['chelsea', 'rain', 'slipper', 'platform', 'rainboot'] })
     expect(TRICKY_SET).toEqual(['chelsea', 'rain', 'liner'])
   })
 
-  it('예시의 카드는 세 줄이고 셋째 줄은 "발볼 … · …" / "Fit: … · …" 꼴(두 언어)', () => {
+  it('예시의 카드는 세 줄이고 셋째 줄은 "발볼 … · …" / "Fit: … · …" 형식이다(두 언어)', () => {
     for (const [id, e] of Object.entries(EXAMPLES)) {
       expect(e.card.ko.split('\n'), id).toHaveLength(3)
       expect(e.card.en.split('\n'), id).toHaveLength(3)
       expect(e.card.ko.split('\n')[2], id).toMatch(/^발볼 \S+ · /)
       expect(e.card.en.split('\n')[2], id).toMatch(/^Fit: \S+ · /)
-      // 카드의 첫 줄은 상품 정보의 첫 낱말(상품 이름)이다
+      // 카드의 첫 줄은 상품 정보의 첫 단어(상품 이름)이다
       expect(e.info.ko.startsWith(e.card.ko.split('\n')[0]), id).toBe(true)
       expect(e.info.en.startsWith(e.card.en.split('\n')[0]), id).toBe(true)
     }
@@ -59,7 +59,7 @@ describe('11강의 수 — 설계 3절의 표', () => {
     expect(EXAMPLES.liner.card.ko).toBe('덧신\n신발 안에 숨는 얇은 면\n발볼 — · S, M, L 중 고르기')
     expect(EXAMPLES.liner.card.en).toBe('Liner socks\nThin cotton that hides inside your shoes\nFit: — · Pick S, M, or L')
     expect(EXAMPLES.liner.info.ko).toBe('덧신 · 면 · 발볼 정보 없음 · 사이즈 S, M, L')
-    // 다섯 예시 묶음도 모두 신발이다(발볼이 있다) — 덧신만 발볼이 없다
+    // 다섯 예시 묶음은 모두 발볼이 있는 신발이다. 덧신만 발볼이 없다
     for (const id of EXAMPLE_SETS[5]) expect(EXAMPLES[id].card.ko, id).not.toContain('발볼 —')
   })
 
@@ -84,7 +84,7 @@ describe('11강의 수 — 설계 3절의 표', () => {
     expect(NEW_PRODUCTS[0].fit.en).toBe('Fit: regular · True to size')
   })
 
-  it('영어 카드의 셋째 줄은 모두 한 꼴 "Fit: {narrow · wide · regular · —} · {사이즈}", 사이즈 말은 다섯 가지뿐', () => {
+  it('영어 카드의 셋째 줄은 모두 같은 형식 "Fit: {narrow · wide · regular · —} · {사이즈}"이고, 사이즈 말은 다섯 가지뿐이다', () => {
     const SIZING = ['Half size up', 'One size up', 'One size down', 'True to size', 'Pick S, M, or L']
     const third = [
       ...Object.values(EXAMPLES).map((e) => e.card.en.split('\n')[2]),
@@ -131,7 +131,7 @@ describe('11강의 수 — 설계 3절의 표', () => {
     expect(EXAMPLE_COUNTS.map(stateForCount)).toEqual(['none', 'one', 'two', 'three', 'five'])
   })
 
-  it('말풍선의 카드: 1단계 1번(형식이 다름), 2단계 5번 점 목록, 3~5단계 1번(옮긴 "반 치수 크게"), 6단계 1번(맞음), 8단계 10번(맞음)', () => {
+  it('말풍선의 카드: 1단계 1번(형식이 다름), 2단계 5번(글머리 기호 목록), 3~5단계 1번(옮겨 쓴 "반 치수 크게"), 6단계 1번(맞음), 8단계 10번(맞음)', () => {
     const { formatOff, bullets, copied, right, socks } = CARD_BUBBLES
     expect(formatOff.product).toBe(0)
     expect(formatOff.text.ko.split('\n')[1].startsWith('특징:')).toBe(true)
@@ -142,7 +142,7 @@ describe('11강의 수 — 설계 3절의 표', () => {
     expect(copied.text.ko.split('\n')[2]).toBe(`발볼 보통 · ${copied.mark!.ko}`)
     expect(copied.text.en.split('\n')[2]).toBe(`Fit: regular · ${copied.mark!.en}`)
     expect(copied.mark).toEqual({ ko: '반 치수 크게', en: 'Half size up' })
-    // 옮긴 말은 첼시 부츠 예시에 있던 말이다
+    // 옮겨 쓴 말은 첼시 부츠 예시에 있던 말이다
     expect(EXAMPLES.chelsea.card.ko).toContain(copied.mark!.ko)
     expect(EXAMPLES.chelsea.card.en).toContain(copied.mark!.en)
     // 맞은 카드의 셋째 줄은 상품의 발볼 · 사이즈와 같다
@@ -151,12 +151,12 @@ describe('11강의 수 — 설계 3절의 표', () => {
     expect(socks.product).toBe(9)
     expect(socks.text.ko.split('\n')[2]).toBe(NEW_PRODUCTS[9].fit.ko)
     expect(socks.text.en.split('\n')[2]).toBe(NEW_PRODUCTS[9].fit.en)
-    // 맞은 카드는 덧신 예시와 같은 셋째 줄 꼴(발볼 —)
+    // 맞은 카드의 셋째 줄은 덧신 예시와 같은 형식이다(발볼 —)
     expect(EXAMPLES.liner.card.en.split('\n')[2]).toBe(NEW_PRODUCTS[9].fit.en)
     for (const b of Object.values(CARD_BUBBLES)) expect(b.text.ko.split('\n')[0] === NEW_PRODUCTS[b.product].name.ko || b === bullets).toBe(true)
   })
 
-  it('4단계 첫 낱말 후보: 예시 하나 뒤 "털" 82 · 7 · 5 · 3 / "Fleece" 81 · 7 · 5 · 3, 예시 없이 31 · 24 / 30 · 25. 합은 100을 넘지 않는다', () => {
+  it('4단계 첫 단어 후보: 예시 하나 뒤 "털" 82 · 7 · 5 · 3 / "Fleece" 81 · 7 · 5 · 3, 예시 없이 31 · 24 / 30 · 25. 합은 100을 넘지 않는다', () => {
     expect(EXAMPLE_FIRST_WORDS.map((w) => [w.label.ko, w.pct.ko])).toEqual([
       ['털', 82],
       ['특징', 7],
@@ -177,7 +177,7 @@ describe('11강의 수 — 설계 3절의 표', () => {
       expect(EXAMPLE_FIRST_WORDS.reduce((a, w) => a + w.pct[lang], 0)).toBeLessThanOrEqual(100)
       expect(NO_EXAMPLE_FIRST_WORDS.reduce((a, w) => a + w.pct[lang], 0)).toBeLessThanOrEqual(100)
     }
-    // 첫 낱말은 1번 카드의 첫 낱말이다
+    // 첫 단어는 1번 카드의 첫 단어다
     expect(CARD_BUBBLES.right.text.ko.startsWith(EXAMPLE_FIRST_WORDS[0].label.ko)).toBe(true)
     expect(CARD_BUBBLES.right.text.en.startsWith(EXAMPLE_FIRST_WORDS[0].label.en)).toBe(true)
   })

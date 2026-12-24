@@ -1,5 +1,5 @@
-// N4 시간 줄 그리기: 막대마다 역할 램프 · 실제 폭의 사각형, 새 막대는 scaleX로 차오르고(차례마다 60ms 늦게),
-// 같은 id의 막대가 자리 · 폭을 바꾸면 FLIP(앞 자리 · 앞 폭의 translateX · scaleX → 변환 없음)으로 옮긴다. 동작 줄이기면 둘 다 없다
+// N4 타임라인 그리기: 막대마다 역할 색으로 실제 폭의 사각형을 그리고, 새 막대는 scaleX로 차오르며(차례마다 60ms 늦게),
+// 같은 id의 막대가 자리나 폭을 바꾸면 FLIP(앞 자리와 앞 폭의 translateX·scaleX → 변환 없음)으로 옮긴다. 동작 줄이기를 켜면 둘 다 없다
 import { render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import css from '../styles/stage.css?raw'
@@ -42,23 +42,23 @@ const view = (e: TimelineEntity, reducedMotion = false) => {
 }
 const bar = (c: HTMLElement, id: string) => c.querySelector(`[data-tl-bar="${id}"]`) as SVGGElement
 
-describe('시간 줄 그리기', () => {
+describe('타임라인 그리기', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('줄마다 이름 · 역할 색 막대 · 값 글자, 막대 없는 줄은 이름만 옅게', () => {
+  it('줄마다 이름, 역할 색 막대, 값 글자를 두고, 막대가 없는 줄은 이름만 옅게 그린다', () => {
     const { container } = render(view(tl(rows(350, 0))))
     expect([...container.querySelectorAll('.tl-label')].map((n) => n.textContent)).toEqual(['다듬기', '검색', '읽기', '쓰기'])
     expect(container.querySelectorAll('.tl-label.is-muted')).toHaveLength(1)
     expect(bar(container, 'search').classList.contains('ramp-data')).toBe(true)
     expect(bar(container, 'rewrite').classList.contains('ramp-user')).toBe(true)
     expect(container.querySelector('[data-tl-value="search"]')!.textContent).toBe('350')
-    // 멈춘 그림은 실제 폭의 사각형(변환 없음)
+    // 멈춘 그림은 실제 폭의 사각형이다(변환 없음)
     expect(bar(container, 'search').style.transform).toBe('')
     expect(Number(bar(container, 'search').querySelector('rect')!.getAttribute('width'))).toBeGreaterThan(20)
     expect([...container.querySelectorAll('.tl-tick-text')].map((n) => n.textContent)).toEqual(['0', '1,000', '2,000'])
   })
 
-  it('처음 그린 막대는 모두 차오르고(scaleX), 차례는 시작 값의 차례로 60ms씩 — 쌓기 늦춤 뒤에', () => {
+  it('처음 그린 막대는 모두 차오른다(scaleX). 쌓기의 지연 시간 뒤에 시작 값의 차례로 60ms씩 늦게 시작한다', () => {
     const { container } = render(view(tl(rows(350, 1200))))
     const delays = ['rewrite', 'search', 'read', 'write'].map((id) => bar(container, id).style.animationDelay)
     expect(delays).toEqual(['calc(var(--build-delay, 0ms) + 0ms)', 'calc(var(--build-delay, 0ms) + 60ms)', 'calc(var(--build-delay, 0ms) + 120ms)', 'calc(var(--build-delay, 0ms) + 180ms)'])
@@ -75,7 +75,7 @@ describe('시간 줄 그리기', () => {
     expect(bar(container, 'read').classList.contains('is-entering')).toBe(false)
   })
 
-  it('같은 id의 막대가 자리 · 폭을 바꾸면 같은 요소가 앞 자리 · 앞 폭의 변환에서 풀린다(FLIP, 250ms 전이)', () => {
+  it('같은 id의 막대가 자리나 폭을 바꾸면 같은 요소가 앞 자리와 앞 폭의 변환에서 풀린다(FLIP, 250ms 전환)', () => {
     const seen: { id: string | null; transform: string }[] = []
     const real = Element.prototype.getBoundingClientRect
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -95,7 +95,7 @@ describe('시간 줄 그리기', () => {
     const [, dx, sx] = /translateX\((-?[\d.]+)px\) scaleX\(([\d.]+)\)/.exec(flip.transform)!
     expect(Number(dx)).toBeCloseTo(x0 - x1, 0)
     expect(Number(sx)).toBeCloseTo(w0 / w1, 1)
-    // 변환을 푼 뒤에는 실제 폭(변환 없음) — 전이는 transform 하나
+    // 변환을 푼 뒤에는 실제 폭이다(변환 없음). 전환은 transform 하나다
     expect(after.style.transform).toBe('')
     expect(after.classList.contains('is-entering')).toBe(false)
     expect(css).toMatch(/\.tl-bar\s*\{[^}]*transition:\s*transform var\(--motion-base\)/)
@@ -103,7 +103,7 @@ describe('시간 줄 그리기', () => {
     expect(seen.some((s) => s.id === 'rewrite')).toBe(false)
   })
 
-  it('동작 줄이기: 차오름 늦춤도 FLIP도 없다(다 찬 막대), CSS도 움직임을 끈다', () => {
+  it('동작 줄이기를 켜면 차오르는 지연 시간도 FLIP도 없고(다 찬 막대), CSS도 움직임을 끈다', () => {
     const seen: string[] = []
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       seen.push(this.getAttribute('data-tl-bar') ?? '')
@@ -117,7 +117,7 @@ describe('시간 줄 그리기', () => {
     expect(reduced).toMatch(/\.tl-bar,\s*\.tl-bar\.is-entering,[^{]*\{\s*animation:\s*none;\s*transition:\s*none;/)
   })
 
-  it('표시: 세로 점선과 글자(쓰기 줄의 "첫 글자"는 막대 왼쪽)', () => {
+  it('표시는 세로 점선과 글자다(쓰기 줄의 "첫 글자"는 막대 왼쪽)', () => {
     const { container } = render(view(tl(rows(350, 1200, 1050))))
     const mark = container.querySelector('[data-tl-mark="write"]')!
     expect(mark.querySelector('.tl-mark-line')).not.toBeNull()

@@ -1,9 +1,9 @@
 // 표시가 기다리는 흐름(18강 markAfter): 표시는 채우기 흐름(markAfterFill)과 markAfter 흐름이 모두 다 닿은 뒤에 나타난다.
-// markAfter 흐름의 선이 이 배치에 없으면 그 흐름은 기다리지 않는다(다 지나간 것으로 본다 — 17강 maskAfter와 같은 규칙). 동작 줄이기면 처음부터 보인다
+// markAfter 흐름의 선이 이 배치에 없으면 그 흐름은 기다리지 않는다(17강 maskAfter처럼 다 지나간 것으로 본다). 동작 줄이기를 켜면 처음부터 보인다
 import { describe, expect, it } from 'vitest'
 import { markWaits } from './markTiming'
 
-describe('markWaits — 표시가 아직 기다리는가', () => {
+describe('markWaits: 표시가 아직 기다리는가', () => {
   const fill = { flow: 'call', pieces: 4 }
   const after = { flow: 'check', count: 1, drawn: true }
 
@@ -28,7 +28,7 @@ describe('markWaits — 표시가 아직 기다리는가', () => {
     expect(markWaits({ counts: { check: 3 }, after: { ...after, count: 3 }, reducedMotion: false })).toBe(false)
   })
 
-  it('동작 줄이기면 기다리지 않는다', () => {
+  it('동작 줄이기를 켜면 기다리지 않는다', () => {
     expect(markWaits({ counts: {}, fill, after, reducedMotion: true })).toBe(false)
   })
 })

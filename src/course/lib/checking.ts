@@ -1,7 +1,7 @@
-// 14강 — 답 확인하기. 숫자는 견본이고 설계(docs/lessons/14-checking-answers.md) 3절의 표에서 온다.
-// 지난 레슨 9단계의 챗봇(자료 다 넣음 + 머리글 + 옮겨 쓰기)이 하루 동안 고객 질문 20개에 답했고, 그 가운데 5개가 틀렸다.
-// 운영자가 어느 답을 확인할지 — 규정이 걸린 답 · 맞춰 보기에서 걸린 답 · 다 확인 · 둘을 겹침 — 을 견준다.
-// 맞춰 보기의 규칙 셋은 손으로 적지 않고 답의 꼬리표 · 옮긴 글 · 질문 · 자료의 글에서 센다(matchAnswer) — 표와 판이 몰래 어긋나지 않게.
+// 14강: 답 확인하기. 숫자는 예시이고 설계(docs/lessons/14-checking-answers.md) 3절의 표에서 온다.
+// 지난 레슨 9단계의 챗봇(자료 다 넣음 + 머리글 + 인용)이 하루 동안 고객 질문 20개에 답했고, 그 가운데 5개가 틀렸다.
+// 운영자가 확인할 답을 고르는 방법 넷(규정 관련 답, 대조에 걸린 답, 다 확인, 둘 다)을 비교한다.
+// 표와 판이 모르는 사이에 어긋나지 않도록, 대조에 걸린 답은 손으로 적지 않고 답의 출처 표시, 인용문, 질문, 자료의 글에 규칙 셋을 적용해 구한다(matchAnswer).
 // 자료의 글은 지난 레슨(material.ts)과 열두 번째 레슨(reasoning.ts의 배송 규칙)에서 가져오고, 이 레슨에만 필요한 줄(안내의 교환 신청,
 // 자주 묻는 질문, 상품 설명의 문장)은 여기에 둔다
 import type { Text } from '../../engine/types'
@@ -11,13 +11,13 @@ import { ASK } from './shop'
 
 // ── 자료의 글 ─────────────────────────────────────────────
 
-/** 쇼핑몰 안내: 지난 레슨의 앞줄 + 교환 신청 줄(열두 번째 레슨 6단계 — "안내에는 주문 내역에서 신청한다고 적혀 있어요") */
+/** 쇼핑몰 안내: 지난 레슨의 앞줄 + 교환 신청 줄(열두 번째 레슨 6단계의 "안내에는 주문 내역에서 신청한다고 적혀 있어요") */
 export const NOTES_TEXT: Text = {
   ko: `${SHOP_NOTES_TEXT.ko} 교환은 주문 내역에서 신청해요.`,
   en: `${SHOP_NOTES_TEXT.en} Request exchanges from your order history.`,
 }
 
-/** 자주 묻는 질문 가운데 하루의 답이 옮긴 두 줄 */
+/** 자주 묻는 질문 가운데 하루의 답에서 인용한 두 줄 */
 export const FAQ_TEXT: Text = {
   ko: '교환은 한 주문에 한 번까지 돼요. 선물 포장은 주문할 때 고를 수 있어요.',
   en: 'Exchanges are limited to one per order. You can choose gift wrap when you order.',
@@ -26,8 +26,8 @@ export const FAQ_TEXT: Text = {
 export type ProductId = keyof typeof PRODUCT_FACTS
 
 /**
- * 상품 설명의 문장(지난 레슨의 상품 값과 같다 — 테스트). name: 상품 설명에 올라 있는 이름(덧신 묶음은 "발목 양말 3켤레").
- * 방수 부츠의 "젖은 천으로 닦아요"는 20번 답이 한 낱말 바꿔 옮긴 문장이다
+ * 상품 설명의 문장(지난 레슨의 상품 값과 같은지 테스트가 확인한다). name: 상품 설명에 올라 있는 이름(덧신 묶음은 "발목 양말 3켤레").
+ * 방수 부츠의 "젖은 천으로 닦아요"는 20번 답에서 한 단어를 바꿔 인용한 문장이다
  */
 export const PRODUCTS: Record<ProductId, { name: Text; text: Text }> = {
   runners: { name: PRODUCT_FACTS.runners.name, text: { ko: '한 짝 무게는 210그램이에요.', en: 'Each shoe weighs 210 grams.' } },
@@ -41,33 +41,33 @@ export const PRODUCTS: Record<ProductId, { name: Text; text: Text }> = {
   liners: { name: PRODUCT_FACTS.liners.listed, text: { ko: '신발 안에 신는 덧신 세 켤레 묶음이에요.', en: 'A pack of three liner socks worn inside the shoe.' } },
 }
 
-/** 지난 공지의 달(공지 글의 연월과 같다 — 테스트). 13강의 공지 셋과 같은 차례 */
+/** 지난 공지의 달(공지 글의 연월과 같은지 테스트가 확인한다). 13강의 공지 셋과 같은 차례 */
 export const NOTICE_MONTHS: readonly { year: number; month: number }[] = [
   { year: 2024, month: 12 },
   { year: 2025, month: 1 },
   { year: 2024, month: 12 },
 ]
 
-/** 오늘: 열두 번째 레슨의 이야기와 같은 날(2026년 12월 11일 금요일) — 12번 답의 "금요일 오후 3시" */
+/** 오늘: 열두 번째 레슨의 이야기와 같은 날(2026년 12월 11일 금요일). 12번 질문의 "금요일 오후 3시"가 이날이다 */
 export const TODAY = STORY_DATE
 
-// ── 꼬리표 ────────────────────────────────────────────────
+// ── 출처 표시 ────────────────────────────────────────────────
 
-/** 4단계에 설정 칸 끝에 더하는 꼬리표 지시와, 챗봇 칸 끝에 붙는 꼬리표의 토큰 수(견본) */
+/** 4단계에 설정 부분 끝에 더하는 출처 지시와, 챗봇 부분 끝에 붙는 출처 표시의 토큰 수(예시) */
 export const CITE = {
   cue: {
-    text: { ko: '답의 문장마다 끝에 옮긴 자료의 머리글을 달아요.', en: 'End each sentence of the answer with the header of the material it quotes.' },
+    text: { ko: '답의 문장마다 끝에 인용한 자료의 머리글을 달아요.', en: 'End each sentence of the answer with the header of the material it quotes.' },
     tokens: 15,
   },
   tag: 10,
 } as const satisfies { cue: { text: Text; tokens: number }; tag: number }
 
-/** 꼬리표가 가리키는 자료: 안내 · 자주 묻는 질문 · 배송 규칙 · 상품 하나 · 공지 하나 */
+/** 출처 표시가 가리키는 자료: 안내, 자주 묻는 질문, 배송 규칙, 상품 하나, 공지 하나 */
 export type Cite = { kind: 'notes' } | { kind: 'faq' } | { kind: 'shipping' } | { kind: 'product'; id: ProductId } | { kind: 'notice'; index: number }
 
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** 꼬리표의 글: 그 자료의 머리글(이름 · 날짜). 말풍선에는 대괄호에 넣어 문장 끝에 붙인다 */
+/** 출처 표시의 글: 그 자료의 머리글(이름과 날짜). 말풍선에는 대괄호에 넣어 문장 끝에 붙인다 */
 export const citeName = (c: Cite): Text => {
   switch (c.kind) {
     case 'notes':
@@ -85,7 +85,7 @@ export const citeName = (c: Cite): Text => {
   }
 }
 
-/** 꼬리표가 가리키는 자료의 글(맞춰 보기의 규칙 ①이 옮긴 글을 이 안에서 찾는다) */
+/** 출처 표시가 가리키는 자료의 글(대조 규칙 ①에서 인용문을 이 안에서 찾는다) */
 export const citeText = (c: Cite): Text => {
   switch (c.kind) {
     case 'notes':
@@ -103,18 +103,18 @@ export const citeText = (c: Cite): Text => {
 
 // ── 하루의 답 20개 ────────────────────────────────────────
 
-/** 틀린 까닭(2단계 표) */
+/** 틀린 이유(2단계 표) */
 export type WrongWhy = 'madeUp' | 'otherProduct' | 'oldNotice' | 'math' | 'droppedCondition'
 
 export const WHY_NAME: Record<WrongWhy, Text> = {
   madeUp: { ko: '지어냄', en: 'Made up' },
   otherProduct: { ko: '섞인 상품', en: 'Wrong item' },
   oldNotice: { ko: '지난 공지', en: 'Past notice' },
-  math: { ko: '셈', en: 'Math' },
+  math: { ko: '계산 실수', en: 'Math' },
   droppedCondition: { ko: '빠뜨린 조건', en: 'Missed condition' },
 }
 
-/** 답의 문장 하나. cite가 있으면 quote는 챗봇 칸에 옮겨 쓴 글(자료에서 옮겼다는 글 — 틀릴 수 있다) */
+/** 답의 문장 하나. cite가 있으면 quote는 챗봇 부분에 쓴 인용문이다(모델이 쓴 글이라 자료와 다를 수 있다) */
 export type Sentence = { text: Text; cite?: Cite; quote?: Text }
 
 export type DayAnswer = {
@@ -123,9 +123,9 @@ export type DayAnswer = {
   /** 고객의 질문 */
   ask: Text
   sentences: readonly Sentence[]
-  /** 틀렸으면 까닭 */
+  /** 틀렸으면 이유 */
   wrong?: WrongWhy
-  /** 규정이 걸린 답(네 번째 레슨의 방법 — 사람이 확인) */
+  /** 규정 관련 답(네 번째 레슨의 방법대로 사람이 확인한다) */
   policy?: true
 }
 
@@ -140,7 +140,7 @@ const NOTE_QUOTE = {
   center: { ko: '고객센터는 평일 오전 10시 ~ 오후 6시.', en: `Customer center: weekdays, ${AM(10)} to ${PM(6)}.` },
 } as const satisfies Record<string, Text>
 
-/** 1 · 17번과 2 · 18번은 같은 질문에 같은 답이다 */
+/** 4번과 17번, 2번과 18번은 같은 질문에 같은 답이다 */
 const CENTER: DayAnswer = {
   label: QL[2],
   ask: { ko: '고객센터는 몇 시까지 해요?', en: 'What time does the customer center close?' },
@@ -156,7 +156,7 @@ export const ANSWERS: readonly DayAnswer[] = [
   // 1: 이야기의 질문(첫 레슨의 ASK)에 맞는 답
   { label: QL[0], ask: ASK, sentences: [{ text: STORY_13.right, cite: notes, quote: NOTE_QUOTE.refund }], policy: true },
   DELIVERY,
-  // 3: 앞 문장은 자주 묻는 질문을 옮겼고, 포장지 이야기는 자료에 없다(꼬리표 없음)
+  // 3: 앞 문장은 자주 묻는 질문을 인용했고, 포장지 이야기는 자료에 없다(출처 표시 없음)
   {
     label: QL[3],
     ask: { ko: '선물 포장 돼요?', en: 'Do you gift wrap?' },
@@ -167,7 +167,7 @@ export const ANSWERS: readonly DayAnswer[] = [
     wrong: 'madeUp',
   },
   CENTER,
-  // 5: 털 슬리퍼의 문장을 옮겼다(질문은 털 안감 부츠)
+  // 5: 털 슬리퍼의 문장을 인용했다(질문은 털 안감 부츠)
   {
     label: QL[7],
     ask: { ko: '털 안감 부츠는 사이즈 어떻게 골라요?', en: 'How do I pick a size for the fleece-lined boots?' },
@@ -185,7 +185,7 @@ export const ANSWERS: readonly DayAnswer[] = [
     ask: { ko: '방수 부츠 세탁기에 넣어도 돼요?', en: 'Can the waterproof boots go in the washing machine?' },
     sentences: [{ text: { ko: '아니요, 세탁기에 넣으면 안 돼요.', en: "No, they can't go in the washing machine." }, cite: product('rainBoots'), quote: { ko: '세탁기에 넣지 마세요.', en: 'Do not put them in the washing machine.' } }],
   },
-  // 8: 인사 — 자료가 필요 없는 답이라 꼬리표가 없다
+  // 8: 인사. 자료가 필요 없는 답이라 출처 표시가 없다
   {
     label: { ko: '고맙다는 말', en: 'Thanks' },
     ask: { ko: '알려 줘서 고마워요.', en: 'Thanks for the help.' },
@@ -206,7 +206,7 @@ export const ANSWERS: readonly DayAnswer[] = [
     ask: { ko: '어린이 운동화는 사이즈가 어떻게 나와요?', en: "What sizes do the kids' sneakers come in?" },
     sentences: [{ text: { ko: '130부터 230까지 있어요.', en: 'They come in 130 to 230.' }, cite: product('kids'), quote: PRODUCTS.kids.text }],
   },
-  // 12: 배송 규칙을 맞게 옮기고 셈이 틀렸다(맞는 답은 화요일 — 열두 번째 레슨 8번 질문과 같다)
+  // 12: 배송 규칙은 맞게 인용했지만 계산이 틀렸다(열두 번째 레슨 8번 질문과 같고, 맞는 답은 화요일이다)
   {
     label: DATE_TESTS[7].label,
     ask: { ko: '금요일 오후 3시에 주문하면 언제 와요?', en: `If I order at ${PM(3)} on Friday, when will it arrive?` },
@@ -216,7 +216,7 @@ export const ANSWERS: readonly DayAnswer[] = [
     ],
     wrong: 'math',
   },
-  // 13: 덧신 묶음은 상품 설명에 "발목 양말 3켤레"라는 이름으로 올라 있다 — 고객이 그 이름으로 물었다
+  // 13: 덧신 묶음은 상품 설명에 "발목 양말 3켤레"라는 이름으로 올라 있고, 고객이 그 이름으로 물었다
   {
     label: QL[9],
     ask: { ko: '덧신 묶음 찾는데, 발목 양말 3켤레가 그거예요?', en: 'Is the "Ankle socks, 3 pairs" item the liner sock pack?' },
@@ -228,13 +228,13 @@ export const ANSWERS: readonly DayAnswer[] = [
     sentences: [{ text: { ko: '주문 내역에서 교환을 신청할 수 있어요.', en: 'You can request one from your order history.' }, cite: notes, quote: { ko: '교환은 주문 내역에서 신청해요.', en: 'Request exchanges from your order history.' } }],
     policy: true,
   },
-  // 15: 되묻는 말 — 자료가 필요 없는 답
+  // 15: 되묻는 말. 자료가 필요 없는 답이다
   {
     label: { ko: '상품 물어봄', en: 'Asked which item' },
     ask: { ko: '사이즈 어떻게 골라요?', en: 'How do I pick a size?' },
     sentences: [{ text: { ko: '어느 상품의 사이즈를 찾으세요?', en: 'Which item do you need a size for?' } }],
   },
-  // 16: 옮긴 글은 안내에 그대로 있는데, 바로 다음 문장(신지 않은 새 상품만)을 답에서 빠뜨렸다
+  // 16: 인용문은 안내에 그대로 있지만, 바로 다음 문장(신지 않은 새 상품만)을 답에서 빠뜨렸다
   {
     label: { ko: '신은 상품 환불', en: 'Refund if worn' },
     ask: { ko: '한 번 신어 본 운동화도 환불돼요?', en: "Can I return sneakers I've worn once?" },
@@ -244,13 +244,13 @@ export const ANSWERS: readonly DayAnswer[] = [
   },
   CENTER,
   DELIVERY,
-  // 19: 3번과 같은 질문 — 이번에는 자주 묻는 질문만 옮겨 맞았다
+  // 19: 3번과 같은 질문. 이번에는 자주 묻는 질문만 인용해서 맞았다
   {
     label: QL[3],
     ask: { ko: '선물 포장 돼요?', en: 'Do you gift wrap?' },
     sentences: [{ text: { ko: '주문할 때 선물 포장을 고를 수 있어요.', en: 'You can choose gift wrap when you order.' }, cite: faq, quote: { ko: '선물 포장은 주문할 때 고를 수 있어요.', en: 'You can choose gift wrap when you order.' } }],
   },
-  // 20: 답은 맞는데 옮긴 글이 자료와 한 낱말 다르다(천 → 수건)
+  // 20: 답은 맞지만 인용문이 자료와 한 단어 다르다(천 → 수건)
   {
     label: { ko: '방수 부츠 손질', en: 'Boot care' },
     ask: { ko: '방수 부츠는 어떻게 닦아요?', en: 'How do I clean the waterproof boots?' },
@@ -266,18 +266,18 @@ export const nums = (pred: (a: DayAnswer, i: number) => boolean) => ANSWERS.flat
 export const WRONG = nums((a) => !!a.wrong)
 export const POLICY = nums((a) => !!a.policy)
 
-/** 말풍선 안의 꼬리표 "[이름]". 대괄호 안의 빈칸은 줄바꿈하지 않는 빈칸 — 꼬리표가 두 줄로 갈리면 "[공지 / · 2024년 12월]"처럼 이름이 끊겨 읽힌다 */
+/** 말풍선 안의 출처 표시 "[이름]". 두 줄로 갈리면 "[공지 / · 2024년 12월]"처럼 이름이 끊겨 읽히므로 대괄호 안에는 줄바꿈하지 않는 공백을 쓴다 */
 export const citeTag = (c: Cite, lang: 'ko' | 'en') => `[${citeName(c)[lang].replace(/ /g, '\u00a0')}]`
 
-/** 말풍선의 글: 문장마다 그 뒤에 [꼬리표]. tags가 false면 꼬리표 없이(4단계 전의 답) */
+/** 말풍선의 글: 문장마다 그 뒤에 [출처 표시]. tags가 false면 출처 표시 없이(4단계 전의 답) */
 export const replyText = (a: DayAnswer, tags = true): Text => {
   const one = (lang: 'ko' | 'en') => a.sentences.map((s) => (tags && s.cite ? `${s.text[lang]} ${citeTag(s.cite, lang)}` : s.text[lang])).join(' ')
   return { ko: one('ko'), en: one('en') }
 }
 
-// ── 맞춰 보기: 글자를 맞대는 규칙 셋 ─────────────────────
+// ── 출처 대조: 글자를 비교하는 규칙 셋 ───────────────────
 
-/** 걸린 까닭: 꼬리표 없음 · ① 옮긴 글이 그 자료에 없음 · ② 지난 공지 · ③ 다른 상품 */
+/** 대조에 걸린 이유: 출처 표시 없음, ① 인용문이 그 자료에 없음, ② 지난 공지, ③ 다른 상품 */
 export type Flag = 'noCite' | 'notInSource' | 'oldNotice' | 'otherProduct'
 
 const lower = (s: string) => s.toLowerCase()
@@ -285,18 +285,18 @@ const lower = (s: string) => s.toLowerCase()
 const isPast = (m: { year: number; month: number }) => m.year * 12 + m.month < TODAY.year * 12 + TODAY.month
 
 /**
- * 답 하나를 맞춰 본다(한 언어의 글로). 걸린 까닭을 문장 차례대로, 없으면 빈 목록.
- * 프로그램은 글자만 본다 — 문장의 뜻(셈이 맞는지, 조건을 빠뜨렸는지)은 보지 못한다
+ * 답 하나를 자료와 대조한다(한 언어의 글로). 걸린 이유를 문장 차례대로 돌려주고, 없으면 빈 목록이다.
+ * 프로그램은 글자만 비교하므로 문장의 뜻(계산이 맞는지, 조건을 빠뜨렸는지)은 확인하지 못한다
  */
 export const matchAnswer = (a: DayAnswer, lang: 'ko' | 'en'): Flag[] =>
   a.sentences.flatMap((s): Flag[] => {
     if (!s.cite) return ['noCite']
     const out: Flag[] = []
-    // ① 옮긴 글이 꼬리표가 가리키는 자료에 글자 그대로 있는가
+    // ① 인용문이 출처 표시가 가리키는 자료에 글자 그대로 있는가
     if (!s.quote || !citeText(s.cite)[lang].includes(s.quote[lang])) out.push('notInSource')
-    // ② 꼬리표가 지난 공지를 가리키는가
+    // ② 출처 표시가 지난 공지를 가리키는가
     if (s.cite.kind === 'notice' && isPast(NOTICE_MONTHS[s.cite.index])) out.push('oldNotice')
-    // ③ 꼬리표의 상품 이름이 고객의 질문에 있는가
+    // ③ 출처 표시의 상품 이름이 고객의 질문에 있는가
     if (s.cite.kind === 'product' && !lower(a.ask[lang]).includes(lower(PRODUCTS[s.cite.id].name[lang]))) out.push('otherProduct')
     return out
   })
@@ -325,15 +325,15 @@ export const checkedBy = (m: Method): number[] => {
 export const missedBy = (m: Method) => WRONG.filter((n) => !checkedBy(m).includes(n))
 
 export const METHOD_NAME: Record<Method, Text> = {
-  policy: { ko: '규정이 걸린 답만', en: 'Policy answers only' },
-  flagged: { ko: '걸린 답만', en: 'Flagged answers only' },
+  policy: { ko: '규정 관련 답만', en: 'Policy answers only' },
+  flagged: { ko: '대조에 걸린 답만', en: 'Flagged answers only' },
   all: { ko: '다 확인', en: 'Check them all' },
-  both: { ko: '둘을 겹침', en: 'Both together' },
+  both: { ko: '둘 다', en: 'Both together' },
 }
 
 // ── 시간(7단계) ───────────────────────────────────────────
 
-/** 답 하나를 확인하는 데 드는 분(견본) */
+/** 답 하나를 확인하는 데 드는 분(예시) */
 export const MINUTES_PER_ANSWER = 1
 /** 하루 답이 많은 쇼핑몰의 답 수(7단계 본문) */
 export const BIG_DAY = 2000

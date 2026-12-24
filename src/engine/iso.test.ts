@@ -13,12 +13,12 @@ import {
   type Solid,
 } from './iso'
 
-describe('project — 바닥 좌표 → 화면', () => {
+describe('project: 바닥 좌표 → 화면', () => {
   const fit = { ox: 100, oy: 50, k: 0.5 }
-  it('원점은 (ox, oy)', () => {
+  it('원점은 (ox, oy)다', () => {
     expect(project({ x: 0, y: 0 }, fit)).toEqual({ x: 100, y: 50 })
   })
-  it('+x는 오른쪽 아래, +y는 왼쪽 아래, z는 위', () => {
+  it('+x는 오른쪽 아래, +y는 왼쪽 아래, z는 위로 간다', () => {
     const px = project({ x: 100, y: 0 }, fit)
     expect(px.x).toBeCloseTo(100 + 43.3)
     expect(px.y).toBeCloseTo(75)
@@ -51,11 +51,11 @@ describe('상자의 면', () => {
   })
 })
 
-describe('가림 — 바닥의 점이 물건 뒤에 숨는가', () => {
+describe('가림: 바닥의 점이 물건 뒤에 숨는가', () => {
   const box: Solid = { kind: 'box', x0: 100, y0: 100, x1: 200, y1: 200, z0: 0, z1: 50 }
   it('물건 바로 뒤(−x·−y 쪽)의 바닥은 높이만큼 가려진다', () => {
     expect(coveredAt({ x: 150, y: 70 }, [box])).toBe(true) // 30 뒤
-    expect(coveredAt({ x: 150, y: 40 }, [box])).toBe(false) // 60 뒤 — 높이 50보다 멀다
+    expect(coveredAt({ x: 150, y: 40 }, [box])).toBe(false) // 60 뒤라서 높이 50보다 멀다
     expect(coveredAt({ x: 70, y: 150 }, [box])).toBe(true)
   })
   it('물건 앞(+x·+y 쪽)의 바닥은 가려지지 않는다', () => {
@@ -76,8 +76,8 @@ describe('가림 — 바닥의 점이 물건 뒤에 숨는가', () => {
   })
 })
 
-describe('route — 축에 나란한 꺾은선', () => {
-  it('같은 방향으로 나가고 들어가면 Z자, 옆 위치가 같으면 곧은 선', () => {
+describe('route: 축에 나란한 꺾은선', () => {
+  it('같은 방향으로 나가고 들어가면 Z자, 옆 위치가 같으면 곧은 선이다', () => {
     const z = route({ start: { p: { x: 0, y: 200 }, side: 'top' }, end: { p: { x: 100, y: 40 }, side: 'bottom' } })
     expect(z).toEqual([
       { x: 0, y: 200 },
@@ -93,7 +93,7 @@ describe('route — 축에 나란한 꺾은선', () => {
       { x: 50, y: 40 },
     ])
   })
-  it('수직이면 ㄱ자', () => {
+  it('수직이면 ㄱ자다', () => {
     const l = route({ start: { p: { x: 100, y: 200 }, side: 'top' }, end: { p: { x: 0, y: 30 }, side: 'right' } })
     expect(l).toEqual([
       { x: 100, y: 200 },
@@ -101,7 +101,7 @@ describe('route — 축에 나란한 꺾은선', () => {
       { x: 0, y: 30 },
     ])
   })
-  it('마주 보면 ㄷ자로 돌아 들어간다(bend는 돌아 나가는 끝)', () => {
+  it('마주 보면 ㄷ자로 돌아 들어간다(bend는 돌아 나가는 끝이다)', () => {
     const u = route({ start: { p: { x: 300, y: 10 }, side: 'right' }, end: { p: { x: 310, y: 290 }, side: 'right' }, bend: 360 })
     expect(u).toEqual([
       { x: 300, y: 10 },
@@ -129,7 +129,7 @@ describe('polygonHitsBox', () => {
   })
 })
 
-describe('fitDrawing — 레슨 단위 맞춤', () => {
+describe('fitDrawing: 레슨 단위 맞춤', () => {
   const square = [
     { x: 0, y: 0 },
     { x: 100, y: 0 },
@@ -157,12 +157,12 @@ describe('fitDrawing — 레슨 단위 맞춤', () => {
     expect(f.ok).toBe(true)
     expect(f.ox).toBeGreaterThanOrEqual(200)
   })
-  it('같은 입력이면 같은 답 — 단계가 바뀌어도 그림이 흔들리지 않는다', () => {
+  it('같은 입력이면 같은 답이라 단계가 바뀌어도 그림이 움직이지 않는다', () => {
     const a = fitDrawing({ width: 500, height: 300, shapes: [{ kind: 'poly', pts: square }], cards: [{ x: 0, y: 200, w: 100, h: 100 }] })
     const b = fitDrawing({ width: 500, height: 300, shapes: [{ kind: 'poly', pts: square }], cards: [{ x: 0, y: 200, w: 100, h: 100 }] })
     expect(a).toEqual(b)
   })
-  it('알약처럼 크기가 px로 정해진 것도 넣어 맞춘다', () => {
+  it('라벨처럼 크기가 px로 정해진 것도 넣어 맞춘다', () => {
     const f = fitDrawing({
       width: 400,
       height: 400,
@@ -173,8 +173,8 @@ describe('fitDrawing — 레슨 단위 맞춤', () => {
   })
 })
 
-describe('routeVia — 지나는 점을 거치는 꺾은선', () => {
-  it('첫 마디는 나가는 방향, 끝 마디는 들어오는 방향을 따르고 마디는 모두 축에 나란하다', () => {
+describe('routeVia: 지나는 점을 거치는 꺾은선', () => {
+  it('첫 선분은 나가는 방향, 끝 선분은 들어오는 방향을 따르고, 선분은 모두 축에 나란하다', () => {
     const pts = route2()
     expect(pts).toEqual([
       { x: 175, y: 300 },

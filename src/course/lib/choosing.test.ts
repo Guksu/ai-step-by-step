@@ -1,11 +1,11 @@
-// 33강의 셈. 표는 docs/lessons/33-choosing-models.md 3절. 29강의 고친 뒤 결과 · 32강의 한 달 비용과 이어지는지도 본다
+// 33강의 계산. 표는 docs/lessons/33-choosing-models.md 3절. 29강의 고친 뒤 결과, 32강의 한 달 비용과 이어지는지도 본다
 import { describe, expect, it } from 'vitest'
 import { BIG_COST, BIG_RESULTS, bigShare, brokeAgainstBig, CHATS, costOf, EXACT_BIG_COST, FAILS_ONLY_SMALL, monthOf, resultsOf, ROUTER_COST, saving, SCORES, SMALL_COST, SMALL_RESULTS, THRESHOLDS, VOLUMES } from './choosing'
 import { ITEMS, RECORD_COUNT } from './evals'
 import { MODELS } from './layers'
 import { MONTH, rateOf, RESULTS } from './regressions'
 
-describe('모델 고르기 — 셈', () => {
+describe('모델 고르기: 계산', () => {
   it('큰 모델은 29강의 고친 뒤 결과(85%), 작은 모델은 다섯을 더 틀려 60%', () => {
     expect(BIG_RESULTS).toEqual(RESULTS.fixed)
     expect([rateOf(BIG_RESULTS), rateOf(SMALL_RESULTS)]).toEqual([85, 60])
@@ -18,13 +18,13 @@ describe('모델 고르기 — 셈', () => {
     expect([BIG_COST, SMALL_COST, ROUTER_COST]).toEqual([900, 180, 12])
   })
 
-  it('대화 1,000개의 어려움: 쉬운 것(1 · 2점)이 700개', () => {
+  it('대화 1,000개의 난이도: 쉬운 것(1·2점)이 700개', () => {
     expect(CHATS).toEqual([400, 300, 150, 100, 50])
     expect(CHATS.reduce((a, b) => a + b, 0)).toBe(RECORD_COUNT)
     expect(SCORES).toHaveLength(ITEMS.length)
   })
 
-  it('가르는 기준마다 큰 모델 몫 · 비용 · 통과율', () => {
+  it('나누는 기준마다 큰 모델 비율, 비용, 통과율', () => {
     expect(THRESHOLDS.map((from) => [bigShare({ from }), monthOf({ from }).cost, rateOf(resultsOf({ from }))])).toEqual([
       [60, 624, 85],
       [30, 408, 80],

@@ -37,7 +37,7 @@ const strip = (over: Partial<StripEntity> = {}): StripEntity => ({
 const model: CardEntity = { kind: 'card', icon: 'model', label: T('모델', 'Model'), role: 'model', at: { wide: [300, 200], tall: [60, 160] } }
 const phone: DeviceEntity = { kind: 'device', label: T('고객', 'Customer'), at: { wide: [-150, 200], tall: [180, 260] } }
 
-describe('modeFor·격자', () => {
+describe('modeFor와 격자', () => {
   it('폭 600 이상은 wide, 그 아래는 tall', () => {
     expect(modeFor(599)).toBe('tall')
     expect(modeFor(600)).toBe('wide')
@@ -65,7 +65,7 @@ describe('띠의 구간', () => {
     expect(parts[parts.length - 1].x1).toBeCloseTo(380)
     expect(parts[0].x1 - parts[0].x0).toBeGreaterThan(parts[1].x1 - parts[1].x0)
   })
-  it('창이 없는 띠도 구간의 옅은 면(tone)을 그대로 넘긴다 — 4강 규칙 구간(창이 있는 띠만 넘기면 범례만 옅고 띠는 짙었다)', () => {
+  it('창이 없는 띠도 구간의 옅은 면(tone)을 그대로 넘긴다(4강 규칙 구간). 창이 있는 띠만 넘겼을 때는 범례만 옅고 띠는 짙었다', () => {
     const e = strip({ segments: [...strip().segments, { id: 'rule', label: T('규칙', 'Rule'), size: 40, role: 'system', tone: 'light' }] })
     const parts = stripParts({ entity: e, lang: 'ko', length: 340 })
     expect(parts.find((p) => p.id === 'rule')!.tone).toBe('light')
@@ -80,13 +80,13 @@ describe('띠의 구간', () => {
     for (let i = 1; i < widths.length; i += 1) expect(widths[i]).toBeGreaterThan(widths[i - 1] + 1)
   })
 
-  it('언어마다 다른 조각 수를 쓴다', () => {
+  it('언어마다 다른 토큰 수를 쓴다', () => {
     expect(stripParts({ entity: strip(), lang: 'en', length: 380 })[2].size).toBe(11)
     expect(stripParts({ entity: strip(), lang: 'ko', length: 380 })[2].size).toBe(9)
   })
 })
 
-describe('선의 끝점(anchor)과 길', () => {
+describe('선의 끝점(anchor)과 경로', () => {
   const geom = (e: StripEntity | CardEntity | DeviceEntity, mode: 'wide' | 'tall' = 'wide') => thingGeom({ entity: e, mode, lang: 'ko' })
 
   it('{ segment }는 그 구간의 앞 변(bottom) 가운데에 닿는다', () => {
@@ -100,7 +100,7 @@ describe('선의 끝점(anchor)과 길', () => {
     expect(end.y).toBeCloseTo(s.foot.y1)
   })
 
-  it('{ segment, at }은 구간 안의 그 비율 자리에 닿는다(15강: 한 구간에 두 선이 닿을 때 끝점을 떼어 놓는다). at이 없으면 가운데', () => {
+  it('{ segment, at }은 구간 안의 그 비율 자리에 닿는다(15강: 한 구간에 두 선이 닿을 때 끝점을 떼어 놓는다). at이 없으면 가운데다', () => {
     const s = geom(strip())
     const q = s.parts!.find((p) => p.id === 'question')!
     const link: Link = { from: 'model', to: 'window', fromAnchor: 'top', toAnchor: { segment: 'question', at: 0.2 } }
@@ -109,7 +109,7 @@ describe('선의 끝점(anchor)과 길', () => {
     expect(end.y).toBeCloseTo(s.foot.y1)
   })
 
-  it('다리 선의 { segment, at, across }는 구간 지붕의 그 자리다(across 0 뒤 ~ 1 앞, 없으면 가운데)', () => {
+  it('다리 선의 { segment, at, across }는 구간 지붕의 그 자리다(across는 0이 뒤, 1이 앞이고 없으면 가운데)', () => {
     const s = geom(strip())
     const q = s.parts!.find((p) => p.id === 'question')!
     const bridge = (toAnchor: Link['toAnchor']) => bridgePoints({ link: { from: 'model', to: 'window', fromAnchor: { roof: 0.5 }, toAnchor, over: 30 }, from: geom(model), to: s, mode: 'wide' }).at(-1)!
@@ -143,7 +143,7 @@ describe('선의 끝점(anchor)과 길', () => {
     expect(['bottom', 'right']).toContain(toSide)
   })
 
-  it('마디는 모두 x축이나 y축에 나란하다(via를 거쳐도)', () => {
+  it('선분은 모두 x축이나 y축에 나란하다(via를 거쳐도)', () => {
     const link: Link = { from: 'phone', to: 'window', fromAnchor: { side: 'left', at: 0.5 }, toAnchor: { segment: 'question' }, via: { tall: [[-30, 90]] } }
     const { pts } = linkFloor({ link, from: geom(phone, 'tall'), to: geom(strip(), 'tall'), mode: 'tall' })
     expect(pts.length).toBeGreaterThan(3)
@@ -159,7 +159,7 @@ const scene: Scene = {
     ask: { kind: 'bubble', from: 'user', name: T('고객', 'Customer'), text: T('환불 며칠까지 돼요?', 'Refund days?'), at: { wide: [0.2, 4], tall: [0.1, 6.5] } } as BubbleEntity,
   },
   links: {
-    write: { from: 'model', to: 'phone', fromAnchor: 'left', toAnchor: 'right', label: T('답 조각', 'answer') },
+    write: { from: 'model', to: 'phone', fromAnchor: 'left', toAnchor: 'right', label: T('답 토큰', 'answer') },
   },
   flows: [],
 }
@@ -189,20 +189,20 @@ describe('layoutScene', () => {
     expect(pointAlong({ link: w, dist: w.length })).toMatchObject(w.pts[w.pts.length - 1])
   })
 
-  it('이름 알약은 물건 아래에, 띠는 이름 알약 대신 범례 카드를 둔다', () => {
+  it('이름 라벨은 물건 아래에 두고, 띠에는 이름 라벨 대신 범례 카드를 둔다', () => {
     expect(l.things.phone.pill?.text).toBe('고객')
     expect(l.things.window.pill).toBeUndefined()
     expect(l.cards['window:legend']).toBeDefined()
   })
 
-  it('맞춤은 같은 장면 목록이면 같다(단계가 바뀌어도 그림이 흔들리지 않는다)', () => {
+  it('맞춤은 같은 장면 목록이면 같다(단계가 바뀌어도 그림이 움직이지 않는다)', () => {
     expect(fitScenes({ scenes: [scene], width: 900, height: 540 })).toEqual(fit)
     expect(fit.k).toBeGreaterThanOrEqual(0.5)
     expect(fit.k).toBeLessThanOrEqual(0.8)
   })
 })
 
-describe('다리 선(over) — 물건 위로 넘어가 지붕에 내려앉는다', () => {
+describe('다리 선(over): 물건 위로 넘어가 지붕에 내려앉는다', () => {
   const bridged: Scene = {
     entities: { window: strip(), model },
     links: {
@@ -214,7 +214,7 @@ describe('다리 선(over) — 물건 위로 넘어가 지붕에 내려앉는다
   const fit = fitScenes({ scenes: [bridged], width: 900, height: 540 })
   const l = layoutScene({ scene: bridged, lang: 'ko', width: 900, height: 540, fit })
 
-  it('올라가고 · 건너고 · 내려가는 네 점이다. 오르고 내리는 마디는 화면에서 곧게 세로다', () => {
+  it('올라가고, 건너고, 내려가는 네 점이다. 오르고 내리는 선분은 화면에서 곧게 세로다', () => {
     const r = l.links.read
     expect(r.over).toBe(true)
     expect(r.pts).toHaveLength(4)
@@ -245,7 +245,7 @@ describe('다리 선(over) — 물건 위로 넘어가 지붕에 내려앉는다
     expect(l.links.append.pts[3].x).toBeCloseTo(qRoof.x, 4)
   })
 
-  it('다리의 높이는 두 끝 가운데 높은 쪽 + over', () => {
+  it('다리의 높이는 두 끝 가운데 높은 쪽에 over를 더한 값이다', () => {
     const r = l.links.read
     const rise = (r.pts[3].y - r.pts[2].y) / fit.k
     expect(rise).toBeGreaterThan(40 - 12 / fit.k)
@@ -285,13 +285,13 @@ describe('선 이름을 한 배치에서만(labelOnly)', () => {
   })
 })
 
-describe('선 이름을 선에 바짝(labelSnug)', () => {
+describe('선 이름을 선에 바짝 붙이기(labelSnug)', () => {
   const link = { from: 'window', to: 'model', fromAnchor: { roof: 0.9 }, toAnchor: { roof: 0.3 }, label: T('읽기', 'read') } as const
   const lay = (snug: boolean) => {
     const scene: Scene = { entities: { window: strip(), model }, links: { read: { ...link, ...(snug ? { labelSnug: true as const } : {}) } }, flows: [] }
     return layoutScene({ scene, lang: 'ko', width: 390, height: 700, fit: fitScenes({ scenes: [scene], width: 390, height: 700 }) }).links.read
   }
-  // 알약(양끝이 반원인 캡슐)과 선 사이의 보이는 틈
+  // 라벨(양끝이 반원)과 선 사이의 보이는 틈
   const gap = (l: ReturnType<typeof lay>) => {
     const b = l.label!.box
     const r = b.h / 2
@@ -308,7 +308,7 @@ describe('선 이름을 선에 바짝(labelSnug)', () => {
     return best - r
   }
 
-  it('알약 꼴로 틈을 재서 선에서 6만큼 떨어진 자리에 둔다 — 상자 모서리로 재는 기본보다 가깝다', () => {
+  it('라벨의 실제 모양으로 틈을 재서 선에서 6만큼 떨어진 자리에 둔다. 상자 모서리로 재는 기본보다 가깝다', () => {
     const plain = lay(false)
     const snug = lay(true)
     expect(snug.label).toBeDefined()
@@ -318,7 +318,7 @@ describe('선 이름을 선에 바짝(labelSnug)', () => {
   })
 })
 
-describe('layoutCards — 카드끼리 겹치지 않게 쌓는다', () => {
+describe('layoutCards: 카드끼리 겹치지 않게 쌓는다', () => {
   it('같은 세로 줄의 카드는 밀려 내려가고, 무대 아래로 넘치면 위로 당겨진다', () => {
     const tall: Scene = {
       entities: {
@@ -347,7 +347,7 @@ describe('글 너비 어림', () => {
 })
 
 describe('기준 구간으로 길이를 정한 띠(9강 anchor)', () => {
-  it('anchor가 있으면 띠 길이를 엔진이 센다 — 그 구간이 배치마다 정한 바닥 길이가 되고, width는 쓰지 않는다', () => {
+  it('anchor가 있으면 엔진이 띠 길이를 계산한다. 그 구간이 배치마다 정한 바닥 길이가 되고, width는 쓰지 않는다', () => {
     const e = strip({ tagged: true, width: 999, anchor: { id: 'notes', length: { wide: 130, tall: 70 } } })
     for (const [mode, want] of [['wide', 130], ['tall', 70]] as const) {
       const g = thingGeom({ entity: e, mode, lang: 'ko' })
@@ -358,7 +358,7 @@ describe('기준 구간으로 길이를 정한 띠(9강 anchor)', () => {
   })
 })
 
-describe('창이 있는 띠(2강) — 물건의 몸·끝점·표시', () => {
+describe('창이 있는 띠(2강): 물건의 몸·끝점·표시', () => {
   const capped = (over: Partial<StripEntity> = {}): StripEntity =>
     strip({
       width: 340,
@@ -381,7 +381,7 @@ describe('창이 있는 띠(2강) — 물건의 몸·끝점·표시', () => {
     expect(g.strip).toBeUndefined()
   })
 
-  it('넘치면 띠 끝 너머의 넘친 조각도 몸이다(맞춤과 가림에 든다). 바닥(foot)은 창 길이 그대로', () => {
+  it('넘치면 띠 끝 너머의 넘친 부분도 몸이다(맞춤과 가림에 들어간다). 바닥(foot)은 창 길이 그대로다', () => {
     const g = thingGeom({ entity: capped(), mode: 'wide', lang: 'ko' })
     expect(g.foot.x1 - g.foot.x0).toBeCloseTo(340)
     expect(g.strip!.over!.x0).toBeCloseTo(g.foot.x1)
@@ -404,7 +404,7 @@ describe('창이 있는 띠(2강) — 물건의 몸·끝점·표시', () => {
     expect(g.foot.x1).toBeCloseTo(g.parts![0].x1)
   })
 
-  it('창이 있는 띠의 { roof }는 내용(구간) 위에서 잰다 — 남은 자리(빈 칸)에서 읽기가 나가지 않게', () => {
+  it('창이 있는 띠의 { roof }는 남은 자리(빈 칸)에서 읽기가 나가지 않도록 내용(구간) 위에서 잰다', () => {
     const e = capped({ segments: capped().segments.slice(0, 1) })
     const scene2: Scene = { entities: { window: e, model }, links: { read: { from: 'window', to: 'model', fromAnchor: { roof: 1 }, toAnchor: { roof: 0.3 }, over: 40 } }, flows: [] }
     const fit = fitScenes({ scenes: [scene2], width: 900, height: 540 })
@@ -437,7 +437,7 @@ describe('창이 있는 띠(2강) — 물건의 몸·끝점·표시', () => {
     for (const o of l.things.window.outlines) expect(polygonHitsBox(o, m.box)).toBe(false)
   })
 
-  it('밀려난 구간의 표시는 함께 옮겨지고, 띠 안의 떠난 자리에서 온 거리(from)를 안다', () => {
+  it('밀려난 구간의 표시는 함께 옮겨지고, 띠 안의 원래 자리에서 온 거리(from)를 안다', () => {
     const scene2: Scene = { entities: { window: dropFirst(capped()) }, links: {}, flows: [] }
     const fit = fitScenes({ scenes: [scene2], width: 900, height: 540 })
     const l = layoutScene({ scene: scene2, lang: 'ko', width: 900, height: 540, fit })
@@ -450,7 +450,7 @@ describe('창이 있는 띠(2강) — 물건의 몸·끝점·표시', () => {
     expect(m.from!.dy).toBeCloseTo(dist * 0.5 * fit.k, 4)
   })
 
-  it('밀려난 구간은 화면에서 띠의 첫 구간과 겹치지 않는다(앞 물건의 윗면이 제 뒤 바닥을 높이만큼 덮는다)', () => {
+  it('밀려난 구간은 화면에서 띠의 첫 구간과 겹치지 않는다(앞 물건의 윗면이 자기 뒤 바닥을 높이만큼 덮는다)', () => {
     const e = dropFirst(capped())
     const g = thingGeom({ entity: e, mode: 'wide', lang: 'ko' })
     const fit = { ox: 400, oy: 200, k: 0.8 }
@@ -461,7 +461,7 @@ describe('창이 있는 띠(2강) — 물건의 몸·끝점·표시', () => {
     expect(polygonsOverlap(box(d.x0, d.x1), box(first.x0, first.x1), 8)).toBe(false)
   })
 
-  it('맞춤은 표시 알약도 무대 안에 넣는다', () => {
+  it('맞춤은 표시 라벨도 무대 안에 넣는다', () => {
     const scene2: Scene = { entities: { window: dropFirst(capped()), model }, links: {}, flows: [] }
     const fit = fitScenes({ scenes: [scene2], width: 700, height: 500 })
     const l = layoutScene({ scene: scene2, lang: 'en', width: 700, height: 500, fit })
@@ -472,7 +472,7 @@ describe('창이 있는 띠(2강) — 물건의 몸·끝점·표시', () => {
   })
 })
 
-describe('3강 — 창이 없는 띠의 표시, 휴대폰의 짧은 이름', () => {
+describe('3강: 창이 없는 띠의 표시, 휴대폰의 짧은 이름', () => {
   const fit = { ox: 300, oy: 120, k: 0.7 }
   it('창이 없는 띠에도 구간 표시(mark)를 붙일 수 있다: 쇼핑몰 안내의 "7일"', () => {
     const e = strip({ segments: [{ id: 'notes', label: T('안내', 'Notes'), size: 820, role: 'system', mark: T('7일', '7 days') }, { id: 'question', label: T('질문', 'Question'), size: 9, role: 'user' }] })
@@ -489,7 +489,7 @@ describe('3강 — 창이 없는 띠의 표시, 휴대폰의 짧은 이름', () 
     const l = layoutScene({ scene: { entities: { window: strip() }, links: {}, flows: [] }, lang: 'ko', width: 822, height: 522, fit })
     expect(l.things.window.marks).toBeUndefined()
   })
-  it('표시의 놓이는 쪽(markSide): left면 알약이 세로 선의 왼쪽으로, right(기본)면 오른쪽으로 뻗는다. 배치마다 다르게 줄 수 있다', () => {
+  it('표시를 놓는 쪽(markSide): left면 라벨이 세로 선의 왼쪽으로, right(기본)면 오른쪽으로 뻗는다. 배치마다 다르게 줄 수 있다', () => {
     const e = strip({
       segments: [
         { id: 'notes', label: T('안내', 'Notes'), size: 820, role: 'system', mark: T('7일', '7 days'), markSide: { wide: 'left', tall: 'right' } },
@@ -502,14 +502,14 @@ describe('3강 — 창이 없는 띠의 표시, 휴대폰의 짧은 이름', () 
       return Object.fromEntries(marks.map((m) => [m.seg, m]))
     }
     const wide = at(822, 522)
-    // 넓은 배치: 왼쪽으로 — 알약의 오른쪽 끝이 세로 선에서 lead(10)만큼 오른쪽
+    // 넓은 배치에서는 왼쪽으로 뻗어서, 라벨의 오른쪽 끝이 세로 선에서 lead(10)만큼 오른쪽에 있다
     expect(wide.notes.box.x + wide.notes.box.w).toBeCloseTo(wide.notes.tip.x + 10, 4)
-    // 표시 쪽을 주지 않은 구간은 늘 오른쪽으로 — 알약의 왼쪽 끝이 세로 선에서 lead만큼 왼쪽
+    // 표시 쪽을 정하지 않은 구간은 늘 오른쪽으로 뻗어서, 라벨의 왼쪽 끝이 세로 선에서 lead만큼 왼쪽에 있다
     expect(wide.question.box.x).toBeCloseTo(wide.question.tip.x - 10, 4)
     const tall = at(356, 600)
     expect(tall.notes.box.x).toBeCloseTo(tall.notes.tip.x - 10, 4)
   })
-  it('표시의 줄(markRow): 1이면 한 줄(30), 2면 두 줄(60) 위로 띄운다. 맞춤도 그만큼 높게 잰다(이름표 띠 — 9강 6단계·10강 9단계)', () => {
+  it('표시의 줄(markRow): 1이면 한 줄(30), 2면 두 줄(60) 위로 띄운다. 맞춤도 그만큼 높게 잰다(이름표 띠. 9강 6단계, 10강 9단계)', () => {
     const seg = (row?: 0 | 1 | 2) => ({ id: 'q', label: T('질문', 'Question'), size: 9, role: 'user' as const, mark: T('질문', 'Q'), ...(row === undefined ? {} : { markRow: row }) })
     const box = (row?: 0 | 1 | 2) => layoutScene({ scene: { entities: { window: { ...strip({ segments: [seg(row)] }), tagged: true } }, links: {}, flows: [] }, lang: 'ko', width: 822, height: 522, fit: { ox: 411, oy: 200, k: 0.6 } }).things.window.marks![0]
     const base = box()
@@ -520,28 +520,28 @@ describe('3강 — 창이 없는 띠의 표시, 휴대폰의 짧은 이름', () 
     const fitH = (row: 0 | 1 | 2) => (fitInputs({ scenes: [{ entities: { window: { ...strip({ segments: [seg(row)] }), tagged: true } }, links: {}, flows: [] }], width: 822, height: 522 }).shapes.find((x) => x.name === 'mark:window:q')!.shape as { h: number }).h
     expect(fitH(2) - fitH(0)).toBe(60)
   })
-  it('층 더미의 짧은 이름도 좁은 배치의 이름 알약에만 쓴다', () => {
+  it('층을 쌓은 기둥의 짧은 이름도 좁은 배치의 이름 라벨에만 쓴다', () => {
     const s: StackEntity = { kind: 'stack', label: T('큰 모델 · 80층', 'Big model · 80 layers'), shortLabel: T('큰 모델 · 80층', 'Big · 80 layers'), layers: 80, at: { wide: [0, 0], tall: [0, 0] } }
     const scene = { entities: { s }, links: {}, flows: [] }
     expect(layoutScene({ scene, lang: 'en', width: 822, height: 522, fit }).things.s.pill?.text).toBe('Big model · 80 layers')
     expect(layoutScene({ scene, lang: 'en', width: 356, height: 600, fit }).things.s.pill?.text).toBe('Big · 80 layers')
     expect(layoutScene({ scene, lang: 'ko', width: 356, height: 600, fit }).things.s.pill?.text).toBe('큰 모델 · 80층')
-    // 짧은 이름이 없으면 좁은 배치에서도 원래 이름
+    // 짧은 이름이 없으면 좁은 배치에서도 원래 이름을 쓴다
     const plain: StackEntity = { ...s, shortLabel: undefined }
     expect(layoutScene({ scene: { entities: { s: plain }, links: {}, flows: [] }, lang: 'en', width: 356, height: 600, fit }).things.s.pill?.text).toBe('Big model · 80 layers')
   })
-  it('층 더미가 shortBelow를 두면 그보다 좁은 넓은 무대에서도 짧은 이름을 쓴다(넓은 무대는 원래 이름)', () => {
+  it('층을 쌓은 기둥에 shortBelow가 있으면 넓은 배치라도 무대가 그보다 좁을 때 짧은 이름을 쓴다(더 넓은 무대에서는 원래 이름)', () => {
     const s: StackEntity = { kind: 'stack', label: T('모은 글 · 15조 토큰', 'Text collected · 15T tokens'), shortLabel: T('모은 글', 'Text collected'), shortBelow: 654, layers: 20, at: { wide: [0, 0], tall: [0, 0] } }
     const scene = { entities: { s }, links: {}, flows: [] }
     const text = (width: number, height: number) => layoutScene({ scene, lang: 'en', width, height, fit }).things.s.pill?.text
     expect(text(654, 520)).toBe('Text collected · 15T tokens')
     expect(text(600, 520)).toBe('Text collected')
     expect(text(356, 600)).toBe('Text collected')
-    // 맞춤도 같은 글자로 잰다 — 600 무대의 알약 자리는 짧은 이름의 폭
+    // 맞춤도 같은 글자로 잰다. 600 무대의 라벨 자리는 짧은 이름의 폭이다
     const pill = (width: number) => fitInputs({ scenes: [scene], width, height: 520 }).shapes.find((x) => x.name === 'pill:s')!.shape
     expect((pill(600) as { w: number }).w).toBeLessThan((pill(654) as { w: number }).w)
   })
-  it('휴대폰의 짧은 이름은 좁은 배치의 이름 알약에만 쓴다', () => {
+  it('휴대폰의 짧은 이름은 좁은 배치의 이름 라벨에만 쓴다', () => {
     const p: DeviceEntity = { ...phone, label: T('고객 A', 'Customer A'), shortLabel: T('A', 'A') }
     const scene = { entities: { p }, links: {}, flows: [] }
     expect(layoutScene({ scene, lang: 'en', width: 822, height: 522, fit }).things.p.pill?.text).toBe('Customer A')

@@ -1,16 +1,16 @@
-// 28강 채점 방법의 셈(설계 docs/lessons/28-grading.md 3절)
+// 28강 채점 방법의 계산(설계 docs/lessons/28-grading.md 3절)
 import { describe, expect, it } from 'vitest'
 import { ITEMS } from './evals'
 import { agreementOf, ALL_PASS, COST, differsOf, DIFFERS, foundOf, GRADES, METHODS, passCount, PERSON_HOURS, READ_COUNT, SAMPLE_ITEMS, SECONDS, SPLIT_ITEMS, UNEVEN_ITEMS } from './grading'
 
 const by = <V,>(f: (g: boolean[]) => V) => METHODS.map((m) => f(GRADES[m]))
 
-describe('채점 방법 — 셈', () => {
-  it('운영자의 채점은 평가 세트 레슨의 결과 그대로', () => {
+describe('채점 방법: 계산', () => {
+  it('운영자의 채점은 평가 세트 레슨의 결과와 같다', () => {
     expect(GRADES.person).toEqual(ITEMS.map((x) => x.pass))
   })
 
-  it('통과로 매긴 수 · 일치율 · 찾은 실패(규칙 · 모델 · 사람 · 섞기)', () => {
+  it('통과로 매긴 수, 일치율, 찾은 실패(규칙, 모델, 사람, 섞기)', () => {
     expect(by(passCount)).toEqual([11, 17, 14, 15])
     expect(by(agreementOf)).toEqual([75, 85, 100, 95])
     expect(by(foundOf)).toEqual([5, 3, 6, 5])
@@ -34,7 +34,7 @@ describe('채점 방법 — 셈', () => {
     expect(READ_COUNT).toBe(9)
   })
 
-  it('20개에 걸린 시간 · 답 1,000개의 비용(정수 견본 달러)', () => {
+  it('20개에 걸린 시간과 답 1,000개의 비용(정수 예시 달러)', () => {
     expect(METHODS.map((m) => SECONDS[m])).toEqual([1, 60, 1200, 600])
     expect(METHODS.map((m) => COST[m])).toEqual([0, 5, 300, 140])
     expect(PERSON_HOURS).toBe(17)

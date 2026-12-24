@@ -1,4 +1,4 @@
-// 20강의 수(설계 docs/lessons/20-vector-search.md 3절). 지도의 점 · 거리 · 순위 · 구역 · 찾기 결과 · 찾은 비율 · 시간 · 가져온 토큰을 표와 견준다
+// 20강의 수(설계 docs/lessons/20-vector-search.md 3절). 지도의 점, 거리, 순위, 구역, 검색 결과, 재현율, 시간, 가져온 토큰을 표와 비교한다
 import { describe, expect, it } from 'vitest'
 import { MAP, mapFloor } from '../../engine/mapLayout'
 import type { MapEntity } from '../../engine/types'
@@ -32,7 +32,7 @@ const Q = QUESTIONS.wide
 const Q2 = QUESTIONS.number
 const ids = (dots: { id: string }[]) => dots.map((d) => d.id)
 
-describe('벡터 검색 — 지도의 점', () => {
+describe('벡터 검색: 지도의 점', () => {
   it('점은 이름 있는 13개 + 흐린 34개 = 47, 질문 점 2개를 더해도 지도 상한 60 안', () => {
     expect(NAMED).toHaveLength(13)
     expect(FAINT_COUNT).toBe(34)
@@ -65,7 +65,7 @@ describe('벡터 검색 — 지도의 점', () => {
     ])
   })
 
-  it('저장소: 지금 416개(자주 묻는 질문 8 · 쇼핑몰 안내 8 · 상품 설명 300 · 지난 공지 100), 장터로 넓히면 입점 상품 10만 개 × 20 = 200만 개', () => {
+  it('저장소: 지금 416개(자주 묻는 질문 8 · 쇼핑몰 안내 8 · 상품 설명 300 · 지난 공지 100), 오픈마켓으로 커지면 입점 상품 10만 개 × 20 = 200만 개', () => {
     expect(STORE.now).toBe(416)
     expect(STORE.parts).toEqual({ faq: 8, notes: 8, products: 300, notices: 100 })
     expect(STORE.marketProducts * STORE.perProduct).toBe(STORE.big)
@@ -73,35 +73,35 @@ describe('벡터 검색 — 지도의 점', () => {
   })
 })
 
-describe('벡터 검색 — 거리와 순위', () => {
-  it('이야기 질문 점에서 가까운 10개: 스노 부츠 0.6 · 털 안감 부츠 0.7 · 패딩 슬립온 0.9 · 겨울 신상품 공지 1.1 · 방한 운동화 1.2 · 어린이 장화 1.3 · 털 슬리퍼 1.4 · 겨울 배송 공지 1.6 · 발볼 넓은 깔창 1.8 · 털 양말 2.0', () => {
+describe('벡터 검색: 거리와 순위', () => {
+  it('겨울 신발 질문 점에서 가까운 10개: 스노 부츠 0.6 · 털 안감 부츠 0.7 · 패딩 슬립온 0.9 · 겨울 신상품 공지 1.1 · 방한 운동화 1.2 · 어린이 장화 1.3 · 털 슬리퍼 1.4 · 겨울 배송 공지 1.6 · 발볼 넓은 깔창 1.8 · 털 양말 2.0', () => {
     const top = searchExact({ query: Q, k: 10 })
     expect(ids(top)).toEqual(['A', 'C', 'D', 'B', 'E', 'F', 'G', 'H', 'J', 'I'])
     expect(top.map((d) => distText(distanceOf(d, Q)))).toEqual(['0.6', '0.7', '0.9', '1.1', '1.2', '1.3', '1.4', '1.6', '1.8', '2.0'])
     // 소수 한 자리에서 모두 다르다(다섯 번째 레슨의 규칙)
     expect(new Set(top.map((d) => distText(distanceOf(d, Q)))).size).toBe(10)
-    // 11위부터는 흐린 점 — 2.1보다 멀다
+    // 11위부터는 흐린 점이고 2.1보다 멀다
     expect(distanceOf(searchExact({ query: Q, k: 11 })[10], Q)).toBeGreaterThan(2.1)
   })
 
-  it('번호 질문 점은 발볼 이야기 쪽(발볼 넓은 깔창 · 패딩 슬립온 사이)에 놓인다: 가까운 3개는 다른 상품의 발볼 청크(샌들 0.4 · 구두 0.6 · 등산화 0.7), 패딩 슬립온은 지도 점 47개 가운데 5위(1.7)', () => {
+  it('번호 질문 점은 발볼을 다룬 청크 쪽(발볼 넓은 깔창과 패딩 슬립온 사이)에 놓인다: 가까운 3개는 다른 상품의 발볼 청크(샌들 0.4 · 구두 0.6 · 등산화 0.7), 패딩 슬립온은 지도 점 47개 가운데 5위(1.7)', () => {
     const top = searchExact({ query: Q2, k: 5 })
     expect(ids(top)).toEqual(['N1', 'N2', 'N3', 'J', 'D'])
     expect(top.map((d) => distText(distanceOf(d, Q2)))).toEqual(['0.4', '0.6', '0.7', '0.9', '1.7'])
     expect(rankOf({ query: Q2, id: 'D' })).toBe(5)
-    // 가까운 3개는 모두 발볼 넓은 다른 상품의 설명 — 패딩 슬립온이 아니고, 30412도 적혀 있지 않다
+    // 가까운 3개는 모두 발볼 넓은 다른 상품의 설명이다. 패딩 슬립온이 아니고, 30412도 적혀 있지 않다
     for (const d of top.slice(0, 3)) {
       expect(d.id).not.toBe('D')
       expect(d.name!.ko).toContain('발볼 넓은')
       expect(d.source!.ko).toBe('상품 설명')
       expect(d.note ?? '').not.toContain('30412가 적혀')
     }
-    // 질문 점은 패딩 슬립온과 발볼 넓은 깔창 사이 — 둘에 이야기 질문 점보다 가깝다
+    // 질문 점은 패딩 슬립온과 발볼 넓은 깔창 사이에 있어서, 겨울 신발 질문 점보다 깔창에 가깝다
     const byId = (id: string) => NAMED.find((d) => d.id === id)!
     expect(distanceOf(Q2, byId('J'))).toBeLessThan(distanceOf(Q, byId('J')))
     expect(Q2.x).toBeGreaterThan(byId('N2').x)
     expect(Q2.x).toBeLessThan(byId('D').x)
-    // 다른 상품의 발볼 청크는 이야기 질문의 가까운 10개에 끼지 않는다
+    // 다른 상품의 발볼 청크는 겨울 신발 질문의 가까운 10개에 끼지 않는다
     for (const id of ['N1', 'N2', 'N3']) expect(distanceOf(byId(id), Q), id).toBeGreaterThan(2.1)
   })
 
@@ -115,8 +115,8 @@ describe('벡터 검색 — 거리와 순위', () => {
   })
 })
 
-describe('벡터 검색 — 구역', () => {
-  it('구역은 판 전체(여백 포함)를 4 × 4로 나눈 칸 — 엔진이 그리는 칸과 같은 칸에 든다', () => {
+describe('벡터 검색: 구역', () => {
+  it('구역은 판 전체(여백 포함)를 4 × 4로 나눈 칸이고, 점은 엔진이 그리는 칸과 같은 칸에 든다', () => {
     expect(GRID).toBe(4)
     expect(MAP_MARGIN).toBe(MAP.margin)
     const entity = { domain: { x: [0, 10], y: [0, 10] } } as unknown as MapEntity
@@ -128,7 +128,7 @@ describe('벡터 검색 — 구역', () => {
     }
   })
 
-  it('이야기 질문은 구역 [2, 2], 패딩 슬립온은 옆 구역 [1, 2]. 볼 구역 차례는 [2, 2] → [1, 2] → [2, 1]', () => {
+  it('겨울 신발 질문은 구역 [2, 2], 패딩 슬립온은 옆 구역 [1, 2]. 재는 구역 순서는 [2, 2] → [1, 2] → [2, 1]', () => {
     expect(regionOf(Q)).toEqual([2, 2])
     const byId = (id: string) => NAMED.find((d) => d.id === id)!
     for (const id of ['A', 'C', 'B', 'E', 'G', 'I']) expect(regionOf(byId(id)), id).toEqual([2, 2])
@@ -140,7 +140,7 @@ describe('벡터 검색 — 구역', () => {
     ])
   })
 
-  it('번호 질문은 패딩 슬립온과 같은 구역 [1, 2], 재는 구역 차례 [1, 2] → [1, 3]. 발볼 청크 셋도 [1, 2]', () => {
+  it('번호 질문은 패딩 슬립온과 같은 구역 [1, 2], 재는 구역 순서 [1, 2] → [1, 3]. 발볼 청크 셋도 [1, 2]', () => {
     expect(regionOf(Q2)).toEqual([1, 2])
     expect(probeOrder(Q2).slice(0, 2)).toEqual([
       [1, 2],
@@ -152,21 +152,21 @@ describe('벡터 검색 — 구역', () => {
   it('구역 1개만 재면 3개는 스노 부츠 · 털 안감 부츠 · 겨울 신상품 공지(패딩 슬립온을 놓침), 구역 2개는 가져올 개수 1 · 3 · 5 · 10 모두 정확 검색과 같다', () => {
     expect(ids(searchRegions({ query: Q, k: 3, probes: 1 }))).toEqual(['A', 'C', 'B'])
     for (const k of [1, 3, 5, 10]) expect(ids(searchRegions({ query: Q, k, probes: 2 })), `${k}`).toEqual(ids(searchExact({ query: Q, k })))
-    // 번호 질문: 패딩 슬립온은 잰 구역 안에 있는데도 3개 밖 — 근사 검색 탓이 아니다
+    // 번호 질문: 패딩 슬립온은 잰 구역 안에 있는데도 3개에 들지 못한다. 근사 검색 때문에 놓친 것이 아니다
     expect(ids(searchRegions({ query: Q2, k: 3, probes: 2 }))).toEqual(['N1', 'N2', 'N3'])
     expect(ids(searchRegions({ query: Q2, k: 5, probes: 2 }))).toEqual(ids(searchExact({ query: Q2, k: 5 })))
   })
 })
 
-describe('벡터 검색 — 찾은 비율 · 시간 · 가져온 토큰', () => {
-  it('평가 세트에 두 질문: 이야기 질문의 필요한 청크는 스노 부츠 · 패딩 슬립온, 번호 질문은 패딩 슬립온', () => {
+describe('벡터 검색: 재현율, 시간, 가져온 토큰', () => {
+  it('평가 세트에 두 질문: 겨울 신발 질문에 필요한 청크는 스노 부츠와 패딩 슬립온, 번호 질문은 패딩 슬립온', () => {
     expect(VECTOR_EVAL.map((q) => [q.id, q.needed])).toEqual([
       ['wide', ['A', 'D']],
       ['number', ['D']],
     ])
   })
 
-  it('찾은 비율: 정확 100% · 구역 1개 50% · 구역 2개 100% · 가져올 개수 1은 50% · 번호 질문 0%', () => {
+  it('재현율: 정확 100% · 구역 1개 50% · 구역 2개 100% · 가져올 개수 1은 50% · 번호 질문 0%', () => {
     const need = VECTOR_EVAL[0].needed
     expect(recallOf({ fetched: searchExact({ query: Q, k: 3 }), needed: need })).toBe(1)
     expect(recallOf({ fetched: searchRegions({ query: Q, k: 3, probes: 1 }), needed: need })).toBe(0.5)
@@ -176,7 +176,7 @@ describe('벡터 검색 — 찾은 비율 · 시간 · 가져온 토큰', () => 
     expect(recallOf({ fetched: searchRegions({ query: Q2, k: 3, probes: 2 }), needed: VECTOR_EVAL[1].needed })).toBe(0)
   })
 
-  it('검색 시간(견본, 청크 1,000개에 1밀리초 · 구역 크기는 고르다): 416개 0.4 · 200만 개 2,000 · 구역 1개 125 · 2개 250 · 3개 375밀리초', () => {
+  it('검색 시간(예시, 청크 1,000개에 1밀리초, 구역 크기는 모두 같다): 416개 0.4 · 200만 개 2,000 · 구역 1개 125 · 2개 250 · 3개 375밀리초', () => {
     expect(msText(searchMs({ chunks: STORE.now }))).toBe('0.4')
     expect(msText(searchMs({ chunks: STORE.big }))).toBe('2,000')
     expect([1, 2, 3].map((probes) => msText(searchMs({ chunks: STORE.big, probes })))).toEqual(['125', '250', '375'])
@@ -192,7 +192,7 @@ describe('벡터 검색 — 찾은 비율 · 시간 · 가져온 토큰', () => 
     expect(fetchedTokens(searchExact({ query: Q2, k: 3 }))).toBe(380)
   })
 
-  it('어린이 장화(F)는 발볼이 넓지만 어린이 신발이라 이 질문의 필요한 청크가 아니다 — lib의 설명과 필요한 청크 표가 맞는다', () => {
+  it('어린이 장화(F)는 발볼이 넓지만 어린이 신발이라 이 질문에 필요한 청크가 아니다. lib의 설명과 필요한 청크 표가 맞는다', () => {
     const f = NAMED.find((d) => d.id === 'F')!
     expect(f.note).toBeTruthy()
     expect(VECTOR_EVAL[0].needed).not.toContain('F')

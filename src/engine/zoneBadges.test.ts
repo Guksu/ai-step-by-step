@@ -29,7 +29,7 @@ const strip: StripEntity = {
 }
 
 describe('바닥 영역(N6)', () => {
-  it('바닥에 눕힌 둥근 네모 — 높이 0, 바닥 범위 안, 모서리를 깎는다', () => {
+  it('바닥에 눕힌 둥근 네모다. 높이는 0이고, 바닥 범위 안에 있고, 모서리를 깎는다', () => {
     const pts = zoneFloor({ foot: { x0: 0, y0: 0, x1: 100, y1: 80 }, r: 12 })
     expect(pts.length).toBeGreaterThan(8)
     for (const p of pts) {
@@ -42,7 +42,7 @@ describe('바닥 영역(N6)', () => {
     expect(pts.some((p) => p.x === 0 && p.y === 0)).toBe(false)
   })
 
-  it('몸이 없고 높이 0, 발자국은 at + size(배치마다)', () => {
+  it('몸이 없고 높이가 0이며, 밑면은 at + size다(배치마다)', () => {
     const g = thingGeom({ entity: zone(), mode: 'wide', lang: 'ko' })
     expect(g.solids).toEqual([])
     expect(g.h).toBe(0)
@@ -50,11 +50,11 @@ describe('바닥 영역(N6)', () => {
     expect(thingGeom({ entity: zone(), mode: 'tall', lang: 'ko' }).foot).toEqual({ x0: 0, y0: 0, x1: 220, y1: 180 })
   })
 
-  it('내려앉지 않는다(높이 0 — 나타나기만)', () => {
+  it('내려앉지 않는다(높이가 0이라 나타나기만 한다)', () => {
     expect(liftOf({ kind: 'zone', ghost: false })).toBe(0)
   })
 
-  it('선을 가리지 않고, 그리는 순서에서 맨 앞(가장 아래)', () => {
+  it('선을 가리지 않고, 그리는 순서에서 맨 앞(가장 아래)이다', () => {
     const scene: Scene = {
       entities: { z: zone({ at: { wide: [0, 0], tall: [0, 0] }, size: [300, 300] }), a: card({ at: { wide: [-200, 120], tall: [-200, 120] } }), b: card({ at: { wide: [400, 120], tall: [400, 120] } }) },
       links: { ab: { from: 'a', to: 'b' } as Link },
@@ -66,13 +66,13 @@ describe('바닥 영역(N6)', () => {
     expect(l.order[0]).toBe('z')
   })
 
-  it('이름 알약은 좁은 배치에서 짧은 이름', () => {
+  it('이름 라벨은 좁은 배치에서 짧은 이름을 쓴다', () => {
     const scene: Scene = { entities: { z: zone() }, links: {}, flows: [] }
     expect(layoutScene({ scene, lang: 'ko', width: 900, height: 500, fit }).things.z.pill?.text).toBe('주문 서버')
     expect(layoutScene({ scene, lang: 'ko', width: 400, height: 700, fit }).things.z.pill?.text).toBe('주문')
   })
 
-  it('맞춤에 영역의 바닥 범위가 든다', () => {
+  it('맞춤에 영역의 바닥 범위가 들어간다', () => {
     const scene: Scene = { entities: { z: zone() }, links: {}, flows: [] }
     const { shapes } = fitInputs({ scenes: [scene], width: 900, height: 500 })
     expect(shapes.some((s) => s.name === 'z')).toBe(true)
@@ -80,17 +80,17 @@ describe('바닥 영역(N6)', () => {
 })
 
 describe('배지(N7)', () => {
-  it('sub · tags는 under 배지로 옮겨 읽는다', () => {
-    const e = card({ sub: T('덧말', 'Note'), tags: [{ text: T('꼬리', 'Tag'), tone: 'good' }], badges: [{ text: T('도구 ×3', '×3 tools') }] })
+  it('sub와 tags는 under 배지로 옮겨 읽는다', () => {
+    const e = card({ sub: T('부제', 'Note'), tags: [{ text: T('태그', 'Tag'), tone: 'good' }], badges: [{ text: T('도구 ×3', '×3 tools') }] })
     expect(badgesOf(e)).toEqual([
       { text: T('도구 ×3', '×3 tools'), place: 'roof' },
-      { text: T('덧말', 'Note'), place: 'under' },
-      { text: T('꼬리', 'Tag'), place: 'under', tone: 'good' },
+      { text: T('부제', 'Note'), place: 'under' },
+      { text: T('태그', 'Tag'), place: 'under', tone: 'good' },
     ])
     expect(badgesOf(card())).toEqual([])
   })
 
-  it('지붕 배지는 지붕의 뒤 꼭짓점(화면에서 가장 높은 곳) 위 가운데, 몸과 겹치지 않는다', () => {
+  it('지붕 배지는 지붕의 뒤 꼭짓점(화면에서 가장 높은 곳) 위 가운데에 두고, 몸과 겹치지 않는다', () => {
     const scene: Scene = { entities: { a: card({ badges: [{ text: T('도구 ×3', '×3 tools'), mono: true }] }) }, links: {}, flows: [] }
     const l = layoutScene({ scene, lang: 'ko', width: 900, height: 500, fit })
     const b = l.things.a.badges![0]
@@ -106,22 +106,22 @@ describe('배지(N7)', () => {
     expect(b.box.x + b.box.w / 2).toBeCloseTo(apex.x, 5)
   })
 
-  it('under 배지는 이름 알약 바로 아래', () => {
-    const scene: Scene = { entities: { a: card({ badges: [{ text: T('견본', 'Sample'), place: 'under' }] }) }, links: {}, flows: [] }
+  it('under 배지는 이름 라벨 바로 아래에 둔다', () => {
+    const scene: Scene = { entities: { a: card({ badges: [{ text: T('예시', 'Sample'), place: 'under' }] }) }, links: {}, flows: [] }
     const t = layoutScene({ scene, lang: 'ko', width: 900, height: 500, fit }).things.a
     const b = t.badges![0]
     expect(b.box.y).toBeGreaterThanOrEqual(t.pill!.box.y + t.pill!.box.h)
     expect(b.box.x + b.box.w / 2).toBeCloseTo(t.pill!.box.x + t.pill!.box.w / 2, 5)
   })
 
-  it('under 배지가 여럿이면 row씩 내려간다(덧말 → 꼬리표 → 배지 차례)', () => {
-    const scene: Scene = { entities: { a: card({ sub: T('덧말', 'Note'), badges: [{ text: T('견본', 'Sample'), place: 'under' }] }) }, links: {}, flows: [] }
+  it('under 배지가 여럿이면 row씩 내려간다(설명 줄, 태그, 배지 차례)', () => {
+    const scene: Scene = { entities: { a: card({ sub: T('부제', 'Note'), badges: [{ text: T('예시', 'Sample'), place: 'under' }] }) }, links: {}, flows: [] }
     const b = layoutScene({ scene, lang: 'ko', width: 900, height: 500, fit }).things.a.badges!
-    expect(b.map((x) => x.text)).toEqual(['견본', '덧말'])
+    expect(b.map((x) => x.text)).toEqual(['예시', '부제'])
     expect(b[1].box.y - b[0].box.y).toBe(BADGE.row)
   })
 
-  it('배지는 맞춤에 들고(두 언어 가운데 넓은 쪽), 선 이름이 배지를 피한다', () => {
+  it('배지는 맞춤에 들어가고(두 언어 가운데 넓은 쪽), 선 이름이 배지를 피한다', () => {
     const scene: Scene = {
       entities: { s: strip, a: card({ badges: [{ text: T('도구 ×3', '×3 tools') }] }) },
       links: { sa: { from: 's', to: 'a', label: T('실행', 'run') } as Link },

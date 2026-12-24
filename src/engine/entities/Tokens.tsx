@@ -1,4 +1,4 @@
-// 조각 줄: 글이 토큰으로 나뉜 모습. 사람 쪽(user) 옅은 카드 안에 흰 타일이 줄바꿈된다
+// 토큰 줄: 글이 토큰으로 나뉜 모습. 사람 쪽(user) 옅은 카드 안에 흰 타일을 줄바꿈하며 놓는다
 import { CARD_R, FONT, FONT_SMALL, TILE, TILE_NUM, type TokensLayout } from '../measure'
 import type { TokensEntity } from '../types'
 
@@ -20,7 +20,7 @@ export const Tokens = ({ entity, body }: { entity: TokensEntity; body: TokensLay
         const blank = isLast && entity.last === 'blank'
         const answer = isLast && entity.last === 'answer'
         return (
-          // 자리(transform 속성)와 들어오는 움직임(CSS transform)을 다른 g에 둔다 — 한 요소에 두면 CSS가 자리를 덮는다
+          // 한 요소에 두면 CSS가 자리를 덮으므로, 자리(transform 속성)와 들어오는 움직임(CSS transform)을 다른 g에 둔다
           <g
             key={i}
             className={`tile${hidden ? ' is-ghost' : ''}${strong ? ' is-strong' : ''}${blank ? ' is-blank' : ''}${answer ? ' is-answer' : ''}`}

@@ -1,5 +1,5 @@
-// 냅킨 계산(07의 만드는 사람 레슨)의 글 규칙과 숫자. 설계는 docs/lessons/30-napkin-math.md, 글 규칙은 docs/writing.md 7.32절.
-// 레슨 공통 검사(두 언어 · 배치 · 바뀐 것 · 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
+// 어림 계산(운영 모듈의 개발자 레슨)의 글 규칙과 숫자. 설계는 docs/lessons/30-napkin-math.md, 글 규칙은 docs/writing.md 7.32절.
+// 레슨 공통 검사(두 언어, 배치, 달라진 점, 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
 import { describe, expect, it } from 'vitest'
 import type { BarsEntity, DeviceEntity, PanelEntity, Scene, StripEntity, Text } from '../../engine/types'
 import { LEVELS } from '../lib/napkin'
@@ -11,7 +11,7 @@ const lesson = napkinMath
 const step = (n: number) => lesson.steps[n - 1]
 const plain = (t: string) => t.replace(/<[^>]+>/g, '')
 const bodyOf = (n: number, lang: 'ko' | 'en' = 'ko') => step(n).body.map((b) => plain(b[lang])).join(' ')
-/** 본문 · 콜아웃 · 제목 · 목표(만드는 사람에게 상자 · 바뀐 것은 빼고) */
+/** 본문, 콜아웃, 제목, 목표(개발자 노트와 달라진 점은 뺀다) */
 const proseText = (lang: 'ko' | 'en') =>
   [...lesson.steps.flatMap((s) => [s.title, ...s.body, ...(s.callout ? [s.callout.text] : [])]), ...lesson.goals.map((g) => g.text)].map((t) => plain(t[lang]))
 const card = <E,>(n: number, id: string) => step(n).scene.entities[id] as E
@@ -23,8 +23,8 @@ const chipOf = (m: Metrics) =>
 const linesOf = (p: PanelEntity) => p.lines.map((l) => `${l.op ?? ''}${l.value.ko}`)
 const badgeOf = (s: Scene) => (s.entities.phone as DeviceEntity).badges![0].text.ko
 
-describe('냅킨 계산 — 숫자와 장면', () => {
-  it('만드는 사람 길, 10단계, 목표는 4 · 5 · 6 · 7 · 9단계', () => {
+describe('어림 계산: 숫자와 장면', () => {
+  it('개발자 과정, 10단계, 목표는 4, 5, 6, 7, 9단계', () => {
     expect(lesson.steps.map((s) => s.chapter)).toEqual(['problem', 'setup', 'setup', 'technique', 'insight', 'insight', 'insight', 'tradeoff', 'solution', 'recap'])
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('napkin-math')).toMatchObject({ ready: true, steps: lesson.steps.length })
@@ -68,7 +68,7 @@ describe('냅킨 계산 — 숫자와 장면', () => {
     expect(LESSON_30.SAVED).toEqual({ read: 270, answer: 30 })
   })
 
-  it('8단계 만져 보기: 하루 질문 넷의 배지 · 카드 · 칩 · 알림', () => {
+  it('8단계 직접 해 보기: 하루 질문 수 네 가지의 배지, 카드, 칩, 알림', () => {
     const c = step(8).control!
     expect(c.type === 'slider' && [c.min, c.max, c.initial]).toEqual([0, 3, 3])
     expect(step(8).scene).toEqual(levelView(3).scene)
@@ -126,22 +126,22 @@ describe('냅킨 계산 — 숫자와 장면', () => {
     expect(step(9).forBuilders!.ko).toContain('0.8초에서 0.4초로')
   })
 
-  it('다음 레슨: 마지막 콜아웃은 만드는 사람 길의 다음 준비된 레슨', () => {
+  it('다음 레슨: 마지막 콜아웃은 개발자 과정의 다음 준비된 레슨', () => {
     expect(step(10).callout!.kind).toBe('next')
     expect(step(10).callout!.text.ko).toContain(LESSON_30.NEXT_READY!.title.ko)
   })
 })
 
-describe('냅킨 계산 — 글', () => {
-  it('쓰지 않는 말: 요청서 · 단가 · 피크 · 트래픽 · 추산, 상자 밖의 입력 · 출력', () => {
-    for (const t of proseText('ko')) expect(t, t).not.toMatch(/요청서|단가|피크|트래픽|추산|견적|입력|출력/)
+describe('어림 계산: 글', () => {
+  it('쓰지 않는 말: 단가, 피크, 트래픽, 추산, 견적, 개발자 노트 밖의 입력과 출력', () => {
+    for (const t of proseText('ko')) expect(t, t).not.toMatch(/단가|피크|트래픽|추산|견적|입력|출력/)
     for (const t of proseText('en')) expect(t, t).not.toMatch(/\b(input|output|traffic|unit price)\b/i)
   })
 
-  it('이름은 처음 나올 때 푼다: 냅킨 계산 1 · 요청 2 · 도구 호출 6단계. 요금이 견본이라고 1단계에서 밝힌다', () => {
-    for (const [n, term] of [[1, '냅킨 계산'], [2, '요청'], [6, '도구 호출']] as const) expect(step(n).body.map((b) => b.ko).join(' '), term).toContain(`<span class="term">${term}</span>`)
-    expect(bodyOf(1)).toContain('견본')
-    expect(card<PanelEntity>(3, 'price').title.ko).toContain('견본')
+  it('용어는 처음 나올 때 푼다: 어림 계산 1단계, 요청 2단계, 도구 호출 6단계. 요금이 예시라고 1단계에서 밝힌다', () => {
+    for (const [n, term] of [[1, '어림 계산'], [2, '요청'], [6, '도구 호출']] as const) expect(step(n).body.map((b) => b.ko).join(' '), term).toContain(`<span class="term">${term}</span>`)
+    expect(bodyOf(1)).toContain('예시')
+    expect(card<PanelEntity>(3, 'price').title.ko).toContain('예시')
   })
 
   it('읽는 글을 줄인 뒤에는 평가 세트로 확인한다고 쓴다(9단계)', () => {
@@ -149,7 +149,7 @@ describe('냅킨 계산 — 글', () => {
     expect(bodyOf(9, 'en')).toContain('run your eval set again')
   })
 
-  it('"N강"을 쓰지 않는다(본문 · 콜아웃 · 상자 · 바뀐 것 · 제목 · 목표)', () => {
+  it('"N강"을 쓰지 않는다(본문, 콜아웃, 개발자 노트, 달라진 점, 제목, 목표)', () => {
     const all: Text[] = [...lesson.steps.flatMap((s) => [s.title, s.short, ...s.body, ...(s.callout ? [s.callout.text] : []), ...(s.forBuilders ? [s.forBuilders] : []), ...(s.changes ?? [])]), ...lesson.goals.map((g) => g.text)]
     for (const t of all) expect(t.ko).not.toMatch(/\d+강/)
   })

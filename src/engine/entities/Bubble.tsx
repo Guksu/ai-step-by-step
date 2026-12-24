@@ -1,19 +1,19 @@
-// 말풍선: 화면에 뜬 둥근 카드. 꼬리는 없다 — 이름 줄("고객", "챗봇")이 누구의 말인지 알린다.
-// 조각 수 막대가 있으면 이름 아래에 둔다(길이 = 조각 수 ÷ 가장 긴 답).
-// 근거 줄(4강)은 본문 아래 흰 알약에 둔다: 아이콘 + "근거 · 행사 안내" 또는 빨간 세모 + "근거 없음"
+// 말풍선: 화면에 뜬 둥근 카드. 누구의 말인지는 이름 줄("고객", "챗봇")로 알 수 있어서 꼬리를 그리지 않는다.
+// 토큰 수 막대가 있으면 이름 아래에 둔다(길이 = 토큰 수 ÷ 가장 긴 답).
+// 근거 줄(4강)은 본문 아래 흰 라벨에 둔다: 아이콘 + "근거 · 행사 안내" 또는 빨간 세모 + "근거 없음"
 import { BUBBLE, CARD_R, DOC, FONT_SMALL, SOURCE, sourceHeight, type BubbleLayout } from '../measure'
 import type { BubbleEntity } from '../types'
 import { ResultIcon } from './ResultIcon'
 import { StageIcon } from './StageIcon'
 
-/** 문서 카드의 모서리 반경 — 말풍선(18)보다 작아 종이처럼 보인다 */
+/** 문서 카드의 모서리 반경. 말풍선(18)보다 작아 종이처럼 보인다 */
 const DOC_R = 8
 
 /** 문서 카드(N2)의 종이 면: 오른쪽 위 모서리를 fold만큼 접어 자른 둥근 네모 */
 const docFace = ({ w, h, fold }: { w: number; h: number; fold: number }) =>
   `M${DOC_R} 0H${w - fold}L${w} ${fold}V${h - DOC_R}Q${w} ${h} ${w - DOC_R} ${h}H${DOC_R}Q0 ${h} 0 ${h - DOC_R}V${DOC_R}Q0 0 ${DOC_R} 0Z`
 
-/** waiting: live.whole 말풍선이 아직 다 닿지 않았다 — 불투명도 0(자리는 그대로), 닿으면 한꺼번에 나타난다(16강의 정해 둔 글) */
+/** waiting: live.whole 말풍선의 흐름이 아직 다 닿지 않았다. 불투명도 0으로 두었다가(자리는 그대로) 닿으면 한꺼번에 나타낸다(16강의 정해 둔 글) */
 export const Bubble = ({ entity, body, waiting = false }: { entity: BubbleEntity; body: BubbleLayout; waiting?: boolean }) => {
   const role = entity.from === 'user' ? 'user' : 'model'
   const doc = body.doc
@@ -23,7 +23,7 @@ export const Bubble = ({ entity, body, waiting = false }: { entity: BubbleEntity
   const barY = y
   if (body.bar !== undefined) y += BUBBLE.barH + BUBBLE.barGap
   const inner = body.w - BUBBLE.padX * 2
-  // 문서 카드는 누구의 말이 아니라 역할 색(ramp)을 두지 않는다 — 흰 종이 면 + 외곽선
+  // 문서 카드는 누구의 말이 아니므로 역할 색(ramp) 없이 흰 종이 면과 외곽선만 그린다
   const kind = doc ? `card-bubble is-doc${doc.mono ? ' is-mono' : ''}` : `card-bubble ramp-${role}${entity.past ? ' is-past' : ''}`
   const nameX = BUBBLE.padX + (doc ? DOC.icon + DOC.iconGap : 0)
   return (
@@ -82,12 +82,12 @@ export const Bubble = ({ entity, body, waiting = false }: { entity: BubbleEntity
         </text>
       )}
       {body.source && (
-        // 다 쓰기 전에는 감춰 둔다(is-waiting, 불투명도) — 답이 끝나지 않았는데 근거를 말하면 글이 그림보다 앞선다
+        // 답이 끝나지 않았는데 근거가 보이면 글이 그림보다 앞서므로, 다 쓰기 전에는 감춰 둔다(is-waiting, 불투명도)
         <g
           className={`bubble-source${body.source.bad ? ' is-bad' : ''}${body.pending ? ' is-waiting' : ''}`}
           transform={`translate(0 ${body.h - BUBBLE.padY - sourceHeight(body.source.lines.length)})`}
         >
-          {/* 흰 알약 위에 쓴다 — 챗봇 면(보라)의 위에서는 빨간 글자가 4.5:1에 못 미친다 */}
+          {/* 챗봇 면(보라) 위에서는 빨간 글자의 대비가 4.5:1에 못 미치므로 흰 라벨 위에 쓴다 */}
           <rect
             className="bubble-source-face"
             x={SOURCE.inset}

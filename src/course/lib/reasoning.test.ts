@@ -21,7 +21,7 @@ import { FIRST_WAIT, WRITE_SPEED } from './shop'
 /** 틀린 칸의 번호(1부터) */
 const wrongAt = (results: readonly string[]) => results.flatMap((r, i) => (r === 'wrong' ? [i + 1] : []))
 
-describe('12강의 수 — 설계 3절의 표', () => {
+describe('12강의 수: 설계 3절의 표', () => {
   it('띠의 구간: 배송 규칙 60 · 질문 20 · 풀이 80 · 답 20, 짧은 질문은 풀이 30 · 답 15', () => {
     expect(REASONING_TOKENS).toEqual({ rules: 60, question: 20, reasoning: 80, answer: 20, shortReasoning: 30, shortAnswer: 15 })
   })
@@ -40,7 +40,7 @@ describe('12강의 수 — 설계 3절의 표', () => {
     expect(SHIPPING_RULES[2].ko).toBe('제주는 하루 더 걸려요.')
   })
 
-  it('쓰는 속도와 첫 글자까지는 1강 값을 함께 쓴다(초당 50조각, 0.4초)', () => {
+  it('쓰는 속도와 첫 글자까지는 1강 값을 함께 쓴다(초당 50토큰, 0.4초)', () => {
     expect(WRITE_SPEED).toBe(50)
     expect(FIRST_WAIT).toBe(0.4)
   })
@@ -59,7 +59,7 @@ describe('12강의 수 — 설계 3절의 표', () => {
   })
 })
 
-describe('12강의 달력 — 2026년 12월', () => {
+describe('12강의 달력: 2026년 12월', () => {
   it('이야기의 날: 12월 11일 금요일 오후 3시. 14일 월요일 · 15일 화요일 · 16일 수요일', () => {
     expect(STORY_DATE).toEqual({ year: 2026, month: 12, day: 11, hour: 15 })
     expect(new Date(Date.UTC(2026, 11, 11)).getUTCDay()).toBe(5)
@@ -67,7 +67,7 @@ describe('12강의 달력 — 2026년 12월', () => {
     expect(dayName(16).en).toBe('Wed')
   })
 
-  it('규칙대로 센 도착일이 열 질문의 맞는 답과 같다', () => {
+  it('규칙대로 계산한 도착일이 열 질문의 맞는 답과 같다', () => {
     for (const q of TEST_SET) {
       if (!q.order) continue
       expect(arrivalDay(q.order), q.label.ko).toBe(q.right)
@@ -84,7 +84,7 @@ describe('12강의 달력 — 2026년 12월', () => {
     expect(arrivalDay({ day: 10, hour: 16, jeju: true, skipSunday: true })).toBe(13)
   })
 
-  it('질문의 시각은 이번 주 안(7일 월요일 ~ 13일 일요일)', () => {
+  it('질문의 시각은 이번 주 안(7일 월요일~13일 일요일)', () => {
     for (const q of TEST_SET) {
       if (!q.order) continue
       expect(q.order.day).toBeGreaterThanOrEqual(7)
@@ -93,13 +93,13 @@ describe('12강의 달력 — 2026년 12월', () => {
   })
 })
 
-describe('12강의 시험 질문 열 개', () => {
+describe('12강의 테스트 질문 열 개', () => {
   it('칸 이름은 설계 표의 순서 그대로', () => {
     expect(TEST_SET.map((q) => q.label.ko)).toEqual(['교환 신청', '반품 기간', '배송 조회', '수 10시', '토요일', '목 16시', '금 15시 · 제주', '금 15시', '토 · 제주', '목 16시 · 제주'])
     expect(TEST_SET.map((q) => q.steps)).toEqual(['one', 'one', 'one', 'two', 'two', 'two', 'many', 'many', 'many', 'many'])
   })
 
-  it('바로 답함은 6 ~ 10번이 틀려 5 / 10, 풀이 먼저는 10번만 틀려 9 / 10, 답 먼저는 바로 답함과 같다', () => {
+  it('바로 답함은 6~10번이 틀려 5 / 10, 풀이 먼저는 10번만 틀려 9 / 10, 답 먼저는 바로 답함과 같다', () => {
     expect(wrongAt(resultsOf('direct'))).toEqual([6, 7, 8, 9, 10])
     expect(wrongAt(resultsOf('reasoned'))).toEqual([10])
     expect(resultsOf('answerFirst')).toEqual(resultsOf('direct'))
@@ -113,7 +113,7 @@ describe('12강의 시험 질문 열 개', () => {
     expect(dayName(TEST_SET[9].reasoned as number).ko).toBe('일')
   })
 
-  it('단계가 하나인 1 ~ 3번은 날짜가 아니라 글로 답한다(1번 반품 기간은 1 · 3강의 7일)', () => {
+  it('단계가 하나인 1~3번은 날짜가 아니라 글로 답한다(1번 반품 기간은 1 · 3강의 7일)', () => {
     expect(TEST_SET.slice(0, 3).every((q) => !q.order && q.direct === 'right' && q.reasoned === 'right')).toBe(true)
     expect(TEST_SET[1].answer.ko).toBe('받은 날부터 7일')
     expect(TEST_SET[0].ask?.ko).toBe('교환은 어디서 신청해요?')
@@ -130,14 +130,14 @@ describe('12강의 이야기와 후보', () => {
     expect(STORY.ask).toEqual({ ko: '제주에 사는데, 지금 주문하면 언제 받아요?', en: 'I live in Jeju. If I order now, when will it arrive?' })
     expect(STORY.wrong).toEqual({ ko: '12월 14일 월요일에 받아요.', en: "It'll arrive December 14, a Monday." })
     expect(STORY.right).toEqual({ ko: '12월 16일 수요일에 받아요.', en: "It'll arrive December 16, a Wednesday." })
-    // 영어도 날짜가 요일 앞 — "December" 바로 다음 토큰이 날짜다(3단계 본문의 "the single date token after 'December'")
+    // 영어도 날짜가 요일 앞에 온다. "December" 바로 다음 토큰이 날짜다(3단계 본문의 "the single date token after 'December'")
     for (const t of [STORY.wrong, STORY.right]) expect(t.en).toMatch(/December \d+,/)
-    // 설계 3절의 풀이를 말풍선에 들게 줄였다 — 셈의 세 걸음은 그대로(설계 8절)
+    // 설계 3절의 풀이를 말풍선에 들도록 줄였다. 계산의 세 단계는 그대로다(설계 8절)
     for (const w of ['금요일 오후 3시', '2시가 지났어요', '월요일 14일에 보내고', '화요일 15일에 도착', '제주는 하루 더']) expect(STORY.reasoning.ko).toContain(w)
     for (const w of ['3\u00a0p.m. Friday', 'past the 2\u00a0p.m. cutoff', 'ships Monday the 14th', 'arrives Tuesday the 15th', 'Jeju takes one extra day']) expect(STORY.reasoning.en).toContain(w)
   })
 
-  it('답 먼저(8단계): 14일 월요일에 받는다면서 월요일에 보낸다 — 어긋난 두 곳이 글에 그대로 있다', () => {
+  it('답 먼저(8단계): 14일 월요일에 받는다면서 월요일에 보낸다. 어긋난 두 곳이 글에 그대로 있다', () => {
     expect(STORY.answerFirst.ko.startsWith(STORY.wrong.ko)).toBe(true)
     expect(STORY.answerFirst.en.startsWith(STORY.wrong.en)).toBe(true)
     for (const lang of ['ko', 'en'] as const) for (const m of STORY.answerFirstMarks) expect(STORY.answerFirst[lang]).toContain(m[lang])
@@ -163,7 +163,7 @@ describe('12강의 이야기와 후보', () => {
     expect(DATE_CANDIDATES.reasoned.reduce((a, c) => a + c.pct, 0)).toBeLessThanOrEqual(100)
   })
 
-  it('영어 시각은 줄바꿈하지 않는 띄어쓰기로 잇는다("2 p.m."이 줄 끝에서 갈리지 않게)', () => {
+  it('"2 p.m."이 줄 끝에서 갈리지 않도록 영어 시각은 줄바꿈하지 않는 공백으로 잇는다', () => {
     for (const t of [STORY.reasoning, STORY.answerFirst, SHIPPING_RULES[0], ...TEST_SET.map((q) => q.label)]) expect(t.en).not.toMatch(/\d [ap]\.m\./)
     expect(STORY.reasoning.en).toContain('2\u00a0p.m.')
   })

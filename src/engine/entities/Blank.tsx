@@ -1,5 +1,5 @@
-// 빈칸 문장 카드(5강): 문장 한 줄(빈칸은 밑줄 칸) + 아래에 그 빈칸에 들어갈 수 있는 낱말 알약.
-// 같은 자리에 쓰이는 말이 무엇인지 보이는 카드라, 알약은 지도의 점과 같은 보라(모델 색)로 칠한다
+// 빈칸 문장 카드(5강): 문장 한 줄(빈칸은 밑줄 칸)과, 그 아래에 빈칸에 들어갈 수 있는 단어 라벨을 놓는다.
+// 같은 자리에 쓰이는 말이 무엇인지 보여 주는 카드라, 라벨은 지도의 점과 같은 보라(모델 색)로 칠한다
 import { BLANK, CARD_R, FONT_SMALL, type BlankLayout } from '../measure'
 
 export const Blank = ({ body }: { body: BlankLayout }) => (
@@ -13,7 +13,7 @@ export const Blank = ({ body }: { body: BlankLayout }) => (
     {body.lines.map((line, i) =>
       line.runs.map((run, j) =>
         'slot' in run ? (
-          // 빈칸: 옅은 칸 + 아래 굵은 밑줄(색만이 아니라 줄로도 빈칸이다)
+          // 빈칸: 색뿐 아니라 줄로도 빈칸인 것을 알 수 있도록 옅은 칸 아래에 굵은 밑줄을 긋는다
           <g key={`${i}-${j}`} className="blank-slot" transform={`translate(${run.x + 2} ${line.y + 2})`}>
             <rect width={run.slot - 4} height={body.lineH - 6} rx={4} />
             <path d={`M0 ${body.lineH - 5}H${run.slot - 4}`} />

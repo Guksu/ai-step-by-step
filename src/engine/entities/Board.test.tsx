@@ -12,7 +12,7 @@ const at = { wide: [7.6, 1.2] as [number, number], tall: [0.12, 7] as [number, n
 const NAMES = ['환불 기간', '사이즈 교환', '배송 기간', '반품 배송비', '첫 구매 쿠폰', '무료 배송', '이번 달 행사', '다음 달 행사', '끈만 교환', '매장에서 입어 보기']
 const board = (results: BoardResult[]): BoardEntity => ({
   kind: 'board',
-  title: T('시험 질문 10개', '10 test questions'),
+  title: T('테스트 질문 10개', '10 test questions'),
   cells: results.map((result, i) => ({ label: T(NAMES[i], `Question ${i + 1}`), result })),
   names: { grounded: T('근거', 'Backed'), unknown: T('모름', "Don't know"), 'made-up': T('지어냄', 'Made up') },
   at,
@@ -26,13 +26,13 @@ const layoutOf = ({ e, mode, stageWidth }: { e: BoardEntity; mode: 'wide' | 'tal
   return b
 }
 
-describe('시험 질문 판', () => {
-  it('세 수는 칸에서 센다(따로 적지 않는다 — 칸과 어긋날 수 없게)', () => {
+describe('테스트 질문 판', () => {
+  it('세 수는 칸과 어긋나지 않도록 따로 적지 않고 칸에서 센다', () => {
     expect(boardCounts(board(EVENTS))).toEqual({ grounded: 7, unknown: 0, 'made-up': 3 })
     expect(boardCounts(board(RULE))).toEqual({ grounded: 7, unknown: 2, 'made-up': 1 })
   })
 
-  it('넓은 배치: 짧은 이름이 있는 한 열 열 줄. 좁은 꼴: 번호와 아이콘만 다섯 열 두 줄(아래 세 수가 아이콘의 뜻을 말한다)', () => {
+  it('넓은 배치에서는 짧은 이름이 있는 한 열 열 줄이고, 좁은 형태에서는 번호와 아이콘만 다섯 열 두 줄로 둔다(아래 세 수가 아이콘의 뜻을 알려 준다)', () => {
     const wide = layoutOf({ e: board(EVENTS), mode: 'wide', stageWidth: 950 })
     expect(wide.compact).toBe(false)
     expect(wide.cols).toBe(1)
@@ -42,16 +42,16 @@ describe('시험 질문 판', () => {
     expect(tall.compact).toBe(true)
     expect(tall.cols).toBe(5)
     expect(new Set(tall.cells.map((c) => c.y)).size).toBe(2)
-    // 좁은 꼴은 넓은 꼴보다 훨씬 낮다 — 그림이 줄지 않게
+    // 그림이 줄어들지 않도록 좁은 형태는 넓은 형태보다 훨씬 낮다
     expect(tall.h).toBeLessThan(wide.h * 0.6)
   })
 
-  it('좁은 꼴은 320 화면의 무대(294)에도 들어간다', () => {
+  it('좁은 형태는 320 화면의 무대(294)에도 들어간다', () => {
     const b = layoutOf({ e: board(RULE), mode: 'tall', stageWidth: 294 })
     expect(b.w).toBeLessThanOrEqual(294 - 24)
   })
 
-  it('칸마다 세 아이콘을 겹쳐 두고 지금 결과만 보인다 — 결과가 바뀌면 같은 요소의 불투명도가 바뀐다', () => {
+  it('칸마다 세 아이콘을 겹쳐 두고 지금 결과만 보인다. 결과가 바뀌면 같은 요소의 불투명도가 바뀐다', () => {
     const b = layoutOf({ e: board(EVENTS), mode: 'wide', stageWidth: 950 })
     const { container, rerender } = render(
       <svg>
@@ -68,7 +68,7 @@ describe('시험 질문 판', () => {
         <Board entity={board(RULE)} body={b} lang="ko" />
       </svg>,
     )
-    // 같은 요소다(새로 그리지 않는다) — CSS가 불투명도로 바꾼다
+    // 새로 그리지 않은 같은 요소이고, CSS가 불투명도로 바꾼다
     expect(cell()).toBe(before)
     expect(cell().getAttribute('data-result')).toBe('unknown')
     expect(cell().querySelector('.board-icon.is-on')?.getAttribute('data-icon')).toBe('unknown')
@@ -77,7 +77,7 @@ describe('시험 질문 판', () => {
     expect(container.querySelector('[data-count="unknown"]')?.textContent).toContain('2')
   })
 
-  it('세 결과는 모양이 다르다(색만으로 말하지 않는다): 원 + 체크 · 원 + 물음표 · 세모 + 느낌표', () => {
+  it('색만으로 구별하지 않도록 세 결과는 모양이 다르다: 원 + 체크, 원 + 물음표, 세모 + 느낌표', () => {
     const b = layoutOf({ e: board(RULE), mode: 'tall', stageWidth: 356 })
     const { container } = render(
       <svg>
@@ -89,7 +89,7 @@ describe('시험 질문 판', () => {
     expect(container.querySelector('[data-count="made-up"]')?.textContent).toContain('지어냄')
   })
 
-  it('결과 종류를 판마다 고른다(11강: 맞음 · 형식이 다름 · 내용이 틀림). "형식이 다름"은 4강의 세 모양과 다른 모양(테두리 네모 + 물결)이고, 4강 판은 그대로다', () => {
+  it('결과 종류를 판마다 고른다(11강: 맞음, 형식이 다름, 내용이 틀림). "형식이 다름"은 4강의 세 모양과 다른 모양(테두리 네모 + 물결)이고, 4강 판은 그대로다', () => {
     const OFF: BoardResult[] = ['off', 'grounded', 'off', 'grounded', 'off', 'off', 'grounded', 'off', 'grounded', 'made-up']
     const cards: BoardEntity = {
       kind: 'board',
@@ -104,7 +104,7 @@ describe('시험 질문 판', () => {
     expect(Object.keys(boardCounts(board(EVENTS)))).toEqual(['grounded', 'unknown', 'made-up'])
     for (const mode of ['wide', 'tall'] as const) {
       const b = layoutOf({ e: cards, mode, stageWidth: mode === 'wide' ? 950 : 294 })
-      // 세 수 줄 셋 — 4강 판과 같은 높이
+      // 세 수 줄이 셋이라 4강 판과 높이가 같다
       expect(b.h, mode).toBe(layoutOf({ e: board(EVENTS), mode, stageWidth: mode === 'wide' ? 950 : 294 }).h)
       const { container } = render(
         <svg>
@@ -125,7 +125,7 @@ describe('시험 질문 판', () => {
     }
   })
 
-  it('slim(11강): 좁은 꼴을 번호 위 · 아이콘 아래의 한 줄 열 칸으로 줄이고, 세 수는 이름 없이 아이콘 + 수(이름은 화면 읽기용 title). 넓은 꼴과 slim이 없는 판은 그대로', () => {
+  it('slim(11강): 좁은 형태를 번호는 위, 아이콘은 아래인 한 줄 열 칸으로 줄이고, 세 수는 이름 없이 아이콘과 수만 둔다(이름은 title에 둔다). 넓은 형태와 slim이 없는 판은 그대로다', () => {
     const RES: BoardResult[] = ['off', 'grounded', 'off', 'grounded', 'off', 'off', 'grounded', 'off', 'grounded', 'made-up']
     const slim: BoardEntity = {
       kind: 'board',
@@ -137,7 +137,7 @@ describe('시험 질문 판', () => {
       at,
     }
     const plain = { ...slim, slim: undefined }
-    // 넓은 꼴은 slim과 상관없다
+    // 넓은 형태는 slim과 상관없다
     expect(layoutOf({ e: slim, mode: 'wide', stageWidth: 950 })).toEqual(layoutOf({ e: plain, mode: 'wide', stageWidth: 950 }))
     for (const stageWidth of [294, 326, 356, 398, 584]) {
       const b = layoutOf({ e: slim, mode: 'tall', stageWidth })
@@ -145,7 +145,7 @@ describe('시험 질문 판', () => {
       expect(b.cols, `${stageWidth}`).toBe(10)
       expect(new Set(b.cells.map((c) => c.y)).size).toBe(1)
       expect(b.w).toBeLessThanOrEqual(stageWidth - 24)
-      // 5×2 꼴보다 80 넘게 낮다(말풍선과 함께 아래 줄에 쌓여도 그림이 줄지 않게)
+      // 말풍선과 함께 아래 줄에 쌓여도 그림이 줄어들지 않도록 5×2 형태보다 80 넘게 낮다
       expect(old.h - b.h, `${stageWidth}`).toBeGreaterThan(80)
       for (const lang of ['ko', 'en'] as const) {
         const { container } = render(
@@ -165,7 +165,7 @@ describe('시험 질문 판', () => {
     }
   })
 
-  it("slim 'always'(12강): 넓은 배치의 큰 무대(820 이상)에서도 한 줄 열 칸. 좁은 무대 · 좁은 배치는 slim과 같다", () => {
+  it("slim 'always'(12강): 넓은 배치의 큰 무대(820 이상)에서도 한 줄 열 칸이다. 좁은 무대와 좁은 배치에서는 slim과 같다", () => {
     const base: BoardEntity = { ...board(RULE), slim: true }
     const always: BoardEntity = { ...base, slim: 'always' }
     for (const stageWidth of [822, 950]) {
@@ -173,7 +173,7 @@ describe('시험 질문 판', () => {
       expect(b.slim, `${stageWidth}`).toBeDefined()
       expect(b.cols).toBe(10)
       expect(new Set(b.cells.map((c) => c.y)).size).toBe(1)
-      // 넓은 꼴(한 열 열 줄)보다 훨씬 낮다 — 오른쪽 열에 범례 · 판 · 말풍선을 함께 쌓는다
+      // 오른쪽 열에 범례, 판, 말풍선을 함께 쌓을 수 있도록 넓은 형태(한 열 열 줄)보다 훨씬 낮다
       expect(layoutOf({ e: base, mode: 'wide', stageWidth }).h - b.h).toBeGreaterThan(200)
     }
     for (const [mode, stageWidth] of [['wide', 662], ['tall', 398], ['tall', 294]] as const) {
@@ -181,7 +181,7 @@ describe('시험 질문 판', () => {
     }
   })
 
-  describe('14강: 두 줄 판 · 확인 전 칸 · 걸린 점 · 놓친 칸 · 수 줄 숨김', () => {
+  describe('14강: 두 줄 판, 확인 전 칸, 걸린 점, 놓친 칸, 수 줄 숨김', () => {
     const RES20 = (n: number): BoardCellResult[] => Array.from({ length: n }, (_, i) => (i % 4 === 0 ? 'pending' : i % 4 === 1 ? 'made-up' : 'grounded'))
     const twenty = (over: Partial<BoardEntity> = {}): BoardEntity => ({
       kind: 'board',
@@ -196,13 +196,13 @@ describe('시험 질문 판', () => {
       ...over,
     })
 
-    it('cols: slim 판을 열 칸씩 두 줄로 — 320 화면의 무대(294)에도 든다. cols가 없으면 전과 같다', () => {
+    it('cols: slim 판을 열 칸씩 두 줄로 놓는다. 320 화면의 무대(294)에도 들어간다. cols가 없으면 전과 같다', () => {
       for (const [mode, stageWidth] of [['wide', 950], ['wide', 600], ['tall', 294], ['tall', 398]] as const) {
         const b = layoutOf({ e: twenty(), mode, stageWidth })
         expect(b.cols, `${stageWidth}`).toBe(10)
         expect(new Set(b.cells.map((c) => c.y)).size).toBe(2)
         expect(new Set(b.cells.map((c) => c.x)).size).toBe(10)
-        // 두 줄 사이는 걸린 점(칸 오른쪽 위 모서리에 걸친다)이 윗줄과 닿지 않게 벌린다
+        // 걸린 점(칸 오른쪽 위 모서리에 걸친다)이 윗줄에 닿지 않도록 두 줄 사이를 벌린다
         expect(b.cells[10].y - b.cells[0].y - b.cellH).toBe(SLIM_BOARD.rowGap)
         expect(b.w, `${stageWidth}`).toBeLessThanOrEqual(stageWidth - 24)
       }
@@ -225,7 +225,7 @@ describe('시험 질문 판', () => {
       expect(hidden.h).toBe(hidden.cells[19].y + hidden.cellH + hidden.pad - 4)
     })
 
-    it('pending(확인 전): 아이콘이 하나도 켜지지 않은 빈 칸. 결과가 드러나면 같은 요소의 불투명도가 바뀐다', () => {
+    it('pending(확인 전): 아이콘이 하나도 켜지지 않은 빈 칸이다. 결과가 드러나면 같은 요소의 불투명도가 바뀐다', () => {
       const e = twenty()
       const body = layoutOf({ e, mode: 'tall', stageWidth: 294 })
       const { container, rerender } = render(
@@ -248,7 +248,7 @@ describe('시험 질문 판', () => {
       expect(cell().querySelector('.board-icon.is-on')?.getAttribute('data-icon')).toBe('grounded')
     })
 
-    it('flag: 걸린 칸에 점(모양으로도 보이게 흰 테두리), 없으면 그리지 않는다. missed: 놓친 틀린 칸은 끊긴 테두리', () => {
+    it('flag: 걸린 칸에는 점을 찍고(모양으로도 보이도록 흰 테두리를 두른다), 없으면 그리지 않는다. missed: 놓친 틀린 칸은 끊긴 테두리로 그린다', () => {
       const e = twenty()
       const { container } = render(
         <svg>
@@ -259,7 +259,7 @@ describe('시험 질문 판', () => {
       expect(container.querySelector('[data-cell="4"]')!.getAttribute('data-flag')).toBe('true')
       expect(container.querySelector('[data-cell="7"] .board-cell-alert')!.classList.contains('is-missed')).toBe(true)
       expect(container.querySelectorAll('.board-cell-alert.is-missed')).toHaveLength(1)
-      // 4 · 11 · 12강 판(flag · missed가 없다)에는 점도 끊긴 테두리도 없다
+      // 4·11·12강 판(flag와 missed가 없다)에는 점도 끊긴 테두리도 없다
       const { container: old } = render(
         <svg>
           <Board entity={board(EVENTS)} body={layoutOf({ e: board(EVENTS), mode: 'wide', stageWidth: 950 })} lang="ko" />
@@ -313,7 +313,7 @@ describe('말풍선의 근거 줄', () => {
     expect(container.querySelector('.bubble-source')).toBeNull()
   })
 
-  it('근거 줄은 잘리지 않는다 — 좁은 말풍선에서는 "근거 ·" 다음에서 줄을 바꾸고 알약이 한 줄만큼 높아진다', () => {
+  it('근거 줄은 잘리지 않는다. 좁은 말풍선에서는 "근거 ·" 다음에서 줄을 바꾸고 라벨이 한 줄만큼 높아진다', () => {
     const e = ai({ source: { text: T('근거 · 행사 안내', 'Source · event notes') } })
     const pad = (SOURCE.inset + SOURCE.padIn) * 2 + SOURCE.icon + SOURCE.iconGap
     const want = { 260: { ko: 1, en: 1 }, 124: { ko: 1, en: 2 }, 102: { ko: 2, en: 2 } }
@@ -330,7 +330,7 @@ describe('말풍선의 근거 줄', () => {
     expect(two.h - one.h).toBe(sourceHeight(2) - sourceHeight(1) + (two.lines.length - one.lines.length) * two.lineH)
   })
 
-  it('"근거 없음"은 색만이 아니라 아이콘과 글자로 말한다', () => {
+  it('"근거 없음"은 색뿐 아니라 아이콘과 글자로도 나타낸다', () => {
     const e = ai({ source: { text: T('근거 없음', 'No source'), tone: 'bad' } })
     const b = measureBubble({ entity: e, lang: 'ko', mode: 'tall', maxWidth: 200 })
     const { container } = render(
@@ -345,7 +345,7 @@ describe('말풍선의 근거 줄', () => {
     expect(Number(line.querySelector('text')?.getAttribute('font-size'))).toBeGreaterThanOrEqual(12)
   })
 
-  it('모른다고 한 답의 근거 줄(tone unknown)은 물음표 원 아이콘 — 시험 질문 판의 "모름"과 같은 모양, 빨갛지 않다', () => {
+  it('모른다고 한 답의 근거 줄(tone unknown)에는 물음표 원 아이콘을 쓴다. 테스트 질문 판의 "모름"과 같은 모양이고 빨갛지 않다', () => {
     const e = ai({ source: { text: T('모름 · 규칙대로', "Don't know · per the rule"), tone: 'unknown' } })
     const b = measureBubble({ entity: e, lang: 'ko', mode: 'tall', maxWidth: 200 })
     const { container } = render(
@@ -359,7 +359,7 @@ describe('말풍선의 근거 줄', () => {
     expect(line.textContent).toContain('모름 · 규칙대로')
   })
 
-  it('글을 다 쓰기 전에는 근거 줄을 감춰 두고(자리는 그대로) 다 쓰면 나타난다 — 글이 그림보다 앞서지 않게', () => {
+  it('글이 그림보다 앞서지 않도록, 다 쓰기 전에는 근거 줄을 감춰 두고(자리는 그대로) 다 쓰면 나타난다', () => {
     const e = ai({ source: { text: T('근거 없음', 'No source'), tone: 'bad' } })
     const writing = measureBubble({ entity: e, lang: 'ko', mode: 'wide', maxWidth: 260, shown: 1 })
     const done = measureBubble({ entity: e, lang: 'ko', mode: 'wide', maxWidth: 260 })
@@ -382,12 +382,12 @@ describe('말풍선의 근거 줄', () => {
 describe('표 카드의 값 칸', () => {
   const panel = (word?: true): PanelEntity => ({
     kind: 'panel',
-    title: T('겹쳐 쓰는 방법', 'Layer the fixes'),
-    lines: [{ label: T('시험 질문', 'Test set'), value: T('고칠 때', 'each fix'), word }, { label: T('규칙 넣기', 'Add the rule'), value: T('3→1', '3→1') }],
+    title: T('함께 쓰는 방법', 'Layer the fixes'),
+    lines: [{ label: T('테스트 질문', 'Test set'), value: T('고칠 때', 'each fix'), word }, { label: T('규칙 넣기', 'Add the rule'), value: T('3→1', '3→1') }],
     at,
   })
 
-  it('값은 기본으로 숫자 글꼴(고정폭)이다 — 1~3강의 표는 그대로', () => {
+  it('값은 기본으로 숫자 글꼴(고정폭)이고, 1~3강의 표는 그대로다', () => {
     const e = panel()
     const { container } = render(
       <svg>
@@ -397,7 +397,7 @@ describe('표 카드의 값 칸', () => {
     for (const v of container.querySelectorAll('.panel-value')) expect(v.classList.contains('mono')).toBe(true)
   })
 
-  it('낱말 값(word)은 본문 글꼴로 그리고 그 글꼴로 잰다 — 고정폭이면 "each fix"의 띄어쓰기가 벌어지고 이름 칸에 붙는다', () => {
+  it('단어 값(word)은 본문 글꼴로 그리고 그 글꼴로 잰다. 고정폭이면 "each fix"의 띄어쓰기가 벌어지고 이름 칸에 붙는다', () => {
     const e = panel(true)
     const b = measurePanel({ entity: e, lang: 'en', mode: 'tall', maxWidth: 250, compact: true })
     const { container } = render(
@@ -411,10 +411,10 @@ describe('표 카드의 값 칸', () => {
     expect(b.valueW).toBe(Math.max(textWidth({ text: 'each fix', size: FONT, bold: true }), textWidth({ text: '3→1', size: FONT, mono: true })))
   })
 
-  it('이름과 값 사이가 16px보다 좁아지는 줄이 하나라도 있으면 그 표의 값을 모두 이름 아래 줄로 내린다(칸이 섞이지 않게) — 카드는 내린 줄만큼 높아진다', () => {
+  it('이름과 값 사이가 16px보다 좁아지는 줄이 하나라도 있으면 칸이 섞이지 않도록 그 표의 값을 모두 이름 아래 줄로 내린다. 카드는 내린 줄만큼 높아진다', () => {
     const e: PanelEntity = {
       kind: 'panel',
-      title: T('겹쳐 쓰는 방법', 'Layer the fixes'),
+      title: T('함께 쓰는 방법', 'Layer the fixes'),
       lines: [
         { label: T('근거 문장', 'Cite notes'), value: T('답마다', 'always'), word: true },
         { label: T('사람 확인', 'Human check'), value: T('규정 답', 'policy'), word: true },
@@ -447,7 +447,7 @@ describe('표 카드의 값 칸', () => {
       </svg>,
     )
     const value = container.querySelectorAll('.panel-value')[1]
-    // 내린 값은 이름과 다른 글자(옅은 색)로 — 두 줄 이름으로 읽히지 않게
+    // 두 줄짜리 이름으로 읽히지 않도록, 내린 값은 이름과 다른 글자(옅은 색)로 그린다
     expect(value.classList.contains('is-below')).toBe(true)
     expect(value.getAttribute('text-anchor')).toBe('start')
     expect(value.getAttribute('x')).toBe(String(d.pad))

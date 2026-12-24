@@ -1,5 +1,5 @@
-// N8 표 카드의 칸 상태 · 계산 줄(만드는 사람 길, 23강 구조화 출력): 줄 앞의 결과 아이콘(status) · 셈 기호(op) · 고정폭 이름(mono) · 값의 입력칸(form).
-// 다섯이 없으면 1 ~ 22강의 표와 한 픽셀도 다르지 않다 — 치수 · DOM이 그대로인지 함께 본다
+// N8 표 카드의 칸 상태와 계산 줄(개발자 과정, 23강 구조화 출력): 줄 앞의 결과 아이콘(status), 연산 기호(op), 고정폭 이름(mono), 값의 입력칸(form).
+// 다섯이 없으면 1~22강의 표와 한 픽셀도 다르지 않다. 치수와 DOM이 그대로인지 함께 본다
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Panel } from './entities/Panel'
@@ -20,7 +20,7 @@ const view = (e: PanelEntity) => {
 }
 
 describe('N8 치수', () => {
-  it('status · op가 있으면 좁은 꼴의 이름 칸이 그만큼 넓어진다(아이콘 열 · 셈 기호 열)', () => {
+  it('status나 op가 있으면 좁은 형태의 이름 칸이 그만큼 넓어진다(아이콘 열, 연산 기호 열)', () => {
     const plain = measure(panel([line()]), true)
     const withStatus = measure(panel([line({ status: 'grounded' })]), true)
     const withOp = measure(panel([line({ op: '+' })]), true)
@@ -44,24 +44,24 @@ describe('N8 치수', () => {
 })
 
 describe('N8 그리기', () => {
-  it('status마다 결과 아이콘(같은 모양이 같은 뜻 — ResultIcon)', () => {
+  it('status마다 결과 아이콘을 그린다(모양이 같으면 뜻도 같다. ResultIcon)', () => {
     const c = view(panel([line({ status: 'grounded' }), line({ status: 'made-up' }), line({ status: 'unknown' })]))
     expect([...c.querySelectorAll('.panel-status [data-icon]')].map((n) => n.getAttribute('data-icon'))).toEqual(['grounded', 'made-up', 'unknown'])
   })
-  it('op는 이름 앞 셈 기호, "="인 줄 위에는 가는 금', () => {
+  it('op는 이름 앞 연산 기호이고, "="인 줄 위에는 가는 선을 긋는다', () => {
     const c = view(panel([line({ op: '+' }), line({ op: '=', strong: true })]))
     expect([...c.querySelectorAll('.panel-op')].map((n) => n.textContent)).toEqual(['+', '='])
     expect(c.querySelectorAll('.panel-sum-rule')).toHaveLength(1)
   })
-  it('form이면 값마다 옅은 칸', () => {
+  it('form이면 값마다 옅은 칸을 그린다', () => {
     const c = view(panel([line(), line()], { form: true }))
     expect(c.querySelectorAll('.panel-field')).toHaveLength(2)
   })
-  it('mono 이름에 mono 클래스', () => {
+  it('mono 이름에 mono 클래스를 붙인다', () => {
     const c = view(panel([line({ mono: true })]))
     expect(c.querySelector('.panel-label')?.classList.contains('mono')).toBe(true)
   })
-  it('다섯이 없으면 아이콘 · 기호 · 금 · 칸이 하나도 없다', () => {
+  it('다섯이 없으면 아이콘, 기호, 선, 칸이 하나도 없다', () => {
     const c = view(panel([line(), line()]))
     expect(c.querySelectorAll('.panel-status, .panel-op, .panel-sum-rule, .panel-field')).toHaveLength(0)
   })

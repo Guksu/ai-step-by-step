@@ -1,11 +1,11 @@
-// 시험 질문 판(4강 9단계): 운영자가 정해 둔 질문 10개를 그 설정으로 물은 결과.
-// 칸마다 결과 아이콘(판이 쓰는 셋)을 겹쳐 두고 지금 결과만 보인다(is-on) — 고르기를 바꾸면 같은 요소의 불투명도가 바뀐다(CSS 전이).
+// 테스트 질문 판(4강 9단계): 운영자가 정해 둔 질문 10개를 그 설정으로 물은 결과.
+// 칸마다 결과 아이콘(판이 쓰는 셋)을 겹쳐 두고 지금 결과만 보인다(is-on). 고르기를 바꾸면 같은 요소의 불투명도가 바뀐다(CSS 전환).
 // 지어낸 칸은 빨간 테두리도 불투명도로 켠다. 아래 세 수는 칸에서 센다(measure.ts의 boardCounts).
-// 14강: 확인 전 칸(pending)은 아이콘이 켜지지 않은 빈 칸, 걸린 칸(flag)은 오른쪽 위 모서리의 빨간 점, 놓친 칸(missed)은 끊긴 빨간 테두리.
-// 셋 다 없는 판(4 · 11 · 12 · 13강)은 요소가 그대로다.
-// N9(slim 판): 줄 이름(왼쪽 열), 칸 묶음(칸 위의 금과 이름), 앞 결과(다른 칸만 굵은 테두리 + 왼쪽 아래 모서리의 작은 앞 결과 아이콘). 셋이 없으면 요소가 그대로다
+// 14강: 확인 전 칸(pending)은 아이콘이 켜지지 않은 빈 칸, 걸린 칸(flag)은 오른쪽 위 모서리의 빨간 점, 놓친 칸(missed)은 끊긴 빨간 테두리로 그린다.
+// 셋 다 없는 판(4·11·12·13강)은 요소가 그대로다.
+// N9(slim 판): 줄 이름(왼쪽 열), 칸 묶음(칸 위의 선과 이름), 앞 결과(결과가 달라진 칸만 굵은 테두리 + 왼쪽 아래 모서리의 작은 앞 결과 아이콘). 셋이 없으면 요소가 그대로다
 
-/** 앞 결과 아이콘(N9): 칸 왼쪽 아래 모서리에 걸친 작은 원판 위 — 칸의 지금 아이콘(가운데 아래)과 겹치지 않는 크기 */
+/** 앞 결과 아이콘(N9): 칸 왼쪽 아래 모서리에 걸친 작은 원판 위에 그린다. 칸의 지금 아이콘(가운데 아래)과 겹치지 않는 크기다 */
 const WAS = { r: 5.5, icon: 8, dx: 2.5, dy: -2.5 }
 import { BOARD, BOARD_FLAG, BOARD_GROUP, boardCounts, boardResults, CARD_R, FONT, FONT_SMALL, SLIM_BOARD, wasTone, type BoardLayout } from '../measure'
 import type { BoardEntity, Lang } from '../types'
@@ -13,7 +13,7 @@ import { ResultIcon } from './ResultIcon'
 
 export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: BoardLayout; lang: Lang }) => {
   const counts = boardCounts(entity)
-  // 판이 쓰는 결과(4강: 근거 · 모름 · 지어냄, 11강: 맞음 · 형식이 다름 · 내용이 틀림)
+  // 판이 쓰는 결과(4강: 근거, 모름, 지어냄 / 11강: 맞음, 형식이 다름, 내용이 틀림)
   const results = boardResults(entity)
   const padX = body.compact ? 5 : BOARD.cellPadX
   const iconCx = body.cellW - padX - BOARD.icon / 2
@@ -45,7 +45,7 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
         const at = body.cells[i]
         const tone = body.slim ? wasTone({ entity, cell }) : null
         if (body.slim)
-          // slim(11강): 번호 위, 아이콘 아래
+          // slim(11강): 번호는 위, 아이콘은 아래
           return (
             <g
               key={i}
@@ -99,7 +99,7 @@ export const Board = ({ entity, body, lang }: { entity: BoardEntity; body: Board
       {body.slim &&
         entity.counts !== false &&
         results.map((r, i) => {
-          // 이름 없이 아이콘 + 수. 이름은 마우스를 올렸을 때 보이는 title(넓은 꼴과 바뀐 것 목록이 이름을 말한다)
+          // 이름 없이 아이콘과 수만 둔다. 이름은 마우스를 올렸을 때 보이는 title에 둔다(넓은 형태와 달라진 점 목록에도 이름이 있다)
           const x = body.slim!.countsX + i * (body.slim!.countW + SLIM_BOARD.countGap)
           return (
             <g key={r} className={`board-count${r === 'made-up' && (counts[r] ?? 0) > 0 ? ' is-bad' : ''}`} data-count={r} transform={`translate(${x} ${body.countsY})`}>

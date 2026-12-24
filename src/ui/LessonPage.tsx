@@ -1,4 +1,4 @@
-// 레슨 화면: 왼쪽 목록 · 가운데(머리·지표·무대·단계 줄) · 오른쪽 설명.
+// 레슨 화면: 왼쪽 목록, 가운데(머리·지표·무대·단계 줄), 오른쪽 설명.
 // 폭에 따라 세 칸 → 두 칸(목록은 서랍) → 한 열(아래에 이전·다음 고정 바)로 바뀐다. 바꾸는 것은 CSS다.
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { lessonScenes } from '../course/lib'
@@ -31,7 +31,7 @@ const useLatest = <T,>(value: T) => {
 const tagOf = (el: EventTarget | null) => (el instanceof HTMLElement ? el.tagName : '')
 
 /**
- * 화살표·Space를 넘겨주는 곳: 글을 쓰거나 값을 고르는 칸, 그리고 포커스를 받은 가로 넘김 줄(지표 칩 줄)이다.
+ * 화살표·Space를 넘겨주는 곳: 글을 쓰거나 값을 고르는 칸, 그리고 포커스를 받은 가로 스크롤 줄(지표 칩 줄)이다.
  * 버튼·링크 위에서도 화살표는 단계를 넘긴다
  */
 const ownsArrows = (el: EventTarget | null) =>
@@ -43,7 +43,7 @@ const ownsSpace = (el: EventTarget | null) => ownsArrows(el) || ['BUTTON', 'SUMM
 
 const TOP_BAR = 56
 
-/** 좁은 화면에서 무대가 위 줄과 아래 고정 바 사이에 다 보이지 않으면 무대 위로 스크롤한다 */
+/** 좁은 화면에서 무대가 위쪽 바과 아래 고정 바 사이에 다 보이지 않으면 무대 위로 스크롤한다 */
 const keepStageInView = ({ reducedMotion }: { reducedMotion: boolean }) => {
   if (typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 767px)').matches) return
   const head = document.querySelector('.stage-head')
@@ -88,8 +88,8 @@ export const LessonPage = ({
   const controlKey = s.control ? `${step}:${s.control.id}` : ''
   const controlValue = s.control ? (values[controlKey] ?? s.control.initial) : undefined
   const view = s.control && s.view && controlValue !== undefined ? s.view(controlValue) : { scene: s.scene, metrics: s.metrics }
-  // 조절이 알릴 글을 주는 단계(4강 9단계)에만 알림 영역을 둔다. 처음 열 때는 비워 두고, 값을 바꾼 뒤에만 채운다 —
-  // 단계 제목 알림과 겹쳐 읽히지 않게
+  // 조절이 알릴 글을 주는 단계(4강 9단계)에만 알림 영역을 둔다. 단계 제목 알림과 겹쳐 읽히지 않도록
+  // 처음 열 때는 비워 두고, 값을 바꾼 뒤에만 채운다
   const announce = 'announce' in view ? view.announce : undefined
   const changed = !!s.control && values[controlKey] !== undefined
 
@@ -134,8 +134,8 @@ export const LessonPage = ({
     [goStepRef, replayRef],
   )
 
-  // 단계가 바뀌면(처음 열 때는 빼고) 좁은 화면에서 무대가 보이게 한다. 앞 단계를 견준다 — "처음인가" 표시를
-  // 뒤집으면 StrictMode(개발)가 효과를 두 번 돌릴 때 레슨을 열자마자 스크롤해 배포판과 달랐다
+  // 단계가 바뀌면(처음 열 때는 빼고) 좁은 화면에서 무대가 보이게 한다. 앞 단계와 비교한다. "처음인가" 표시를
+  // 뒤집는 방식은 StrictMode(개발)가 효과를 두 번 돌릴 때 레슨을 열자마자 스크롤해 배포판과 달랐다
   const prevStep = useRef(step)
   useEffect(
     function scrollToStage() {
@@ -148,7 +148,7 @@ export const LessonPage = ({
     [step],
   )
 
-  // 목록 순서로 고른 길의 다음 준비된 레슨(준비 중인 레슨, 누구나 길이면 만드는 사람 레슨도 건너뛴다). 없으면 첫 화면
+  // 목록 순서로 선택한 과정의 다음 준비된 레슨(준비 중인 레슨, 누구나 과정이면 개발자 레슨도 건너뛴다). 없으면 첫 화면
   const nextMeta = nextReadyLessonMeta({ id: lesson.id, track })
   const isLast = step === total
   const nextHref = isLast ? (nextMeta?.ready ? `#/${nextMeta.id}/1` : '#/') : `#/${lesson.id}/${step + 1}`

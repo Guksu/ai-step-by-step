@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { IconName } from '../types'
 import { STAGE_ICON_PATHS, StageIcon } from './StageIcon'
 
-// 만드는 사람 길의 칩·카드 아이콘(docs/builder-engine.md N10)
+// 개발자 과정의 칩·카드 아이콘(docs/builder-engine.md N10)
 const BUILDER_ICONS: IconName[] = [
   'scissors',
   'merge',
@@ -22,7 +22,7 @@ const BUILDER_ICONS: IconName[] = [
   'coins',
 ]
 
-/** 경로 글에서 절대 좌표(대문자 명령 뒤의 수 짝)만 뽑는다 — 24 격자를 벗어나면 칩 안에서 잘린다 */
+/** 경로 글에서 절대 좌표(대문자 명령 뒤의 수 짝)만 뽑는다. 24 격자를 벗어나면 칩 안에서 잘린다 */
 const absolutePoints = (d: string) => {
   const out: number[] = []
   for (const m of d.matchAll(/([MLCSQT])([^A-Za-z]*)/g)) {
@@ -33,7 +33,7 @@ const absolutePoints = (d: string) => {
   return out
 }
 
-describe('만드는 사람 길의 아이콘 열다섯', () => {
+describe('개발자 과정의 아이콘 열다섯', () => {
   it.each(BUILDER_ICONS)('%s: 24 격자 안의 선으로 그려진다', (name) => {
     const paths = STAGE_ICON_PATHS[name]
     expect(paths.length).toBeGreaterThan(0)

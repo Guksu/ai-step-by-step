@@ -7,7 +7,7 @@ import { COPY } from '../i18n/ui'
 import type { Progress } from '../state/progress'
 import { Icon } from './icons'
 
-/** 고른 길 밖인가. "만드는 사람" 길은 40레슨 전부라 흐리게 할 것이 없다 */
+/** 선택한 과정 밖의 레슨인가. "개발자" 과정은 40레슨 전부라 흐리게 할 것이 없다 */
 export const outsideTrack = ({ lesson, track }: { lesson: LessonMeta; track: Track | null }) =>
   track === 'everyone' && lesson.track !== 'everyone'
 
@@ -40,7 +40,7 @@ export const LessonRow = ({
   }
   return (
     <li className={cls}>
-      {/* 지금 레슨을 다시 눌러도 1단계로 돌아가지 않는다 — 보던 단계에 머문다 */}
+      {/* 지금 레슨을 다시 눌러도 1단계로 돌아가지 않고 보던 단계에 머문다 */}
       <a
         href={`#/${lesson.id}/${currentStep ?? 1}`}
         aria-current={current ? 'page' : undefined}

@@ -53,8 +53,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('useShownView — 새 레슨이 올 때까지 앞 화면을 둔다', () => {
-  it('불러 둔 레슨으로는 같은 그림(render)에서 바로 바뀐다', () => {
+describe('useShownView: 새 레슨이 올 때까지 앞 화면을 둔다', () => {
+  it('불러 둔 레슨으로는 같은 렌더에서 바로 바뀐다', () => {
     const a = lesson('a')
     const b = lesson('b')
     const f = fakeLoader({ a, b })
@@ -244,14 +244,14 @@ describe('useShownView — 새 레슨이 올 때까지 앞 화면을 둔다', ()
   })
 })
 
-describe('useEnterFlag — 화면이 바뀐 그 그림부터 정해진 시간 동안만 참', () => {
-  it('처음과 열쇠가 바뀐 그림에서 바로 참, ms 뒤 거짓', () => {
+describe('useEnterFlag: 화면이 바뀐 첫 렌더부터 정해진 시간 동안만 참', () => {
+  it('처음 그릴 때와 키가 바뀐 렌더에서 바로 참이고, ms 뒤 거짓이 된다', () => {
     const { result, rerender } = renderHook(({ k }) => useEnterFlag({ key: k, step: 1, ms: 700 }), { initialProps: { k: 'a' } })
     expect(result.current).toBe(true)
     act(() => vi.advanceTimersByTime(700))
     expect(result.current).toBe(false)
     rerender({ k: 'b' })
-    // 효과(effect)를 기다리지 않는다 — 새 화면의 첫 그림부터 움직임이 붙어야 한 프레임도 번쩍이지 않는다
+    // 새 화면의 첫 렌더부터 움직임이 붙어야 한 프레임도 번쩍이지 않으므로 효과(effect)를 기다리지 않는다
     expect(result.current).toBe(true)
     act(() => vi.advanceTimersByTime(699))
     expect(result.current).toBe(true)
@@ -259,7 +259,7 @@ describe('useEnterFlag — 화면이 바뀐 그 그림부터 정해진 시간 �
     expect(result.current).toBe(false)
   })
 
-  it('들어온 단계에서만 참 — 들어오는 중에 단계를 넘기면 바로 거짓이고, 되돌아와도 다시 켜지지 않는다', () => {
+  it('들어온 단계에서만 참이다. 들어오는 중에 단계를 넘기면 바로 거짓이고, 되돌아와도 다시 켜지지 않는다', () => {
     const { result, rerender } = renderHook(({ k, step }) => useEnterFlag({ key: k, step, ms: 700 }), { initialProps: { k: 'a', step: 3 } })
     expect(result.current).toBe(true)
     act(() => vi.advanceTimersByTime(100))
@@ -272,7 +272,7 @@ describe('useEnterFlag — 화면이 바뀐 그 그림부터 정해진 시간 �
     expect(result.current).toBe(true)
   })
 
-  it('같은 열쇠로 다시 그려도 다시 켜지지 않는다(단계 넘기기)', () => {
+  it('같은 키로 다시 그려도 다시 켜지지 않는다(단계 넘기기)', () => {
     const { result, rerender } = renderHook(({ k }) => useEnterFlag({ key: k, step: 1, ms: 700 }), { initialProps: { k: 'a' } })
     act(() => vi.advanceTimersByTime(700))
     rerender({ k: 'a' })
@@ -280,7 +280,7 @@ describe('useEnterFlag — 화면이 바뀐 그 그림부터 정해진 시간 �
   })
 })
 
-describe('useRestoreAfterSwitch — 화면이 바뀔 때만, 두 번 불려도 한 번처럼', () => {
+describe('useRestoreAfterSwitch: 화면이 바뀔 때만 되돌리고, 두 번 불려도 한 번처럼 동작한다', () => {
   const Probe = ({ pageKey }: { pageKey: string }) => {
     useRestoreAfterSwitch({ pageKey, reducedMotion: false })
     return null
@@ -291,7 +291,7 @@ describe('useRestoreAfterSwitch — 화면이 바뀔 때만, 두 번 불려도 �
     </StrictMode>
   )
 
-  /** 목록 칸 밖에 있는 지금 레슨 — 되돌리기가 돌면 scrollIntoView가 불린다 */
+  /** 지금 레슨을 목록 칸 밖에 둔다. 되돌리기가 돌면 scrollIntoView가 불린다 */
   const sidebarWithCurrentOutside = () => {
     const sidebar = document.createElement('div')
     sidebar.className = 'sidebar'
@@ -307,7 +307,7 @@ describe('useRestoreAfterSwitch — 화면이 바뀔 때만, 두 번 불려도 �
     return { sidebar, into }
   }
 
-  it('StrictMode(개발)에서도 처음 열 때는 아무것도 하지 않는다 — 배포판과 같게', () => {
+  it('StrictMode(개발)에서도 배포판과 같이 처음 열 때는 아무것도 하지 않는다', () => {
     const { sidebar, into } = sidebarWithCurrentOutside()
     const { rerender } = render(at('lesson:a'))
     expect(into).not.toHaveBeenCalled()

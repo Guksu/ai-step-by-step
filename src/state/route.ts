@@ -10,7 +10,7 @@ export const parseHash = ({ hash, lessons }: { hash: string; lessons: Record<str
   try {
     parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
   } catch {
-    // 깨진 퍼센트 인코딩(#/%E0%A4%A)은 읽을 수 없는 주소다 — 빈 화면 대신 첫 화면으로
+    // 깨진 퍼센트 인코딩(#/%E0%A4%A)은 읽을 수 없는 주소이므로 빈 화면 대신 첫 화면으로 보낸다
     return { route: { view: 'home', missing: hash.replace(/^#\/?/, '') }, canonical: '#/' }
   }
   if (parts.length === 0) return { route: { view: 'home' }, canonical: '#/' }

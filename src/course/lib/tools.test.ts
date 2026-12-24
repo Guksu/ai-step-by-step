@@ -1,11 +1,11 @@
-// 15강의 수(설계 docs/lessons/15-tool-use.md 3절). 토큰 수 · 읽는 양 · 기다림 · 날짜를 표와 견준다
+// 15강의 수(설계 docs/lessons/15-tool-use.md 3절). 토큰 수, 읽는 양, 기다림, 날짜를 표와 비교한다
 import { describe, expect, it } from 'vitest'
 import { arrivalDay, dayLong, STORY_DATE } from './reasoning'
 import { DATES } from './training'
 import { FIRST_WAIT, WRITE_SPEED } from './shop'
 import { CASES, caseOf, firstWordsOf, GUESS, ORDER_DAY, readsOf, RESULTS, stripTotalOf, TOOL_TOKENS, TOOLS, tripsOf, waitOf, WEEK } from './tools'
 
-describe('15강 — 도구 쓰기의 수', () => {
+describe('15강: 도구 쓰기의 수', () => {
   it('토큰 수(두 언어 같다)', () => {
     expect(TOOL_TOKENS).toMatchObject({ tag: 3, notes: 200, today: 10, question: 20, call: 20, result: 40, answer: 30 })
     expect([TOOLS.order.tokens, TOOLS.stock.tokens]).toEqual([60, 60])
@@ -34,7 +34,7 @@ describe('15강 — 도구 쓰기의 수', () => {
     expect(readsOf(CASES.guess)).toEqual([349, 390])
   })
 
-  it('왕복 · 기다림 · 첫 글자까지: 기다림 = 0.4 × 왕복 + (요청서 + 답) ÷ 50 + 도구 실행(함께 실행하면 긴 쪽)', () => {
+  it('왕복 · 기다림 · 첫 글자까지: 기다림 = 0.4 × 왕복 + (도구 호출 + 답) ÷ 50 + 도구 실행(함께 실행하면 긴 쪽)', () => {
     expect(FIRST_WAIT).toBe(0.4)
     expect(WRITE_SPEED).toBe(50)
     expect(['none', 'order', 'refund', 'both', 'guess'].map((id) => tripsOf(CASES[id as keyof typeof CASES]))).toEqual([1, 2, 1, 2, 2])
@@ -50,7 +50,7 @@ describe('15강 — 도구 쓰기의 수', () => {
     expect(RESULTS.order.ko).toContain(`12월 ${STORY_DATE.day}일 보냄`)
   })
 
-  it('짐작한 날짜는 여덟 번째 레슨의 배운 시점(3월) 언저리이고, 그날의 주문은 없다', () => {
+  it('짐작한 날짜는 여덟 번째 레슨의 학습 시점(3월) 언저리이고, 그날의 주문은 없다', () => {
     expect(GUESS.ko.startsWith(DATES.cutoff.ko)).toBe(true)
     expect(GUESS.en.startsWith(DATES.cutoff.en)).toBe(true)
     expect(RESULTS.none.ko).toBe(`${GUESS.ko} 주문 없음`)

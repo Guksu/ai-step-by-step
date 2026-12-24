@@ -1,15 +1,15 @@
-// 34강의 셈. 표는 docs/lessons/34-limits-retries-observability.md 3절. 30강의 몰리는 1분 · 33강의 작은 모델과 이어지는지도 본다
+// 34강의 계산. 표는 docs/lessons/34-limits-retries-observability.md 3절. 30강의 몰리는 1분, 33강의 작은 모델과 이어지는지도 본다
 import { describe, expect, it } from 'vitest'
 import { AT_ONCE, BACKUP, LIMIT_PER_MINUTE, NONE, RATES, REQUESTS, run, SHORT_WAITS, spreadOf, TRACE, WAITING, WAITS } from './limits'
 import { RUSH } from './napkin'
 
-describe('한도·재시도·관측 — 셈', () => {
+describe('한도·재시도·모니터링: 계산', () => {
   it('30강의 몰리는 1분: 요청 600개, 한도는 그 절반', () => {
     expect(REQUESTS).toBe(RUSH.perMinute)
     expect(LIMIT_PER_MINUTE).toBe(300)
   })
 
-  it('규칙마다의 결과: 거절 · 다시 보냄 · 답을 받은 % · 95%가 받은 시간', () => {
+  it('규칙별 결과: 거절, 재시도, 답을 받은 %, 95%가 받은 시간', () => {
     const row = (o: ReturnType<typeof run>) => [o.rejected, o.resent, o.rate, Number(o.p95.toFixed(1))]
     expect([NONE, AT_ONCE, WAITING, BACKUP].map(row)).toEqual([
       [300, 0, 50, 1.2],
@@ -37,7 +37,7 @@ describe('한도·재시도·관측 — 셈', () => {
     expect(spreadOf(WAITING).reduce((a, b) => a + b, 0)).toBe(WAITING.answered)
   })
 
-  it('기록 하나: 거절 → 대신할 모델 → 도구 → 거절 → 대신할 모델이 빈틈없이 이어진다', () => {
+  it('기록 하나: 거절 → 대체 모델 → 도구 → 거절 → 대체 모델이 빈틈없이 이어진다', () => {
     const order = [TRACE.refused[0], TRACE.backup[0], TRACE.tool, TRACE.refused[1], TRACE.backup[1]]
     expect(order[0].from).toBe(0)
     order.slice(1).forEach((b, i) => expect(b.from).toBe(order[i].to))

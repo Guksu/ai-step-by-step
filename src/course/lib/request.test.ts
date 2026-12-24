@@ -17,17 +17,17 @@ import {
   STAGES,
 } from './request'
 
-describe('10강의 수 — 설계 3절의 표', () => {
+describe('10강의 수: 설계 3절의 표', () => {
   it('조각: 부탁 9 · 사실 24 · 목적 14 · 읽는 사람 13 · 형식 15 · 가게 이야기 300', () => {
     expect(PIECE_TOKENS).toEqual({ ask: 9, facts: 24, goal: 14, reader: 13, format: 15, story: 300 })
     expect(PIECES).toEqual(['facts', 'goal', 'reader', 'format'])
   })
 
-  it('부탁 길이: 9 → 33 → 60 → 75 → 375', () => {
+  it('프롬프트 길이: 9 → 33 → 60 → 75 → 375', () => {
     expect(STAGES.map((s) => requestLength(s))).toEqual([9, 33, 60, 75, 375])
   })
 
-  it('준 정보 0 → 1 → 3 → 4 → 4, 다시 물음 4 → 3 → 1 → 0 → 1(빈자리 하나에 한 번, 가게 이야기가 끼어든 답에 한 번)', () => {
+  it('넣은 정보 0 → 1 → 3 → 4 → 4, 수정 요청 4 → 3 → 1 → 0 → 1(빠진 정보 하나에 한 번, 가게 이야기가 끼어든 답에 한 번)', () => {
     expect(STAGES.map((s) => infoGiven(s))).toEqual([0, 1, 3, 4, 4])
     expect(STAGES.map((s) => reAsks(s))).toEqual([4, 3, 1, 0, 1])
   })
@@ -82,14 +82,14 @@ describe('10강의 수 — 설계 3절의 표', () => {
     expect(REQUEST.facts.en).toContain(RESTART.en)
   })
 
-  it('3단계 첫 낱말 후보: 41 · 26 · 12 · 4(그 밖 17) / 44 · 22 · 13 · 4, 합은 100을 넘지 않는다', () => {
+  it('3단계 첫 단어 후보: 41 · 26 · 12 · 4(그 밖 17) / 44 · 22 · 13 · 4, 합은 100을 넘지 않는다', () => {
     expect(FIRST_WORDS.map((w) => w.pct.ko)).toEqual([41, 26, 12, 4])
     expect(FIRST_WORDS.map((w) => w.pct.en)).toEqual([44, 22, 13, 4])
     for (const lang of ['ko', 'en'] as const) expect(FIRST_WORDS.reduce((a, w) => a + w.pct[lang], 0)).toBeLessThanOrEqual(100)
     expect(100 - FIRST_WORDS.reduce((a, w) => a + w.pct.ko, 0)).toBe(17)
   })
 
-  it('9단계: 물어보게 하는 부탁 20토큰, 질문 셋은 사실 · 읽는 사람 · 형식을 짚고 목적은 짚지 않는다', () => {
+  it('9단계: 먼저 물어보게 하는 부탁은 20토큰이고, 질문 셋은 사실·읽는 사람·형식을 묻고 목적은 묻지 않는다', () => {
     expect(ASK_FIRST.tokens).toBe(20)
     expect(QUESTIONS.map((q) => q.gap)).toEqual(['facts', 'reader', 'format'])
   })

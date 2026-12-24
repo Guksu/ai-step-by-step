@@ -2,7 +2,7 @@
 // - project: 바닥 좌표 (x, y, z) → 화면 px
 // - 가림: 물건은 자기 뒤(−x·−y 쪽)의 바닥을 높이만큼 가린다. 선과 패킷이 어디서 숨는지 여기서 계산한다
 // - route: 두 끝점을 축에 나란한 꺾은선으로 잇는다
-// - fitDrawing: 레슨의 모든 단계를 합친 그림을 무대에 맞추는 ox·oy·k를 찾는다(카드 칸을 피해서)
+// - fitDrawing: 레슨의 모든 단계를 합친 그림이 카드 칸을 피해 무대에 들어가는 ox·oy·k를 찾는다
 import type { Side } from './types'
 
 export type Point = { x: number; y: number }
@@ -10,7 +10,7 @@ export type Box = { x: number; y: number; w: number; h: number }
 export type Fit = { ox: number; oy: number; k: number }
 export type P3 = { x: number; y: number; z?: number }
 
-/** 아이소메트릭의 두 기울기. 바닥 x축 1은 화면에서 (0.866, 0.5)×k — 길이도 k다 */
+/** 아이소메트릭의 두 기울기. 바닥 x축 1은 화면에서 (0.866, 0.5)×k이므로 길이도 k다 */
 export const ISO_X = 0.866
 export const ISO_Y = 0.5
 
@@ -45,7 +45,7 @@ export const boxPolygons = (b: Box3, fit: Fit) => {
   }
 }
 
-/** 원기둥의 화면 꼴: 위 타원 중심·반지름, 아래 타원 중심. 바닥 원은 화면에서 축에 나란한 타원이 된다 */
+/** 원기둥의 화면 모양: 위 타원 중심·반지름, 아래 타원 중심. 바닥 원은 화면에서 축에 나란한 타원이 된다 */
 export const cylinderShape = ({ cx, cy, r, z0, z1 }: { cx: number; cy: number; r: number; z0: number; z1: number }, fit: Fit) => {
   const top = project({ x: cx, y: cy, z: z1 }, fit)
   const bottom = project({ x: cx, y: cy, z: z0 }, fit)
@@ -54,7 +54,7 @@ export const cylinderShape = ({ cx, cy, r, z0, z1 }: { cx: number; cy: number; r
 }
 
 /**
- * 바닥의 점 q가 몸 s에 가려지는가. 화면에서 q와 겹치는 몸의 점은 (q.x + t, q.y + t, t)이다.
+ * 바닥의 점 q가 몸 s에 가려지는지 본다. 화면에서 q와 겹치는 몸의 점은 (q.x + t, q.y + t, t)이다.
  * 그 t가 몸의 높이 안에 있고 그 점이 몸 안이면 가려진다
  */
 export const coveredAt = (q: Point, solids: Solid[]) =>
@@ -100,7 +100,7 @@ export const hiddenIntervals = ({ pts, solids, k }: { pts: Point[]; solids: Soli
   return out
 }
 
-// ── 선의 길 ───────────────────────────────────────────────
+// ── 선의 경로 ─────────────────────────────────────────────
 
 const NORMALS: Record<Side, Point> = { top: { x: 0, y: -1 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
 
@@ -132,8 +132,8 @@ const tidy = (pts: Point[]) => {
 }
 
 /**
- * 출발 변에서 바깥으로 나가 도착 변에 바깥에서 들어오는 꺾은선. 마디는 늘 x축이나 y축에 나란하다.
- * - 나가는 방향과 들어오는 방향이 같으면 Z자(가운데 마디는 bend, 기본은 한가운데)
+ * 출발 변에서 바깥으로 나가 도착 변에 바깥에서 들어오는 꺾은선. 선분은 늘 x축이나 y축에 나란하다.
+ * - 나가는 방향과 들어오는 방향이 같으면 Z자(가운데 선분은 bend, 기본은 한가운데)
  * - 수직이면 ㄱ자
  * - 마주 보면 ㄷ자(bend는 돌아 나가는 곳, 기본은 둘 중 바깥쪽에서 40 더)
  */
@@ -165,8 +165,8 @@ export const route = ({ start, end, bend }: { start: RouteEnd; end: RouteEnd; be
 }
 
 /**
- * 지나는 점(via)을 거치는 꺾은선. 이웃한 두 점이 축에 나란하지 않으면 ㄱ자 모서리를 넣는다:
- * 첫 마디는 출발 변의 바깥 방향, 끝 마디는 도착 방향, 가운데는 x 먼저
+ * 지나는 점(via)을 거치는 꺾은선. 이웃한 두 점이 축에 나란하지 않으면 ㄱ자 모서리를 넣는다.
+ * 첫 선분은 출발 변의 바깥 방향, 끝 선분은 도착 방향을 따르고, 가운데는 x 방향을 먼저 간다
  */
 export const routeVia = ({ start, end, via }: { start: RouteEnd; end: RouteEnd; via: Point[] }): Point[] => {
   const out: Point[] = [start.p]
@@ -179,7 +179,7 @@ export const routeVia = ({ start, end, via }: { start: RouteEnd; end: RouteEnd; 
       const isFirst = i === 0
       const isLast = i === all.length - 1
       const alongX = isLast ? !lastAlongX : isFirst ? firstAlongX : true
-      // 끝 마디가 도착 방향을 따르려면 모서리는 (도착점의 그 축 좌표)에 놓인다
+      // 끝 선분이 도착 방향을 따르려면 모서리는 (도착점의 그 축 좌표)에 놓인다
       out.push(isLast ? (lastAlongX ? { x: a.x, y: p.y } : { x: p.x, y: a.y }) : alongX ? { x: p.x, y: a.y } : { x: a.x, y: p.y })
     }
     out.push(p)
@@ -192,7 +192,7 @@ export const routeVia = ({ start, end, via }: { start: RouteEnd; end: RouteEnd; 
 export const boxesOverlap = (a: Box, b: Box, margin = 0) =>
   a.x < b.x + b.w + margin && b.x < a.x + a.w + margin && a.y < b.y + b.h + margin && b.y < a.y + a.h + margin
 
-/** 볼록 다각형과 사각형이 겹치는가(분리축) */
+/** 볼록 다각형과 사각형이 겹치는지 본다(분리축) */
 export const polygonHitsBox = (pts: Point[], box: Box, margin = 0) => {
   const bx0 = box.x - margin
   const bx1 = box.x + box.w + margin
@@ -220,7 +220,7 @@ export const polygonHitsBox = (pts: Point[], box: Box, margin = 0) => {
   return true
 }
 
-/** 볼록 다각형 둘이 margin 안으로 가까워지는가(분리축) */
+/** 볼록 다각형 둘이 margin 안으로 가까워지는지 본다(분리축) */
 export const polygonsOverlap = (a: Point[], b: Point[], margin = 0) => {
   for (const poly of [a, b]) {
     for (let i = 0; i < poly.length; i += 1) {
@@ -237,7 +237,7 @@ export const polygonsOverlap = (a: Point[], b: Point[], margin = 0) => {
   return true
 }
 
-/** 선분이 사각형(안쪽으로 inset만큼 줄인)을 지나는지 — Liang–Barsky 자르기 */
+/** 선분이 사각형(안쪽으로 inset만큼 줄인)을 지나는지 본다(Liang–Barsky 알고리즘) */
 export const segmentHitsBox = ({ a, b, box, inset = 0 }: { a: Point; b: Point; box: Box; inset?: number }) => {
   const x0 = box.x + inset
   const x1 = box.x + box.w - inset
@@ -268,8 +268,8 @@ export const segmentHitsBox = ({ a, b, box, inset = 0 }: { a: Point; b: Point; b
 /**
  * 맞춤에 넣는 그림의 조각. 모두 단위 화면 좌표(unitProject)로 적는다.
  * - poly: 볼록 다각형(물건의 실루엣). k배가 된다
- * - line: 꺾은선(선의 길). k배가 된다
- * - rect: 크기가 px로 정해진 것(이름 알약). 자리는 단위 점 at의 k배 + (dx, dy)
+ * - line: 꺾은선(선의 경로). k배가 된다
+ * - rect: 크기가 px로 정해진 것(이름 라벨). 자리는 단위 점 at의 k배 + (dx, dy)
  */
 export type FitShape =
   | { kind: 'poly'; pts: Point[] }
@@ -277,7 +277,7 @@ export type FitShape =
   | { kind: 'rect'; at: Point; dx: number; dy: number; w: number; h: number }
 
 export const FIT = { margin: 24, kMin: 0.5, kMax: 0.8, kStep: 0.02, step: 6, maxSteps: 61 }
-/** 카드와 그림 사이에 두고 싶은 틈(px) — 큰 것부터 맞는지 본다. 가장 작은 값이 겹침의 기준이다 */
+/** 카드와 그림 사이에 두고 싶은 틈(px). 큰 것부터 맞는지 보고, 가장 작은 값을 겹침의 기준으로 쓴다 */
 const CLEARANCE = [36, 24, 16, 8]
 
 type Placed = { kind: 'rect'; box: Box } | { kind: 'poly' | 'line'; pts: Point[]; bb: Box }
@@ -338,7 +338,7 @@ export const fitDrawing = ({
   cards: Box[]
   /** 무대 가장자리 여백(기본 24) */
   margin?: number
-  /** 장면마다 따로 피하게: 그 장면의 그림 조각(shapes의 번호)과 그 장면의 카드. 없으면 모두가 모두를 피한다 */
+  /** 장면마다 따로 피할 때 쓴다. 그 장면의 그림 조각(shapes의 번호)과 그 장면의 카드. 없으면 모두가 모두를 피한다 */
   groups?: { shapes: number[]; cards: Box[] }[]
 }): Fit & { ok: boolean } => {
   const pairs = groups ?? [{ shapes: shapes.map((_, i) => i), cards }]
@@ -417,8 +417,8 @@ export const fitDrawing = ({
 // ── 바닥 영역(N6) ─────────────────────────────────────────
 
 /**
- * 바닥에 눕힌 둥근 네모의 바닥 점들(높이 0). 모서리마다 반지름 r의 사분원을 6조각으로 —
- * 화면에서는 기울어진 타원 호가 되어 다른 물건의 둥근 모서리와 같은 결로 보인다
+ * 바닥에 눕힌 둥근 네모의 바닥 점들(높이 0). 모서리마다 반지름 r의 사분원을 6조각으로 나눈다.
+ * 화면에서는 기울어진 타원 호가 되어 다른 물건의 둥근 모서리와 어울린다
  */
 export const zoneFloor = ({ foot, r }: { foot: { x0: number; y0: number; x1: number; y1: number }; r: number }): Point[] => {
   const rr = Math.max(0, Math.min(r, (foot.x1 - foot.x0) / 2, (foot.y1 - foot.y0) / 2))

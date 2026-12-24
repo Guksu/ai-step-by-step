@@ -15,7 +15,7 @@ export const useRoute = () => {
   useEffect(function followHash() {
     const sync = () => {
       const { route: next, canonical } = readRoute()
-      // 범위 밖 단계·모르는 레슨은 주소를 고쳐 둔다(뒤로 가기 기록을 늘리지 않게 replace)
+      // 범위 밖 단계·모르는 레슨은 주소를 고쳐 둔다(뒤로 가기 기록을 늘리지 않도록 replace를 쓴다)
       if (window.location.hash !== canonical && !(canonical === '#/' && window.location.hash === '')) {
         window.history.replaceState(null, '', canonical)
       }

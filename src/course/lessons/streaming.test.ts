@@ -1,5 +1,5 @@
-// 스트리밍(07의 만드는 사람 레슨)의 글 규칙과 숫자. 설계는 docs/lessons/31-streaming.md, 글 규칙은 docs/writing.md 7.33절.
-// 레슨 공통 검사(두 언어 · 배치 · 바뀐 것 · 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
+// 스트리밍(운영 모듈의 개발자 레슨)의 글 규칙과 숫자. 설계는 docs/lessons/31-streaming.md, 글 규칙은 docs/writing.md 7.33절.
+// 레슨 공통 검사(두 언어, 배치, 달라진 점, 돈)는 lessons.test.ts가 하고, 여기서는 이 레슨만의 규칙을 본다
 import { describe, expect, it } from 'vitest'
 import { fitScenes, layoutScene } from '../../engine/layout'
 import type { TimelineLayout } from '../../engine/timeline'
@@ -17,7 +17,7 @@ const lesson = streaming
 const step = (n: number) => lesson.steps[n - 1]
 const plain = (t: string) => t.replace(/<[^>]+>/g, '')
 const bodyOf = (n: number, lang: 'ko' | 'en' = 'ko') => step(n).body.map((b) => plain(b[lang])).join(' ')
-/** 본문 · 콜아웃 · 제목 · 목표(만드는 사람에게 상자 · 바뀐 것은 빼고) */
+/** 본문, 콜아웃, 제목, 목표(개발자 노트와 달라진 점은 뺀다) */
 const proseText = (lang: 'ko' | 'en') =>
   [...lesson.steps.flatMap((s) => [s.title, ...s.body, ...(s.callout ? [s.callout.text] : [])]), ...lesson.goals.map((g) => g.text)].map((t) => plain(t[lang]))
 const card = <E,>(n: number, id: string) => step(n).scene.entities[id] as E
@@ -29,15 +29,15 @@ const chipOf = (m: Metrics) =>
 const rowsOf = (t: TimelineEntity) => t.rows.map((r) => r.bars.map((b) => [b.from, b.to]))
 const flow = (n: number, id: string) => step(n).scene.flows.find((f) => f.id === id)!
 
-describe('스트리밍 — 숫자와 장면', () => {
-  it('만드는 사람 길, 10단계, 목표는 3 · 4 · 5 · 7 · 9단계', () => {
+describe('스트리밍: 숫자와 장면', () => {
+  it('개발자 과정, 10단계, 목표는 3, 4, 5, 7, 9단계', () => {
     expect(lesson.steps.map((s) => s.chapter)).toEqual(['problem', 'setup', 'technique', 'insight', 'tradeoff', 'insight', 'insight', 'tradeoff', 'solution', 'recap'])
     expect(lesson.track).toBe('builder')
     expect(lessonMeta('streaming')).toMatchObject({ ready: true, steps: lesson.steps.length })
     expect(lesson.goals.map((g) => g.step)).toEqual([3, 4, 5, 7, 9])
   })
 
-  it('지표 칩(설계 4절). 나쁨 톤은 1 · 2단계의 첫 글자뿐', () => {
+  it('지표 칩(설계 4절). 나쁨 톤은 1~2단계의 첫 글자뿐', () => {
     expect(lesson.steps.map((s) => chipOf(s.metrics))).toEqual([
       ['9.0초', '9.0초', '430'],
       ['9.0초', '9.0초', '430'],
@@ -53,7 +53,7 @@ describe('스트리밍 — 숫자와 장면', () => {
     expect(lesson.steps.map((s) => Object.entries(s.metrics).filter(([, v]) => v?.tone === 'bad').map(([id]) => id))).toEqual([['first'], ['first'], [], [], [], [], [], [], [], []])
   })
 
-  it('시간 줄은 모두 같은 가로축(0 ~ 10초)이고 막대가 셈과 같다', () => {
+  it('타임라인은 모두 같은 가로축(0 ~ 10초)이고 막대가 계산한 값과 같다', () => {
     for (const n of [2, 3, 5, 8]) expect(card<TimelineEntity>(n, 'time').span).toBe(10)
     expect(rowsOf(card(2, 'time'))).toEqual([[[0, 0.4]], [[0.4, 9]]])
     expect(rowsOf(card(3, 'time'))).toEqual([[[0, 9]], [[0, 0.4], [0.4, 9]]])
@@ -103,15 +103,15 @@ describe('스트리밍 — 숫자와 장면', () => {
   })
 })
 
-describe('스트리밍 — 만져 보기', () => {
-  it('답 길이 다섯, 처음 값은 40토큰이고 그 장면은 단계의 장면과 같다', () => {
+describe('스트리밍: 직접 해 보기', () => {
+  it('답 길이는 다섯 가지, 처음 값은 40토큰이고 그 장면은 단계의 장면과 같다', () => {
     const c = step(5).control!
     expect(c).toMatchObject({ type: 'slider', min: 0, max: 4, step: 1, initial: LESSON_31.LENGTH_START })
     expect(LENGTH_STEPS[LESSON_31.LENGTH_START]).toBe(40)
     expect(lengthView(LESSON_31.LENGTH_START).scene).toEqual(step(5).scene)
   })
 
-  it('길이를 늘리면 한꺼번에의 빈 화면만 길어진다. 글은 첫 레슨의 답', () => {
+  it('길이를 늘리면 한꺼번에 보낼 때의 빈 화면만 길어진다. 글은 첫 레슨의 답', () => {
     const views = LENGTH_STEPS.map((_, i) => lengthView(i))
     expect(views.map((v) => chipOf(v.metrics))).toEqual([
       ['0.4초', '0.8초', '20'],
@@ -122,12 +122,12 @@ describe('스트리밍 — 만져 보기', () => {
     ])
     expect(views.map((v) => (v.scene.entities.time as TimelineEntity).rows[0].bars[0].to)).toEqual([0.8, 1.2, 2.8, 5.4, 9])
     expect(views.map((v) => (v.scene.entities.screen as BubbleEntity).text)).toEqual(ANSWER_LENGTHS.map(({ text, partial }) => (partial ? { ko: `${text.ko} …`, en: `${text.en} …` } : text)))
-    expect(views[4].announce!.ko).toBe('답 길이 430토큰. 첫 글자는 한꺼번에 보내면 9.0초, 흘려보내면 0.4초. 전체는 둘 다 9.0초.')
+    expect(views[4].announce!.ko).toBe('답 길이 430토큰. 첫 글자는 한꺼번에 보내면 9.0초, 스트리밍하면 0.4초. 전체는 둘 다 9.0초.')
   })
 })
 
-describe('스트리밍 — 시간 줄의 글자', () => {
-  it.each(SIZES)('%i×%i: 막대의 시간이 두 언어 · 길이 다섯 모두에서 빠지지 않는다', (width, height) => {
+describe('스트리밍: 타임라인의 글자', () => {
+  it.each(SIZES)('%i×%i: 막대의 시간이 두 언어와 길이 다섯 가지 모두에서 빠지지 않는다', (width, height) => {
     const fit = fitScenes({ scenes: lessonScenes(lesson), width, height })
     const scenes = [step(2).scene, step(3).scene, step(8).scene, ...LENGTH_STEPS.map((_, i) => lengthView(i).scene)]
     const dropped = scenes.flatMap((scene, i) =>
@@ -137,8 +137,8 @@ describe('스트리밍 — 시간 줄의 글자', () => {
   })
 })
 
-describe('스트리밍 — 글', () => {
-  it('본문의 수가 칩 · 표와 같다', () => {
+describe('스트리밍: 글', () => {
+  it('본문의 수가 칩, 표와 같다', () => {
     expect(bodyOf(1)).toContain('9.0초 동안')
     expect(bodyOf(2)).toContain('8.6초')
     expect(bodyOf(6)).toContain('300토큰을 썼어요')
@@ -147,20 +147,20 @@ describe('스트리밍 — 글', () => {
     expect(bodyOf(9)).toContain('200토큰만')
   })
 
-  it('처음 읽는 사람을 위한 풀이와 견본이라는 말이 있다', () => {
-    expect(bodyOf(1)).toContain('견본')
-    expect(bodyOf(2)).toContain('토큰(모델이 글을 읽고 쓰는 조각)')
+  it('처음 읽는 사람을 위한 풀이와 예시라는 말이 있다', () => {
+    expect(bodyOf(1)).toContain('예시')
+    expect(bodyOf(2)).toContain('토큰(모델이 글을 읽고 쓰는 단위)')
     expect(bodyOf(3)).toContain('실제보다 느리게')
     expect(bodyOf(7)).toContain('어느 도구(주문 조회처럼 앱이 실행하는 프로그램)')
     expect(step(2).body[0].ko).toContain('<span class="term">챗봇 앱</span>')
   })
 
-  it('이름을 하나로 쓴다: 체감 · 서버 · 요청서 · 끝 표시는 본문에 없다. 약어는 만드는 사람에게 상자에만', () => {
-    for (const t of proseText('ko')) expect(/체감|서버|요청서|끝 표시|SSE|TTFT|JSON|API/.test(t), t).toBe(false)
+  it('용어를 하나로 쓴다: 체감, 서버, 끝 표시는 본문에 없다. 약어는 개발자 노트에만 쓴다', () => {
+    for (const t of proseText('ko')) expect(/체감|서버|끝 표시|SSE|TTFT|JSON|API/.test(t), t).toBe(false)
     for (const t of proseText('en')) expect(/\b[Ss]erver\b|end token|SSE|TTFT|JSON|\bAPI\b/.test(t), t).toBe(false)
   })
 
-  it('흘려보내면 모델이 빨라진다고 하지 않고, 멈추면 늘 돈이 준다고 하지 않는다', () => {
+  it('스트리밍하면 모델이 빨라진다고 하지 않고, 멈추면 늘 돈이 준다고 하지 않는다', () => {
     expect(bodyOf(4)).toContain('모델이 빨라지지는 않아요')
     expect(step(6).forBuilders!.ko).toContain('회사마다 달라서')
     expect(bodyOf(6)).not.toMatch(/비용|요금/)

@@ -18,8 +18,8 @@ const pts = (a: Point[]) => a.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).
 const inflate = (r: number, k: number) => Math.max(3, (r * k) / 0.74)
 
 /**
- * 둥근 입체 상자. show는 그릴 부분: 'all'(보통), 'faces'(외곽선 없이 면만), 'outline'(외곽선만, 조금 더 굵게).
- * 밀려난 구간은 외곽선을 또렷하게 따로 깔고 그 위에 면을 반투명 한 겹으로 얹는다(구간끼리 맞닿아도 면이 겹쳐 짙어지지 않게)
+ * 둥근 입체 상자. show는 그릴 부분이다: 'all'(보통), 'faces'(외곽선 없이 면만), 'outline'(외곽선만, 조금 더 굵게).
+ * 밀려난 구간은 구간끼리 맞닿아도 면이 겹쳐 짙어지지 않도록, 외곽선을 또렷하게 따로 깔고 그 위에 면을 반투명 한 겹으로 얹는다
  */
 export const IsoBox = ({
   box,
@@ -81,11 +81,11 @@ const CardThing = ({ entity, t, fit }: { entity: CardEntity; t: ThingLayout; fit
   const { h } = THING.card
   const top = project({ x: (f.x0 + f.x1) / 2, y: (f.y0 + f.y1) / 2, z: h }, fit)
   const dead = entity.state === 'dead'
-  // 겹친 뒤 몸(N7 stack): 앞 몸과 같은 상자를 옅게. 아이콘은 앞 몸에만
+  // 겹친 뒤 몸(N7 stack)은 앞 몸과 같은 상자를 옅게 그린다. 아이콘은 앞 몸에만 그린다
   const backs = t.geom.solids.slice(0, -1)
   return (
     <g>
-      {/* 뒤 몸들을 한 무리로 옅게 — 몸마다 옅게 하면 가운데 몸 너머로 맨 뒤 몸의 모서리가 비친다 */}
+      {/* 뒤 몸들을 한 묶음으로 옅게 한다. 몸마다 옅게 하면 가운데 몸 너머로 맨 뒤 몸의 모서리가 비친다 */}
       {backs.length ? (
         <g className="iso-stack-back">
           {backs.map((s, i) => (s.kind === 'box' ? <IsoBox key={i} box={s} ramp={rampOf(entity.role, dead)} r={9} fit={fit} /> : null))}
@@ -95,7 +95,7 @@ const CardThing = ({ entity, t, fit }: { entity: CardEntity; t: ThingLayout; fit
       {entity.icon === 'model' ? (
         <Chip at={top} k={fit.k} />
       ) : (
-        // 아이콘 선 색(--c5)은 역할 색 묶음에서 온다. 상자 묶음 밖이라 따로 감싼다(14강 — 모델이 아닌 카드 물건이 처음 나왔다)
+        // 아이콘 선 색(--c5)은 역할 색 묶음에서 온다. 아이콘은 상자 묶음 밖에 있으므로 따로 감싼다(모델이 아닌 카드 물건은 14강에서 처음 나왔다)
         <g className={`ramp-${rampOf(entity.role, dead)}`}>
           <FlatIcon name={entity.icon} at={top} k={fit.k} />
         </g>
@@ -153,7 +153,7 @@ const StoreThing = ({ role, t, fit }: { role: Role; t: ThingLayout; fit: Fit }) 
   )
 }
 
-/** 바닥 x 구간의 화면 꼴(띠와 같은 깊이·높이) */
+/** 바닥 x 구간의 화면 모양(띠와 같은 깊이·높이) */
 const bandPolygons = ({ x0, x1, t, fit }: { x0: number; x1: number; t: ThingLayout; fit: Fit }) =>
   boxPolygons({ x0, y0: t.geom.foot.y0, x1, y1: t.geom.foot.y1, z0: 0, z1: THING.strip.h }, fit)
 
@@ -164,9 +164,9 @@ export type ChunkMotion = { kind: 'lift' | 'slide' | 'settle'; dx: number; dy: n
 const floorShift = (dist: number, k: number) => ({ dx: dist * 0.866 * k, dy: dist * 0.5 * k })
 
 /**
- * 구간의 움직임을 앞 꼴(prev)과 견주어 정한다. 같은 꼴이 이어지면 움직이지 않는다.
- * - 밀려난 구간: 앞에서도 밀려나 있었으면 그 자리에서 미끄러지고(들지 않는다), 띠 안에 있었거나 앞 꼴이 없으면(처음 그림·다시 재생)
- *   떠난 자리에서 들려 나온다. 더미의 상한 때문에 짧아진 구간은 길이가 달라 옮기면 엉뚱한 구간 위를 지나므로 제자리에 내려놓는다
+ * 구간의 움직임을 앞 모양(prev)과 비교해 정한다. 같은 모양이 이어지면 움직이지 않는다.
+ * - 밀려난 구간: 앞에서도 밀려나 있었으면 그 자리에서 미끄러진다(들지 않는다). 띠 안에 있었거나 앞 모양이 없으면(처음 그림·다시 재생)
+ *   원래 자리에서 들려 나온다. 더미의 상한 때문에 짧아진 구간은 길이가 달라 옮기면 엉뚱한 구간 위를 지나므로 제자리에 내려놓는다
  * - 띠 안 구간: 앞에서 밀려나 있었으면 더미에서 들려 제자리로 돌아온다
  */
 export const chunkMotions = ({ t, prev, fit }: { t: ThingLayout; prev: ThingLayout | null; fit: Fit }) => {
@@ -180,16 +180,16 @@ export const chunkMotions = ({ t, prev, fit }: { t: ThingLayout; prev: ThingLayo
     else dropped[p.id ?? ''] = { kind: 'lift', ...floorShift(p.home - p.x0, fit.k) }
   }
   const parts: Record<string, ChunkMotion> = {}
-  // 옮겨 온 구간(9강 7단계)의 사본: 두 번째 출발 id부터 — 열쇠는 "구간 id<출발 id"
+  // 옮겨 온 구간(9강 7단계)의 사본: 두 번째 출발 id부터 만든다. 키는 "구간 id<출발 id"다
   const copies: Record<string, ChunkMotion> = {}
-  // 들고 나는 구간이 있는 띠(11강)에서는 앞 꼴의 띠 안에도 있던 구간이 그 자리에서 미끄러져 온다(1~10강의 띠는 그대로 — 겹쳐 바뀐다)
+  // 들고 나는 구간이 있는 띠(11강)에서는 앞 모양의 띠 안에도 있던 구간이 그 자리에서 미끄러져 온다. 1~10강의 띠는 그대로 겹쳐 바뀐다
   const shifting = !!prev && [...(t.geom.parts ?? []), ...(prev.geom.parts ?? [])].some((p) => p.fadeIn)
   for (const p of t.geom.parts ?? []) {
     const was = before.find((q) => q.id === p.id)
     if (was) parts[p.id ?? ''] = { kind: 'lift', ...floorShift(was.x0 - p.x0, fit.k) }
     const inside = shifting && !was ? prev!.geom.parts?.find((q) => q.id === p.id && !q.empty) : undefined
     if (inside && Math.abs(inside.x0 - p.x0) >= 0.5) parts[p.id ?? ''] = { kind: 'slide', ...floorShift(inside.x0 - p.x0, fit.k) }
-    // 옮겨 온 구간은 앞 단계의 띠 안 자리에서 들려 나온다. 앞 꼴이 없으면(처음 그림·다시 재생) 제자리에 그대로 둔다
+    // 옮겨 온 구간은 앞 단계의 띠 안 자리에서 들려 나온다. 앞 모양이 없으면(처음 그림·다시 재생) 제자리에 그대로 둔다
     if (!p.movedFrom || !prev) continue
     p.movedFrom.forEach((from, i) => {
       const src = prev.geom.parts?.find((q) => q.id === from)
@@ -199,13 +199,13 @@ export const chunkMotions = ({ t, prev, fit }: { t: ThingLayout; prev: ThingLayo
       else copies[`${p.id}<${from}`] = m
     })
   }
-  // 앞 꼴에서 빈 칸이던 구간이 실제 구간이 됐다(10강 부탁의 빈자리가 찬다) — 9강 채움 꼴로 나타난다. 앞 꼴이 없으면 그대로 둔다
+  // 앞 모양에서 빈 칸이던 구간이 실제 구간이 됐다(10강 부탁에서 빠진 정보가 채워진다). 9강의 채움처럼 나타난다. 앞 모양이 없으면 그대로 둔다
   const filled: Record<string, true> = {}
   for (const p of t.geom.parts ?? []) {
     if (p.empty || p.tag || !prev) continue
     if (prev.geom.parts?.some((q) => q.id === p.id && q.empty)) filled[p.id ?? ''] = true
   }
-  // 앞 꼴에 없던 구간이 들어왔다(11강 예시 구간) — 불투명도로 나타난다. fadeIn을 단 구간만(1~10강의 띠는 그대로)
+  // 앞 모양에 없던 구간이 들어왔다(11강 예시 구간). fadeIn을 단 구간만 불투명도로 나타난다(1~10강의 띠는 그대로다)
   const entered: Record<string, true> = {}
   for (const p of t.geom.parts ?? []) {
     if (!p.fadeIn || !prev) continue
@@ -219,10 +219,10 @@ const motionStyle = (m: ChunkMotion) =>
 const motionClass = (m: ChunkMotion) => (m ? ` move-${m.kind}` : '')
 
 /**
- * 띠. 창이 있으면(2강) 구간 뒤의 남은 자리는 점선 윤곽만(면 없음), 답 자리는 빗금, 넘친 조각은 띠 끝 너머의 빨간 윤곽,
- * 밀려난 구간은 띠 시작점 바깥 바닥에 놓인다(또렷한 외곽선 + 반투명 면). motions는 앞 꼴에서 이어지는 움직임(chunkMotions)
+ * 띠. 창이 있으면(2강) 구간 뒤의 남은 자리는 면 없이 점선 윤곽만, 답 자리는 빗금, 넘친 부분은 띠 끝 너머의 빨간 윤곽으로 그리고,
+ * 밀려난 구간은 띠 시작점 바깥 바닥에 놓는다(또렷한 외곽선 + 반투명 면). motions는 앞 모양에서 이어지는 움직임이다(chunkMotions)
  */
-/** 빈 칸의 꼴(옅은 윗면·앞면 + 점선 윤곽). 9강 빈 칸과 10강 빈자리, 10강에서 빈자리가 찰 때의 바탕이 함께 쓴다 */
+/** 빈 칸의 모양(옅은 윗면·앞면 + 점선 윤곽). 9강의 빈 칸과 10강의 빠진 정보 칸, 그 칸이 채워질 때의 바탕이 함께 쓴다 */
 const EmptyOutline = ({ p, t, fit }: { p: StripPart; t: ThingLayout; fit: Fit }) => {
   const outline = bandPolygons({ x0: p.x0, x1: p.x1, t, fit })
   return (
@@ -240,11 +240,11 @@ const EmptyOutline = ({ p, t, fit }: { p: StripPart; t: ThingLayout; fit: Fit })
 }
 
 /**
- * 9강 빈 칸: 점선 윤곽(남은 자리와 같은 꼴)에 옅은 윗면·앞면을 깐다. 면이 없으면 바로 앞 이름표의 옆면이 다 보여
- * 마지막 이름표만 다른 이름표보다 커 보인다 — 옅은 면이 그 옆면을 덮어 다섯 이름표가 같은 크기로 읽힌다.
+ * 9강 빈 칸: 점선 윤곽(남은 자리와 같은 모양)에 옅은 윗면·앞면을 깐다. 면이 없으면 바로 앞 이름표의 옆면이 다 보여
+ * 마지막 이름표만 다른 이름표보다 커 보인다. 옅은 면이 그 옆면을 덮어 다섯 이름표가 같은 크기로 보인다.
  * 채움은 조각마다 상자를 따로 그리지 않는다(조각마다 테두리·흰 모서리·그러데이션이 생겨 줄무늬가 된다).
- * 늘 상자 하나(칸 시작 ~ 찬 조각 끝)로 그리고, 새 조각이 닿을 때마다 한 조각 더 긴 상자가 바로 앞 길이의 상자 위로
- * 불투명도로만 나타난다. 다 차면 그 상자가 칸 전체 = 챗봇 칸 하나다
+ * 늘 상자 하나(칸 시작부터 찬 조각 끝까지)로 그리고, 새 조각이 닿을 때마다 한 조각 더 긴 상자가 바로 앞 길이의 상자 위로
+ * 불투명도로만 나타난다. 다 차면 그 상자가 칸 전체를 덮어 챗봇 구간 하나가 된다
  */
 const EmptyPart = ({ p, t, fit, filled }: { p: StripPart; t: ThingLayout; fit: Fit; filled: number }) => {
   const n = p.fill?.pieces ?? 1
@@ -252,7 +252,7 @@ const EmptyPart = ({ p, t, fit, filled }: { p: StripPart; t: ThingLayout; fit: F
   const step = (p.x1 - p.x0) / n
   const f = t.geom.foot
   const box = (pieces: number) => ({ x0: p.x0, y0: f.y0, x1: p.x0 + pieces * step, y1: f.y1, z0: 0, z1: THING.strip.h })
-  // 옅은 구간(12강 풀이)은 찬 상자도 옅은 면 — 다 찼을 때 범례의 옅은 칸과 같은 색이어야 한다. 9강 빈 칸은 톤이 없어 그대로다
+  // 다 찼을 때 범례의 옅은 칸과 같은 색이어야 하므로, 옅은 구간(12강 풀이)은 찬 상자도 옅은 면으로 그린다. 9강 빈 칸은 톤이 없어 그대로다
   const cls = p.tone === 'light' ? 'is-light' : undefined
   return (
     <g data-segment={p.id} data-filled={k} className="strip-part strip-empty-part">
@@ -263,7 +263,7 @@ const EmptyPart = ({ p, t, fit, filled }: { p: StripPart; t: ThingLayout; fit: F
         </g>
       )}
       {k > 0 && (
-        // 열쇠에 찬 수를 넣어 조각이 닿을 때마다 새 상자가 다시 나타나게 한다
+        // 조각이 닿을 때마다 새 상자가 다시 나타나도록 키에 찬 수를 넣는다
         <g key={k} className="strip-fill-piece" data-pieces={k}>
           <IsoBox box={box(k)} ramp={p.role} r={5} fit={fit} className={cls} />
         </g>
@@ -287,9 +287,9 @@ const StripThing = ({
   fit: Fit
   motions?: ReturnType<typeof chunkMotions>
   hide?: string[]
-  /** 빈 칸마다 찬 조각 수(9강 4단계 — Stage가 흐름의 도착 수로 센다) */
+  /** 빈 칸마다 찬 조각 수(9강 4단계). Stage가 흐름의 도착 수로 센다 */
   fills?: Record<string, number>
-  /** 빗금이 아직 나타나지 않은 가린 구간의 id(17강 maskAfter — Stage가 흐름의 도착 수로 정한다) */
+  /** 빗금이 아직 나타나지 않은 가린 구간의 id(17강 maskAfter). Stage가 흐름의 도착 수로 정한다 */
   masking?: string[]
 }) => {
   const f = t.geom.foot
@@ -297,10 +297,10 @@ const StripThing = ({
   const room = extra?.room ? bandPolygons({ x0: extra.room.x0, x1: extra.room.x1, t, fit }) : null
   const over = extra?.over ? bandPolygons({ x0: extra.over.x0, x1: extra.over.x1, t, fit }) : null
   const dropped = extra?.dropped ?? []
-  // 머리글(13강)은 띠 위로 솟은 흰 판(색인 탭처럼). 같은 높이면 짧은 마디가 9강 이름표 · 번갈아 옅은 자료와 함께 바코드처럼 읽혔고, 낮은 판은 이웃 구간에 가려 보이지 않았다
+  // 머리글(13강)은 색인 탭처럼 띠 위로 솟은 흰 판이다. 같은 높이로 그리면 짧은 구간이 9강 이름표, 번갈아 옅은 자료와 함께 바코드처럼 보였고, 낮은 판은 이웃 구간에 가려 보이지 않았다
   const box = (p: { x0: number; x1: number; header?: true }) => ({ x0: p.x0, y0: f.y0, x1: p.x1, y1: f.y1, z0: 0, z1: p.header ? THING.strip.h * HEADER_RISE : THING.strip.h })
   const isMoving = (p: StripPart) => !!p.movedFrom && !!motions?.parts[p.id ?? '']
-  // 움직임이 바뀌면 다시 그려 처음부터 움직이게 열쇠에 자리를 넣는다
+  // 움직임이 바뀌면 다시 그려 처음부터 움직이도록 키에 자리를 넣는다
   const chunkKey = (p: { id?: string; x0: number }, m: ChunkMotion) => `${p.id}:${Math.round(p.x0)}:${m?.kind ?? 'still'}`
   return (
     <g>
@@ -310,16 +310,16 @@ const StripThing = ({
           <path d={`M${pts([room.edge[0]])}L${pts([room.edge[1]])}L${pts([room.edge[2]])}`} />
         </g>
       )}
-      {/* 옮겨 오는 중인 구간(9강 7단계)은 다른 구간 위로 날아가도록 맨 뒤에 그린다. 움직임이 없으면(1~8강 · 처음 그림) 차례가 그대로다 */}
+      {/* 옮겨 오는 중인 구간(9강 7단계)은 다른 구간 위로 날아가도록 맨 나중에 그린다. 움직임이 없으면(1~8강, 처음 그림) 차례가 그대로다 */}
       {[...(t.geom.parts ?? []).filter((p) => !isMoving(p)), ...(t.geom.parts ?? []).filter(isMoving)]
         .filter((p) => !hide.includes(p.id ?? ''))
         .map((p, i) => {
-          // 채움이 달린 구간(9강 빈 칸, 12강 풀이 · 답)은 점선 윤곽 위로 흐름이 닿는 만큼 차오른다
+          // 채움이 달린 구간(9강 빈 칸, 12강 풀이와 답)은 점선 윤곽 위로 흐름이 닿는 만큼 차오른다
           if (p.empty || p.fill) return <EmptyPart key={`empty:${p.id}`} p={p} t={t} fit={fit} filled={fills[p.id ?? ''] ?? 0} />
           const m = motions?.parts[p.id ?? ''] ?? null
           const cls = [p.reserved ? 'is-reserved' : '', p.tone === 'light' ? 'is-light' : '', p.tag ? 'is-tag' : '', p.header ? 'is-header' : ''].filter(Boolean).join(' ')
           if (motions?.filled?.[p.id ?? '']) {
-            // 빈자리가 찼다(10강): 그 자리의 점선 윤곽 위에 구간 상자가 불투명도로만 나타난다(9강 빈 칸 채움과 같은 꼴)
+            // 빠진 정보가 채워졌다(10강): 그 자리의 점선 윤곽 위에 구간 상자가 불투명도로만 나타난다(9강 빈 칸의 채움과 같은 방식)
             return (
               <g key={`filled:${p.id}:${Math.round(p.x0)}`} data-segment={p.id} className="strip-part strip-empty-part">
                 <EmptyOutline p={p} t={t} fit={fit} />
@@ -330,7 +330,7 @@ const StripThing = ({
             )
           }
           if (motions?.entered?.[p.id ?? '']) {
-            // 들어온 구간(11강): 그 자리에서 불투명도로만 나타난다(빈자리 윤곽 없이 — 앞에 빈자리가 있던 것이 아니다)
+            // 들어온 구간(11강): 그 자리에서 불투명도로만 나타난다. 앞에 빈 칸이 있던 것이 아니므로 점선 윤곽은 그리지 않는다
             return (
               <g key={`entered:${p.id}:${Math.round(p.x0)}`} className="strip-fill-piece">
                 <g data-segment={p.id} className="strip-part">
@@ -342,8 +342,8 @@ const StripThing = ({
           const copies = (p.movedFrom ?? []).slice(1).map((from) => ({ from, m: motions?.copies?.[`${p.id}<${from}`] ?? null })).filter((c) => c.m)
           const key = chunkKey({ id: p.id ?? String(i), x0: p.x0 }, m)
           const one = p.overlay ? (
-            // 덮인 구간(17강 가림 · N1 캐시 · 숨은 지시 · 요약): 그 역할의 옅은 면 위에 무늬를 한 겹 더 그린다.
-            // 무늬 겹만 기다렸다가(maskAfter · overlayAfter) 불투명도로 나타난다. 17강의 빗금은 예전 이름(is-masked) 그대로
+            // 덮개가 있는 구간(17강 가림, N1의 캐시·숨은 지시·요약)은 그 역할의 옅은 면 위에 무늬를 한 겹 더 그린다.
+            // 무늬 겹만 기다렸다가(maskAfter·overlayAfter) 불투명도로 나타난다. 17강의 빗금은 예전 이름(is-masked)을 그대로 쓴다
             <g key={key} data-segment={p.id ?? i} className={`strip-part${motionClass(m)}`} style={motionStyle(m)}>
               <IsoBox box={box(p)} ramp={p.role} r={5} fit={fit} className="is-light" />
               <g className={`strip-mask${masking.includes(p.id ?? '') ? ' is-waiting' : ''}`} data-mask={`${t.id}:${p.id ?? ''}`}>
@@ -356,7 +356,7 @@ const StripThing = ({
             </g>
           )
           if (!copies.length) return one
-          // 함께 옮겨 와 겹치는 사본(두 번째 규칙): 제 출발점에서 같은 자리로 날아와 내려앉는다(그 뒤에는 본 구간과 꼭 겹친다)
+          // 함께 옮겨 와 겹치는 사본(두 번째 규칙): 자기 출발점에서 같은 자리로 날아와 내려앉는다(그 뒤에는 원래 구간과 꼭 겹친다)
           return (
             <g key={`${key}:moved`}>
               {copies.map((c) => (
@@ -376,7 +376,7 @@ const StripThing = ({
       )}
       {dropped.length > 0 && (
         <g className="strip-dropped-pile" data-dropped-pile={dropped.map((p) => p.id).join(',')}>
-          {/* 외곽선은 또렷하게(불투명) 먼저, 면은 그 위에 한 겹으로 반투명 — 맞닿은 구간의 면이 겹쳐 짙어지지 않는다 */}
+          {/* 맞닿은 구간의 면이 겹쳐 짙어지지 않도록, 외곽선을 먼저 또렷하게(불투명) 그리고 면은 그 위에 반투명 한 겹으로 얹는다 */}
           <g className="strip-dropped-lines">
             {dropped.map((p) => {
               const m = motions?.dropped[p.id ?? ''] ?? null
@@ -407,16 +407,16 @@ const StripThing = ({
 const pt = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`
 
 /**
- * 청크 괄호(N1): 띠 지붕 위로 띄운 판(바닥 x축과 나란한 굵은 선)과 두 끝에서 지붕으로 내려오는 금. 겹친 괄호는 판이 포개져 짙다.
- * 끊긴 자리(tone 'bad' 괄호의 끝)에 선 금만 빨강이고(괄호의 다른 끝은 보통 금), 괄호 끝의 지붕에 짧은 톱니. 12px 셈으로 접히면 옅은 판 하나와 톱니만 남는다.
- * 좁은 배치(한 줄)의 겹친 몫은 청크 색으로 칠한다 — 포개진 판은 한 선으로 읽힌다.
- * 표시 알약의 세로 선은 위 층(알약 층)에 그려져 판 앞을 지나간다
+ * 청크 괄호(N1): 띠 지붕 위로 띄운 판(바닥 x축과 나란한 굵은 선)과 두 끝에서 지붕으로 내려오는 짧은 선. 겹친 괄호는 판이 포개져 짙다.
+ * 끊긴 자리(tone 'bad' 괄호의 끝)의 선만 빨갛고(괄호의 다른 끝은 보통 선), 괄호 끝의 지붕에 짧은 톱니를 그린다. 괄호가 12px보다 짧아 접히면 옅은 판 하나와 톱니만 남는다.
+ * 좁은 배치(한 줄)에서는 포개진 판이 한 선으로 보이므로 겹친 부분을 청크 색으로 칠한다.
+ * 표시 라벨의 세로 선은 위 층(라벨 층)에 그리므로 판 앞을 지나간다
  */
 const SpanBars = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
   const sp = t.spans!
   const cy = (t.geom.foot.y0 + t.geom.foot.y1) / 2
   const half = (t.geom.foot.y1 - t.geom.foot.y0) / 2 - 8
-  // 톱니: 지붕 위 바닥 y축(띠의 폭 방향)을 따라 x로 ±3 꺾는다 — 띠를 가로질러 끊은 금
+  // 톱니: 지붕 위 바닥 y축(띠의 폭 방향)을 따라 x로 ±3 꺾어, 띠를 가로질러 끊은 선처럼 보이게 한다
   const zig = (x: number) => {
     const n = 6
     const out: Point[] = []
@@ -452,10 +452,10 @@ const SpanBars = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
 }
 
 /**
- * 낱말 지도(5강): 낮은 판(무채색) + 윗면의 점·거리 선·이름. 점은 모델 색 한 가지, 보는 낱말만 질문 색(파랑)으로 크게.
- * 거리 선의 끝 낱말은 이름 뒤에 거리를 고정폭 숫자로 조금 옅게 붙인다("환불 0.6").
- * 옅게 하는 것은 점과 이름의 불투명도뿐이다(이름 색은 옅은 회색 — 4.5:1을 지킨다).
- * appear에 든 점은 차례로 나타난다(불투명도 + 작은 크기). 동작 줄이기면 CSS가 움직임을 끈다
+ * 단어 지도(5강): 낮은 판(무채색) + 윗면의 점·거리 선·이름. 점은 모델 색 한 가지로 그리고, 보는 단어만 질문 색(파랑)으로 크게 그린다.
+ * 거리 선의 끝 단어는 이름 뒤에 거리를 고정폭 숫자로 조금 옅게 붙인다("환불 0.6").
+ * 옅게 하는 것은 점과 이름의 불투명도뿐이다(이름 색은 옅은 회색이고 대비 4.5:1을 지킨다).
+ * appear에 든 점은 차례로 나타난다(불투명도 + 작은 크기). 동작 줄이기를 켜면 CSS가 움직임을 끈다
  */
 const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
   const f = t.geom.foot
@@ -468,7 +468,7 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
       {m && (
         <g className={`map-top${moving ? ' is-after-move' : ''}`}>
           {m.regions && (
-            // 칸(N5 근사 색인): 켠 칸의 옅은 면 → 칸 금. 점 · 선보다 먼저(아래에) 그린다
+            // 칸(N5 근사 색인): 켠 칸의 옅은 면, 칸을 나누는 선 순서로 그린다. 점과 선보다 먼저(아래에) 그린다
             <g className="map-regions" data-map-regions={m.regions.lines.length}>
               {m.regions.lit.map((c, i) => (
                 <polygon key={i} className="map-region-lit" points={pts(c)} data-map-lit={i} />
@@ -479,7 +479,7 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
             </g>
           )}
           {m.ring && (
-            // 닿는 거리 고리(N5): 판 위에 누운 점선 원. 판 밖으로 나간 부분은 판 윗면으로 자른다
+            // 거리 고리(N5): 판 위에 누운 점선 원. 판 밖으로 나간 부분은 판 윗면으로 자른다
             <g className="map-ring-clip" clipPath={`url(#map-clip-${t.id})`}>
               <clipPath id={`map-clip-${t.id}`}>
                 <polygon points={pts(m.ring.clip)} />
@@ -508,7 +508,7 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
               style={d.enter !== undefined ? { animationDelay: `calc(var(--build-delay, 0ms) + ${d.enter * 70}ms)` } : undefined}
             >
               {/* 작은 원판: 아래 한 겹(두께)과 윗면. 옮겨 가는 점(6강)은 원판만 출발 자리에서 미끄러져 오고 이름은 닿은 뒤에 나타난다.
-                  질문 점(N5)은 바닥에 누운 마름모 — 모양으로도 보통 점과 갈린다 */}
+                  질문 점(N5)은 모양으로도 보통 점과 구별되도록 바닥에 누운 마름모로 그린다 */}
               {d.state === 'query' ? (
                 <>
                   <polygon className="map-dot-side" points={pts(diamond(d, 1.6))} />
@@ -527,7 +527,7 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
               )}
               {!d.bare &&
                 (moving && d.dist ? (
-                  // 거리 글자만 늦게: 같은 글줄을 두 번 쓰고 한쪽씩 숨긴다 — 글자 자리가 똑같고, 움직임은 불투명도뿐이다
+                  // 거리 글자만 늦게 나타낸다. 글자 자리가 똑같도록 같은 글줄을 두 번 쓰고 한쪽씩 숨기며, 움직임은 불투명도뿐이다
                   <>
                     <text className="map-label" {...mapLabelAt(d)} y={d.label.y + 12.5} fontSize={FONT}>
                       {d.text}
@@ -561,16 +561,16 @@ const MapThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
 }
 
 /**
- * 낱말 줄(6강): 위에서 아래로 선 낮은 받침(칸)·이름·연결. 칸은 무채색 받침, 보는 낱말만 질문 색(파랑),
- * 보는 낱말 뒤의 낱말은 점선 윤곽(채우지 않는다)과 옅은 이름. 연결은 칸의 오른쪽 꼭짓점끼리 잇고 칸 위에 그린다.
- * 가장 센 연결이 닿는 칸은 강조 색 테두리, 그 세기 글자는 강조 색 글자.
- * 가장 센 연결만 강조 색, 나머지는 회색 선, 모두 보기의 연결은 가늘고 옅게. 이름 뒤의 세기는 고정폭 숫자로 조금 옅게(5강의 거리 글자와 같다).
- * 굵기가 바뀐 연결은 새 선으로 다시 그려 옅게 나타난다(선 굵기를 움직이지 않는다 — 움직임은 불투명도뿐)
+ * 단어 줄(6강): 위에서 아래로 선 낮은 받침(칸)·이름·연결. 칸은 무채색 받침이고 보는 단어만 질문 색(파랑)이다.
+ * 보는 단어 뒤의 단어는 점선 윤곽(채우지 않는다)과 옅은 이름으로 그린다. 연결은 칸의 오른쪽 꼭짓점끼리 잇고 칸 위에 그린다.
+ * 가장 센 연결이 닿는 칸은 테두리를, 그 강도는 글자를 강조 색으로 칠한다.
+ * 연결은 가장 센 것만 강조 색이고 나머지는 회색 선이며, 모두 보기의 연결은 가늘고 옅게 긋는다. 이름 뒤의 강도는 고정폭 숫자로 조금 옅게 적는다(5강의 거리 글자와 같다).
+ * 선 굵기는 움직이지 않으므로(움직임은 불투명도뿐이다) 굵기가 바뀐 연결은 새 선으로 다시 그려 옅게 나타낸다
  */
 const RowThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
   const r = t.row
   if (!r) return null
-  // 연결은 칸 위에 그린다 — 칸의 오른쪽 꼭짓점에서 나가 오른쪽으로만 휘므로 칸을 덮지 않고, 칸 그림자·받침 옆면에 묻히지 않는다
+  // 연결은 칸의 오른쪽 꼭짓점에서 나가 오른쪽으로만 휘므로 칸을 덮지 않는다. 그래서 칸 그림자나 받침 옆면에 묻히지 않도록 칸 위에 그린다
   return (
     <g className="iso-row">
       {r.cells.map((c) => {
@@ -612,11 +612,11 @@ const RowThing = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
 }
 
 /**
- * 층 더미(7강): 모델 색의 얇은 판을 아래부터 그린다(위 판이 아래 판의 윗면을 덮는다). 판마다 실루엣을 외곽선 색으로 먼저 깔아
- * 판 사이에 가는 금이 생긴다 — 둥근 모서리로 부풀리는 IsoBox는 판이 2~3px이라 금이 묻힌다.
- * 층 수를 넘는 자리의 판(off)은 투명하게 위로 비켜 있다가, 조절 막대로 층 수가 바뀌면 판이 쌓이거나 빠진다(transform·opacity만).
- * 꺼낸 판(3단계)은 제자리에서 오른쪽 앞으로 미끄러져 나와 강조 색으로 남는다. 괄호와 이름은 기둥 오른쪽에,
- * 올라가기(4·6·10단계)는 앞 모서리의 가는 안내 선 + 위쪽 화살촉, 그 위를 패킷이 판마다 멈추며 올라간다(동작 줄이기면 패킷 없이)
+ * 층을 쌓은 기둥(7강): 모델 색의 얇은 판을 아래부터 그린다(위 판이 아래 판의 윗면을 덮는다). 판마다 실루엣을 외곽선 색으로 먼저 깔아서
+ * 판 사이에 가는 선이 생긴다. 둥근 모서리로 부풀리는 IsoBox를 쓰면 판이 2~3px이라 그 선이 묻힌다.
+ * 층 수를 넘는 자리의 판(off)은 투명하게 위로 비켜 있다가, 조절 막대로 층 수가 바뀌면 판이 쌓이거나 빠진다(transform·opacity만 쓴다).
+ * 꺼낸 판(3단계)은 제자리에서 오른쪽 앞으로 미끄러져 나와 강조 색으로 남는다. 괄호와 이름은 기둥 오른쪽에 둔다.
+ * 올라가기(4·6·10단계)는 앞 모서리에 가는 안내 선과 위쪽 화살촉을 그리고, 그 위를 패킷이 판마다 멈추며 올라간다(동작 줄이기를 켜면 패킷은 그리지 않는다)
  */
 const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEntity; t: ThingLayout; fit: Fit; paused: boolean; reducedMotion: boolean }) => {
   const s = t.stack
@@ -627,7 +627,7 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
   const top = entity.layers * stackDims(entity).pitch * fit.k
   const f = t.geom.foot
   const base = project({ x: (f.x0 + f.x1) / 2, y: (f.y0 + f.y1) / 2, z: 0 }, fit)
-  // 읽은 부분(8강 7단계)이 있는 더미만 낱장마다 강조 색 겹을 하나 더 그린다 — 조절 막대로 바뀌면 그 겹의 불투명도만 바뀐다
+  // 읽은 부분(8강 7단계)이 있는 더미만 종이마다 강조 색 겹을 하나 더 그린다. 조절 막대로 값이 바뀌면 그 겹의 불투명도만 바뀐다
   const litLayer = entity.lit !== undefined
   return (
     <g
@@ -666,7 +666,7 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
         })}
       </g>
       {paper ? (
-        // 글 더미의 맨 윗장: 글줄 넷(모델 칩 대신 — 이 더미가 글이라는 것이 보인다)
+        // 학습 데이터의 맨 윗장: 이 더미가 글이라는 것이 보이도록 모델 칩 대신 글줄 넷을 그린다
         <PaperLines at={s.topCenter} k={fit.k} />
       ) : (
         // 윗면의 모델 칩: 모델 상자(1~6강)와 같은 그림이라 이 기둥이 모델이라는 것이 보인다. 층 수가 바뀌면 맨 위를 따라 오르내린다
@@ -675,15 +675,15 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
         </g>
       )}
       {s.fixGuide && (
-        // 고침(8강): 왼쪽 모서리의 가는 안내 선 + 아래쪽 화살촉(늘 보인다, 동작 줄이기에서도)
+        // 수정(8강): 왼쪽 모서리의 가는 안내 선 + 아래쪽 화살촉(동작 줄이기를 켜도 늘 보인다)
         <g className="stack-fix-guide" data-stack-fix-guide={t.id}>
           <path className="stack-fix-line" d={`M${s.fixGuide.a.x.toFixed(1)} ${(s.fixGuide.a.y - 6).toFixed(1)}V${s.fixGuide.b.y.toFixed(1)}`} />
-          {/* 화살촉은 올라가기(7강)의 1.3배 — 고침 색이 옅어 같은 크기면 아래쪽이라는 것이 잘 안 보인다(검토 2026-12-08) */}
+          {/* 화살촉은 올라가기(7강)의 1.3배다. 수정 색이 옅어 같은 크기면 아래를 가리키는 것이 잘 안 보인다(2026-12-08 검토) */}
           <path className="stack-fix-head" d="M0 0L-6.5 -11L6.5 -11Z" transform={`translate(${s.fixGuide.b.x.toFixed(1)} ${(s.fixGuide.b.y + 2).toFixed(1)})`} />
         </g>
       )}
       {fall && reducedMotion && (
-        // 동작 줄이기: 내려가는 세모 대신 안내 선 위에 멈춘 세모 셋(1/4 · 1/2 · 3/4 자리). 본문이 "세모 셋"을 말하므로 그림에도 셋이 있어야 한다
+        // 동작 줄이기: 본문에 "세모 셋"이 나오므로, 내려가는 세모 대신 안내 선 위에 멈춘 세모 셋(1/4, 1/2, 3/4 자리)을 그린다
         <g className="stack-fix-still" data-stack-fix-still={t.id}>
           {[0.25, 0.5, 0.75].map((f) => (
             <g key={f} transform={`translate(${(fall.from.x + (fall.to.x - fall.from.x) * f).toFixed(1)} ${(fall.from.y + (fall.to.y - fall.from.y) * f).toFixed(1)})`}>
@@ -694,8 +694,8 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
       )}
       {fall &&
         !reducedMotion &&
-        // 점 셋이 한 바퀴의 1/3씩 늦게 출발한다 — 고침이 끊이지 않고 이어진다는 느낌(올라가기와 같은 꼴, 방향만 거꾸로).
-        // 레슨에 들어오며 쌓을 때는 모델의 쌓기 차례(--build-delay) 뒤에 — 올라가기와 같은 때를 기준으로 해야 6단계의 "반쯤 간 뒤"가 맞는다
+        // 수정이 끊이지 않고 이어지는 것처럼 보이도록 점 셋이 한 바퀴의 1/3씩 늦게 출발한다(올라가기와 방식이 같고 방향만 거꾸로다).
+        // 레슨에 들어오며 쌓을 때는 모델의 쌓기 차례(--build-delay) 뒤에 출발한다. 올라가기와 같은 때를 기준으로 해야 6단계의 "반쯤 간 뒤"가 맞는다
         [0, 1, 2].map((n) => {
           const delay = `calc(var(--build-delay, 0ms) + ${fall.delay + (fall.seconds * n) / 3}s)`
           return (
@@ -731,8 +731,8 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
         </g>
       )}
       {c && !reducedMotion && (
-        // 열쇠: 이어진 두 단계가 서로 다른 올라가기를 가지면(8강 3·4단계) 점을 새로 그려 움직임을 처음부터 다시 한다.
-        // 같은 올라가기면 열쇠가 같아 이어 간다(7강은 올라가기가 이어진 단계가 없어 그대로다)
+        // 이어진 두 단계의 올라가기가 서로 다르면(8강 3·4단계) 키가 달라져 점을 새로 그리고 움직임을 처음부터 다시 한다.
+        // 같은 올라가기면 키가 같아 이어 간다(7강은 올라가기가 이어진 단계가 없어 그대로다)
         <g
           key={`${c.kind}-${c.seconds}-${c.delay}`}
           className="stack-climb"
@@ -786,7 +786,7 @@ const StackThing = ({ entity, t, fit, paused, reducedMotion }: { entity: StackEn
   )
 }
 
-/** 글 더미의 맨 윗장에 눕힌 글줄 넷(바닥 단위 길이, 윗면 가운데 기준) */
+/** 학습 데이터의 맨 윗장에 눕힌 글줄 넷(바닥 단위 길이, 윗면 가운데 기준) */
 const PaperLines = ({ at, k }: { at: Point; k: number }) => (
   <g transform={flatOnTop({ at, k, s: 1 })} className="stack-paper-lines">
     <path d="M-48 -30h70M-48 -12h88M-48 6h80M-48 24h52" />
@@ -794,8 +794,8 @@ const PaperLines = ({ at, k }: { at: Point; k: number }) => (
 )
 
 /**
- * 떨어진 낱장(8강 9단계): 얇고 높게 선 종이 한 장. 면은 옅은 종이 색, 윤곽은 점선(더미에 들지 않은 글 — 모델이 읽지 못했다),
- * 넓은 옆면(+x)에 글줄 셋
+ * 따로 놓인 종이(8강 9단계): 얇고 높게 선 종이 한 장. 면은 옅은 종이 색이고, 더미에 들지 않은 글(모델이 읽지 못한 글)이라 윤곽은 점선이다.
+ * 넓은 옆면(+x)에 글줄 셋을 그린다
  */
 const SheetThing = ({ t, fit }: { entity: SheetEntity; t: ThingLayout; fit: Fit }) => {
   const f = t.geom.foot
@@ -815,7 +815,7 @@ const SheetThing = ({ t, fit }: { entity: SheetEntity; t: ThingLayout; fit: Fit 
   )
 }
 
-/** 질문 점(N5)의 마름모: 바닥의 네모가 아이소 화면에서 눕은 꼴(가로 rx · 세로 ry), dy만큼 아래(두께 한 겹) */
+/** 질문 점(N5)의 마름모: 바닥의 네모를 아이소메트릭 화면에 눕힌 모양(가로 rx, 세로 ry)이고, dy만큼 아래로 내린다(두께 한 겹) */
 const diamond = (d: MapDotLayout, dy: number): Point[] => [
   { x: d.c.x, y: d.c.y - d.ry + dy },
   { x: d.c.x + d.rx, y: d.c.y + dy },
@@ -823,15 +823,15 @@ const diamond = (d: MapDotLayout, dy: number): Point[] => [
   { x: d.c.x - d.rx, y: d.c.y + dy },
 ]
 
-/** 이름 글자의 x와 붙는 끝 — 제 점에 가까운 쪽(mapLayout의 labelTextAnchor) */
+/** 이름 글자의 x와 붙는 끝. 자기 점에 가까운 쪽에 붙인다(mapLayout의 labelTextAnchor) */
 const mapLabelAt = (d: MapDotLayout) => {
   const { x, anchor } = labelTextAnchor({ box: d.label, own: d.c })
   return { x, textAnchor: anchor }
 }
 
 /**
- * 바닥 영역(N6): 바닥에 눕힌 둥근 네모. 면은 역할의 가장 옅은 색을 바탕과 섞은 불투명 색(반투명이면 격자가 비쳐 얼룩진다),
- * 외곽선은 역할의 외곽선 색 점선. 그림자 · 높이 없음
+ * 바닥 영역(N6): 바닥에 눕힌 둥근 네모. 반투명이면 격자가 비쳐 얼룩지므로 면은 역할의 가장 옅은 색을 바탕과 섞은 불투명 색으로 칠한다.
+ * 외곽선은 역할의 외곽선 색으로 그린 점선이다. 그림자와 높이는 없다
  */
 export const ZoneThing = ({ entity, t, fit }: { entity: ZoneEntity; t: ThingLayout; fit: Fit }) => (
   <g className={`iso-zone${entity.role ? ` ramp-${entity.role}` : ' is-plain'}${entity.style === 'solid' ? ' is-solid' : ''}`}>
@@ -839,7 +839,7 @@ export const ZoneThing = ({ entity, t, fit }: { entity: ZoneEntity; t: ThingLayo
   </g>
 )
 
-/** 아직 나오지 않은 물건의 자리: 실루엣의 점선 윤곽만. 바닥 영역의 자리는 쓰지 않는다(영역은 그 단계에만 선다) */
+/** 아직 나오지 않은 물건의 자리: 실루엣의 점선 윤곽만 그린다. 바닥 영역은 그 단계에만 나오므로 자리 표시를 쓰지 않는다 */
 export const GhostThing = ({ t }: { t: ThingLayout }) => (
   <g className="iso-ghost">
     {t.outlines.map((o, i) => (
@@ -848,7 +848,7 @@ export const GhostThing = ({ t }: { t: ThingLayout }) => (
   </g>
 )
 
-/** hide: 그리지 않을 띠 구간 id(겹쳐 바꾸는 옛 꼴에서 — 새 꼴에서 밀려나 움직이는 구간이 제자리에 한 번 더 보이지 않게) */
+/** hide: 그리지 않을 띠 구간 id. 새 모양에서 밀려나 움직이는 구간이 제자리에 한 번 더 보이지 않도록, 겹쳐 바꾸는 옛 모양에서 쓴다 */
 export const ThingShape = ({
   t,
   fit,
@@ -894,9 +894,9 @@ export const ThingShape = ({
   }
 }
 
-/** 바닥 그림자: 발자국을 오른쪽 아래로 밀고 넓힌 다각형을, 가장자리로 사라지는 그라데이션으로 채운다(필터 없이) */
+/** 바닥 그림자: 밑면을 오른쪽 아래로 밀고 넓힌 다각형을, 가장자리로 사라지는 그라데이션으로 채운다(필터 없이) */
 export const FloorShadow = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
-  // 낱말 줄은 칸마다 작은 그림자(발자국 전체는 비어 있는 바닥이다)
+  // 단어 줄은 칸마다 작은 그림자를 그린다(밑면 전체로 보면 칸 사이는 비어 있는 바닥이다)
   if (t.entity.kind === 'row') return <>{t.geom.solids.map((s, i) => (s.kind === 'box' ? <TileShadow key={i} f={s} fit={fit} /> : null))}</>
   const f = t.geom.foot
   const P = (x: number, y: number) => project({ x, y }, fit)
@@ -912,7 +912,7 @@ export const FloorShadow = ({ t, fit }: { t: ThingLayout; fit: Fit }) => {
   )
 }
 
-/** 작은 받침의 그림자(낱말 줄의 칸): 바닥 그림자를 칸 크기에 맞춰 줄인 것 */
+/** 작은 받침의 그림자(단어 줄의 칸): 바닥 그림자를 칸 크기에 맞춰 줄인 것 */
 const TileShadow = ({ f, fit }: { f: { x0: number; y0: number; x1: number; y1: number }; fit: Fit }) => {
   const P = (x: number, y: number) => project({ x, y }, fit)
   const g = 6

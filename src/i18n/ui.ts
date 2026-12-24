@@ -12,7 +12,7 @@ type Copy = {
   close: string
   lessons: string
   doneCount: (done: number, total: number) => string
-  /** 낭독용 완료 수. "1/40"을 분수로 읽지 않게 문장으로 */
+  /** 스크린 리더용 완료 수. "1/40"을 분수로 읽지 않도록 문장으로 쓴다 */
   doneCountSpoken: (done: number, total: number) => string
   skipToContent: string
   comingSoon: string
@@ -78,7 +78,7 @@ export const COPY: Record<Lang, Copy> = {
     comingSoon: '준비 중',
     done: '완료',
     level: { beginner: '입문', intermediate: '중급', advanced: '고급' },
-    track: { everyone: '누구나', builder: '만드는 사람' },
+    track: { everyone: '누구나', builder: '개발자' },
     minutes: (n) => `${n}분`,
     stepCount: (n) => `${n}단계`,
     crumb: (index, count) => `레슨 ${index}/${count}`,
@@ -88,12 +88,12 @@ export const COPY: Record<Lang, Copy> = {
       technique: '방법',
       solution: '해결',
       insight: '원리',
-      tradeoff: '맞바꿈',
+      tradeoff: '장단점',
       recap: '복습',
     },
     callout: { insight: '정리', tip: '참고', warn: '주의', next: '다음 레슨' },
-    forBuilders: '만드는 사람에게',
-    changes: '바뀐 것',
+    forBuilders: '개발자 노트',
+    changes: '달라진 점',
     goals: '목표',
     back: '이전',
     next: '다음',
@@ -105,12 +105,12 @@ export const COPY: Record<Lang, Copy> = {
     play: '재생',
     legend: '범례',
     packet: {
-      prompt: '모델이 읽는 조각',
-      token: '모델이 쓴 조각',
-      call: '도구 요청',
+      prompt: '모델이 읽는 토큰',
+      token: '모델이 쓴 토큰',
+      call: '도구 호출',
       result: '도구 결과',
       chunk: '문서 조각',
-      bad: '독·실패',
+      bad: '오류·실패',
       fix: '숫자를 고치는 신호',
     },
     live: (step, total, title) => `${total}단계 중 ${step}단계: ${title}`,
@@ -119,21 +119,21 @@ export const COPY: Record<Lang, Copy> = {
     stepNav: '단계 넘기기',
     explain: '단계 설명',
     metrics: '지표',
-    tryIt: '만져 보기',
+    tryIt: '직접 해 보기',
     loading: '불러오는 중…',
     home: {
       intro: '그림으로 따라가는 AI의 답변 과정',
-      trackQuestion: '길 고르기',
-      trackNote: '고른 길에 없는 레슨은 흐리게 보여요. 흐린 레슨도 열 수 있어요.',
+      trackQuestion: '과정 선택',
+      trackNote: '선택한 과정에 없는 레슨은 흐리게 보여요. 흐린 레슨도 열 수 있어요.',
       firstForEveryone: (n) => `앞 ${n}개는 누구나`,
       trackOption: {
         everyone: { name: '누구나', who: 'AI를 쓰는 사람', count: '레슨 18개' },
-        builder: { name: '만드는 사람', who: 'AI로 서비스를 만드는 개발자', count: '레슨 40개' },
+        builder: { name: '개발자', who: 'AI로 서비스를 만드는 사람', count: '레슨 40개' },
       },
       continueTitle: '이어 보기',
       continueAt: (lesson, step) => `${lesson} · ${step}단계`,
       start: '첫 레슨 시작',
-      startLine: '질문 하나의 여행 · 10분',
+      startLine: '질문이 답이 되기까지 · 10분',
       map: '전체 레슨',
       missing: '그 레슨은 열 수 없어요.',
       credit: '가르치는 방식은',

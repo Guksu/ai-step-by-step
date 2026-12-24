@@ -1,5 +1,5 @@
-// 견본 무대(묶음 1a)의 배치: 레슨과 같은 무대 크기 10곳 × 두 언어에서 겹침 · 가림 · 무대 밖이 없고 맞춤이 성립한다.
-// 견본은 레슨이 아니지만, 새 부품이 좁은 무대에서도 그려지는지를 레슨보다 먼저 여기서 본다
+// 예시 무대(묶음 1a)의 배치: 레슨과 같은 무대 크기 10곳 × 두 언어에서 겹치거나 가리거나 무대 밖으로 나가는 것이 없고 맞춤이 성립한다.
+// 예시는 레슨이 아니지만, 새 요소가 좁은 무대에서도 그려지는지를 레슨보다 먼저 여기서 본다
 import { describe, expect, it } from 'vitest'
 import { fitScenes, layoutScene, modeFor } from '../engine/layout'
 import { LANGS, problemsOf, SIZES } from '../test/lessonHelpers'
@@ -7,8 +7,8 @@ import { PART_SAMPLES } from './partSamples'
 
 const CASES = PART_SAMPLES.flatMap((s) => SIZES.map(([w, h]) => [s.id, w, h] as [string, number, number]))
 
-describe('견본 무대 배치', () => {
-  it.each(CASES)('%s %i×%i: 겹침 · 가림 · 무대 밖이 없고 맞춤이 성립한다', (id, width, height) => {
+describe('예시 무대 배치', () => {
+  it.each(CASES)('%s %i×%i: 겹침, 가림, 무대 밖이 없고 맞춤이 성립한다', (id, width, height) => {
     const sample = PART_SAMPLES.find((s) => s.id === id)!
     const fit = fitScenes({ scenes: sample.steps, width, height })
     expect.soft(fit.ok, `${width}×${height} 맞춤`).toBe(true)
@@ -36,7 +36,7 @@ describe('견본 무대 배치', () => {
     expect(at([294, 640]).cuts).toHaveLength(1)
   })
 
-  it('벡터 검색(N5 + N3): 10개 목록은 넓은 무대 10줄, 좁은 무대 5줄 + "외 5" · 막대 없음. 고리 · 칸이 그려진다', () => {
+  it('벡터 검색(N5 + N3): 10개 목록은 넓은 무대에서 10줄, 좁은 무대에서 5줄 + "외 5"이고 막대가 없다. 고리와 칸이 그려진다', () => {
     const sample = PART_SAMPLES.find((s) => s.id === 'vector')!
     const at = ([width, height]: [number, number], step: number) => {
       const fit = fitScenes({ scenes: sample.steps, width, height })
@@ -56,7 +56,7 @@ describe('견본 무대 배치', () => {
     expect(named.sort()).toEqual(['k1', 'k2', 'k3', 'q'])
   })
 
-  it('순위 막대 견본: 가장 좁은 무대는 긴 이름 때문에 값을 이름 아래로 내린다, 넓은 무대는 한 줄', () => {
+  it('순위 막대 예시: 가장 좁은 무대는 긴 이름 때문에 값을 이름 아래로 내리고, 넓은 무대는 한 줄이다', () => {
     const sample = PART_SAMPLES.find((s) => s.id === 'rerank')!
     const body = ([width, height]: [number, number]) => {
       const fit = fitScenes({ scenes: sample.steps, width, height })
@@ -69,7 +69,7 @@ describe('견본 무대 배치', () => {
     expect(body([950, 560]).rows.find((r) => r.id === 'order')!.delta).toBe('↑5')
   })
 
-  it('시간 줄(N4): 막대 글자 · 표시 글자가 10 크기 × 두 언어에서 빠지지 않고, 좁은 무대는 무대 폭 − 24 · 눈금 둘', () => {
+  it('타임라인(N4): 막대 글자와 표시 글자가 10 크기 × 두 언어에서 빠지지 않고, 좁은 무대는 폭이 무대 폭 − 24이고 눈금이 둘이다', () => {
     const sample = PART_SAMPLES.find((s) => s.id === 'timeline')!
     for (const [width, height] of SIZES) {
       const fit = fitScenes({ scenes: sample.steps, width, height })
@@ -86,7 +86,7 @@ describe('견본 무대 배치', () => {
       })
     }
   })
-  it('필드 카드 · 계산 줄(N8): 입력칸 폭이 값 글자보다 넓고 카드 폭 안이며, 줄이 10 크기 × 두 언어에서 다 그려진다', () => {
+  it('필드 카드와 계산 줄(N8): 입력칸 폭이 값 글자보다 넓고 카드 폭 안이며, 줄이 10 크기 × 두 언어에서 다 그려진다', () => {
     const sample = PART_SAMPLES.find((s) => s.id === 'field')!
     for (const [width, height] of SIZES) {
       const fit = fitScenes({ scenes: sample.steps, width, height })
@@ -102,7 +102,7 @@ describe('견본 무대 배치', () => {
     }
   })
 
-  it('정해진 실패(N12): 견본의 넣기 흐름은 20개 중 정한 셋만 실패로 적는다', () => {
+  it('정해진 실패(N12): 예시의 넣기 흐름은 20개 중 정한 셋만 실패로 적는다', () => {
     const sample = PART_SAMPLES.find((s) => s.id === 'fail')!
     for (const scene of sample.steps) expect(scene.flows[0].failAt).toEqual([3, 8, 16])
     expect(sample.steps[0].flows[0].failBounce).toBe(true)

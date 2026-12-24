@@ -1,11 +1,11 @@
-// 30강 냅킨 계산의 셈(설계 docs/lessons/30-napkin-math.md 3절)
+// 30강 어림 계산의 숫자(설계 docs/lessons/30-napkin-math.md 3절)
 import { describe, expect, it } from 'vitest'
 import { ANSWER_TOKENS, big, CALL_TOKENS, CUTS, evenPerSecond, FIRST_GUESS, LEVELS, monthOf, NOW, PRICE, QUESTIONS, READ_TOKENS, RUSH, rushOf, SECONDS } from './napkin'
 import { FIRST_WAIT, READ, WRITE_SPEED } from './shop'
 import { TOOL_TOKENS } from './tools'
 
-describe('냅킨 계산 — 셈', () => {
-  it('요청 하나는 첫 레슨의 것: 읽기 1,200 · 쓰기 40토큰 · 1.2초. 도구 호출은 도구 레슨의 20토큰', () => {
+describe('어림 계산: 숫자', () => {
+  it('요청 하나는 첫 레슨의 값을 쓴다: 읽기 1,200토큰, 쓰기 40토큰, 1.2초. 도구 호출은 도구 레슨의 20토큰', () => {
     expect([READ_TOKENS, ANSWER_TOKENS]).toEqual([1200, 40])
     expect(SECONDS).toBeCloseTo(1.2)
     expect(READ_TOKENS).toBe(READ)

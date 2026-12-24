@@ -1,5 +1,5 @@
-// 무대 틀: 위 줄(지표 칩 + 다시·멈춤) + SVG 무대 + 아래 만져 보기 + 범례(HTML).
-// 다시·멈춤을 그림 위에 얹지 않는다 — 그림의 오른쪽 위 부품을 가리기 때문이다
+// 무대 틀: 지표 줄(지표 칩 + 다시·멈춤) + SVG 무대 + 아래 직접 해 보기 + 범례(HTML).
+// 다시·멈춤 버튼은 그림의 오른쪽 위 요소를 가리므로 그림 위에 얹지 않는다
 import type { ReactNode } from 'react'
 import type { Control, ControlValue, Lesson } from '../course/types'
 import { PacketShape, Stage } from '../engine/Stage'
@@ -102,7 +102,7 @@ export const StageFrame = ({
 }) => {
   const copy = COPY[lang]
   return (
-    // 그림의 이름은 SVG(role="img")가 한 번만 말한다 — 감싸는 칸에는 이름을 두지 않는다
+    // 그림의 이름은 SVG(role="img")에서 한 번만 읽히도록 감싸는 칸에는 이름을 두지 않는다
     <div className="stage">
       <div className="stage-head">
         {metrics}
@@ -133,7 +133,7 @@ export const StageFrame = ({
           paused={paused}
           replayKey={replayKey}
           reducedMotion={reducedMotion}
-          // 무대는 레슨 화면과 함께 레슨마다 새로 생긴다 — 생길 때가 곧 레슨에 들어온 때라 첫 장면을 차례로 쌓는다
+          // 무대는 레슨 화면과 함께 레슨마다 새로 생긴다. 생길 때가 곧 레슨에 들어온 때이므로 첫 장면을 차례로 쌓는다
           buildIn
         />
       </div>

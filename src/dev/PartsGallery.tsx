@@ -1,7 +1,7 @@
-// 개발 빌드에만 있는 견본 무대(#/_parts). 부품을 레슨보다 먼저 만들므로, 레슨 없이 브라우저로 볼 곳이 있어야 한다 —
-// 맞춤 예산 장면 · 아이콘 · 설명 칸의 코드 조각과 긴 표. 앱(App)을 띄우지 않으므로 진도 · 설정을 쓰지 않는다(main.tsx가 갈라 연다).
-// 주소: #/_parts/budget/{스케치}/{장면 번호}?lang=en&theme=dark · #/_parts/icons · #/_parts/explain
-//       #/_parts/sample/{견본}/{단계(1부터)} — 새 부품 견본(partSamples.ts). 언어 · 테마가 주소에 없으면 앱 설정을 읽기만 한다
+// 개발 빌드에만 있는 예시 무대(#/_parts). 그림 요소를 레슨보다 먼저 만들므로 레슨 없이 브라우저로 볼 곳이 필요하다.
+// 맞춤 예산 장면, 아이콘, 설명 칸의 코드 조각과 긴 표를 보여 준다. 앱(App)을 띄우지 않으므로 진도와 설정을 쓰지 않는다(main.tsx에서 따로 연다).
+// 주소: #/_parts/budget/{스케치}/{장면 번호}?lang=en&theme=dark, #/_parts/icons, #/_parts/explain
+//       #/_parts/sample/{예시}/{단계(1부터)}는 새 요소 예시다(partSamples.ts). 언어와 테마가 주소에 없으면 앱 설정을 읽기만 한다
 import type { Step } from '../course/types'
 import { STAGE_ICON_PATHS, StageIcon } from '../engine/entities/StageIcon'
 import { Stage } from '../engine/Stage'
@@ -12,12 +12,12 @@ import { PART_SAMPLES } from './partSamples'
 
 export type PartsRoute = { page: 'budget'; sketch: number; scene: number } | { page: 'sample'; sample: number; step: number } | { page: 'icons' } | { page: 'explain' }
 
-/** 견본 목록: 브라우저 확인 도구(check.cjs --dev)가 레슨처럼 주소 · 단계 수로 돈다 */
+/** 예시 목록: 브라우저 확인 도구(check.cjs --dev)가 레슨처럼 주소와 단계 수로 하나씩 연다 */
 export const partsManifest = () => PART_SAMPLES.map((s) => ({ id: `_parts/sample/${s.id}`, steps: s.steps.length }))
 
 /**
- * 언어 · 테마: 주소가 정하면 그것, 없으면 앱 설정(aisbs.settings)을 읽기만 한다 — 확인 도구는 앱처럼 설정을 넣어 두고 연다.
- * 견본 무대는 저장소에 쓰지 않는다(parts.test.tsx)
+ * 언어와 테마: 주소에 있으면 그 값을 쓰고, 없으면 앱 설정(aisbs.settings)을 읽기만 한다. 확인 도구는 앱처럼 설정을 넣어 두고 연다.
+ * 예시 무대는 저장소에 쓰지 않는다(parts.test.tsx)
  */
 export const partsPrefs = (hash: string): { lang: Lang; theme: 'light' | 'dark' | null } => {
   const params = new URLSearchParams(hash.split('?')[1] ?? '')
@@ -32,7 +32,7 @@ export const partsPrefs = (hash: string): { lang: Lang; theme: 'light' | 'dark' 
   return { lang: lang === 'en' ? 'en' : 'ko', theme: theme === 'dark' || theme === 'light' ? theme : null }
 }
 
-/** 주소를 읽는다. 모르는 것은 첫 예산 장면으로 */
+/** 주소를 읽는다. 모르는 주소는 첫 예산 장면으로 보낸다 */
 export const parsePartsHash = (hash: string): { route: PartsRoute; lang: Lang; theme: 'light' | 'dark' | null } => {
   const [path, query = ''] = hash.replace(/^#\/_parts\/?/, '').split('?')
   const params = new URLSearchParams(query)
@@ -56,14 +56,14 @@ const key = (i: number) => `${BUDGET_SKETCHES[i].id}${BUDGET_SKETCHES[i].version
 
 const T = (ko: string, en = ko) => ({ ko, en })
 
-/** 설명 칸 견본: 만드는 사람 레슨의 코드 조각과 긴 표(글은 견본) */
+/** 설명 칸 예시: 개발자 레슨의 코드 조각과 긴 표(글은 예시) */
 const SAMPLE_STEP: Step = {
-  short: T('견본', 'Sample'),
+  short: T('예시', 'Sample'),
   chapter: 'technique',
-  title: T('요청서를 틀에 맞춰요', 'Fit the tool call to a schema'),
-  body: [T('주문 시스템은 이름과 값이 정해진 요청서만 읽어요. <code>size</code>는 숫자여야 해요.', 'The order system only reads tool calls with set names and values. <code>size</code> must be a number.')],
+  title: T('도구 호출을 스키마에 맞춰요', 'Fit the tool call to a schema'),
+  body: [T('주문 시스템은 이름과 값이 정해진 도구 호출만 읽어요. <code>size</code>는 숫자여야 해요.', 'The order system only reads tool calls with set names and values. <code>size</code> must be a number.')],
   snippet: {
-    title: T('요청서 한 장', 'One tool call'),
+    title: T('도구 호출 한 장', 'One tool call'),
     text: T('{\n  "order_id": "20241130-118",\n  "size": 270,\n  "reason": "사이즈 교환을 원해요. 신지 않았고 상자도 그대로 있어요."\n}', '{\n  "order_id": "20241130-118",\n  "size": 270,\n  "reason": "I want a different size. Unworn, box intact."\n}'),
   },
   table: {
@@ -101,7 +101,7 @@ const Nav = ({ route, lang }: { route: PartsRoute; lang: Lang }) => (
         <li key={i}>
           <a href={`#/_parts/budget/${key(i)}/0?lang=${lang}`} aria-current={route.page === 'budget' && route.sketch === i ? 'page' : undefined}>
             {s.id}
-            {s.version === 'revised' ? ' (고침)' : ''}
+            {s.version === 'revised' ? ' (수정)' : ''}
           </a>
         </li>
       ))}
@@ -121,7 +121,7 @@ export const PartsGallery = ({ hash, reducedMotion }: { hash: string; reducedMot
         {route.page === 'budget' && (
           <>
             <h1 className="lesson-title">
-              {BUDGET_SKETCHES[route.sketch].id} — {route.scene + 1}/{BUDGET_SKETCHES[route.sketch].scenes.length}
+              {BUDGET_SKETCHES[route.sketch].id}: {route.scene + 1}/{BUDGET_SKETCHES[route.sketch].scenes.length}
             </h1>
             <p>{BUDGET_SKETCHES[route.sketch].step}</p>
             <p>
@@ -169,11 +169,11 @@ export const PartsGallery = ({ hash, reducedMotion }: { hash: string; reducedMot
   )
 }
 
-/** 새 부품 견본 한 단계. 맞춤은 견본의 모든 단계로(레슨처럼 단계를 넘겨도 그림이 흔들리지 않게) */
+/** 새 요소 예시 한 단계. 레슨처럼 단계를 넘겨도 그림이 흔들리지 않도록 예시의 모든 단계로 맞춤을 잡는다 */
 const SampleView = ({ sample, step, lang, reducedMotion }: { sample: (typeof PART_SAMPLES)[number]; step: number; lang: Lang; reducedMotion: boolean }) => (
   <>
     <h1 className="lesson-title">
-      {sample.title} — {step + 1}/{sample.steps.length}
+      {sample.title}: {step + 1}/{sample.steps.length}
     </h1>
     <p>{sample.note}</p>
     <p>

@@ -6,8 +6,8 @@ const fills = (r: ReturnType<typeof runTask>) => r.frames.map((f) => f.fill)
 const befores = (r: ReturnType<typeof runTask>) => r.frames.map((f) => f.fillBefore)
 const events = (r: ReturnType<typeof runTask>) => r.frames.map((f) => f.event)
 
-describe('기억과 압축 — 수', () => {
-  it('고정 몫 · 왕복 크기 · 창', () => {
+describe('기억과 압축: 수', () => {
+  it('고정 부분 · 왕복 크기 · 창', () => {
     expect(FIXED).toEqual({ plain: 396, memo: 429 })
     expect(TRIP_SIZE).toEqual({ order: 276, exchange: 126, stock: 86, memo: 31 })
     expect(TRIPS).toHaveLength(9)
@@ -57,7 +57,7 @@ describe('기억과 압축 — 수', () => {
     expect([r9.compactions, r9.overflows]).toEqual([0, 1])
     // 메모가 사이즈를 지키고, 요약 없이 뺀 운동화 주문 내역만 잃는다
     expect(r9.lost).toEqual(['order-sneakers'])
-    // 90%의 건너뜀: 85%에서 주문 조회 하나로 창을 넘는다
+    // 90%는 압축할 틈이 없다: 85%에서 주문 조회 하나로 창을 넘는다
     expect(befores(r9)[5] / WINDOW).toBeLessThan(0.9)
   })
 
@@ -90,7 +90,7 @@ describe('기억과 압축 — 수', () => {
     ])
   })
 
-  it('채운 양 = 고정 몫 + 조각의 합', () => {
+  it('채운 양 = 고정 부분 + 조각의 합', () => {
     const cases: Parameters<typeof runTask>[0][] = [{ memo: false }, { point: 70, memo: false }, { point: 50, memo: true }, { point: 90, memo: true }, { point: 70, memo: true, clear: true }]
     for (const o of cases)
       for (const f of runTask(o).frames) expect(f.fill).toBe((o.memo ? FIXED.memo : FIXED.plain) + f.pieces.reduce((a, p) => a + p.size, 0))

@@ -1,5 +1,5 @@
 // 9모듈·40레슨 목록. 준비된 레슨만 lessons/에 데이터가 있고, 나머지는 목록에 "준비 중"으로 보인다.
-// 길: "누구나"(everyone) 18레슨 = 01·02·03 전부 + 05의 앞 2개 + 08의 앞 2개. 나머지는 "만드는 사람"(builder).
+// 과정: "누구나"(everyone) 18레슨 = 01·02·03 전부 + 05의 앞 2개 + 08의 앞 2개. 나머지는 "개발자"(builder).
 import type { CourseModule, LessonMeta, Level, Track } from './types'
 
 const L = (
@@ -19,11 +19,11 @@ export const MODULES: CourseModule[] = [
     number: '01',
     title: { ko: '기초', en: 'Foundations' },
     line: {
-      ko: '질문 하나가 답이 되는 길과, 답이 가끔 틀리는 까닭',
+      ko: '질문 하나가 답이 되는 과정과, 답이 가끔 틀리는 이유',
       en: 'How one question becomes an answer, and why the answer is sometimes wrong',
     },
     lessons: [
-      L('question-journey', '질문 하나의 여행', "A question's journey", { ...everyone, ready: true, steps: 10 }),
+      L('question-journey', '질문이 답이 되기까지', "A question's journey", { ...everyone, ready: true, steps: 10 }),
       L('tokens-and-memory', '토큰과 기억의 한계', 'Tokens and the limits of memory', { ...everyone, ready: true, steps: 11 }),
       L('why-answers-differ', '왜 매번 답이 다른가', 'Why the answer changes every time', { ...everyone, ready: true, steps: 10 }),
       L('why-it-makes-things-up', '왜 지어내는가', 'Why it makes things up', { ...everyone, ready: true, steps: 11 }),
@@ -32,14 +32,14 @@ export const MODULES: CourseModule[] = [
   {
     id: 'inside-the-model',
     number: '02',
-    title: { ko: '모델 안쪽', en: 'Inside the model' },
+    title: { ko: '모델 내부', en: 'Inside the model' },
     line: {
-      ko: '글이 들어가 다음 조각이 나오기까지 모델 안에서 일어나는 일',
+      ko: '글이 들어가 다음 토큰이 나오기까지 모델 안에서 일어나는 일',
       en: 'What happens inside the model between text going in and the next token coming out',
     },
     lessons: [
-      L('words-as-numbers', '낱말이 숫자가 되는 법', 'How words become numbers', { ...everyone, ready: true, steps: 11 }),
-      L('looking-around', '앞뒤를 보는 법', 'How it reads the words around a word', { ...everyone, ready: true, steps: 11 }),
+      L('words-as-numbers', '단어가 숫자가 되는 법', 'How words become numbers', { ...everyone, ready: true, steps: 11 }),
+      L('looking-around', '문맥을 읽는 법', 'How it reads the words around a word', { ...everyone, ready: true, steps: 11 }),
       L('stacking-layers', '층을 쌓으면', 'What stacking layers does', { ...everyone, ready: true, steps: 11 }),
       L('where-it-learned', '어디서 배웠나', 'Where it learned', { ...everyone, ready: true, steps: 11 }),
     ],
@@ -47,7 +47,7 @@ export const MODULES: CourseModule[] = [
   {
     id: 'asking-well',
     number: '03',
-    title: { ko: '잘 시키기', en: 'Asking well' },
+    title: { ko: '프롬프트 잘 쓰기', en: 'Asking well' },
     line: {
       ko: '내가 준 글만 보는 모델에게 일을 잘 맡기는 법',
       en: 'Handing work to a model that sees only the text you give it',
@@ -56,7 +56,7 @@ export const MODULES: CourseModule[] = [
       L('what-the-model-receives', '모델이 받는 글의 구조', 'The shape of what the model receives', { ...everyone, ready: true, steps: 10 }),
       L('being-specific', '구체적으로 말하기', 'Being specific', { ...everyone, ready: true, steps: 10 }),
       L('teaching-by-example', '예시로 가르치기', 'Teaching by example', { ...everyone, ready: true, steps: 10 }),
-      L('room-to-think', '생각할 자리 주기', 'Giving it room to think', { ...everyone, ready: true, steps: 10 }),
+      L('room-to-think', '생각할 시간 주기', 'Giving it room to think', { ...everyone, ready: true, steps: 10 }),
       L('long-material', '긴 자료 다루기', 'Working with long material', { ...everyone, ready: true, steps: 10 }),
       L('checking-answers', '답 확인하기', 'Checking answers', { ...everyone, ready: true, steps: 10 }),
     ],
@@ -72,8 +72,8 @@ export const MODULES: CourseModule[] = [
     lessons: [
       L('chunking', '문서 쪼개기', 'Splitting documents', { ...builder, ready: true, steps: 10 }),
       L('vector-search', '벡터 검색', 'Vector search', { ...builder, ready: true, steps: 10 }),
-      L('hybrid-rerank', '섞어 찾고 다시 줄 세우기', 'Hybrid search and reranking', { ...builder, ready: true, steps: 10 }),
-      L('rag-end-to-end', 'RAG 한 바퀴', 'RAG end to end', { ...builder, ready: true, steps: 10 }),
+      L('hybrid-rerank', '하이브리드 검색과 재순위화', 'Hybrid search and reranking', { ...builder, ready: true, steps: 10 }),
+      L('rag-end-to-end', 'RAG 전체 흐름', 'RAG end to end', { ...builder, ready: true, steps: 10 }),
     ],
   },
   {
@@ -90,7 +90,7 @@ export const MODULES: CourseModule[] = [
       L('structured-output', '구조화 출력', 'Structured output', { ...builder, ready: true, steps: 10 }),
       L('mcp', 'MCP', 'MCP', { ...builder, ready: true, steps: 10 }),
       L('memory-compaction', '기억과 압축', 'Memory and compaction', { ...builder, ready: true, steps: 10 }),
-      L('delegation-and-pausing', '나눠 맡기기와 멈춤', 'Delegating and pausing', { ...builder, ready: true, steps: 10 }),
+      L('delegation-and-pausing', '위임과 일시 중지', 'Delegating and pausing', { ...builder, ready: true, steps: 10 }),
     ],
   },
   {
@@ -104,7 +104,7 @@ export const MODULES: CourseModule[] = [
     lessons: [
       L('building-evals', '평가 세트 만들기', 'Building an eval set', { ...builder, ready: true, steps: 10 }),
       L('grading', '채점 방법', 'How to grade', { ...builder, ready: true, steps: 10 }),
-      L('regressions', '회귀와 실패 읽기', 'Regressions and reading failures', { ...builder, ready: true, steps: 10 }),
+      L('regressions', '회귀와 실패 분석', 'Regressions and reading failures', { ...builder, ready: true, steps: 10 }),
     ],
   },
   {
@@ -116,11 +116,11 @@ export const MODULES: CourseModule[] = [
       en: 'Running a service that is slow, costly and sometimes down',
     },
     lessons: [
-      L('napkin-math', '냅킨 계산', 'Napkin math', { ...builder, ready: true, steps: 10 }),
+      L('napkin-math', '어림 계산', 'Napkin math', { ...builder, ready: true, steps: 10 }),
       L('streaming', '스트리밍', 'Streaming', { ...builder, ready: true, steps: 10 }),
       L('prompt-cache', '프롬프트 캐시', 'Prompt caching', { ...builder, ready: true, steps: 10 }),
       L('choosing-models', '모델 고르기', 'Choosing a model', { ...builder, ready: true, steps: 10 }),
-      L('limits-retries-observability', '한도·재시도·관측', 'Limits, retries and observability', { ...builder, ready: true, steps: 10 }),
+      L('limits-retries-observability', '한도·재시도·모니터링', 'Limits, retries and observability', { ...builder, ready: true, steps: 10 }),
     ],
   },
   {
@@ -143,11 +143,11 @@ export const MODULES: CourseModule[] = [
     number: '09',
     title: { ko: '시스템 설계', en: 'System design' },
     line: {
-      ko: '앞의 부품을 묶어 제품 하나 만들기',
+      ko: '앞에서 배운 것을 묶어 제품 하나 만들기',
       en: 'Combining the earlier parts into one product',
     },
     lessons: [
-      L('requirements-to-design', '요구에서 설계로', 'From requirements to design', { ...advanced, ready: true, steps: 10 }),
+      L('requirements-to-design', '요구 사항에서 설계로', 'From requirements to design', { ...advanced, ready: true, steps: 10 }),
       L('support-bot', '고객 응대 챗봇 설계', 'Designing a support chatbot', { ...advanced, ready: true, steps: 10 }),
       L('document-qa', '문서 질의응답 설계', 'Designing document Q&A', { ...advanced, ready: true, steps: 10 }),
       L('coding-agent', '코딩 에이전트 설계', 'Designing a coding agent', { ...advanced, ready: true, steps: 10 }),
@@ -171,9 +171,9 @@ export const findModuleOf = (lessonId: string) => {
 }
 
 /**
- * 목록에서 다음 "준비된" 레슨 — 레슨 마지막 단계의 다음 버튼이 쓴다. 준비 중인 레슨은 건너뛴다.
- * 고른 길이 "누구나"면 만드는 사람 레슨도 건너뛴다. 길을 고르지 않은 사람은 누구나로 본다 — 첫 화면이 그 길부터 권하고,
- * 고르지 않은 사람을 개발자 글로 데려가면 안 된다. 없으면 null(버튼은 첫 화면으로)
+ * 목록에서 다음 "준비된" 레슨. 레슨 마지막 단계의 다음 버튼이 쓴다. 준비 중인 레슨은 건너뛴다.
+ * 선택한 과정이 "누구나"면 개발자 레슨도 건너뛴다. 첫 화면이 누구나 과정부터 권하고, 과정을 고르지 않은 사람을
+ * 개발자 레슨으로 데려가면 안 되므로 고르지 않은 사람도 누구나로 본다. 없으면 null(버튼은 첫 화면으로 간다)
  */
 export const nextReadyIn = ({ list, id, track }: { list: LessonMeta[]; id: string; track: Track | null }) => {
   const i = list.findIndex((l) => l.id === id)
@@ -183,7 +183,7 @@ export const nextReadyIn = ({ list, id, track }: { list: LessonMeta[]; id: strin
 }
 
 /**
- * 전체 순서에서 고른 길의 다음 준비된 레슨. 레슨 글이 "이어지는 레슨"을 부를 때는 nextLessonMeta(준비·길과 상관없이 바로 다음)를 쓴다
+ * 전체 순서에서 선택한 과정의 다음 준비된 레슨. 레슨 글에서 "이어지는 레슨"을 가리킬 때는 nextLessonMeta(준비 여부·과정과 상관없이 바로 다음)를 쓴다
  */
 export const nextReadyLessonMeta = ({ id, track }: { id: string; track: Track | null }) => nextReadyIn({ list: ALL_LESSONS, id, track })
 

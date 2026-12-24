@@ -1,4 +1,4 @@
-// 앱의 틀: 위 줄 + 첫 화면 또는 레슨 화면. 주소·설정·진도를 여기서 잇는다
+// 앱의 틀: 위쪽 바 + 첫 화면 또는 레슨 화면. 주소·설정·진도를 여기서 잇는다
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { cachedLesson, loadLesson, READY_LESSON_IDS } from '../course/lessons'
 import { ALL_LESSONS } from '../course/modules'
@@ -11,7 +11,7 @@ import { LessonPage } from './LessonPage'
 import { TopBar } from './TopBar'
 import { useEnterFlag, usePrefetchLessons, useRestoreAfterSwitch, useShownView } from './useShownView'
 
-/** 미리 불러올 차례는 강의 순서다(다음 레슨이 먼저) */
+/** 미리 불러오는 순서는 강의 순서다(다음 레슨이 먼저) */
 const READY_IN_ORDER = ALL_LESSONS.map((l) => l.id).filter((id) => READY_LESSON_IDS.includes(id))
 const isLoaded = (id: string) => cachedLesson(id) !== null
 
@@ -36,7 +36,7 @@ export const App = () => {
   const lessonId = shown?.view === 'lesson' ? shown.lesson.id : null
 
   // 화면이 바뀌면(레슨 ↔ 레슨, 첫 화면 ↔ 레슨) 맨 위에서 시작한다. 단계 넘기기는 같은 레슨이라 그대로 둔다.
-  // 그린 직후·칠하기 전에 옮긴다 — 새 화면이 앞 화면의 스크롤 자리에서 한 번 보이지 않게
+  // 새 화면이 앞 화면의 스크롤 자리에서 한 번 보이지 않도록 그린 직후, 칠하기 전에 옮긴다
   const page = shownKey(shown)
   useLayoutEffect(
     function scrollTopOnPage() {
@@ -45,15 +45,15 @@ export const App = () => {
     },
     [page],
   )
-  // 새 화면이 들어오는 동안(ENTER_MS)만, 그리고 들어온 단계에 있는 동안만 전환 움직임을 붙인다 —
-  // 끝나거나 단계를 넘기면 떼어 내 단계 사이의 그림은 그대로다
+  // 새 화면이 들어오는 동안(ENTER_MS)만, 그리고 들어온 단계에 있는 동안만 전환 움직임을 붙인다.
+  // 끝나거나 단계를 넘기면 떼어 내므로 단계 사이의 그림은 그대로다
   const entering = useEnterFlag({ key: page, step: shown?.view === 'lesson' ? shown.step : 0, ms: ENTER_MS })
   useRestoreAfterSwitch({ pageKey: page, reducedMotion })
   usePrefetchLessons({ current: route.view === 'lesson' ? route.id : null, ids: READY_IN_ORDER, isLoaded, load: loadLesson })
 
   const meta = shown?.view === 'lesson' ? shown.lesson : null
   // 화면이 바뀌면 새 레슨 이름을 조용히 알린다. 레슨 화면의 단계 알림 영역은 레슨과 함께 새로 생겨서
-  // 처음 담긴 글을 읽지 않는다 — 그래서 늘 있는 이 영역이 알린다(처음 연 화면은 알리지 않는다)
+  // 처음 담긴 글을 읽지 않는다. 그래서 늘 있는 이 영역이 알린다(처음 연 화면은 알리지 않는다)
   const [firstPage] = useState(page)
   const [moved, setMoved] = useState(false)
   if (!moved && page !== firstPage) setMoved(true)
@@ -102,14 +102,14 @@ export const App = () => {
           onTrack={(t) => update({ track: t })}
         />
       ) : (
-        // 주소로 바로 들어왔는데 레슨이 아직 오지 않았다: 빈 자리만(글자를 보이지 않는다 — 대개 곧 온다)
+        // 주소로 바로 들어왔는데 레슨이 아직 오지 않았다: 대개 곧 오므로 글자 없이 빈 자리만 둔다
         <main id="main" tabIndex={-1} />
       )}
       <p className="sr-only" aria-live="polite" aria-atomic="true" data-live="lesson">
         {meta && moved ? meta.title[lang] : ''}
       </p>
-      {/* 오래 걸릴 때만: 위 줄 아래 가는 막대(자리를 차지하지 않는다). 알림 영역은 늘 두고 글만 채운다 —
-          새로 생긴 영역의 첫 글은 화면 읽기 프로그램이 읽지 않는다 */}
+      {/* 오래 걸릴 때만: 위쪽 바 아래 가는 막대(자리를 차지하지 않는다). 새로 생긴 영역의 첫 글은 스크린 리더가
+          읽지 않으므로 알림 영역은 늘 두고 글만 채운다 */}
       <p className="sr-only" aria-live="polite" data-live="slow">
         {slow ? COPY[lang].loading : ''}
       </p>

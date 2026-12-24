@@ -1,5 +1,5 @@
-// 후보 막대: 다음 조각이 될 후보와 가능성. 뽑힌 것은 짙은 막대 + 굵은 글자 + 굵은 % — 색만이 아니라 굵기로도 갈린다.
-// 3강의 꼴(rich)은 따로 그린다: 큰 카드, 100%가 꽉 차는 막대, 반올림 규칙을 거친 글자 값, 잘린 후보, 뽑기의 강조 띠, 셈판의 칸 금.
+// 후보 막대: 다음 토큰이 될 후보와 확률. 뽑힌 것은 색뿐 아니라 굵기로도 구별되도록 짙은 막대, 굵은 이름, 굵은 %로 그린다.
+// 3강의 형태(rich)는 따로 그린다: 큰 카드, 100%일 때 꽉 차는 막대, 반올림 규칙을 거친 글자 값, 잘린 후보, 뽑기의 강조 띠, 집계표의 칸 구분선.
 // 1·2강의 카드는 rich가 아니므로 예전과 똑같은 요소를 같은 순서로 그린다.
 import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -50,9 +50,9 @@ const PlainBars = ({ entity, body, lang }: { entity: BarsEntity; body: BarsLayou
 }
 
 /**
- * 강조 띠 하나. spin이면 마운트될 때 후보들 위를 오가다가 제 줄에 멈춘다(Web Animations, transform·opacity만).
+ * 강조 띠 하나. spin이면 마운트될 때 후보들 위를 오가다가 자기 줄에 멈춘다(Web Animations, transform·opacity만).
  * CSS에 적힌 자리가 곧 멈춘 자리라서, 움직임이 없으면(동작 줄이기·jsdom) 처음부터 고른 줄에 있다.
- * 움직이는 동안은 옅은 면만 글자 뒤에 깔리고, 테두리는 멈춘 뒤에 나타난다 — 테두리가 글자를 지나면 취소선처럼 보인다.
+ * 테두리가 글자를 지나면 취소선처럼 보이므로, 움직이는 동안은 옅은 면만 글자 뒤에 깔고 테두리는 멈춘 뒤에 나타낸다.
  * rows가 있으면(잘라 내기) 남은 줄만 지난다. 멈춤(paused)이면 움직임도 멈춘다
  */
 const PickBand = ({
@@ -142,16 +142,16 @@ const RichBars = ({ entity, body, lang, reducedMotion, paused }: { entity: BarsE
   const barH = BARS.barH
   const barY = r.mid - barH / 2
   const base = r.mid + 5
-  // 띠가 놓인 줄은 짙게. 오가다 멈추는 띠의 줄은 멈춘 뒤에 짙어진다(--land: 그때까지의 시간)
+  // 띠가 놓인 줄은 짙게 그린다. 오가다 멈추는 띠의 줄은 멈춘 뒤에 짙어진다(--land: 그때까지의 시간)
   const picks = entity.picks ?? []
   const landing = new Map<number, boolean>()
   for (const p of picks) landing.set(p.index, (landing.get(p.index) ?? false) || (!!p.spin && !reducedMotion))
   if (entity.picked !== undefined && !landing.has(entity.picked)) landing.set(entity.picked, false)
-  // 잘라 낸 경계: 남은 후보와 빠진 후보 사이에 금을 긋는다(후보는 큰 것부터 놓여 있다). 뽑기는 남은 줄만 지난다
+  // 잘라 낸 경계: 남은 후보와 빠진 후보 사이에 선을 긋는다(후보는 큰 것부터 놓여 있다). 뽑기는 남은 줄만 지난다
   const firstCut = entity.items.findIndex((it) => it.cut)
   const kept = entity.items.some((it) => it.cut) ? entity.items.flatMap((it, i) => (it.cut ? [] : [i])) : undefined
-  // 아주 작은 값도 보이게 바닥을 둔다. 100%가 꽉 차는 막대(whole)는 길이로 값을 견주므로 바닥을 1px로 낮춘다(1·2강의 바닥은 막대 높이).
-  // 좁은 배치의 막대는 36px이라 2px 바닥이면 5%(1.8px)와 3%(1.1px)가 같은 길이가 된다
+  // 아주 작은 값도 보이도록 최소 길이를 둔다. 100%일 때 꽉 차는 막대(whole)는 길이로 값을 비교하므로 최소 길이를 1px로 낮춘다(1·2강은 막대 높이).
+  // 좁은 배치의 막대는 36px이라, 최소 길이가 2px이면 5%(1.8px)와 3%(1.1px)가 같은 길이가 된다
   const floor = entity.scale === 'whole' ? 1 / body.barW : barH / body.barW
   const scaleOf = (p: number) => (p <= 0 ? 0 : Math.max(floor, p / max))
   return (
@@ -164,7 +164,7 @@ const RichBars = ({ entity, body, lang, reducedMotion, paused }: { entity: BarsE
       )}
       <g transform={`translate(0 ${top})`}>
         {firstCut > 0 && (
-          // 빠진 후보들은 한 칸(옅은 면)에 모으고 그 위에 금을 긋는다 — 어디서 잘렸는지 한눈에. 뽑기 띠보다 먼저 그려 띠를 가리지 않는다
+          // 어디서 잘렸는지 한눈에 보이도록, 빠진 후보들을 한 칸(옅은 면)에 모으고 그 위에 선을 긋는다. 뽑기 띠를 가리지 않도록 띠보다 먼저 그린다
           <g className="bar-cut">
             <rect
               className="bar-cutzone"
@@ -226,13 +226,13 @@ const RichBars = ({ entity, body, lang, reducedMotion, paused }: { entity: BarsE
                 />
               )}
               {entity.ticks &&
-                // 셈판의 칸 금은 채운 부분에만 — 빈 줄에 금이 있으면 점선 막대처럼 보인다
+                // 집계표의 칸 구분선은 채운 부분에만 긋는다. 빈 줄에 그으면 점선 막대처럼 보인다
                 Array.from({ length: entity.ticks - 1 }, (_, t) => {
                   const x = ((t + 1) * body.barW) / entity.ticks!
                   return x < fillEnd - 1 ? <path key={t} className="bar-tick" d={`M${(barX + x).toFixed(1)} ${barY - 1}V${barY + barH + 1}`} /> : null
                 })}
               {item.ref !== undefined && (
-                // 모델이 매긴 원래 값의 자리(옅은 눈금) — 무작위 정도로 바뀐 막대와 견준다
+                // 모델이 매긴 원래 값의 자리(옅은 눈금). 무작위성으로 바뀐 막대와 비교할 수 있게 한다
                 <path className="bar-ref" d={`M${(barX + item.ref * body.barW).toFixed(1)} ${barY - 3}V${barY + barH + 3}`} data-ref={item.ref.toFixed(3)} />
               )}
               <text className="bar-label bar-text-plain" x={body.pad} y={base} fontSize={FONT_BODY}>
@@ -271,11 +271,11 @@ const RichBars = ({ entity, body, lang, reducedMotion, paused }: { entity: BarsE
 
 // ── N3 순위 막대 ──────────────────────────────────────────
 
-/** 나가는 줄이 앞 자리에서 사라지는 시간(Stage의 나감과 같다). 동작 줄이기면 짧게 */
+/** 나가는 줄이 앞 자리에서 사라지는 시간(Stage에서 요소가 나가는 시간과 같다). 동작 줄이기를 켜면 짧게 한다 */
 const RANK_EXIT_MS = 250
 const RANK_EXIT_MS_REDUCED = 150
 
-/** 줄 하나: 번호 · 순위 차이 · 맞음/없음 · 이름 · 막대 · 값 · 꼬리표. 줄 안 좌표(위가 0) */
+/** 줄 하나: 번호, 순위 차이, 맞음/없음, 이름, 막대, 값, 태그. 줄 안 좌표를 쓴다(위가 0) */
 const RankRowView = ({ row, rank, numbered, className, data }: { row: RankRow; rank: RankLayout; numbered: boolean; className: string; data: Record<string, string> }) => {
   const mid = (RANK.rowH - 4) / 2
   const base = mid + 5
@@ -333,17 +333,17 @@ const RankRowView = ({ row, rank, numbered, className, data }: { row: RankRow; r
 }
 
 /**
- * 순위 막대(N3): 줄은 id로 이어진다. 단계 사이에 자리가 바뀐 줄은 같은 요소의 translateY만 바뀌어 CSS 전이(420ms)로 옮겨 가고,
- * 들어온 줄은 불투명도로 나타나고, 나간 줄은 앞 자리에서 250ms 동안 사라진다. 요소의 차례는 id 차례로 늘 같게 둔다 —
- * 차례를 순위대로 두면 React가 요소를 옮겨 끼우고, 옮겨 끼운 요소는 전이가 끊긴다. 동작 줄이기면 CSS가 전이를 끈다(새 자리에 바로).
- * "↑2" 같은 순위 차이 글자는 데이터(was)라 움직임과 상관없이 단계 내내 남는다
+ * 순위 막대(N3): 줄은 id로 이어진다. 단계 사이에 자리가 바뀐 줄은 같은 요소의 translateY만 바뀌어 CSS 전환(420ms)으로 옮겨 가고,
+ * 들어온 줄은 불투명도로 나타나고, 나간 줄은 앞 자리에서 250ms 동안 사라진다. 요소의 차례를 순위대로 두면 React가 요소를 옮겨 끼우고,
+ * 옮겨 끼운 요소는 전환이 끊긴다. 그래서 요소는 늘 id 차례로 둔다. 동작 줄이기를 켜면 CSS가 전환을 꺼서 바로 새 자리에 놓인다.
+ * "↑2" 같은 순위 차이 글자는 데이터(was)라서 움직임과 상관없이 단계 내내 남는다
  */
 const RankBars = ({ entity, body, reducedMotion }: { entity: BarsEntity; body: BarsLayout; reducedMotion: boolean }) => {
   const rank = body.rank!
   const ids = rank.rows.map((r) => r.id)
   const sig = ids.join('\u0000')
   const last = useRef<{ sig: string; ids: string[]; rows: RankRow[]; rank: RankLayout }>({ sig, ids, rows: rank.rows, rank })
-  // 들어온 줄은 줄 묶음이 바뀐 그 순간의 앞 묶음과 견주어 한 번만 정한다(같은 묶음으로 다시 그려도 바뀌지 않게)
+  // 들어온 줄은 줄 묶음이 바뀐 그 순간의 앞 묶음과 비교해 한 번만 정한다(같은 묶음으로 다시 그려도 바뀌지 않는다)
   const entered = useRef<{ sig: string; ids: Set<string> }>({ sig: '', ids: new Set() })
   if (entered.current.sig !== sig) {
     const before = new Set(last.current.ids)
